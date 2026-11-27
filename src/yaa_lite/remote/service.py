@@ -394,7 +394,7 @@ class RemoteAssistant:
         from .desktop_intent import direct_task
         navigation = direct_task(text) if desktop_intent else None
         simple_navigation = bool(navigation and (
-            navigation[0] in {'focus_window', 'unzip_on_desktop', 'open_named_application'} or
+            navigation[0] in {'focus_window', 'unzip_on_desktop', 'open_named_application', 'shop_search', 'read_web_page'} or
             (navigation[0] == 'open_url' and navigation[1].get('search'))
         ))
         if desktop_intent and (closing or simple_navigation or not uses_facebook_tools(text)):

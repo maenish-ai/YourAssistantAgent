@@ -114,3 +114,36 @@ def test_named_page_uses_existing_browser_bridge_and_returns_verified_url():
     assert [name for name, _ in calls] == ['facebook_page_results', 'open_facebook_page_result']
     assert calls[1][1]['tabId'] == 77
     assert 'نادي الأشجار' in reply and 'https://www.facebook.com/arboretum.example' in reply
+
+
+def test_price_search_preserves_product_and_opens_only_search():
+    from threading import Event
+    from types import SimpleNamespace
+    from yaa_lite.remote.desktop_agent import run_desktop_task
+
+    opened = []
+    command = 'دور لي على أسعار Samsung S25 Ultra'
+    assert is_desktop_request(command)
+    desktop = SimpleNamespace(cancel=Event(), open_url=lambda url: opened.append(url) or {'ok': True})
+    answer = run_desktop_task(None, desktop, command, lambda _: None)
+    assert len(opened) == 1
+    assert parse_qs(urlsplit(opened[0]).query)['q'] == ['Samsung S25 Ultra أسعار']
+    assert 'ما تحققت' in answer
+    assert direct_task('قارن أسعار Samsung S25 Ultra ثم اشتريه') is None
+    resale = 'بكم أبيع iPhone 15'
+    assert is_desktop_request(resale)
+    _, args = direct_task(resale)
+    assert parse_qs(urlsplit(args['url']).query)['q'] == ['iPhone 15 أسعار بيع مستعمل']
+
+
+def test_read_current_page_returns_observed_text_without_model_or_clicks():
+    from threading import Event
+    from types import SimpleNamespace
+    from yaa_lite.remote.desktop_agent import run_desktop_task
+
+    browser = SimpleNamespace(connected=True, execute=lambda action, **kw:
+        {'ok': action == 'active_page', 'title': 'Test shop', 'text': '18 JOD + 2 JOD shipping',
+         'url': 'https://shop.example/product'})
+    answer = run_desktop_task(None, SimpleNamespace(cancel=Event()), 'اقرأ الصفحة الحالية',
+        lambda _: None, browser_bridge=browser)
+    assert 'shop.example' in answer and '18 JOD + 2 JOD shipping' in answer

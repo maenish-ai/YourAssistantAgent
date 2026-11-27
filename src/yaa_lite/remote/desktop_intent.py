@@ -27,6 +27,17 @@ _DESKTOP_UNZIP = re.compile(
     r'(?:على|ع|الى|في|to|onto) (?:الديسكتوب|سطح المكتب|(?:the )?desktop)'
 )
 
+_SHOPPING_SEARCH = re.compile(
+    r'(?:دور(?:لي| لي)? على (?:سعر|اسعار|عروض)|'
+    r'ابحث(?:لي| لي)? عن (?:سعر|اسعار|عروض)|'
+    r'قارن(?:لي| لي)? (?:سعر|اسعار)|'
+    r'بكم ابيع|بكم ممكن ابيع|كم سعر بيع|'
+    r'check prices for|compare prices for|find deals for|resale price for) (.+)',
+    re.I,
+)
+_READ_PAGE = re.compile(r'(?:اقرا|اعرض|ورجيني|read|show) (?:الصفحه الحاليه|الصفحة الحالية|(?:the )?current page)')
+
+
 _FOCUS_WINDOW = r'(?:رجعني على|بدل الى|انتقل الى|switch to|focus) (?:نافذه |نافذة |window )?(.+)'
 
 
@@ -75,6 +86,8 @@ def is_desktop_request(text):
     if explicit_example_only(text):
         return False
     value = normalized_command(text)
+    if _SHOPPING_SEARCH.fullmatch(value.strip(' .،!؟?')) or _READ_PAGE.fullmatch(value.strip(' .،!؟?')):
+        return True
     if value.startswith('/computer ') or re.fullmatch(_FOCUS_WINDOW, value) or _DESKTOP_UNZIP.fullmatch(value.strip(' .،!؟?')):
         return True
     if re.match(r'^(اشرح|كيف|ما هي|ما هو|هل|ليش|لماذا|what is|how to|can you explain|why)\b', value):
@@ -95,6 +108,17 @@ def direct_task(text):
     if explicit_example_only(raw):
         return None
     value = normalized_command(raw).strip(' .،!؟?')
+    if _READ_PAGE.fullmatch(value):
+        return ('read_web_page', {})
+    shopping = _SHOPPING_SEARCH.fullmatch(value)
+    if shopping and not re.search(_COMPOUND, shopping[1]):
+        # Preserve model numbers and user spelling in the search.
+        original = _SHOPPING_SEARCH.fullmatch(raw.translate(str.maketrans('أإآٱ', 'اااا')).strip(' .،!؟?'))
+        product = raw.strip(' .،!؟?')[original.start(1):] if original else shopping[1]
+        if len(product) <= 250:
+            resale = value.startswith(('بكم ابيع', 'بكم ممكن ابيع', 'كم سعر بيع', 'resale price for'))
+            query = product + (' أسعار بيع مستعمل' if resale else ' أسعار')
+            return ('shop_search', {'url': 'https://www.google.com/search?q=' + quote(query)})
     unzip = _DESKTOP_UNZIP.fullmatch(value)
     if unzip and unzip[1] is None:
         return ('unzip_on_desktop', {'archive': ''})

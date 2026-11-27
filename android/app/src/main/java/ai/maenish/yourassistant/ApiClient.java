@@ -98,6 +98,10 @@ final class ApiClient {
 
     JSONObject desktop() throws ApiException { return request("GET", "/v1/desktop", null, null, null); }
     JSONObject capabilities() throws ApiException { return request("GET", "/v1/capabilities", null, null, null); }
+    JSONObject desktopTextStatus(String id) throws ApiException {
+        return request("GET", "/v1/desktop/text?id=" + encode(id), null, null, null);
+    }
+
     JSONObject windows() throws ApiException {return request("GET","/v1/windows",null,null,null);}
     JSONObject dictation(File audio,String id)throws ApiException{
         if(audio.length()<12||audio.length()>2L*1024*1024)throw new ApiException("حجم التسجيل غير صالح أو يتجاوز 2 MiB.");

@@ -636,6 +636,29 @@ class RemoteAssistant:
         try:self.desktop.input(data)
         except Exception as exc:self._reply('تعذر التحكم: '+str(exc))
 
+    def desktop_text(self, data):
+        from .desktop import DesktopError
+        try:
+            self.check_desktop()
+            self.desktop.check_text_window(data.get('frame_id'))
+        except DesktopError as exc:
+            return {'state': 'failed', 'message': str(exc)}
+        try:
+            if data.get('chatgpt') is True:
+                bridge = getattr(self.facebook, 'browser_bridge', None)
+                if not bridge or not bridge.connected:
+                    return {'state': 'failed', 'message': 'فعّل إضافة المتصفح المحدّثة أولاً.'}
+                result = bridge.execute('insert_chatgpt_draft', timeout=10, text=data.get('text'))
+                if result.get('ok'):
+                    return {'state': 'verified'}
+                if result.get('error') == 'editor_not_focused':
+                    return {'state': 'failed', 'message': 'انقر خانة رسالة ChatGPT على الكمبيوتر ثم أكّدها من جديد.'}
+                return {'state': 'unknown'}
+            self.desktop.input(data)
+            return {'state': 'injected'}
+        except Exception:
+            return {'state': 'unknown'}
+
     def desktop_control(self,data):
         self.check_desktop()
         try:

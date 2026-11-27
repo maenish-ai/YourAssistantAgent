@@ -287,3 +287,19 @@ def test_invalid_saved_connection_mode_falls_back_safely(tmp_path,monkeypatch):
     monkeypatch.setattr(config,'config_dir',lambda:tmp_path)
     (tmp_path/'settings.json').write_text(json.dumps({'remote_connection_mode':[]}))
     assert config.Settings.load().remote_connection_mode=='direct'
+
+
+def test_encrypted_desktop_text_status_survives_new_transport_ids(relay):
+    from yaa_lite.remote.relay_protocol import unb64
+
+    writes = []
+    relay.handler.desktop_text = lambda body: writes.append(body['text']) or {'state': 'verified'}
+    path = '/v1/desktop/text'
+    body = dict(text='نص عربي', operation_id='draft_reconnect_01', frame_id='known', chatgpt=True)
+    first, _ = relay.rpc('http', http_args('POST', path, body))
+    retry, _ = relay.rpc('http', http_args('POST', path, body))
+    assert first['status'] == retry['status'] == 202
+    assert json.loads(unb64(retry['body']))['duplicate']
+    state, _ = relay.rpc('http', http_args('GET', path + '?id=draft_reconnect_01'))
+    assert json.loads(unb64(state['body'])) == {'state': 'verified'}
+    assert writes == ['نص عربي']

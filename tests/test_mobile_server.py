@@ -259,3 +259,33 @@ def test_stop_is_immediate_and_deduplicated_while_job_worker_is_busy(companion):
         assert handler.calls.empty()
     finally:
         release.set()
+
+
+def test_tracked_desktop_text_deduplicates_after_reconnect_and_reports_result(companion):
+    server, handler = companion
+    handler.check_desktop = lambda: None
+    started, release = threading.Event(), threading.Event()
+    writes = []
+
+    def insert(data):
+        writes.append(data['text'])
+        started.set()
+        release.wait(timeout=4)
+        return {'state': 'verified'}
+
+    handler.desktop_text = insert
+    path = '/v1/desktop/text'
+    data = {'operation_id': 'test_operation_1', 'frame_id': 'selected', 'text': 'نص عربي', 'chatgpt': True}
+    try:
+        first = request(server, path, data, request_id='transport_01')
+        assert first[0] == 202 and started.wait(timeout=2)
+        assert request(server, path + '?id=test_operation_1')[1] == {'state': 'working'}
+        retry = request(server, path, data, request_id='transport_02')
+        assert retry[1] == {'job_id': first[1]['job_id'], 'duplicate': True}
+        assert request(server, path, dict(data, text='changed'), request_id='transport_03')[0] == 409
+    finally:
+        release.set()
+    server._jobs.join()
+    assert request(server, path + '?id=test_operation_1')[1] == {'state': 'verified'}
+    assert request(server, path + '?id=unknown_job')[1] == {'state': 'unknown'}
+    assert writes == ['نص عربي']

@@ -18,7 +18,13 @@ public final class DesktopActivity extends Activity {
     private RemoteScreenView screen;
     private TextView status;
     private EditText computerText;
+    private TextView draftStatus;
     private String textFrame = "";
+    private String sentTextId;
+    private String sentText;
+    private int textChecks;
+    private boolean textSending, textChecking;
+    private final Runnable checkText = this::checkTextDelivery;
     private static final int DESKTOP_SPEECH = 301;
     private boolean resumed, destroyed, polling;
     private final Runnable poll=this::frame;
@@ -47,10 +53,11 @@ public final class DesktopActivity extends Activity {
         add(toolbar,"اكتب على الكمبيوتر",()->keyboard.setVisibility(keyboard.getVisibility()==android.view.View.VISIBLE?android.view.View.GONE:android.view.View.VISIBLE));
         add(toolbar,"ملاءمة",()->screen.reset());
         add(toolbar,"سحب / نقر",()->{screen.dragMode=!screen.dragMode;status.setText(screen.dragMode?"وضع سحب العناصر مفعّل":"وضع النقر مفعّل");});
-        add(toolbar,"إيقاف المهمة",()->{network.getQueue().clear();polling=false;post("/v1/desktop/stop",new JSONObject());});
+        add(toolbar,"إيقاف المهمة",()->post("/v1/desktop/stop",new JSONObject()));
         root.addView(toolbar);root.addView(keyboard);
         LinearLayout modes=new LinearLayout(this);
-        add(modes,"تحديث",()->frame()); add(modes,"مفاتيح",()->{
+        add(modes,"تحديث",()->frame());
+        add(modes,"الملفات",()->startActivity(new android.content.Intent(this, FilesActivity.class))); add(modes,"مفاتيح",()->{
             String[] labels={"←","→","↑","↓","Delete","Home","End","Page Up","Page Down","F5","Ctrl+S","Ctrl+F","Start"};
             String[][] values={{"LEFT"},{"RIGHT"},{"UP"},{"DOWN"},{"DELETE"},{"HOME"},{"END"},{"PAGEUP"},{"PAGEDOWN"},{"F5"},{"CTRL","S"},{"CTRL","F"},{"WIN"}};
             new android.app.AlertDialog.Builder(this).setTitle("لوحة المفاتيح").setItems(labels,(dialog,index)->keys(values[index])).show();
@@ -58,13 +65,21 @@ public final class DesktopActivity extends Activity {
         computerText=AppUi.field(this,"اكتب أو أملي النص هنا…");
         computerText.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         computerText.setMaxLines(2);keyboard.addView(computerText);
+        draftStatus = AppUi.label(this, "اختر الحقل على شاشة الكمبيوتر قبل إدخال النص.", 12, true);
+        keyboard.addView(draftStatus);
+        if (state != null) {
+            computerText.setText(state.getString("computerDraft", ""));
+            sentTextId = state.getString("desktopTextId");
+            sentText = state.getString("sentComputerDraft");
+        }
         LinearLayout typing=new LinearLayout(this);
         add(typing,"🎙 إملاء",this::startDesktopSpeech);
         add(typing,"تأكيد الحقل",()->{
             textFrame=screen.frameId();
-            status.setText(textFrame.isEmpty()?"حدّث الشاشة، وانقر حقل الكتابة على الكمبيوتر أولاً.":"تم تثبيت النافذة الظاهرة. أدخل النص قبل انتهاء صلاحية الصورة.");
+            draftStatus.setText(textFrame.isEmpty()?"حدّث الشاشة، وانقر حقل الكتابة على الكمبيوتر أولاً.":"تم تثبيت النافذة الظاهرة. أدخل النص قبل انتهاء صلاحية الصورة.");
         });
-        add(typing,"إدخال النص",this::typeComputerDraft);
+        add(typing,"إدخال النص",()->typeComputerDraft(false));
+        add(typing,"ChatGPT",()->typeComputerDraft(true));
         keyboard.addView(typing);
         LinearLayout keys=new LinearLayout(this);
         add(keys,"إرسال Enter",()->keys("ENTER"));add(keys,"Tab",()->keys("TAB"));
@@ -75,24 +90,92 @@ public final class DesktopActivity extends Activity {
         try{SecureStore store=new SecureStore(this);api=new ApiClient(store.url(),store.token());}
         catch(Exception e){status.setText("ارجع للمحادثة واضبط الاتصال أولاً.");}
     }
-    private void typeComputerDraft() {
+    private void typeComputerDraft(boolean chatgpt) {
+        if (api == null || textSending || textChecking) return;
+        if (sentTextId != null) {
+            draftStatus.setText("فيه طلب سابق قيد التحقق. راقب الشاشة قبل تكرار الكتابة.");
+            checkTextDelivery();
+            return;
+        }
         String value = computerText.getText().toString();
         if (value.isEmpty()) return;
         if (value.length() > 4000) {
-            status.setText("اختصر النص إلى 4000 حرف أو أرسله على أجزاء.");
+            draftStatus.setText("اختصر النص إلى 4000 حرف أو أرسله على أجزاء.");
             return;
         }
-        if (textFrame.isEmpty()) {
-            status.setText("انقر حقل الكتابة على شاشة الكمبيوتر ثم اضغط تأكيد الحقل.");
+        final String targetFrame = textFrame;
+        if (targetFrame.isEmpty()) {
+            draftStatus.setText("انقر حقل الكتابة على شاشة الكمبيوتر ثم اضغط تأكيد الحقل.");
             return;
         }
-        try {
-            input(new JSONObject().put("action", "text").put("text", value)
-                    .put("frame_id", textFrame).put("guard_window", true));
-            textFrame = "";
-        } catch (Exception e) {
-            status.setText("تعذر تجهيز النص. بقي النص في خانة التحرير.");
-        }
+        final String identifier = java.util.UUID.randomUUID().toString();
+        sentTextId = identifier;
+        sentText = value;
+        textChecks = 0;
+        textSending = true;
+        textFrame = "";
+        draftStatus.setText("جاري إرسال مسودة الكتابة…");
+        network.execute(() -> {
+            try {
+                api.post("/v1/desktop/text", new JSONObject().put("operation_id", identifier)
+                        .put("text", value).put("frame_id", targetFrame).put("chatgpt", chatgpt));
+            } catch (Exception ignored) {
+                // Query the same operation. Never repeat a write with an uncertain outcome.
+            }
+            main.post(() -> {
+                if (destroyed) return;
+                textSending = false;
+                checkTextDelivery();
+            });
+        });
+    }
+
+    private void checkTextDelivery() {
+        if (api == null || !resumed || destroyed || sentTextId == null || textSending || textChecking) return;
+        textChecking = true;
+        final String identifier = sentTextId;
+        network.execute(() -> {
+            JSONObject result;
+            try {
+                result = api.desktopTextStatus(identifier);
+            } catch (Exception e) {
+                result = new JSONObject();
+            }
+            final JSONObject outcome = result;
+            main.post(() -> {
+                textChecking = false;
+                if (destroyed || !identifier.equals(sentTextId)) return;
+                String state = outcome.optString("state");
+                if ("verified".equals(state) || "injected".equals(state)) {
+                    draftStatus.setText("verified".equals(state) ? "تأكدت من وجود النص في خانة ChatGPT. الإرسال خطوة منفصلة."
+                            : "ويندوز نفّذ الإدخال. تأكد من ظهور النص في الحقل قبل الإرسال.");
+                    if ("verified".equals(state) && computerText.getText().toString().equals(sentText)) computerText.setText("");
+                    sentTextId = null;
+                    sentText = null;
+                } else if ("failed".equals(state)) {
+                    draftStatus.setText(outcome.optString("message", "تعذر الإدخال. بقي النص في المسودة."));
+                    sentTextId = null;
+                    sentText = null;
+                } else if ("queued".equals(state) || "working".equals(state) || ++textChecks < 8) {
+                    draftStatus.setText("queued".equals(state) ? "وصل النص للطابور؛ بانتظار الكتابة."
+                            : "working".equals(state) ? "الكمبيوتر ينفّذ الكتابة…" : "جاري التحقق من نتيجة الكتابة…");
+                    if (resumed) main.postDelayed(checkText, 1200);
+                } else {
+                    draftStatus.setText("نتيجة الكتابة غير مؤكدة. المسودة محفوظة؛ افحص الحقل أولاً.");
+                    if (resumed) new android.app.AlertDialog.Builder(this)
+                        .setMessage("افحص الحقل على الكمبيوتر. إذا النص موجود اتركه، وإذا غير موجود أكّد الحقل قبل محاولة جديدة.")
+                        .setPositiveButton("فحصت الحقل", (dialog, which) -> { sentTextId = null; sentText = null; })
+                        .setNegativeButton("تابع التحقق", (dialog, which) -> { textChecks = 0; checkTextDelivery(); }).show();
+                }
+            });
+        });
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("computerDraft", computerText.getText().toString());
+        out.putString("desktopTextId", sentTextId);
+        out.putString("sentComputerDraft", sentText);
     }
 
     private void startDesktopSpeech() {
@@ -102,7 +185,7 @@ public final class DesktopActivity extends Activity {
         try {
             startActivityForResult(intent, DESKTOP_SPEECH);
         } catch (android.content.ActivityNotFoundException e) {
-            status.setText("الإملاء غير متاح على هاتفك. استخدم لوحة مفاتيح الهاتف للكتابة.");
+            draftStatus.setText("الإملاء غير متاح على هاتفك. استخدم لوحة مفاتيح الهاتف للكتابة.");
         }
     }
 
@@ -115,7 +198,7 @@ public final class DesktopActivity extends Activity {
         if (computerText.length() > 0) computerText.append(" ");
         computerText.append(matches.get(0));
         computerText.setSelection(computerText.length());
-        status.setText("راجع النص. انقر الحقل في شاشة الكمبيوتر وأكّد اختياره قبل الإدخال.");
+        draftStatus.setText("راجع النص. انقر الحقل في شاشة الكمبيوتر وأكّد اختياره قبل الإدخال.");
     }
 
     private void chooseWindow(){
@@ -153,7 +236,7 @@ public final class DesktopActivity extends Activity {
     }
     private void schedule(){main.removeCallbacks(poll);if(resumed&&!destroyed)main.postDelayed(poll,1000);}
     private void showError(Exception e){String message=e instanceof ApiClient.ApiException?e.getMessage():"تعذر تحديث الشاشة. افحص الكمبيوتر والاتصال.";main.post(()->{if(!destroyed)status.setText(message);});}
-    @Override protected void onResume(){super.onResume();resumed=true;frame();}
-    @Override protected void onPause(){resumed=false;main.removeCallbacks(poll);super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;frame();checkTextDelivery();}
+    @Override protected void onPause(){resumed=false;main.removeCallbacks(poll);main.removeCallbacks(checkText);super.onPause();}
     @Override protected void onDestroy(){destroyed=true;main.removeCallbacksAndMessages(null);if(api!=null)api.close();network.shutdownNow();super.onDestroy();}
 }

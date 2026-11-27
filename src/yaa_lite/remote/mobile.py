@@ -58,6 +58,7 @@ class MobileServer:
         self._event_id = 0
         self._requests = {}
         self._stop_requests = {}
+        self._desktop_text_status = {}
         self._jobs = queue.Queue(maxsize=16)
         self._audio_jobs=queue.Queue(maxsize=2)
         self._stopping = threading.Event()
@@ -145,6 +146,7 @@ class MobileServer:
 
     def _enqueue(self, request_id: str, fingerprint: str, task: tuple) -> tuple[int, dict]:
         stop = task[0] == 'desktop_stop'
+        tracked_text = task[0] == 'desktop_text'
         with self._lock:
             if not self._accepting.is_set():
                 return 503, {'error': 'connection_stopping'}
@@ -154,7 +156,7 @@ class MobileServer:
                 if not hmac.compare_digest(old_fingerprint, fingerprint):
                     return 409, {'error': 'request_id_conflict'}
                 return 202, {'job_id': job_id, 'duplicate': True}
-            job_id = secrets.token_urlsafe(12)
+            job_id = request_id if tracked_text else secrets.token_urlsafe(12)
             if stop:
                 # Keep emergency cancellation available even if the normal
                 # request cache is full.
@@ -169,6 +171,8 @@ class MobileServer:
                 except queue.Full:
                     return 429, {'error': 'task_queue_full'}
                 self._requests[request_id] = (fingerprint, job_id)
+                if tracked_text:
+                    self._desktop_text_status[job_id] = {'state': 'queued'}
         # Run cancellation promptly, outside both the job queue and transport
         # lock. Cancelling may publish an event through this transport.
         if stop:
@@ -196,6 +200,12 @@ class MobileServer:
                     self.handler.document(value, '')
                 elif kind == 'desktop_input':
                     self.handler.desktop_input(value)
+                elif kind == 'desktop_text':
+                    with self._lock:
+                        self._desktop_text_status[job_id] = {'state': 'working'}
+                    result = self.handler.desktop_text(value)
+                    with self._lock:
+                        self._desktop_text_status[job_id] = result
                 elif kind == 'file_import':
                     self.handler.file_import(*value)
                 elif kind=='dictation':self.handler.dictation(*value)
@@ -207,6 +217,9 @@ class MobileServer:
                 # Never forward their text to the phone or activity log.
                 self.publish('تعذر إكمال المهمة. افحص حالة البرنامج على الكمبيوتر قبل إعادة المحاولة.')
                 self.activity('remote_task_error', f'job={job_id}; operation failed')
+                if task[0] == 'desktop_text':
+                    with self._lock:
+                        self._desktop_text_status[job_id] = {'state': 'unknown'}
                 if task[0] == 'document':
                     task[1].unlink(missing_ok=True)
                 elif task[0] in {'file_import','dictation'}:
@@ -275,6 +288,13 @@ class MobileServer:
                 parsed = urlsplit(self.path)
                 if parsed.path == '/v1/capabilities':
                     return self._send(200, companion.handler.capabilities())
+                if parsed.path == '/v1/desktop/text':
+                    identifier = parse_qs(parsed.query).get('id', [''])[0]
+                    if not _REQUEST_ID.fullmatch(identifier) or len(identifier) > 110:
+                        return self._send(400, {'error': 'invalid_operation_id'})
+                    with companion._lock:
+                        status = companion._desktop_text_status.get('desktop_text_' + identifier, {'state': 'unknown'})
+                    return self._send(200, status)
                 if parsed.path=='/v1/windows':
                     try:
                         companion.handler.check_desktop()
@@ -355,7 +375,7 @@ class MobileServer:
                     return
                 parsed = urlsplit(self.path)
                 path = parsed.path
-                if path not in {'/v1/messages', '/v1/new-chat', '/v1/uploads', '/v1/approvals', '/v1/desktop/input', '/v1/desktop/stop', '/v1/files/upload','/v1/windows/action','/v1/dictation'}:
+                if path not in {'/v1/messages', '/v1/new-chat', '/v1/uploads', '/v1/approvals', '/v1/desktop/input', '/v1/desktop/text', '/v1/desktop/stop', '/v1/files/upload','/v1/windows/action','/v1/dictation'}:
                     return self._send(404, {'error': 'not_found'})
                 request_id = self.headers.get('X-Request-ID', '')
                 if not _REQUEST_ID.fullmatch(request_id):
@@ -418,6 +438,18 @@ class MobileServer:
                             if set(data) != {'text'} or not isinstance(value, str) or not value.strip() or len(value) > 6000:
                                 raise ValueError()
                             task = ('text', value.strip())
+                        elif path == '/v1/desktop/text':
+                            companion.handler.check_desktop()
+                            identifier = data.pop('operation_id', None)
+                            if not isinstance(identifier, str) or len(identifier) > 110 or not _REQUEST_ID.fullmatch(identifier):
+                                raise ValueError()
+                            if (set(data) - {'text', 'frame_id', 'chatgpt'}
+                                    or not isinstance(data.get('frame_id'), str)
+                                    or not isinstance(data.get('text'), str) or not 1 <= len(data['text']) <= 4000
+                                    or '\x00' in data['text'] or type(data.get('chatgpt')) is not bool):
+                                raise ValueError()
+                            request_id = 'desktop_text_' + identifier
+                            task = ('desktop_text', {**data, 'action': 'text', 'guard_window': True})
                         elif path == '/v1/desktop/input':
                             companion.handler.check_desktop()
                             task = ('desktop_input', data)

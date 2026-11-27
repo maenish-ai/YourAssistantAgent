@@ -210,3 +210,31 @@ const stale = await worker.context.openFacebookPageResult({
 assert.equal(stale.ok, false);
 assert.equal(updates.length, 2);
 """)
+
+
+def test_chatgpt_draft_checks_active_editor_and_does_not_submit():
+    run_worker(r"""
+const worker = makeWorker();
+await flush();
+const ctx = worker.context;
+const editor = {innerText:'قبل ', contains: () => false};
+ctx.location = {origin:'https://chatgpt.com'};
+ctx.chrome.tabs.query = async () => [{id:1, url:'https://chatgpt.com/c/example'}];
+let calls = 0;
+ctx.document = {
+  activeElement: editor,
+  hasFocus: () => true,
+  querySelector: () => editor,
+  execCommand: (command, unused, text) => {
+    assert.equal(command, 'insertText');
+    calls++;
+    editor.innerText += text;
+    return true;
+  },
+};
+assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'نص عربي'}})).ok, true);
+assert.equal(editor.innerText, 'قبل نص عربي');
+ctx.document.activeElement = {};
+assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'مرفوض'}})).error, 'editor_not_focused');
+assert.equal(calls, 1);
+""")

@@ -136,6 +136,14 @@ class WindowsDesktop(WindowControl, AppControl):
         if user.SendInput(1, ctypes.byref(event), ctypes.sizeof(event)) != 1:
             raise DesktopError('Windows رفض الإدخال. قد تكون النافذة بصلاحيات أعلى أو محمية.')
 
+    def check_text_window(self, identifier):
+        with self._lock, self._session() as user:
+            frame = self._frames.get(str(identifier))
+            if not frame or time.monotonic() - frame[2] > 15:
+                raise DesktopError('الصورة قديمة. حدّث الشاشة ثم أكّد الحقل.')
+            if len(frame) != 4 or not frame[3] or frame[3] != user.GetForegroundWindow():
+                raise DesktopError('تغيّرت النافذة. اختر الحقل وأكّده من جديد.')
+
     def input(self, data):
         if not isinstance(data, dict):
             raise DesktopError('طلب تحكم غير صالح.')

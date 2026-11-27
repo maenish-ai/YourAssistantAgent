@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import base64
+import hashlib
 import io
 import math
 import os
@@ -82,7 +83,7 @@ class WindowsDesktop(WindowControl, AppControl):
             if previous:
                 user.SetThreadDpiAwarenessContext(previous)
 
-    def frame(self):
+    def frame(self, known_image=None):
         with self._lock, self._session() as user:
             foreground = user.GetForegroundWindow()
             from PIL import ImageGrab
@@ -91,15 +92,23 @@ class WindowsDesktop(WindowControl, AppControl):
                 foreground = None
             width, height = image.size
             image.thumbnail((1280, 900))
-            output = io.BytesIO()
-            image.convert('RGB').save(output, 'JPEG', quality=62)
+            image = image.convert('RGB')
+            fingerprint = hashlib.sha256(f'{image.width}x{image.height}:'.encode())
+            fingerprint.update(image.tobytes())
+            image_id = fingerprint.hexdigest()
             identifier = secrets.token_urlsafe(12)
             now = time.monotonic()
             self._frames = {k: v for k, v in self._frames.items() if now - v[2] < 15}
             self._frames[identifier] = (width, height, now, foreground)
-            return {'frame_id': identifier, 'width': image.width, 'height': image.height,
-                    'screen_width': width, 'screen_height': height,
-                    'image_b64': base64.b64encode(output.getvalue()).decode('ascii')}
+            result = {'frame_id': identifier, 'width': image.width, 'height': image.height,
+                      'screen_width': width, 'screen_height': height, 'image_id': image_id}
+            if known_image == image_id:
+                result['unchanged'] = True
+            else:
+                output = io.BytesIO()
+                image.save(output, 'JPEG', quality=62)
+                result['image_b64'] = base64.b64encode(output.getvalue()).decode('ascii')
+            return result
 
     @staticmethod
     def _number(value, low, high):

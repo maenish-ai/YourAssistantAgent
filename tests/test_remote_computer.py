@@ -338,3 +338,23 @@ def test_guarded_text_refuses_changed_foreground_window(desktop, monkeypatch):
     with pytest.raises(DesktopError, match='تغيّرت النافذة'):
         control.input({'action': 'text', 'text': 'مسودة', 'frame_id': 'frame', 'guard_window': True})
     assert not events
+
+
+def test_unchanged_screen_omits_pixels_but_refreshes_input_frame(desktop, monkeypatch):
+    from PIL import ImageGrab
+
+    control, _ = desktop
+    colour = ['white']
+    monkeypatch.setattr(ImageGrab, 'grab', lambda **kw: Image.new('RGB', (1920, 1080), colour[0]))
+    first = control.frame()
+    unchanged = control.frame(known_image=first['image_id'])
+    assert unchanged['unchanged'] is True
+    assert 'image_b64' not in unchanged
+    assert unchanged['frame_id'] != first['frame_id']
+    assert control._frames[unchanged['frame_id']][3] == 42
+    assert len(json.dumps(unchanged)) < len(json.dumps(first)) / 10
+
+    colour[0] = 'black'
+    changed = control.frame(known_image=first['image_id'])
+    assert changed['image_id'] != first['image_id']
+    assert changed['image_b64']

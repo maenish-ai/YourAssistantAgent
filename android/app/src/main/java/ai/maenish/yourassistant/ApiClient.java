@@ -96,7 +96,12 @@ final class ApiClient {
         return request("POST", "/v1/uploads", null, file, UUID.randomUUID().toString());
     }
 
-    JSONObject desktop() throws ApiException { return request("GET", "/v1/desktop", null, null, null); }
+    JSONObject desktop() throws ApiException { return desktop(""); }
+
+    JSONObject desktop(String knownImage) throws ApiException {
+        String path = knownImage.isEmpty() ? "/v1/desktop" : "/v1/desktop?image_id=" + encode(knownImage);
+        return request("GET", path, null, null, null);
+    }
     JSONObject capabilities() throws ApiException { return request("GET", "/v1/capabilities", null, null, null); }
     JSONObject desktopTextStatus(String id) throws ApiException {
         return request("GET", "/v1/desktop/text?id=" + encode(id), null, null, null);

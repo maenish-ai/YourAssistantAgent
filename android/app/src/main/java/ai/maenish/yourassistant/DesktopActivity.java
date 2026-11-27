@@ -21,6 +21,7 @@ public final class DesktopActivity extends Activity {
     private EditText computerText;
     private TextView draftStatus;
     private String textFrame = "";
+    private String screenImageId = "";
     private String sentTextId;
     private String sentText;
     private int textChecks;
@@ -246,13 +247,46 @@ public final class DesktopActivity extends Activity {
         if(api==null||destroyed)return;
         network.execute(()->{try{api.post(path,data);main.post(()->{if(!destroyed)status.setText("وصل الطلب؛ راقب الشاشة. رسائل فشل التنفيذ تظهر أيضاً في المحادثة.");});}catch(Exception e){showError(e);}});
     }
-    private void frame(){
-        if(api==null||destroyed||!resumed||polling)return;polling=true;
-        network.execute(()->{try{
-            JSONObject result=api.desktop();byte[] bytes=Base64.decode(result.getString("image_b64"),Base64.DEFAULT);
-            Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(image==null)throw new Exception();
-            main.post(()->{polling=false;if(destroyed){image.recycle();return;}screen.image(image,result.optString("frame_id"));schedule();});
-        }catch(Exception e){main.post(()->{polling=false;schedule();});showError(e);}});
+    private void frame() {
+        if (api == null || destroyed || !resumed || polling) return;
+        polling = true;
+        final String displayedImage = screen.frameId().isEmpty() ? "" : screenImageId;
+        network.execute(() -> {
+            try {
+                JSONObject result = api.desktop(displayedImage);
+                String frameId = result.getString("frame_id");
+                String imageId = result.optString("image_id");
+                if (result.optBoolean("unchanged") && !displayedImage.isEmpty() && displayedImage.equals(imageId)) {
+                    main.post(() -> {
+                        polling = false;
+                        if (destroyed) return;
+                        if (!screen.reuseImage(frameId)) screenImageId = "";
+                        schedule();
+                    });
+                    return;
+                }
+                byte[] bytes = Base64.decode(result.getString("image_b64"), Base64.DEFAULT);
+                Bitmap image = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (image == null) throw new IllegalStateException("Invalid screen image");
+                main.post(() -> {
+                    polling = false;
+                    if (destroyed) {
+                        image.recycle();
+                        return;
+                    }
+                    screen.image(image, frameId);
+                    screenImageId = imageId;
+                    schedule();
+                });
+            } catch (Exception e) {
+                main.post(() -> {
+                    polling = false;
+                    screenImageId = "";
+                    schedule();
+                });
+                showError(e);
+            }
+        });
     }
     private void schedule(){main.removeCallbacks(poll);if(resumed&&!destroyed)main.postDelayed(poll,1000);}
     private void showError(Exception e){String message=e instanceof ApiClient.ApiException?e.getMessage():"تعذر تحديث الشاشة. افحص الكمبيوتر والاتصال.";main.post(()->{if(!destroyed)status.setText(message);});}

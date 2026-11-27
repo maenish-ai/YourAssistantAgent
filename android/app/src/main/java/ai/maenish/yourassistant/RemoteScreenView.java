@@ -66,6 +66,12 @@ final class RemoteScreenView extends View {
     }
     @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();if(bitmap!=null){bitmap.recycle();bitmap=null;}frame="";}
     String frameId() { return frame; }
+
+    boolean reuseImage(String newFrame) {
+        if (bitmap == null || newFrame.isEmpty()) return false;
+        frame = newFrame;
+        return true;
+    }
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) { reset(); }
     @Override protected void onDraw(Canvas canvas) { super.onDraw(canvas); if (bitmap != null) canvas.drawBitmap(bitmap,matrix,paint); }
     private float[] position(float x,float y) {

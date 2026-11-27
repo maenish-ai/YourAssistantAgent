@@ -58,6 +58,18 @@ public class AppScreensTest {
             assertTrue(text(activity,"إرسال Enter").isShown());
         }
     }
+    @Test public void unchangedFrameUpdatesInputIdentifierOnlyWhenBitmapExists() {
+        try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
+            RemoteScreenView screen = org.robolectric.util.ReflectionHelpers.getField(controller.get(), "screen");
+            assertFalse(screen.reuseImage("without-image"));
+            android.graphics.Bitmap screenshot = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+            screen.image(screenshot, "first");
+            assertTrue(screen.reuseImage("second"));
+            assertEquals("second", screen.frameId());
+            assertFalse(screenshot.isRecycled());
+        }
+    }
+
     @Test public void filesLaunchesWithTransferAndCancelControls(){
         try(ActivityController<FilesActivity> controller=Robolectric.buildActivity(FilesActivity.class).setup()){
             FilesActivity activity=controller.get();assertNotNull(text(activity,"ملفات الكمبيوتر"));

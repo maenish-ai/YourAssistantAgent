@@ -305,6 +305,9 @@ class MobileServer:
                     try:
                         companion.handler.check_desktop()
                         if parsed.path == '/v1/desktop':
+                            image_id = parse_qs(parsed.query).get('image_id', [''])[0]
+                            if re.fullmatch(r'[0-9a-f]{64}', image_id):
+                                return self._send(200, companion.handler.desktop.frame(known_image=image_id))
                             return self._send(200, companion.handler.desktop.frame())
                         query = parse_qs(parsed.query)
                         relative = query.get('path', [''])[0]

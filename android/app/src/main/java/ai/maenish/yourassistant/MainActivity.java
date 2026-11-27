@@ -44,6 +44,7 @@ import java.util.concurrent.Executors;
 /** Small native Android client for the user's own home-computer assistant. */
 public final class MainActivity extends Activity {
     private static final int PICK_ZIP = 40;
+    static final int REVIEW_DESKTOP_COMMAND = 42;
     private static final int RECORD_PERMISSION=41;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
@@ -181,7 +182,7 @@ public final class MainActivity extends Activity {
         LinearLayout computer=new LinearLayout(this);computer.setOrientation(LinearLayout.VERTICAL);
         computer.addView(label("الكمبيوتر والملفات",18));
         computer.addView(AppUi.label(this,"تحكم بالكمبيوتر أو افتح ملفاتك بعد الاتصال ومنح الصلاحيات.",13,true));
-        desktopButton=AppUi.button(this,"سطح المكتب",()->startActivity(new Intent(this,DesktopActivity.class)),false);
+        desktopButton=AppUi.button(this,"سطح المكتب",()->startActivityForResult(new Intent(this,DesktopActivity.class), REVIEW_DESKTOP_COMMAND),false);
         filesButton=AppUi.button(this,"الملفات",()->startActivity(new Intent(this,FilesActivity.class)),false);
         computerButton=AppUi.button(this,"طلب مهمة على الكمبيوتر",()->{showPage(0);composer.setText("/computer ");composer.setSelection(composer.length());composer.requestFocus();},false);
         computer.addView(desktopButton,AppUi.space(this));computer.addView(filesButton,AppUi.space(this));computer.addView(computerButton,AppUi.space(this));
@@ -717,8 +718,36 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("إلغاء", null).show();
     }
 
+    private void showDesktopCommandDraft(String draft) {
+        if (draft == null || draft.trim().isEmpty() || draft.length() > 3000) return;
+        String command = draft.startsWith("/computer ") ? draft : "/computer " + draft;
+        showPage(0);
+        Runnable replaceDraft = () -> {
+            composer.setText(command);
+            composer.setSelection(composer.length());
+            composer.requestFocus();
+            status.setText("راجع الأمر، ثم اضغط إرسال لتظهر الموافقة على تنفيذه.");
+        };
+        if (composer.length() == 0 || composer.getText().toString().equals(command)) {
+            replaceDraft.run();
+        } else {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("عندك مسودة في المحادثة")
+                .setMessage(command)
+                .setPositiveButton("استخدم الأمر الجديد", (dialog, which) -> replaceDraft.run())
+                .setNegativeButton("احتفظ بالمسودة الحالية", null)
+                .show();
+        }
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REVIEW_DESKTOP_COMMAND) {
+            if (resultCode == RESULT_OK && data != null) {
+                showDesktopCommandDraft(data.getStringExtra(DesktopActivity.COMMAND_DRAFT));
+            }
+            return;
+        }
         IntentResult scanned=IntentIntegrator.parseActivityResult(requestCode,resultCode,data);
         if(scanned!=null){
             if(scanned.getContents()!=null)importPairing(scanned.getContents());

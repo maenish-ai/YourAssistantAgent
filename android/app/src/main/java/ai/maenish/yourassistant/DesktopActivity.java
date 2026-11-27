@@ -12,6 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public final class DesktopActivity extends Activity {
+    static final String COMMAND_DRAFT = "desktop_command_draft";
     private final Handler main=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ThreadPoolExecutor network=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.LinkedBlockingQueue<>());
     private ApiClient api;
@@ -81,6 +82,7 @@ public final class DesktopActivity extends Activity {
         add(typing,"إدخال النص",()->typeComputerDraft(false));
         add(typing,"ChatGPT",()->typeComputerDraft(true));
         keyboard.addView(typing);
+        keyboard.addView(AppUi.button(this, "راجع أمرًا للمساعد", this::reviewAssistantCommand, false));
         LinearLayout keys=new LinearLayout(this);
         add(keys,"إرسال Enter",()->keys("ENTER"));add(keys,"Tab",()->keys("TAB"));
         add(keys,"⌫",()->keys("BACKSPACE"));add(keys,"Esc",()->keys("ESC"));keyboard.addView(keys);
@@ -90,6 +92,24 @@ public final class DesktopActivity extends Activity {
         try{SecureStore store=new SecureStore(this);api=new ApiClient(store.url(),store.token());}
         catch(Exception e){status.setText("ارجع للمحادثة واضبط الاتصال أولاً.");}
     }
+    private void reviewAssistantCommand() {
+        String draft = computerText.getText().toString().trim();
+        if (draft.isEmpty()) {
+            draftStatus.setText("اكتب الأمر أو أمليه أولاً.");
+            return;
+        }
+        if (draft.length() > 3000) {
+            draftStatus.setText("اختصر أمر الكمبيوتر إلى 3000 حرف.");
+            return;
+        }
+        if (sentTextId != null) {
+            draftStatus.setText("تحقّق من طلب الكتابة الحالي قبل الانتقال للمحادثة.");
+            return;
+        }
+        setResult(RESULT_OK, new android.content.Intent().putExtra(COMMAND_DRAFT, draft));
+        finish();
+    }
+
     private void typeComputerDraft(boolean chatgpt) {
         if (api == null || textSending || textChecking) return;
         if (sentTextId != null) {

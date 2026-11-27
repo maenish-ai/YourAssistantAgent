@@ -192,6 +192,17 @@ public class HomeProfileTest {
         }
     }
 
+    @Test public void returnedDesktopCommandPrefillsChatWithoutSendingIt() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            activity.onActivityResult(MainActivity.REVIEW_DESKTOP_COMMAND, android.app.Activity.RESULT_OK,
+                    new android.content.Intent().putExtra(DesktopActivity.COMMAND_DRAFT, "افتح برنامج الحاسبة"));
+            EditText draft = ReflectionHelpers.getField(activity, "composer");
+            assertEquals("/computer افتح برنامج الحاسبة", draft.getText().toString());
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+        }
+    }
+
     /** Public test-only PKCS12 fixture. Never used by a distributed application. */
     private final class LocalServer implements AutoCloseable{
         final SSLServerSocket socket;final Thread thread;volatile boolean stopped;

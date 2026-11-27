@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final ExecutorService stopNetwork = Executors.newSingleThreadExecutor();
     private boolean stopPending;
+    private boolean pollFailed;
     private final Set<String> usedApprovalTokens = new HashSet<>();
     private final List<Button> approvalButtons = new ArrayList<>();
     private SecureStore credentials;
@@ -396,7 +397,7 @@ public final class MainActivity extends Activity {
                     status.setText(desktopAllowed?"● متصل بـ "+permissions.optString("computer_name","الكمبيوتر")+" • Windows "+permissions.optString("version","")+(dictationAllowed?" • الإملاء متاح":" • حدّث Windows إلى 5.0 للإملاء"):
                         "● متصل • اضغط تفعيل التحكم الكامل وعرض QR في برنامج Windows لإتاحة الشاشة والملفات والمساعد");
                     updateButtons();
-                    schedulePoll();
+                    schedulePoll(response.optBoolean("has_more") && cursor > 0 ? 0 : 2000);
                 });
             } catch (Exception e) {
                 String error = e instanceof ApiClient.ApiException ? e.getMessage() : "تعذر حفظ إعدادات الاتصال بأمان.";
@@ -447,6 +448,7 @@ public final class MainActivity extends Activity {
         connected = false;
         busy = false;
         polling = false;
+        pollFailed = false;
         main.removeCallbacks(poll);
         if (api != null) api.close();
         api = null;
@@ -455,9 +457,11 @@ public final class MainActivity extends Activity {
         updateButtons();
     }
 
-    private void schedulePoll() {
+    private void schedulePoll() { schedulePoll(2000); }
+
+    private void schedulePoll(long delay) {
         main.removeCallbacks(poll);
-        if (resumed && connected && !destroyed) main.postDelayed(poll, 2000);
+        if (resumed && connected && !destroyed) main.postDelayed(poll, delay);
     }
 
     private void pollEvents() {
@@ -473,13 +477,17 @@ public final class MainActivity extends Activity {
                     if (!current(requestGeneration)) return;
                     polling = false;
                     CharSequence before=status.getText();applyEvents(response);
-                    if(android.text.TextUtils.equals(before,status.getText()))status.setText("متصل • التحديث تلقائي أثناء فتح التطبيق.");
-                    schedulePoll();
+                    if (pollFailed && android.text.TextUtils.equals(before, status.getText())) {
+                        status.setText("متصل • استؤنف تحديث المحادثة.");
+                    }
+                    pollFailed = false;
+                    schedulePoll(response.optBoolean("has_more") && cursor > after ? 0 : 2000);
                 });
             } catch (ApiClient.ApiException e) {
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
                     polling = false;
+                    pollFailed = true;
                     if (reconnectAfterPollFailure(e.status,allowReconnect)) {
                         disconnect(!allowReconnect,allowReconnect);
                         if(!allowReconnect)connectionFields.setVisibility(View.VISIBLE);
@@ -676,7 +684,7 @@ public final class MainActivity extends Activity {
                     if (accepted != null) accepted.run();
                     status.setText(success);
                     updateButtons();
-                    schedulePoll();
+                    schedulePoll(0);
                 });
             } catch (ApiClient.ApiException e) {
                 main.post(() -> {
@@ -1016,7 +1024,7 @@ public final class MainActivity extends Activity {
         network.execute(()->{
             try{
                 client.dictation(audio,id);
-                main.post(()->{if(!current(requestGeneration))return;busy=false;status.setText(callMode?"أحلل كلامك عبر Groq…":"وصل التسجيل. أنتظر النص من Groq؛ لن يُرسل كطلب تلقائياً.");updateButtons();schedulePoll();});
+                main.post(()->{if(!current(requestGeneration))return;busy=false;status.setText(callMode?"أحلل كلامك عبر Groq…":"وصل التسجيل. أنتظر النص من Groq؛ لن يُرسل كطلب تلقائياً.");updateButtons();schedulePoll(0);});
             }catch(Exception e){
                 main.post(()->{if(!current(requestGeneration))return;busy=false;pendingDictationId=null;main.removeCallbacks(dictationTimeout);status.setText(e instanceof ApiClient.ApiException?e.getMessage():"تعذر إرسال التسجيل؛ لم يُرسل أمر للمساعد.");updateButtons();if(callMode)main.postDelayed(this::startCallListening,600);});
             }finally{audio.delete();}

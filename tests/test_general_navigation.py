@@ -147,3 +147,19 @@ def test_read_current_page_returns_observed_text_without_model_or_clicks():
     answer = run_desktop_task(None, SimpleNamespace(cancel=Event()), 'اقرأ الصفحة الحالية',
         lambda _: None, browser_bridge=browser)
     assert 'shop.example' in answer and '18 JOD + 2 JOD shipping' in answer
+
+
+@pytest.mark.parametrize('command', [
+    'ممكن تفتح docs.python.org/KeepCase?Ref=ABC لو سمحت',
+    'لو سمحت، افتح docs.python.org/KeepCase?Ref=ABC',
+    'إذا سمحت افتح docs.python.org/KeepCase?Ref=ABC من فضلك',
+])
+def test_polite_spoken_requests_reuse_direct_navigation_without_changing_url(command):
+    assert is_desktop_request(command)
+    assert direct_task(command) == ('open_url', {'url': 'https://docs.python.org/KeepCase?Ref=ABC'})
+
+
+@pytest.mark.parametrize('command', ['ممكن ما تفتح فيسبوك', 'لو سمحت لا تفتح فيسبوك'])
+def test_polite_negation_does_not_route_to_desktop_tools(command):
+    assert not is_desktop_request(command)
+    assert direct_task(command) is None

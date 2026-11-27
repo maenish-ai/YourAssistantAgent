@@ -222,8 +222,10 @@ def test_events_paginate_by_utf8_byte_limit(companion):
     assert 0 < len(first['events']) < 12
     assert len(json.dumps(first, ensure_ascii=False).encode('utf-8')) <= MAX_EVENTS_RESPONSE_BYTES
     assert first['cursor'] == first['events'][-1]['id']
+    assert first['has_more'] is True
     second = request(server, '/v1/events?after=' + str(first['cursor']))[1]
     assert second['events'][0]['id'] == first['cursor'] + 1
+    assert second['has_more'] is False
     assert first['events'] + second['events'] == list(server._events)
 
 

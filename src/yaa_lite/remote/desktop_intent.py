@@ -82,10 +82,26 @@ def _navigation_target(target, location):
     return re.sub(r'^(?:صفحة|صفحه|موقع|الصفحه|الصفحة|website|page|site|url|الرابط)\s+', '', target, flags=re.I)
 
 
+def _command_words(text):
+    """Accept common courtesy words without altering the literal object or URL."""
+    command = str(text).strip()
+    command = re.sub(r'^(?:من فضلك|لو سمحت|إذا سمحت|اذا سمحت|ممكن|please)[ ،,]+', '', command, flags=re.I)
+    command = re.sub(r'[ ،,]+(?:لو سمحت|من فضلك|إذا سمحت|اذا سمحت|please)[.!؟?]*$', '', command, flags=re.I)
+    verbs = {'تفتح': 'افتح', 'تقرا': 'اقرا', 'تقرأ': 'اقرأ', 'تبحث': 'ابحث', 'تشغل': 'شغل', 'تفك': 'فك'}
+    return re.sub(r'^(تفتح|تقرا|تقرأ|تبحث|تشغل|تفك)(?=\s|لي\s)', lambda match: verbs[match[0]], command)
+
+
+def _declines_action(command):
+    return bool(re.match(r'^(?:لا|ما|مش|don.t|do not)\b', normalized_command(command)))
+
+
 def is_desktop_request(text):
     if explicit_example_only(text):
         return False
-    value = normalized_command(text)
+    command = _command_words(text)
+    if _declines_action(command):
+        return False
+    value = normalized_command(command)
     if _SHOPPING_SEARCH.fullmatch(value.strip(' .،!؟?')) or _READ_PAGE.fullmatch(value.strip(' .،!؟?')):
         return True
     if value.startswith('/computer ') or re.fullmatch(_FOCUS_WINDOW, value) or _DESKTOP_UNZIP.fullmatch(value.strip(' .،!؟?')):
@@ -104,8 +120,8 @@ def is_desktop_request(text):
 
 
 def direct_task(text):
-    raw = str(text).removeprefix('/computer ').strip()
-    if explicit_example_only(raw):
+    raw = _command_words(str(text).removeprefix('/computer '))
+    if explicit_example_only(raw) or _declines_action(raw):
         return None
     value = normalized_command(raw).strip(' .،!؟?')
     if _READ_PAGE.fullmatch(value):

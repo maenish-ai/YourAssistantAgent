@@ -142,7 +142,7 @@ class MobileServer:
                 selected.append(dict(event))
                 encoded_size += event_size
             cursor = selected[-1]['id'] if selected else self._event_id
-            return {'events': selected, 'cursor': cursor, 'reset': reset}
+            return {'events': selected, 'cursor': cursor, 'reset': reset, 'has_more': cursor < self._event_id}
 
     def _enqueue(self, request_id: str, fingerprint: str, task: tuple) -> tuple[int, dict]:
         stop = task[0] == 'desktop_stop'

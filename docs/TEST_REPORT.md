@@ -121,3 +121,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - 132 focused remote service, computer, and navigation tests passed. The two Jordanian Arabic evaluation requests now exercise the normal companion chat route and each dispatches the expected inventory tool exactly once after approval. The app records a returned tool checkpoint and reports the observed names. Tests also verify no standalone inventory dispatch for definition, negated, or compound requests.
 - The new fixtures simulate Windows. This checkpoint does not measure broader dialect recognition or physical Windows application inventory.
+- Full Linux regression with Xvfb passed 628 tests and skipped the Windows-only RichEdit case. Launcher self-test and browser worker syntax passed. Android build inputs did not change.

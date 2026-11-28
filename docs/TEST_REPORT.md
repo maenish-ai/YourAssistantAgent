@@ -89,3 +89,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Android tests cover capability-gated microphone controls and idle startup. Actual Android microphone capture and the Windows browser's capture endpoint require hardware validation.
 - Android debug unit tests, debug lint, debug APK and unsigned release APK succeeded. Gradle reports 61 tests with no failures or skips.
 - APK SHA-256: debug f36ecc3006efeb9567baeef4146cfa713ea7dac7bd778109a8ab0e8ccf7d46db, unsigned release 2cb7132a7134d6b0ad51e7ab251a8c8d96e055bb852f78ed42c51e1349e74c8c.
+- Full Linux regression with Xvfb passed 619 tests and skipped the Windows-only RichEdit integration.

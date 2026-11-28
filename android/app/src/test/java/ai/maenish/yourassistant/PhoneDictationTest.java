@@ -136,4 +136,25 @@ public class PhoneDictationTest {
             assertFalse((Boolean)ReflectionHelpers.getField(a,"callMode"));
         }
     }
+
+    @Test public void silentVoiceCallDiscardsLocalRecordingAtTimeout(){
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            Shadows.shadowOf(a.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO);
+            PhoneDictation recorder=ReflectionHelpers.getField(a,"dictation");
+            ReflectionHelpers.setField(a,"callMode",true);
+            recorder.start();
+            assertTrue(recorder.active());
+            ReflectionHelpers.setField(a,"listeningSinceMs",android.os.SystemClock.elapsedRealtime()-12000L);
+            Runnable detector=ReflectionHelpers.getField(a,"silenceDetector");
+            detector.run();
+            assertFalse(recorder.active());
+            assertFalse((Boolean)ReflectionHelpers.getField(a,"callMode"));
+            assertNull(ReflectionHelpers.getField(a,"pendingDictationId"));
+            assertNotNull(text(a,"انتهت المحادثة الصوتية بعد فترة صمت. لم يُرسل تسجيل."));
+            File[] files=a.getCacheDir().listFiles((dir,name)->name.startsWith("dictation-")&&name.endsWith(".m4a"));
+            assertNotNull(files);
+            assertEquals(0,files.length);
+        }
+    }
 }

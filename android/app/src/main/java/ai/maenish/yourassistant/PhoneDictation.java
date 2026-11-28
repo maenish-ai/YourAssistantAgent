@@ -24,8 +24,16 @@ final class PhoneDictation {
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
             recorder.setAudioChannels(1);recorder.setAudioSamplingRate(44100);recorder.setAudioEncodingBitRate(64000);
             recorder.setMaxDuration(60000);recorder.setMaxFileSize(2L*1024*1024);recorder.setOutputFile(file.getAbsolutePath());
-            recorder.setOnInfoListener((r,what,extra)->{if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)finish();});
-            recorder.setOnErrorListener((r,what,extra)->{cancel();listener.error("توقف الميكروفون. أعد المحاولة وتأكد أنه غير مستخدم بتطبيق آخر.");});
+            recorder.setOnInfoListener((source,what,extra)->{
+                if(source!=recorder)return;
+                if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED
+                        ||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)finish();
+            });
+            recorder.setOnErrorListener((source,what,extra)->{
+                if(source!=recorder)return;
+                cancel();
+                listener.error("توقف الميكروفون. أعد المحاولة وتأكد أنه غير مستخدم بتطبيق آخر.");
+            });
             recorder.prepare();recorder.start();started=android.os.SystemClock.elapsedRealtime();listener.recording(true);
         }catch(Exception e){cancel();listener.error("تعذر تشغيل الميكروفون. افحص إذن التسجيل وتوفر الميكروفون.");}
     }

@@ -80,7 +80,15 @@ public final class MainActivity extends Activity {
             int level=dictation.amplitude();
             if(level>900)lastSpeechMs=now;
             if(now-listeningSinceMs>1800 && lastSpeechMs>0 && now-lastSpeechMs>1250){dictation.finish();return;}
-            if(now-listeningSinceMs>12000){dictation.finish();return;}
+            if(now-listeningSinceMs>=12000){
+                if(lastSpeechMs>0){
+                    dictation.finish();
+                }else{
+                    endCall();
+                    status.setText("انتهت المحادثة الصوتية بعد فترة صمت. لم يُرسل تسجيل.");
+                }
+                return;
+            }
             main.postDelayed(this,150);
         }
     };

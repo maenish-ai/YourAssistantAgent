@@ -64,3 +64,9 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - These tests use simulated Android APIs. Physical Android audio capture, provider latency and a Windows application consuming real-time audio remain unverified.
 - Final Android debug unit tests, debug lint, debug APK and unsigned release APK all succeeded. Gradle reports 58 tests with zero failures or skips.
 - APK SHA-256 for this checkpoint: debug 4de910cfba679108511945215e6e3c9c2d64672ca6467aae8f7f08fad6e974d5, unsigned release 2e2ce80b455a4d1b7981515ec16839ce4ece145470c63b8b2e7eea1f2b720834. Python source was unchanged since its recorded 608-test run.
+
+## Quiet-call timeout and audio transport research
+
+- Android debug unit tests, debug lint, debug APK and unsigned release APK succeeded. Gradle reports 60 tests with no failures or skips. The quiet-call regression ran against simulated API 28 and API 35 and verified microphone teardown, local file deletion and absence of a pending upload.
+- APK SHA-256: debug 4f12abe71f7364bd052d270cd6842bd17f6a665109e52e0ad8167ce78b350e7d, unsigned release c118c4db68c93a9e10afbfce73c96ec668d4470cdb109fa3240d379d19c3d13c.
+- The live audio route is a documented proposal. Physical microphone, Windows capture endpoint, browser delivery and cross-network latency have not been exercised.

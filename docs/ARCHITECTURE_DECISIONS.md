@@ -19,3 +19,11 @@ An acknowledged desktop text command can outlive its transport connection. Persi
 ## Keep recovery evidence separate from permission
 
 A desktop checkpoint records the approved run and the ordinal, allowlisted tool name and coarse state of each model step. It contains no inputs or replay payload. A pending entry establishes uncertainty, and opening its status does not grant permission or cause execution. Track verified resumable plans separately once their preconditions, dependencies and approvals can be preserved.
+
+## Route live phone audio through a Windows capture endpoint
+
+The current phone dictation path finishes an AAC recording, then uploads it for Groq transcription. An application such as ChatGPT in a Windows browser reads from a capture device selected by the browser. WASAPI loopback reads audio from a playback endpoint and cannot expose phone audio as that capture device. [Microsoft WASAPI loopback documentation](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording)
+
+For a live-audio prototype, use Android foreground capture and a paired, explicitly started Windows receiver. On Windows, route playback to a user-selected virtual cable whose capture end is selected by the browser. A physical Windows test must confirm the browser can read that capture end and that no phone audio is played through the default speakers. An app-owned Windows driver would require separate validation and signing. [Android AudioRecord reference](https://developer.android.com/reference/android/media/AudioRecord) · [Microsoft SysVAD sample](https://learn.microsoft.com/en-us/samples/microsoft/windows-driver-samples/sysvad-virtual-audio-device-driver-sample/)
+
+Measure the local path before choosing an internet transport. Evaluate WebRTC for cross-network streaming, with authentication bound to the existing pairing and an explicit check of TURN availability and cost. The current relay's recorded upload endpoint remains useful for dictation. A live stream requires bounded buffering and teardown on stop, disconnect and backgrounding. Physical acceptance includes measuring first audible audio and jitter, checking the selected device in the browser, and verifying teardown from either device. [W3C WebRTC specification](https://www.w3.org/TR/webrtc/)

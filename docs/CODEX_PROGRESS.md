@@ -67,3 +67,9 @@
 - A microphone permission response is tied to the outstanding draft or call request. Explicit stop or disconnect clears the recording request, so approval arriving later cannot start the microphone.
 - Entering call mode is blocked while manual dictation is recording, waiting for permission or awaiting a transcript. This keeps the manually requested transcript in the review path.
 - Cancellation discards results on the phone. Audio already received by the companion or its transcription provider can still be processed upstream. Desktop microphone streaming remains open.
+
+## Phase 5 checkpoint — quiet call timeout and Windows audio path
+
+- Voice calls discard a still-silent recording after 12 seconds and stop the local microphone. A turn with detected speech keeps the existing upload behavior.
+- MediaRecorder callbacks for released recorders are ignored, so an earlier recording cannot stop a newer one.
+- Validated the proposed live path against primary Android, Windows and WebRTC documentation. Windows still needs a browser-visible capture endpoint and an end-to-end device test. No live transport or driver was added in this checkpoint.

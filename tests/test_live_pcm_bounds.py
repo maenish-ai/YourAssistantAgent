@@ -86,3 +86,12 @@ def test_preflight_never_falls_back_to_another_device(output):
     with pytest.raises(ValueError, match="exact WASAPI"):
         check_output_route(audio, "Unavailable")
     assert not events
+
+
+
+def test_already_cancelled_playback_never_enumerates_devices(output):
+    audio, writes, events = output
+    audio.query_devices = lambda: pytest.fail("queried the audio runtime after cancellation")
+    with pytest.raises(InterruptedError, match="stopped"):
+        play_pcm(audio, "Cable", lambda n: bytes(n), 2, lambda: True)
+    assert not writes and not events

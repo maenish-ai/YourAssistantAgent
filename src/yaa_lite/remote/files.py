@@ -122,14 +122,29 @@ class RemoteFiles:
         target = directory / self.name(name)
         if not directory.is_dir() or target.exists() or target.is_symlink():
             raise FileError('يوجد ملف بنفس الاسم أو المجلد غير صالح. غيّر الاسم أولاً.')
-        if Path(source).stat().st_size > MAX_TRANSFER:
-            raise FileError('حجم الملف أكبر من 256 MiB.')
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile(dir=directory, prefix='.yaa-upload-', delete=False) as output:
-                temporary = Path(output.name)
-                with Path(source).open('rb') as input_file:
-                    shutil.copyfileobj(input_file, output, 65536)
+            flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NONBLOCK', 0)
+            with os.fdopen(os.open(source, flags), 'rb') as input_file:
+                before = os.fstat(input_file.fileno())
+                if not stat.S_ISREG(before.st_mode):
+                    raise FileError('يمكن نسخ الملفات العادية فقط.')
+                if before.st_size > MAX_TRANSFER:
+                    raise FileError('حجم الملف أكبر من 256 MiB.')
+                with tempfile.NamedTemporaryFile(dir=directory, prefix='.yaa-upload-', delete=False) as output:
+                    temporary = Path(output.name)
+                    written = 0
+                    while block := input_file.read(min(65536, before.st_size - written + 1)):
+                        written += len(block)
+                        if written > MAX_TRANSFER:
+                            raise FileError('حجم الملف أكبر من 256 MiB.')
+                        if written > before.st_size:
+                            raise FileError('تغيّر حجم المصدر أثناء القراءة. أعد اختيار الملف.')
+                        output.write(block)
+                    after = os.fstat(input_file.fileno())
+                    if (written != before.st_size or _file_identity(before) != _file_identity(after)
+                            or before.st_ctime_ns != after.st_ctime_ns):
+                        raise FileError('تغيّر المصدر أثناء القراءة. أعد اختيار الملف.')
             published_identity = _file_identity(temporary.stat()) if _capture_identity else None
             # Windows rename refuses an existing destination and works on FAT
             # as well as NTFS. POSIX rename would replace it, so use an atomic

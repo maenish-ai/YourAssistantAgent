@@ -121,3 +121,46 @@ def test_reconciliation_does_not_read_oversized_files_or_stopped_operation(files
     monkeypatch.setattr(files, '_reconcile_digest', lambda *_: pytest.fail('invalid reconciliation read content'))
     assert files.reconcile_move('source.txt', 'target/copy.txt') == {'state': 'unverified'}
     assert files.reconcile_move('source.txt', 'target/copy.txt', cancelled=lambda: True) == {'state': 'unverified'}
+
+
+@pytest.mark.parametrize(('limit', 'expected'), [
+    (8, 'حجم الملف أكبر'),
+    (32, 'تغيّر حجم المصدر'),
+])
+def test_source_growing_during_copy_cannot_publish_bytes(files, monkeypatch, limit, expected):
+    import tempfile
+
+    source = files.root / 'source.txt'
+    open_staged = tempfile.NamedTemporaryFile
+
+    def grow_then_stage(*args, **kwargs):
+        with source.open('ab') as changing:
+            changing.write(b'+growth')
+        return open_staged(*args, **kwargs)
+
+    monkeypatch.setattr('yaa_lite.remote.files.MAX_TRANSFER', limit)
+    monkeypatch.setattr(tempfile, 'NamedTemporaryFile', grow_then_stage)
+    with pytest.raises(FileError, match=expected):
+        files.import_file(source, 'target', 'copy.txt')
+    assert list((files.root / 'target').iterdir()) == []
+    assert source.read_bytes() == b'original+growth'
+
+
+def test_same_sized_write_during_copy_prevents_publication(files, monkeypatch):
+    import os
+    import tempfile
+
+    source = files.root / 'source.txt'
+    open_staged = tempfile.NamedTemporaryFile
+
+    def edit_then_stage(*args, **kwargs):
+        before = source.stat()
+        source.write_bytes(b'modified')
+        os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+        return open_staged(*args, **kwargs)
+
+    monkeypatch.setattr(tempfile, 'NamedTemporaryFile', edit_then_stage)
+    with pytest.raises(FileError, match='تغيّر المصدر أثناء القراءة'):
+        files.import_file(source, 'target', 'copy.txt')
+    assert list((files.root / 'target').iterdir()) == []
+    assert source.read_bytes() == b'modified'

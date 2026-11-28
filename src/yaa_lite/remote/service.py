@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import os
+import stat
 import re
 from pathlib import Path
 import secrets
@@ -485,6 +486,78 @@ class RemoteAssistant:
         observed = messages.get(evidence['state'], messages['unverified'])
         self._reply(observed + '\nهذه حالة المسارين وقت الفحص. بقي الملفان بلا تعديل.', session_id=session_id)
 
+    def _offer_image_read(self, text):
+        match = re.fullmatch(r'/read_image(?:\s+(.*))?', text, re.I)
+        if not match:
+            return False
+        from ..vision.local_ocr import LANGUAGES, MAX_IMAGE_BYTES
+
+        raw_path, separator, language = (match[1] or '').partition('|')
+        path = raw_path.strip()
+        language = language.strip() if separator else 'ara+eng'
+        if not path or Path(path).suffix.casefold() not in {'.png', '.jpg', '.jpeg'} or language not in LANGUAGES:
+            self._reply('أرسل /read_image ثم مسار PNG أو JPEG داخل مجلد المشاركة، واختياريًا | eng أو | ara أو | ara+eng.')
+            return True
+        try:
+            self.check_desktop()
+            reviewed = self.files.preview_recovery_move(path)
+            if reviewed['size'] > MAX_IMAGE_BYTES:
+                raise ValueError('image too large')
+        except Exception:
+            self._reply('تعذر تجهيز الصورة. تحقق من صلاحية التحكم ومن وجود صورة بحجم لا يتجاوز 16 MiB داخل مجلد المشاركة.')
+            return True
+        with self._lock:
+            self.desktop.cancel.clear()
+            self._offer('read_image', (self.session_id, reviewed, language), 'read_image',
+                        f'قراءة نص الصورة محليًا:\n{path}\nاللغة: {language}. '
+                        'يظهر النص في أحداث المحادثة على الهاتف. هل توافق؟')
+        return True
+
+    def _read_reviewed_image(self, approval, session_id):
+        from ..vision.local_ocr import MAX_IMAGE_BYTES, recognize_image
+
+        requested_session, reviewed, language = approval.payload
+        with self._lock:
+            if self._closed or self.session_id != requested_session or session_id != requested_session:
+                return
+        try:
+            self.check_desktop()
+            if self.desktop.cancel.is_set():
+                return
+            path = reviewed['path']
+            if self.files.preview_recovery_move(path) != reviewed:
+                self._reply('تغيّرت الصورة بعد المعاينة. اطلب معاينة جديدة.', session_id=session_id)
+                return
+            selected = self.files.resolve(path, file=True)
+            flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_NOFOLLOW', 0)
+            with os.fdopen(os.open(selected, flags), 'rb') as source:
+                def identity():
+                    info = os.fstat(source.fileno())
+                    if not stat.S_ISREG(info.st_mode):
+                        raise ValueError('not a regular file')
+                    return (info.st_size, info.st_mtime_ns, info.st_dev, info.st_ino)
+
+                expected = tuple(reviewed[key] for key in ('size', 'mtime_ns', 'device', 'inode'))
+                if identity() != expected:
+                    self._reply('تغيّرت الصورة بعد المعاينة. اطلب معاينة جديدة.', session_id=session_id)
+                    return
+                image = source.read(MAX_IMAGE_BYTES + 1)
+                if identity() != expected or self.files.preview_recovery_move(path) != reviewed:
+                    self._reply('تغيّرت الصورة أثناء القراءة. اطلب معاينة جديدة.', session_id=session_id)
+                    return
+            if self.desktop.cancel.is_set():
+                return
+            text = recognize_image(image, language=language)
+        except Exception:
+            self._reply('تعذرت قراءة الصورة. افحص دعم PNG/JPEG وتثبيت Tesseract وحزمة اللغة على Windows.', session_id=session_id)
+            return
+        with self._lock:
+            if self._closed or self.session_id != session_id or self.desktop.cancel.is_set():
+                return
+            # OCR text is untrusted data and is intentionally absent from the
+            # durable chat database and model input.
+            self.publish('نص مرصود من الصورة:\n' + (text or 'لم أجد نصًا قابلاً للقراءة.'))
+
     def text(self, text: str) -> None:
         with self._lock:
             if self._closed:
@@ -496,7 +569,7 @@ class RemoteAssistant:
         if len(text) > 5000:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
-        if self._offer_move_reconciliation(text):
+        if self._offer_move_reconciliation(text) or self._offer_image_read(text):
             return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
@@ -852,6 +925,8 @@ class RemoteAssistant:
                 self._reply('تعذر إكمال الرفع. افحص حالة المستودع على الكمبيوتر قبل إعادة الطلب.')
             finally:
                 Path(approval.payload.archive).unlink(missing_ok=True)
+        elif approval.kind == 'read_image':
+            self._read_reviewed_image(approval, approval_session)
         elif approval.kind == 'verify_move':
             self._verify_move(approval, approval_session)
         elif approval.kind in {'recycle_file', 'restore_file'}:

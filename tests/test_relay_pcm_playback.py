@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -88,4 +90,39 @@ def test_cancel_during_playback_aborts_buffered_output(output):
     audio.RawOutputStream = cancel_after_write
     with pytest.raises(InterruptedError):
         stream.run()
+    assert events == ["opened", b"abcd", "aborted"]
+
+
+
+def test_concurrent_cancel_and_finish_do_not_repeat_playback(output):
+    audio, events = output
+    stream = RelayPCMPlayback(audio, "Virtual cable", 4)
+    assert stream.push(0, b"abcd")
+    entered_write = Event()
+    allow_return = Event()
+    original = audio.RawOutputStream
+
+    @contextmanager
+    def blocking_write(**settings):
+        with original(**settings) as underlying:
+            def play(block):
+                underlying.write(block)
+                entered_write.set()
+                if not allow_return.wait(timeout=3):
+                    raise TimeoutError("Test did not release the output writer.")
+
+            yield SimpleNamespace(write=play, abort=underlying.abort)
+
+    audio.RawOutputStream = blocking_write
+    with ThreadPoolExecutor(max_workers=1) as execute:
+        playing = execute.submit(stream.run)
+        try:
+            assert entered_write.wait(timeout=3)
+            with pytest.raises(InterruptedError):
+                stream.run()
+            stream.cancel()
+        finally:
+            allow_return.set()
+        with pytest.raises(InterruptedError):
+            playing.result(timeout=3)
     assert events == ["opened", b"abcd", "aborted"]

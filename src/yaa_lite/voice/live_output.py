@@ -48,6 +48,8 @@ def play_pcm(audio, output_name, read, length, cancelled):
     """Read and play little-endian mono PCM16, returning bytes written."""
     if type(length) is not int or not 0 < length <= PCM_MAX_BYTES or length % PCM_FRAME_BYTES:
         raise ValueError("Live audio requires a bounded, whole-frame PCM length.")
+    if cancelled():
+        raise InterruptedError("Live audio stopped.")
     settings = _output_settings(audio, output_name)
     channels = settings["channels"]
     deadline = monotonic() + 12

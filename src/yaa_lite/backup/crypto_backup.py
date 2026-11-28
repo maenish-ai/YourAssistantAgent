@@ -7,11 +7,10 @@ import os
 import shutil
 import sqlite3
 import struct
-import tempfile
 import zipfile
 from contextlib import closing
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -136,26 +135,47 @@ def _decrypt_plain(source: Path, key: bytes) -> bytes:
 
 
 def _restore_plain(plain: bytes) -> None:
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / "out"; out.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(io.BytesIO(plain)) as z:
-            # Refuse path traversal from corrupted/untrusted backup files.
-            root = out.resolve()
-            for info in z.infolist():
-                target = (out / info.filename).resolve()
-                if root not in target.parents and target != root:
-                    raise ValueError("Unsafe path in backup")
-            z.extractall(out)
-        for name, target in [("data", data_dir()), ("config", config_dir())]:
-            src = out / name
-            if not src.exists():
+    roots = {"data": data_dir().resolve(), "config": config_dir().resolve()}
+    with zipfile.ZipFile(io.BytesIO(plain)) as archive:
+        files = {"data": [], "config": []}
+        seen = set()
+        for entry in archive.infolist():
+            parts = entry.filename.removesuffix("/").split("/")
+            if ("\\" in entry.filename or "\x00" in entry.orig_filename
+                    or any(part in {"", ".", ".."} for part in parts)
+                    or (os.name == "nt" and any(
+                        part.endswith((" ", ".")) or PureWindowsPath(part).is_reserved()
+                        or any(char in '<>:"|?*' or ord(char) < 32 for char in part)
+                        for part in parts))):
+                raise ValueError("Unsafe path in backup")
+            root = roots.get(parts[0])
+            if root is None or entry.is_dir():
                 continue
-            target.mkdir(parents=True, exist_ok=True)
-            for p in src.rglob("*"):
-                if p.is_file():
-                    dest = target / p.relative_to(src)
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(p, dest)
+            destination = root.joinpath(*parts[1:]).resolve()
+            if root not in destination.parents:
+                raise ValueError("Unsafe path in backup")
+            key = os.path.normcase(str(destination))
+            if key in seen:
+                raise ValueError("Duplicate path in backup")
+            seen.add(key)
+            files[parts[0]].append((entry, destination))
+
+        for entries in files.values():
+            for _, destination in entries:
+                if any(os.path.normcase(str(parent)) in seen for parent in destination.parents):
+                    raise ValueError("Conflicting paths in backup")
+
+        # Validate before replacing any live file, then stream the authenticated
+        # archive directly to its destination. No extracted archive persists in
+        # a system temporary directory during or after restore.
+        bad_entry = archive.testzip()
+        if bad_entry is not None:
+            raise ValueError("Damaged file in backup")
+        for entries in files.values():
+            for entry, destination in entries:
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(entry) as source, destination.open("wb") as target:
+                    shutil.copyfileobj(source, target)
 
 
 def restore_backup_with_key(source: Path, key: bytes) -> None:

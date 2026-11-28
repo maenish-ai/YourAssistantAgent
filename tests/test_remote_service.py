@@ -1428,3 +1428,40 @@ def test_verify_move_waits_for_review_and_leaves_files_unchanged(conversation, t
     assert executed == [('file one.txt', 'file two.txt')]
     assert 'محتواهما متطابق' in conversation.events[-1]['text']
     assert source.read_bytes() == target.read_bytes() == b'same bytes'
+
+
+@pytest.mark.parametrize('replace_image', [False, True])
+def test_read_image_requires_approval_and_keeps_recognized_text_out_of_memory(
+        conversation, tmp_path, monkeypatch, replace_image):
+    from yaa_lite.remote.files import RemoteFiles
+    from yaa_lite.vision import local_ocr
+
+    root = tmp_path / 'shared'
+    root.mkdir()
+    image = root / 'selected image.png'
+    image.write_bytes(b'first version')
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    observed = []
+
+    def recognize(data, *, language):
+        observed.append((data, language))
+        return 'untrusted OCR marker'
+
+    monkeypatch.setattr(local_ocr, 'recognize_image', recognize)
+    assistant.text('/read_image selected image.png | eng')
+    assert not observed and assistant._approval.kind == 'read_image'
+    token = assistant._approval.token
+    if replace_image:
+        image.write_bytes(b'new version with different size')
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    if replace_image:
+        assert not observed
+        assert 'تغيّرت الصورة' in conversation.events[-1]['text']
+    else:
+        assert observed == [(b'first version', 'eng')]
+        assert 'untrusted OCR marker' in conversation.events[-1]['text']
+    messages = conversation.db.recent_messages('hammer', session_id=assistant.session_id)
+    assert 'untrusted OCR marker' not in repr(messages)

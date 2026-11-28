@@ -276,6 +276,11 @@ class RemoteAssistant:
 
     _SKILL_NAME = 'count_windows'
     _SKILL_VERSION = 2
+    _INVENTORY_SKILL = 'inventory'
+    _INVENTORY_STEPS = ('list_windows', 'list_applications')
+
+    def _skill_versions(self):
+        return {self._SKILL_NAME: self._SKILL_VERSION, self._INVENTORY_SKILL: 1}
 
     def _skills_enabled(self, session_id):
         session = self.db.get_session(session_id)
@@ -289,9 +294,11 @@ class RemoteAssistant:
         if action not in commands:
             return False
         session_id = self.session_id
-        if action == '/forget_skill' and parts[1:] == [self._SKILL_NAME]:
+        versions = self._skill_versions()
+        name = parts[1] if len(parts) == 2 else None
+        if action == '/forget_skill' and name in versions:
             self._invalidate()
-            deleted = self.db.delete_reviewed_skill(session_id, self._SKILL_NAME)
+            deleted = self.db.delete_reviewed_skill(session_id, name)
             self._reply('حذفت الإجراء المحفوظ.' if deleted else 'لا يوجد إجراء بهذا الاسم في هذه المحادثة.')
             return True
         if not self._skills_enabled(session_id):
@@ -305,25 +312,32 @@ class RemoteAssistant:
                 if row['last_window_count'] is not None:
                     line += f"\nآخر رصد محفوظ: {row['last_window_count']} نافذة • {row['last_verified_at']} UTC"
                 lines.append(line)
-            self._reply('\n'.join(lines) or 'لا توجد إجراءات محفوظة. للحفظ أرسل /save_skill count_windows.')
+            self._reply('\n'.join(lines) or 'لا توجد إجراءات محفوظة. للحفظ أرسل /save_skill count_windows أو /save_skill inventory.')
             return True
-        if parts[1:] != [self._SKILL_NAME] or action not in {'/save_skill', '/run_skill'}:
-            self._reply('الأوامر المتاحة: /skills أو /save_skill count_windows أو /run_skill count_windows أو /forget_skill count_windows.')
+        if name not in versions or action not in {'/save_skill', '/run_skill'}:
+            self._reply('أرسل /skills، أو /save_skill NAME أو /run_skill NAME أو /forget_skill NAME. '
+                        'الأسماء المتاحة: count_windows وinventory.')
             return True
-        if action == '/run_skill' and not self._current_skill_saved(session_id):
-            self._reply('احفظ الإصدار الحالي أولاً باستخدام /save_skill count_windows.')
+        if action == '/run_skill' and not self._current_skill_saved(session_id, name):
+            self._reply(f'احفظ الإصدار الحالي أولاً باستخدام /save_skill {name}.')
             return True
         kind = 'save_skill' if action == '/save_skill' else 'run_skill'
-        description = ('حفظ إجراء حصر نوافذ Windows في هذه المحادثة' if kind == 'save_skill'
-                       else 'حصر النوافذ المرصودة على Windows الآن')
-        self._offer(kind, (session_id, self._SKILL_VERSION), self._SKILL_NAME,
-                    f'{description} • {self._SKILL_NAME} v{self._SKILL_VERSION}. '
-                    'يعرض الإجراء العدد فقط ويحفظ آخر عدد مؤكد ووقت رصده في هذه المحادثة. هل توافق؟')
+        if name == self._INVENTORY_SKILL:
+            description = ('1. قراءة النوافذ المفتوحة.\n2. قراءة اختصارات قائمة ابدأ بعد نجاح الخطوة الأولى.\n'
+                           'يعرض النتيجة ويحتفظ بحالة الخطوات في السجل. هل توافق؟')
+        else:
+            description = ('يعرض الإجراء العدد فقط ويحفظ آخر عدد مؤكد ووقت رصده في هذه المحادثة. هل توافق؟')
+        with self._lock:
+            if kind == 'run_skill':
+                self.desktop.cancel.clear()
+            verb = 'حفظ' if kind == 'save_skill' else 'تشغيل'
+            self._offer(kind, (session_id, name, versions[name]), name,
+                        f'{verb} الإجراء {name} v{versions[name]}.\n' + description)
         return True
 
-    def _current_skill_saved(self, session_id):
-        return any(row['name'] == self._SKILL_NAME and row['version'] == self._SKILL_VERSION
-                   for row in self.db.reviewed_skills(session_id))
+    def _current_skill_saved(self, session_id, name):
+        version = self._skill_versions()[name]
+        return any(row['name'] == name and row['version'] == version for row in self.db.reviewed_skills(session_id))
 
     def _observed_window_count(self):
         self.check_desktop()
@@ -333,28 +347,55 @@ class RemoteAssistant:
         return len(result['windows'])
 
     def _approved_skill(self, approval):
-        session_id, version = approval.payload
-        if (self.session_id != session_id or version != self._SKILL_VERSION
+        session_id, name, version = approval.payload
+        if (self.session_id != session_id or version != self._skill_versions().get(name)
                 or not self._skills_enabled(session_id)):
             self._reply('تغيّرت المحادثة أو إعدادات الذاكرة. أعد طلب الإجراء.')
             return
         if approval.kind == 'save_skill':
-            self.db.save_reviewed_skill(session_id, self._SKILL_NAME, version)
-            if not self._current_skill_saved(session_id):
+            self.db.save_reviewed_skill(session_id, name, version)
+            if not self._current_skill_saved(session_id, name):
                 self._reply('تعذر حفظ الإجراء لهذه المحادثة.')
                 return
-            self._reply('الإجراء محفوظ. لتشغيله أرسل /run_skill count_windows وراجع المعاينة.')
+            self._reply(f'الإجراء محفوظ. لتشغيله أرسل /run_skill {name} وراجع المعاينة.')
             return
-        if not self._current_skill_saved(session_id):
+        if not self._current_skill_saved(session_id, name):
             self._reply('الإجراء غير محفوظ أو يحتاج مراجعة الإصدار.')
+            return
+        if name == self._INVENTORY_SKILL:
+            self._run_inventory_skill(session_id, name, version)
             return
         try:
             count = self._observed_window_count()
         except Exception:
             self._reply('تعذر حصر النوافذ. تحقق من اتصال Windows وإعدادات التحكم.')
             return
-        self.db.record_reviewed_skill_success(session_id, self._SKILL_NAME, version, window_count=count)
+        self.db.record_reviewed_skill_success(session_id, name, version, window_count=count)
         self._reply(f'عدد نوافذ Windows المرصودة الآن: {count}.', session_id=session_id)
+
+    def _run_inventory_skill(self, session_id, name, version):
+        with self._lock:
+            if self._closed or self.session_id != session_id or not self._skills_enabled(session_id):
+                return
+            try:
+                self.check_desktop()
+            except Exception:
+                self._reply('تعذر قراءة الجرد. تحقق من إعدادات التحكم على Windows.', session_id=session_id)
+                return
+            if self.desktop.cancel.is_set():
+                self._reply('أُوقف الإجراء قبل القراءة.', session_id=session_id)
+                return
+            run_id = self.db.start_desktop_run(session_id, inventory=self._INVENTORY_STEPS)
+            if run_id is None:
+                self._reply('تعذر إنشاء سجل الإجراء لهذه المحادثة.', session_id=session_id)
+                return
+            self._active_inventory_runs.add(run_id)
+        state, result = self._execute_logged_inventory(run_id, self._INVENTORY_STEPS)
+        if state == 'done' and self._skills_enabled(session_id):
+            self.db.record_reviewed_skill_success(session_id, name, version)
+        with self._lock:
+            if not self._closed and self.session_id == session_id and self._skills_enabled(session_id):
+                self.publish(f'سجل الجرد {run_id}\n{result}')
 
     def _recheck_desktop_step(self, run_id: int, ordinal: int) -> None:
         run = self.db.get_desktop_run(self.session_id, run_id)
@@ -408,8 +449,6 @@ class RemoteAssistant:
                         'تبقى الخطوات السابقة في السجل. هل توافق؟')
 
     def _resume_inventory(self, approval):
-        from .desktop_agent import run_inventory_plan
-
         session_id, source_id, expected = approval.payload
         with self._lock:
             if (self.session_id != session_id or self._inventory_remaining(session_id, source_id) != expected
@@ -429,10 +468,16 @@ class RemoteAssistant:
                 self._reply('توجد متابعة محفوظة لهذه المهمة أو أصبحت المحادثة خاصة.')
                 return
             self._active_inventory_runs.add(run_id)
+        _, result = self._execute_logged_inventory(run_id, expected)
+        self._reply(f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}', session_id=session_id)
+
+    def _execute_logged_inventory(self, run_id, steps):
+        from .desktop_agent import run_inventory_plan
+
         state = None
         try:
             state, result = run_inventory_plan(
-                self.desktop, expected, self.publish,
+                self.desktop, steps, self.publish,
                 lambda step, tool, status: self.db.checkpoint_desktop_step(run_id, step, tool, status),
             )
         except Exception:
@@ -444,7 +489,7 @@ class RemoteAssistant:
             finally:
                 with self._lock:
                     self._active_inventory_runs.discard(run_id)
-        self._reply(f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}', session_id=session_id)
+        return state, result
 
     def _offer_move_reconciliation(self, text):
         match = re.fullmatch(r'/verify_move(?:\s+(.*))?', text, re.I)

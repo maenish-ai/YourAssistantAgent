@@ -28,12 +28,17 @@ _DESKTOP_UNZIP = re.compile(
 )
 
 _SHOPPING_SEARCH = re.compile(
-    r'(?:دور(?:لي| لي)? على (?:سعر|اسعار|عروض)|'
+    r'(?:(?:دور|فتش)(?:لي| لي)? (?:على|ع) (?:سعر|اسعار|عروض)|'
     r'ابحث(?:لي| لي)? عن (?:سعر|اسعار|عروض)|'
-    r'قارن(?:لي| لي)? (?:سعر|اسعار)|'
+    r'قارن(?:لي| لي)? (?:سعر|اسعار|الاسعار)|'
+    r'(?:(?:شوفلي|احكيلي) )?(?:قديش|اديش) سعر|'
     r'بكم ابيع|بكم ممكن ابيع|كم سعر بيع|'
     r'check prices for|compare prices for|find deals for|resale price for) (.+)',
     re.I,
+)
+_SHOPPING_FOLLOW_ON = re.compile(
+    r'\b(?:وبعدها|(?:و)?(?:اشتري|اشتر|اشتريلي|اطلب|اطلبلي|ادفع|احجز|بيع)(?:ه|ها|هم)?|'
+    r'checkout|buy|order|pay|reserve|sell)\b'
 )
 _CURRENT_PAGE = r'الصفح[هة] (?:الحالي[هة]|المفتوح[هة]|اللي (?:فاتح[هة]|مفتوح[هة]|قدامي))'
 _PAGE_READER = r'(?:اقر[اي](?:لي| لي)?|اعرض|ورجيني|فرجيني)'
@@ -193,7 +198,7 @@ def direct_task(text):
     if _READ_PAGE.fullmatch(value):
         return ('read_web_page', {})
     shopping = _SHOPPING_SEARCH.fullmatch(value)
-    if shopping and not re.search(_COMPOUND, shopping[1]):
+    if shopping and not (re.search(_COMPOUND, shopping[1]) or _SHOPPING_FOLLOW_ON.search(shopping[1])):
         # Preserve model numbers and user spelling in the search.
         original = _SHOPPING_SEARCH.fullmatch(raw.translate(str.maketrans('أإآٱ', 'اااا')).strip(' .،!؟?'))
         product = raw.strip(' .،!؟?')[original.start(1):] if original else shopping[1]

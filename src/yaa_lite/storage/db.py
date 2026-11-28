@@ -497,7 +497,7 @@ class ChatDB:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def record_reviewed_skill_success(self, session_id: int, name: str, version: int, *, window_count: int) -> None:
+    def record_reviewed_skill_success(self, session_id: int, name: str, version: int, *, window_count: int | None = None) -> None:
         with self._lock, self._connect() as con:
             con.execute(
                 "UPDATE reviewed_skills SET successful_runs=successful_runs+1, last_verified_at=CURRENT_TIMESTAMP, "

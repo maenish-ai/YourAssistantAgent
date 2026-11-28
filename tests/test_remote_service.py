@@ -1465,3 +1465,38 @@ def test_read_image_requires_approval_and_keeps_recognized_text_out_of_memory(
         assert 'untrusted OCR marker' in conversation.events[-1]['text']
     messages = conversation.db.recent_messages('hammer', session_id=assistant.session_id)
     assert 'untrusted OCR marker' not in repr(messages)
+
+
+@pytest.mark.parametrize('first_step_ok', [True, False])
+def test_saved_inventory_skill_requires_separate_approval_and_records_only_verified_runs(
+        conversation, monkeypatch, first_step_ok):
+    assistant = conversation.assistant
+    conversation.settings.learning_enabled = True
+    conversation.settings.remote_desktop_enabled = True
+    calls = []
+
+    def windows():
+        calls.append('windows')
+        return {'windows': [{'title': 'private inventory sample'}]} if first_step_ok else {'ok': False}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', windows)
+    monkeypatch.setattr(assistant.desktop, 'list_applications',
+                        lambda: calls.append('apps') or {'applications': [{'name': 'Calculator'}]})
+    session = assistant.session_id
+    assistant.text('/save_skill inventory')
+    assert not calls and not conversation.db.reviewed_skills(session)
+    assistant.callback('approve:' + assistant._approval.token)
+    assert conversation.db.reviewed_skills(session)[0]['successful_runs'] == 0
+    assistant.text('/run_skill inventory')
+    assert not calls and assistant._approval.kind == 'run_skill'
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == (['windows', 'apps'] if first_step_ok else ['windows'])
+    run = ChatDB(conversation.db.path).latest_desktop_run(session)
+    assert [step['state'] for step in run['steps']] == (
+        ['returned', 'returned'] if first_step_ok else ['rejected', 'skipped'])
+    evidence = conversation.db.reviewed_skills(session)[0]
+    assert evidence['successful_runs'] == int(first_step_ok)
+    assert evidence['last_window_count'] is None
+    assert 'private inventory sample' not in repr(conversation.db.recent_messages('hammer', session_id=session))

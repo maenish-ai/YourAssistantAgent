@@ -38,22 +38,35 @@ _SHOPPING_SEARCH = re.compile(
 _READ_PAGE = re.compile(r'(?:اقرا|اعرض|ورجيني|read|show) (?:الصفحه الحاليه|الصفحة الحالية|(?:the )?current page)')
 
 
+_INVENTORY_LOCATION = r'(?:على |ع ?)(?:اللابتوب|الكمبيوتر|الويندوز)'
+_INVENTORY_TIME = r'(?:هسه|هسا|هلا|هلق|هلقيت|حاليا)'
+_INVENTORY_WHERE_WHEN = (
+    rf'(?: {_INVENTORY_TIME}(?: {_INVENTORY_LOCATION})?| {_INVENTORY_LOCATION}(?: {_INVENTORY_TIME})?)?'
+)
+_INVENTORY_SHOW = r'(?:اعرض|ت?ورجيني|ت?فرجيني|شوفلي|احكيلي)'
+_INVENTORY_QUESTION = r'(?:شو|ايش)'
+_OPEN_WINDOWS = r'(?:فاتحه|فاتحة|مفتوحه|مفتوحة)'
+_INSTALLED_APPS = r'(?:مثبته|مثبتة|منزله|منزلة|مسطبه|مسطبة|منصبه|منصبة)'
 _WINDOW_INVENTORY = re.compile(
-    r'(?:اعرض|ورجيني|شوفلي|list|show) (?:النوافذ|البرامج المفتوحه|البرامج المفتوحة|windows|open windows)'
-    r'|(?:(?:ورجيني|احكيلي) )?(?:شو|ايش) النوافذ (?:اللي )?(?:فاتحه|فاتحة|مفتوحه|مفتوحة)'
-    r'(?: (?:هسه|هسا|هلا|حاليا))?(?: (?:عاللابتوب|ع اللابتوب|على اللابتوب|على الكمبيوتر|على الويندوز))?'
+    rf'{_INVENTORY_SHOW} (?:النوافذ|البرامج {_OPEN_WINDOWS}){_INVENTORY_WHERE_WHEN}'
+    rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} النوافذ (?:اللي )?{_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
+    rf'|{_INVENTORY_SHOW} النوافذ اللي {_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
+    rf'|{_INVENTORY_QUESTION} (?:فاتح|مفتوح) (?:{_INVENTORY_TIME} {_INVENTORY_LOCATION}|{_INVENTORY_LOCATION}(?: {_INVENTORY_TIME})?)'
+    r'|(?:list|show) (?:windows|open windows)'
 )
 _APPLICATION_INVENTORY = re.compile(
-    r'(?:(?:اعرض|ورجيني|شوفلي|احكيلي)(?: (?:شو|ايش))?|شو|ايش) البرامج (?:المثبته|المثبتة|المنزله|المنزلة)'
-    r'(?: (?:عاللابتوب|ع اللابتوب|على اللابتوب|على الكمبيوتر|على الويندوز))?'
-    r'(?:[،,]? حتى لو (?:مش فاتحه|مش فاتحة|مش مفتوحه|مش مفتوحة))?'
+    rf'(?:{_INVENTORY_SHOW}(?: {_INVENTORY_QUESTION})?|{_INVENTORY_QUESTION}) البرامج ال{_INSTALLED_APPS}'
+    rf'(?: {_INVENTORY_LOCATION})?'
+    rf'(?:[،,]? حتى لو (?:مش {_OPEN_WINDOWS}))?'
+    rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} (?:في|عندي) برامج {_INSTALLED_APPS}'
+    rf'(?: {_INVENTORY_LOCATION})?'
     r'|(?:list|show) (?:installed (?:applications|apps|programs))'
 )
 INVENTORY_LABELS = {
     'list_windows': 'النوافذ المفتوحة',
     'list_applications': 'اختصارات البرامج من قائمة ابدأ',
 }
-_INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|and then)\s+')
+_INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|وبعدها|and then)\s+')
 
 
 def inventory_plan(text):

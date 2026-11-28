@@ -1114,6 +1114,10 @@ def test_configured_local_provider_needs_owner_approval_to_dispatch_tools(conver
 @pytest.mark.parametrize(('prompt', 'tool', 'name'), [
     ('شو النوافذ اللي فاتحة هسّه عاللابتوب؟', 'list_windows', 'Editor'),
     ('ورجيني شو البرامج المثبّتة على الويندوز، حتى لو مش فاتحة.', 'list_applications', 'Calculator'),
+    ('ممكن تفرجيني النوافذ اللي مفتوحة عالكمبيوتر هلّق؟', 'list_windows', 'Editor'),
+    ('شو فاتح هسا عاللابتوب؟', 'list_windows', 'Editor'),
+    ('شو في برامج منصّبة عالويندوز؟', 'list_applications', 'Calculator'),
+    ('فرجيني البرامج المسطّبة على الكمبيوتر.', 'list_applications', 'Calculator'),
 ])
 def test_jordanian_inventory_is_reviewed_and_reports_observed_windows_data(
         conversation, monkeypatch, prompt, tool, name):
@@ -1148,13 +1152,18 @@ def test_jordanian_inventory_is_reviewed_and_reports_observed_windows_data(
 
 
 def test_inventory_definition_and_compound_task_are_not_recognized_as_standalone_inventory():
-    from yaa_lite.remote.desktop_intent import direct_task, is_desktop_request
+    from yaa_lite.remote.desktop_intent import direct_task, inventory_plan, is_desktop_request
 
     definition = 'سؤال للتوضيح فقط: شو يعني نافذة بالويندوز؟ لا تفحص أي شيء.'
     assert not is_desktop_request(definition)
     assert direct_task(definition) is None
     assert direct_task('شو النوافذ اللي فاتحة هسه عاللابتوب وبعدين سكرهم') is None
     assert direct_task('لا تعرض البرامج المثبتة على الويندوز') is None
+    assert direct_task('شو فاتح هسا؟') is None
+    assert direct_task('شو في برامج منصبة عالويندوز لتعديل الصور؟') is None
+    assert inventory_plan('شو فاتح عالكمبيوتر هلق وبعدها فرجيني البرامج المسطبة') == (
+        'list_windows', 'list_applications',
+    )
 
 
 @pytest.mark.parametrize(('first_outcome', 'expected_state', 'expected_steps'), [

@@ -374,10 +374,21 @@ public class AppScreensTest {
         assertFalse(MainActivity.samePairing(null,"token",null,"token"));
     }
     @Test public void reconnectsOnTransientNetworkFailuresWithoutRetryingEveryHttpError(){
-        assertTrue(MainActivity.reconnectAfterPollFailure(-1,true));
-        assertTrue(MainActivity.reconnectAfterPollFailure(503,true));
-        assertTrue(MainActivity.reconnectAfterPollFailure(401,false));
-        assertFalse(MainActivity.reconnectAfterPollFailure(400,true));
-        assertFalse(MainActivity.reconnectAfterPollFailure(-1,false));
+        assertTrue(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("offline"), true));
+        assertTrue(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("offline", 503), true));
+        assertFalse(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("bad request", 400), true));
+        assertFalse(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("offline"), false));
+    }
+
+    @Test public void ambiguousRelayRegistrationCanRecoverButPairingRejectionNeedsAttention() {
+        var definitive = new ApiClient.ApiException("unauthorized", 401);
+        var denied = new ApiClient.ApiException("forbidden", 403);
+        var waitingForRegistration = new ApiClient.ApiException("access denied", 403, true);
+        assertTrue(MainActivity.pairingNeedsAttention(definitive, 0));
+        assertTrue(MainActivity.pairingNeedsAttention(denied, 0));
+        assertFalse(MainActivity.pairingNeedsAttention(waitingForRegistration, 4));
+        assertTrue(MainActivity.pairingNeedsAttention(waitingForRegistration, 5));
+        assertTrue(MainActivity.reconnectAfterPollFailure(waitingForRegistration, true));
+        assertFalse(MainActivity.reconnectAfterPollFailure(definitive, true));
     }
 }

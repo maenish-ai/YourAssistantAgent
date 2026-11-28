@@ -35,8 +35,14 @@ final class ApiClient {
 
     static final class ApiException extends Exception {
         final int status;
+        final boolean relayRegistrationPending;
         ApiException(String message) { this(message, -1); }
-        ApiException(String message, int status) { super(message); this.status = status; }
+        ApiException(String message, int status) { this(message, status, false); }
+        ApiException(String message, int status, boolean relayRegistrationPending) {
+            super(message);
+            this.status = status;
+            this.relayRegistrationPending = relayRegistrationPending;
+        }
     }
 
     ApiClient(String url, String token) throws ApiException {

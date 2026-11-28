@@ -52,3 +52,37 @@ def test_stop_during_final_write_aborts_buffered_output(output):
     with pytest.raises(InterruptedError, match='stopped'):
         play_pcm(audio, 'Cable', lambda n: bytes(n), 2, lambda: bool(writes))
     assert events == ['opened', 'aborted']
+
+
+def test_preflight_opens_exact_stream_and_closes_without_starting():
+    from yaa_lite.voice.live_output import check_output_route
+
+    events = []
+
+    def stream(**options):
+        events.append(options)
+        return SimpleNamespace(close=lambda: events.append("closed"))
+
+    audio = SimpleNamespace(
+        RawOutputStream=stream,
+        query_devices=lambda: [
+            {"name": "Speakers", "max_output_channels": 2},
+            {"name": "Selected output", "max_output_channels": 2, "default_samplerate": 44100},
+        ],
+        query_hostapis=lambda: [{"name": "Windows WASAPI", "devices": [0, 1]}],
+    )
+
+    assert check_output_route(audio, "Selected output") == 2
+    assert events == [
+        {"device": 1, "samplerate": 48000, "channels": 2, "dtype": "int16"},
+        "closed",
+    ]
+
+
+def test_preflight_never_falls_back_to_another_device(output):
+    from yaa_lite.voice.live_output import check_output_route
+
+    audio, _, events = output
+    with pytest.raises(ValueError, match="exact WASAPI"):
+        check_output_route(audio, "Unavailable")
+    assert not events

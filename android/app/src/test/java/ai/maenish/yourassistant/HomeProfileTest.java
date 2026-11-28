@@ -194,6 +194,34 @@ public class HomeProfileTest {
         }
     }
 
+    @Test public void rejectedPairingStopsAutomaticRetriesAndShowsRepairSettings() throws Exception {
+        try (LocalServer server = new LocalServer(false);
+             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            server.getStatus = 401;
+            MainActivity activity = controller.get();
+            EditText address = ReflectionHelpers.getField(activity, "serverField");
+            address.setText(new HomeProfile(code(server.url())).encode());
+            EditText token = ReflectionHelpers.getField(activity, "tokenField");
+            token.setText(TOKEN);
+            ReflectionHelpers.callInstanceMethod(activity, "connect");
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while ((Boolean) ReflectionHelpers.getField(activity, "busy") && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "connected"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "allowReconnect"));
+            assertNull(ReflectionHelpers.getField(activity, "api"));
+            assertEquals(2, (int) ReflectionHelpers.getField(activity, "selectedPage"));
+            LinearLayout fields = ReflectionHelpers.getField(activity, "connectionFields");
+            assertEquals(View.VISIBLE, fields.getVisibility());
+            android.widget.TextView status = ReflectionHelpers.getField(activity, "status");
+            assertTrue(status.getText().toString().contains("امسح رمز QR"));
+            assertEquals(1, server.handled.get());
+        }
+    }
+
     @Test public void stopButtonSendsItsOwnRequestWhileTheChatExecutorIsBusy() throws Exception {
         try (LocalServer server = new LocalServer(false);
              ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {

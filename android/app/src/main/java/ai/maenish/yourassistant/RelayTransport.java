@@ -93,8 +93,11 @@ final class RelayTransport {
         catch(Exception e){throw new ApiClient.ApiException("انقطع الربط المشفّر. افحص تشغيل الكمبيوتر والخادم؛ راجع المحادثة قبل تكرار الطلب.");}
     }
     private ApiClient.ApiException serverError(int status,JSONObject value){
-        String message=status==503?"كمبيوتر البيت غير متصل حالياً. سيُعاد الاتصال تلقائياً.":status==403?"الربط غير جاهز أو تغيّر مفتاح الاقتران. تأكد من تشغيل البرنامج أو امسح QR الجديد.":"تعذر الوصول لخادم الربط (HTTP "+status+").";
-        return new ApiClient.ApiException(message,status);
+        boolean registrationPending = status == 403 && "access_denied".equals(value.optString("error"));
+        String message = status == 503 ? "كمبيوتر البيت غير متصل حالياً. سيُعاد الاتصال تلقائياً."
+                : registrationPending ? "خادم الربط لم يتعرّف على الكمبيوتر بعد. تأكد من تشغيل المساعد؛ سيحاول الهاتف مجدداً."
+                : "تعذر الوصول لخادم الربط (HTTP " + status + ").";
+        return new ApiClient.ApiException(message, status, registrationPending);
     }
     private JSONObject payload(JSONObject response)throws ApiClient.ApiException {
         try{

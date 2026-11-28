@@ -275,13 +275,25 @@ class RemoteFiles:
     def extract_zip(self, path, destination_folder, new_name, *, cancelled=None):
         """Extract into a new reviewed folder; never execute archive contents."""
         with self._mutation_lock:
+            def check_cancelled():
+                if cancelled and cancelled():
+                    raise FileError('أُوقفت مهمة فك ZIP.')
+
+            def identity(metadata):
+                return (metadata.st_dev, metadata.st_ino, metadata.st_size,
+                        metadata.st_mtime_ns, metadata.st_ctime_ns)
+
+            check_cancelled()
             archive = self._mutation_path(path, file=True)
-            if archive.stat().st_size > MAX_TRANSFER:
+            original = archive.stat(follow_symlinks=False)
+            if original.st_size > MAX_TRANSFER:
                 raise FileError('حجم ZIP أكبر من 256 MiB.')
             target, relative = self._destination(destination_folder, new_name)
             temporary = None
             try:
-                with zipfile.ZipFile(archive) as zipped:
+                with archive.open('rb') as stream, zipfile.ZipFile(stream) as zipped:
+                    if identity(os.fstat(stream.fileno())) != identity(original):
+                        raise FileError('تغيّر ملف ZIP قبل القراءة؛ أعد اختيار الملف.')
                     members = zipped.infolist()
                     if not members or len(members) > MAX_ZIP_ENTRIES:
                         raise FileError('ZIP فارغ أو يحتوي أكثر من 2000 عنصر.')
@@ -290,6 +302,7 @@ class RemoteFiles:
                     path_spellings = {}
                     unpacked = 0
                     for member in members:
+                        check_cancelled()
                         raw = member.orig_filename
                         if not raw or raw.startswith('/') or '\\' in raw or '\x00' in raw:
                             raise FileError('ZIP يحتوي مساراً غير صالح.')
@@ -323,6 +336,7 @@ class RemoteFiles:
                     temporary = Path(tempfile.mkdtemp(prefix='.yaa-extract-', dir=target.parent))
                     file_count = 0
                     for member, parts, directory in validated:
+                        check_cancelled()
                         output = temporary.joinpath(*parts)
                         if directory:
                             output.mkdir(parents=True, exist_ok=True)
@@ -331,8 +345,7 @@ class RemoteFiles:
                         written = 0
                         with zipped.open(member) as source, output.open('xb') as destination:
                             while block := source.read(65536):
-                                if cancelled and cancelled():
-                                    raise FileError('أُوقفت مهمة فك ZIP.')
+                                check_cancelled()
                                 written += len(block)
                                 if written > member.file_size or written > MAX_ZIP_MEMBER:
                                     raise FileError('حجم أحد ملفات ZIP لا يطابق بياناته.')
@@ -340,8 +353,14 @@ class RemoteFiles:
                         if written != member.file_size:
                             raise FileError('ZIP غير مكتمل؛ لم يتم نشر مجلد فك الضغط.')
                         file_count += 1
-                    if cancelled and cancelled():
-                        raise FileError('أُوقفت مهمة فك ZIP.')
+                    check_cancelled()
+                    try:
+                        current = archive.stat(follow_symlinks=False)
+                    except FileNotFoundError as exc:
+                        raise FileError('اختفى ملف ZIP أثناء القراءة؛ لم أنشر مجلد فك الضغط.') from exc
+                    if (identity(current) != identity(original)
+                            or identity(os.fstat(stream.fileno())) != identity(original)):
+                        raise FileError('تغيّر ملف ZIP أثناء القراءة؛ لم أنشر مجلد فك الضغط.')
                     self._publish_directory(temporary, target)
                     temporary = None
                     return {'ok': True, 'path': relative, 'files': file_count,

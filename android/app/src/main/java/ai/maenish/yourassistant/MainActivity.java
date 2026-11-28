@@ -117,6 +117,7 @@ public final class MainActivity extends Activity {
     private boolean catchingUpEvents;
     private boolean allowReconnect;
     private int reconnectAttempts;
+    private static final int MAX_RELAY_REGISTRATION_RETRIES = 5;
     private boolean voiceRequested;
     private boolean safeMode;
     private CrashDiagnostics crashDiagnostics;
@@ -431,6 +432,11 @@ public final class MainActivity extends Activity {
                 String error = e instanceof ApiClient.ApiException ? e.getMessage() : "تعذر حفظ إعدادات الاتصال بأمان.";
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
+                    if (e instanceof ApiClient.ApiException &&
+                            pairingNeedsAttention((ApiClient.ApiException) e, reconnectAttempts)) {
+                        showPairingRejected();
+                        return;
+                    }
                     busy = false;
                     connected = false;
                     client.close();
@@ -455,8 +461,22 @@ public final class MainActivity extends Activity {
         return currentUrl!=null && currentToken!=null && currentUrl.equals(savedUrl) && currentToken.equals(savedToken);
     }
 
-    static boolean reconnectAfterPollFailure(int status,boolean automatic){
-        return status==401 || status==403 || (automatic && (status<0 || status==502 || status==503 || status==504));
+    static boolean pairingNeedsAttention(ApiClient.ApiException error, int retries) {
+        return error.status == 401 || (error.status == 403 &&
+                (!error.relayRegistrationPending || retries >= MAX_RELAY_REGISTRATION_RETRIES));
+    }
+
+    static boolean reconnectAfterPollFailure(ApiClient.ApiException error, boolean automatic) {
+        int status = error.status;
+        return automatic && (error.relayRegistrationPending || status < 0 ||
+                status == 502 || status == 503 || status == 504);
+    }
+
+    private void showPairingRejected() {
+        disconnect(true);
+        showPage(2);
+        connectionFields.setVisibility(View.VISIBLE);
+        status.setText("الاقتران يحتاج مراجعة. افتح المساعد على Windows، ثم امسح رمز QR الظاهر الآن وأعد الاتصال.");
     }
 
     static long reconnectDelayMs(int attempts,double jitter){
@@ -527,9 +547,12 @@ public final class MainActivity extends Activity {
                     if (!current(requestGeneration)) return;
                     polling = false;
                     pollFailed = true;
-                    if (reconnectAfterPollFailure(e.status,allowReconnect)) {
-                        disconnect(!allowReconnect,allowReconnect);
-                        if(!allowReconnect)connectionFields.setVisibility(View.VISIBLE);
+                    if (pairingNeedsAttention(e, reconnectAttempts)) {
+                        showPairingRejected();
+                        return;
+                    }
+                    if (reconnectAfterPollFailure(e, allowReconnect)) {
+                        disconnect(false, true);
                         scheduleReconnect();
                     }
                     status.setText(e.getMessage());

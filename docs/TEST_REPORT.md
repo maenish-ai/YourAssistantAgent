@@ -95,3 +95,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - 94 focused remote service and computer tests passed. Regression cases cover approval before save, persistence after reopening the database, per-run approval, cancellation, replay rejection, version review and privacy cleanup.
 - Windows access uses a simulated inventory in the new tests. Android source and build inputs were unchanged at this checkpoint.
+- Final Linux regression with Xvfb passed 621 tests and skipped one Windows-only RichEdit test. Launcher self-test and browser worker syntax passed. The final procedure regression also confirms an unavailable desktop does not increment the verification count.

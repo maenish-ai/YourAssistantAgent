@@ -114,3 +114,5 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - 71 focused provider, Groq compatibility and remote service tests passed. The companion regression routes through the opt-in local runtime with simulated completion transport and Windows results. It covers no access before approval, rejection of cancelled and repeated approvals, and an unverified model summary.
 - The actual SmolLM2-135M-Instruct Q4_K_M model passed the definition question without dispatching a tool. It failed all three tool selection cases by returning no tool call. It is suitable evidence for local text transport and is unverified for Windows tool selection.
+- Full Linux regression with Xvfb passed 625 tests and skipped one Windows-only RichEdit test. Android source and build inputs did not change.
+- Actual Qwen3-0.6B Q4_K_M via llama.cpp b12823 passed two of four cases. It proposed `list_windows` for English and refrained from using tools for the Arabic definition question. It returned no tool for both Jordanian Arabic inspection requests. The model artifact matched SHA-256 9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14.

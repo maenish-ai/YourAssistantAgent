@@ -20,3 +20,7 @@
 ## Intended data flow
 
 Input → intent and bounded context → proposed step → permission check → tool → evidence → decision → checkpoint and user-facing status.
+
+## Active development interfaces
+
+The provider boundary validates proposed calls against the current tool definitions. SQLite owns source-chat memory policy and captures a committed snapshot for encrypted backup. The paired event API reports the companion process epoch, allowing Android to recognize a replacement event stream even when numeric cursors overlap. [Architecture decisions](ARCHITECTURE_DECISIONS.md)

@@ -5,13 +5,18 @@ Status vocabulary is READY, RUNNING, DEPENDENT, BLOCKED, UNDER_REVIEW, VERIFIED 
 | Task | Owner | Depends on | Status |
 | --- | --- | --- | --- |
 | Inspect current branch and preserve the unrelated Render edit | Orchestrator | Existing checkout | COMPLETED |
-| Validate model tool results at provider boundaries | Cognitive | Existing contracts | RUNNING |
-| Enforce durable memory privacy and preserve provenance | Memory | Existing SQLite migrations | RUNNING |
-| Improve recovery of interrupted Windows input | Windows | Existing desktop tools | RUNNING |
-| Recover event state across companion restarts and stop requests | Android | Compatible paired event protocol | RUNNING |
-| Improve a voice or visual path with measurable evidence | Multimodal | Existing permission boundaries | RUNNING |
-| Harden browser inputs and add defensive checks | Security | Existing extension protocol | RUNNING |
-| Review interfaces and run combined Linux and Android checks | Orchestrator | Agent checkpoints and toolchains | DEPENDENT |
+| Validate model tool results at provider boundaries | Cognitive | Existing contracts | VERIFIED |
+| Enforce durable memory privacy and preserve provenance | Memory | Existing SQLite migrations | VERIFIED |
+| Improve recovery of interrupted Windows input | Windows | Existing desktop tools | VERIFIED |
+| Recover event state across companion restarts and stop requests | Android | Compatible paired event protocol | VERIFIED |
+| Improve a voice or visual path with measurable evidence | Multimodal | Existing permission boundaries | VERIFIED |
+| Harden browser inputs and add defensive checks | Security | Existing extension protocol | VERIFIED |
+| Review interfaces and run combined Linux and Android checks | Orchestrator | Agent checkpoints and toolchains | RUNNING |
+| Defensive review of event epoch transition | Security | Integrated Android event checkpoint | UNDER_REVIEW |
+| General hierarchical plans and broader Arabic tool use | Orchestrator | Current tool contracts and evaluation results | READY |
+| Android local-app tool capabilities | Android | Explicit Android permission model and device verification | DEPENDENT |
 | Build Windows installer and validate actual Android and Windows behavior | Orchestrator | Supported Windows environment and physical Android and Windows devices | BLOCKED |
 
 The source audit and earlier regression checkpoints remain in the repository. This graph covers the current parallel batch. [Progress](CODEX_PROGRESS.md) · [Acceptance](ACCEPTANCE_MATRIX.md)
+
+Next ready work includes validating advertised argument values and final provider status before dispatch, followed by fresh approval for a one-step inventory continuation interrupted by restart. The cognitive review identified both slices and their compatibility boundaries. General plans still require durable dependency and write reconciliation contracts.

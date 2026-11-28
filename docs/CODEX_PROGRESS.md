@@ -137,3 +137,10 @@
 
 - Continued from local checkpoint 9093991. The prior Render plan edit remains outside the development commits.
 - Started six native specialist agents with scoped file ownership under the root orchestrator. See the assignment record and dependency graph for the live integration batch.
+
+## Parallel engineering integration
+
+- Integrated defensive checks across model providers, memory, Windows input, browser worker and audio in 55ecebb.
+- Integrated consistent encrypted backup snapshots, optional local OCR, model evaluation, performance probe and platform acceptance instructions in 0980ce1.
+- Android event stream restart recognition and stale stop response guard were verified and committed in a9ecc02. The epoch is optional for old clients. A legacy companion fallback reads a fresh snapshot over the existing paired connection.
+- Physical Windows, Android, browser and relay acceptance remains outstanding. Qwen3-0.6B passed three of six synthetic tool cases, so broader Arabic model reliability remains open.

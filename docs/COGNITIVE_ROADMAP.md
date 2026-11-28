@@ -11,3 +11,5 @@
 | 6 | Owner-reviewed reusable procedures with versioning and evidence |
 | 7 | Security evaluation, recurrence regression and performance measurements |
 | 8 | Unsigned or test-signed release candidates, migrations, reports and remaining limitations |
+
+See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and dependencies, and the [acceptance matrix](ACCEPTANCE_MATRIX.md) for verified evidence and physical-device gaps.

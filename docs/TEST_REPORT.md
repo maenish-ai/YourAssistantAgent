@@ -33,3 +33,10 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - Linux focused regression passed 130 tests across remote service, navigation recovery, general computer tools, remote routing and mobile progress.
 - New cases exercised an approved multi-step model stub and inspected SQLite before dispatch and after reopening. They also verified that an interrupted record does not run again when inspected and that private sessions exclude checkpoint records.
+
+## Memory, interrupted input and Android build verification
+
+- The focused Linux memory and workflow selection passed 76 tests and skipped one Tk display test. It covers search ranking, correction after reopening the database, duplicate prevention and credential filtering.
+- The Linux suite under Xvfb passed 603 tests and skipped the Windows RichEdit case. This run started before the raw Windows input patch. The launcher self-test and browser worker syntax check also exited successfully.
+- Android Gradle tasks :app:testDebugUnitTest, :app:lintDebug and :app:assembleDebug succeeded. Gradle XML reports 51 unit tests with no failures, errors or skips. The local debug APK SHA-256 is 9e4050c99c572a36b33e9c54a8970182ba8e48b535512b7d346fdaff007dad61. Physical Android and Windows integration remains unverified.
+- After the raw Windows input patch, 60 focused desktop and navigation tests passed. A mocked Windows input API accepted key-down and rejected key-up. The run recorded an unknown outcome and made no second model or input attempt.

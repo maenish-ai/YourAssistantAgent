@@ -358,3 +358,27 @@ def test_unchanged_screen_omits_pixels_but_refreshes_input_frame(desktop, monkey
     changed = control.frame(known_image=first['image_id'])
     assert changed['image_id'] != first['image_id']
     assert changed['image_b64']
+
+
+def test_partial_unicode_input_is_ambiguous_and_is_not_retried_by_agent(desktop, monkeypatch):
+    control, events = desktop
+    from yaa_lite.remote.desktop_agent import run_desktop_task
+
+    def send(user, **data):
+        events.append(data)
+        if len(events) == 2:
+            raise DesktopError('test failed after key down')
+
+    monkeypatch.setattr(control, '_send', send)
+    monkeypatch.setattr(control, 'observe', lambda: {'window': '', 'elements': []})
+    calls = []
+    def turn(*args, **kwargs):
+        calls.append(True)
+        return {'tool_calls': [{'name': 'type_text', 'arguments': {'text': 'اختبار'}}]}
+
+    states = []
+    result = run_desktop_task(SimpleNamespace(native_turn=turn), control, 'اكتب النص الآن',
+                              lambda _: None, checkpoint=lambda *step: states.append(step))
+    assert 'غير مؤكدة' in result
+    assert len(calls) == 1 and len(events) == 2
+    assert states == [(1, 'type_text', 'pending'), (1, 'type_text', 'unknown')]

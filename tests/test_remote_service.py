@@ -868,3 +868,23 @@ def test_interrupted_desktop_checkpoint_is_read_only_after_reopen(conversation):
     conversation.assistant.text('/task_status')
     assert 'النتيجة غير مؤكدة' in conversation.events[-1]['text']
     assert reopened.latest_desktop_run(session) == run
+
+
+def test_note_correction_preserves_id_and_lexical_search_ranks_exact_phrase(conversation):
+    assistant = conversation.assistant
+    assistant.text('/remember تقارير المدرسة الأسبوعية')
+    target = assistant._memory_rows()[0]['id']
+    assistant.text('/remember المدرسة تفتح يوم الأحد')
+    assistant.text(f'/correct_note {target} تقارير المدرسة الشهرية')
+    reopened = ChatDB(conversation.db.path)
+    rows = {row['id']: row for row in reopened.list_memory_items(kind='owner_note')}
+    assert rows[target]['content'] == 'تقارير المدرسة الشهرية'
+    assert rows[target]['source_session_id'] == assistant.session_id
+
+    assistant.text('/memory تقارير المدرسة')
+    assert conversation.events[-1]['text'].splitlines()[1].endswith('تقارير المدرسة الشهرية')
+    assistant.text(f'/correct_note {target} المدرسة تفتح يوم الأحد')
+    assert 'ملاحظة أخرى' in conversation.events[-1]['text']
+    assistant.text(f'/correct_note {target} gsk_' + 'X' * 40)
+    assert 'لم أحفظ' in conversation.events[-1]['text']
+    assert {row['id']: row for row in reopened.list_memory_items(kind='owner_note')}[target]['content'] == 'تقارير المدرسة الشهرية'

@@ -36,3 +36,10 @@
 - Privacy: checkpoint rows omit instructions, tool arguments, model reasoning, paths and error details. Private sessions do not create rows, and converting a session to private or deleting it removes its checkpoint rows.
 - Modified storage/db.py, remote/service.py, remote/desktop_agent.py and test_remote_service.py. Focused Linux regression passed 130 tests. The tests cover pre-dispatch recording, inspection after reopening SQLite, private-session cleanup, and interrupted status without execution.
 - Remaining: reusable plan definitions, dependency scheduling and explicit safe resume. Next work is ranked memory retrieval and correction, then verified plan recovery.
+
+## Memory correction and ambiguous Windows input
+
+- Owners can correct an explicitly saved note by ID with /correct_note ID TEXT. The update keeps the ID and checks the new content using the existing consent, private-session and credential filters.
+- Explicit note search prioritizes the normalized query phrase, then the number of matching query terms.
+- Raw Windows Unicode input and mouse clicks report unknown outcome when initial input was accepted and a later input event failed. Unknown outcomes stop the model tool loop and remain visible in the desktop checkpoint.
+- Android debug tests, lint and assembly succeeded locally. Voice transfer, pairing and end-to-end Windows input still require physical-device verification.

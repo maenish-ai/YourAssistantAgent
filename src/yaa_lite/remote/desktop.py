@@ -203,13 +203,20 @@ class WindowsDesktop(WindowControl, AppControl):
                 if not isinstance(text, str) or not text or len(text) > 4000 or '\x00' in text:
                     raise DesktopError('النص يجب أن يكون بين 1 و4000 حرف.')
                 encoded = text.encode('utf-16-le')
-                for i in range(0, len(encoded), 2):
-                    self._check()
-                    if checked_window and checked_window != user.GetForegroundWindow():
-                        raise DesktopError('تغيّرت النافذة أثناء الإدخال. راجع النص قبل إعادة المحاولة.')
-                    code = int.from_bytes(encoded[i:i + 2], 'little')
-                    self._send(user, key=code, flags=4)
-                    self._send(user, key=code, flags=4 | 2)
+                started = False
+                try:
+                    for i in range(0, len(encoded), 2):
+                        self._check()
+                        if checked_window and checked_window != user.GetForegroundWindow():
+                            raise DesktopError('تغيّرت النافذة أثناء الإدخال.')
+                        code = int.from_bytes(encoded[i:i + 2], 'little')
+                        self._send(user, key=code, flags=4)
+                        started = True
+                        self._send(user, key=code, flags=4 | 2)
+                except Exception as exc:
+                    if started:
+                        raise AmbiguousDesktopAction('قد يكون جزء من النص أُدخل. افحص الحقل قبل إعادة المحاولة.') from exc
+                    raise
             elif action == 'keys':
                 keys = data.get('keys')
                 mapping = {'CTRL': 0x11, 'ALT': 0x12, 'SHIFT': 0x10, 'WIN': 0x5b,
@@ -334,5 +341,8 @@ class WindowsDesktop(WindowControl, AppControl):
             if not user.SetCursorPos((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2):
                 raise DesktopError('تعذر الوصول إلى العنصر.')
             self._send(user, flags=2)
-            self._send(user, flags=4)
+            try:
+                self._send(user, flags=4)
+            except Exception as exc:
+                raise AmbiguousDesktopAction('بدأت النقرة وقد تكون نُفّذت. افحص الواجهة قبل إعادة المحاولة.') from exc
             return {'ok': True, 'result': 'نُفّذت النقرة؛ افحص الواجهة لمعرفة النتيجة.'}

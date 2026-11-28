@@ -209,7 +209,15 @@ class RemoteAssistant:
             from ..agent.intent import normalized_command
 
             query = normalized_command(search[1])
-            matches = [row for row in self._memory_rows() if query in normalized_command(row['content'])]
+            keywords = set(re.findall(r'\w+', query))
+            ranked = []
+            for row in self._memory_rows():
+                content = normalized_command(row['content'])
+                overlap = len(keywords.intersection(re.findall(r'\w+', content)))
+                if overlap:
+                    ranked.append((query in content, overlap, row))
+            ranked.sort(key=lambda item: item[:2], reverse=True)
+            matches = [row for _, _, row in ranked]
             self._reply('الملاحظات المطابقة:\n' + '\n'.join(f"{row['id']}: {row['content']}" for row in matches)
                         if matches else 'لا توجد ملاحظات مطابقة متاحة.')
             return True
@@ -222,14 +230,15 @@ class RemoteAssistant:
             else:
                 self._reply('لم أجد ملاحظة بهذا الرقم في الذاكرة المتاحة.')
             return True
+        correction = re.fullmatch(r'/correct_note\s+([0-9]{1,18})\s+(.+)', text.strip(), re.I | re.S)
         match = re.match(r'^(?:/remember\s+|تذكر(?:ي)?\s+(?:(?:أن|ان)\s+)?)(.+)$', text.strip(), re.I | re.S)
-        if not match:
+        if not match and not correction:
             return False
         session = self.db.get_session(self.session_id)
         if not getattr(self.settings, 'learning_enabled', False) or not session or not session.get('memory_enabled', 1) or session.get('is_private', 0):
             self._reply('الذاكرة معطلة لهذه المحادثة أو من إعدادات التعلم؛ لم أحفظ الملاحظة.')
             return True
-        note = ' '.join(match.group(1).split())
+        note = ' '.join((correction[2] if correction else match[1]).split())
         if len(note) > 300 or re.search(
             r'password|api.?key|token|secret|كلمة\s*(?:المرور|السر)|مفتاح\s*(?:api|الواجهة)'
             r'|\b(?:sk-|gsk_|gh[pousr]_|github_pat_)[A-Za-z0-9_-]{15,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----'
@@ -237,6 +246,13 @@ class RemoteAssistant:
             note, re.I,
         ):
             self._reply('لم أحفظ الملاحظة؛ اجعلها أقل من 300 حرف ولا تضع فيها كلمات مرور أو مفاتيح.')
+            return True
+        if correction:
+            identifier = int(correction[1])
+            outcome = self.db.correct_owner_note(identifier, note, self.session_id)
+            self._reply({'updated': f'حدّثت الملاحظة رقم {identifier}.',
+                         'duplicate': 'هذا النص موجود كملاحظة أخرى. اختر تعديلها أو حذف التكرار.',
+                         'missing': 'لم أجد ملاحظة متاحة بهذا الرقم.'}[outcome])
             return True
         identifier, created = self.db.remember_owner_note(note, self.session_id)
         if identifier is None:

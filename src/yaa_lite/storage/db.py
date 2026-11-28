@@ -480,6 +480,21 @@ class ChatDB:
             )
             return int(row.lastrowid), True
 
+    def correct_owner_note(self, memory_id: int, content: str, source_session_id: int) -> str:
+        from ..agent.intent import normalized_command
+
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            rows = con.execute("SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1").fetchall()
+            if not any(row['id'] == memory_id for row in rows):
+                return 'missing'
+            normalized = normalized_command(content)
+            if any(row['id'] != memory_id and normalized_command(row['content']) == normalized for row in rows):
+                return 'duplicate'
+            con.execute("UPDATE memory_items SET content=?, source_session_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                        (content, source_session_id, memory_id))
+            return 'updated'
+
     def list_memory_items(self, limit: int = 200, enabled_only: bool = True, *, kind: str | None = None) -> list[dict]:
         with self._lock, self._connect() as con:
             filters = []

@@ -44,6 +44,7 @@ A successful tool call or mock test is not proof of task completion on a real ac
 ## Read-only recovery and audio portability
 
 - 90 focused remote service and computer tests passed. The recovery regression opens the database again, inspects an older run, denies click replay, permits a new window count and verifies that disabled desktop settings or a private chat prevent another read.
-- 12 focused voice tests passed, including PCM silence, rounding and signed 16-bit amplitude extremes. Python 3.12 was used. No microphone or Python 3.13 runtime was exercised.
+- 12 focused voice tests passed, including PCM silence, rounding and signed 16-bit amplitude extremes. All 12 also passed using Python 3.13.5. No microphone was exercised.
 - The combined remote and voice selection passed 103 tests, including a simulated Windows inventory proving that previously observed target IDs stay usable after the read-only recheck.
 - The replacement RMS matched the previous calculation across 1,000 deterministic 1,600-frame PCM blocks. The voice service also imported with audioop deliberately unavailable.
+- Final Linux regression with Xvfb passed 607 tests and skipped the Windows-only RichEdit integration. Launcher self-test and browser worker syntax check passed on the same source revision.

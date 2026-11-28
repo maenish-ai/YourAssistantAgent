@@ -81,3 +81,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - Nine focused audio route tests passed. Duplex fixtures check explicit device IDs, a delayed PCM loop including a short final buffer, missing input rejection, silence and wrong-tone ordering.
 - Real WASAPI duplex compatibility, browser microphone selection, and phone-to-Windows latency remain unverified. Android source and build inputs were unchanged at this checkpoint.
+- Full Linux regression with Xvfb passed 617 tests and skipped the Windows-only RichEdit integration.

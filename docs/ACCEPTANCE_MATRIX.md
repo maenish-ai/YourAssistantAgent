@@ -10,4 +10,4 @@
 | Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Physical and streaming tests pending |
 | Learning | Versioned procedure, verified outcome and owner review | Open |
 | Security | Adversarial input, authorization, replay and leakage regressions | Existing guards identified; broader evaluation pending |
-| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | Local Android debug APK, lint and unit tests pass; Windows build pending |
+| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | Local Android test-signed debug and unsigned release APKs built. Lint and unit tests passed. Windows build pending. |

@@ -938,3 +938,76 @@ def test_companion_advertises_desktop_text_separately_from_chat_dictation(conver
     capabilities = assistant.capabilities()
     assert capabilities['desktop_text'] == capabilities['desktop'] == (os.name == 'nt')
     assert capabilities['dictation'] is True
+
+
+def test_reviewed_window_skill_requires_fresh_approval_and_records_verified_run(conversation, monkeypatch):
+    assistant = conversation.assistant
+    session = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    calls = []
+
+    def inventory(*, refresh_targets):
+        calls.append(refresh_targets)
+        return {'windows': [{'title': 'Private title'}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', inventory)
+    assistant.text('/save_skill count_windows')
+    token = assistant._approval.token
+    assert not conversation.db.reviewed_skills(session)
+    assistant.callback('approve:' + token)
+    reopened = ChatDB(conversation.db.path)
+    assert reopened.reviewed_skills(session)[0]['version'] == 1
+    assert reopened.reviewed_skills(session)[0]['successful_runs'] == 0
+
+    assistant.text('/run_skill count_windows')
+    token = assistant._approval.token
+    assert not calls
+    assistant.callback('cancel:' + token)
+    assistant.callback('approve:' + token)
+    assert not calls
+
+    assistant.text('/run_skill count_windows')
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == [False]
+    assert 'الآن: 1' in conversation.events[-1]['text']
+    assert 'Private title' not in conversation.events[-1]['text']
+    record = reopened.reviewed_skills(session)[0]
+    assert record['successful_runs'] == 1 and record['last_verified_at']
+
+    conversation.settings.remote_desktop_enabled = False
+    assistant.text('/run_skill count_windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert reopened.reviewed_skills(session)[0]['successful_runs'] == 1
+
+    monkeypatch.setattr(assistant, '_SKILL_VERSION', 2)
+    assistant.text('/run_skill count_windows')
+    assert assistant._approval is None
+    assert len(calls) == 1
+    assistant.text('/save_skill count_windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    record = reopened.reviewed_skills(session)[0]
+    assert record['version'] == 2 and not record['successful_runs']
+    assistant.text('/forget_skill count_windows')
+    assert not reopened.reviewed_skills(session)
+
+
+def test_reviewed_skill_privacy_change_invalidates_execution_and_clears_record(conversation, monkeypatch):
+    assistant = conversation.assistant
+    session = assistant.session_id
+    conversation.settings.learning_enabled = True
+    conversation.settings.remote_desktop_enabled = True
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda **options: pytest.fail("read after setting chat private"))
+    assistant.text('/save_skill count_windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/run_skill count_windows')
+    token = assistant._approval.token
+    conversation.db.update_session(session, is_private=True)
+    assistant.callback('approve:' + token)
+    assert not conversation.db.reviewed_skills(session)
+    assistant.text('/save_skill count_windows')
+    assert assistant._approval is None
+    conversation.db.update_session(session, is_private=False)
+    assert not conversation.db.reviewed_skills(session)

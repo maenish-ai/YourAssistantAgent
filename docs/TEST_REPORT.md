@@ -90,3 +90,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Android debug unit tests, debug lint, debug APK and unsigned release APK succeeded. Gradle reports 61 tests with no failures or skips.
 - APK SHA-256: debug f36ecc3006efeb9567baeef4146cfa713ea7dac7bd778109a8ab0e8ccf7d46db, unsigned release 2cb7132a7134d6b0ad51e7ab251a8c8d96e055bb852f78ed42c51e1349e74c8c.
 - Full Linux regression with Xvfb passed 619 tests and skipped the Windows-only RichEdit integration.
+
+## Reviewed procedure checkpoint
+
+- 94 focused remote service and computer tests passed. Regression cases cover approval before save, persistence after reopening the database, per-run approval, cancellation, replay rejection, version review and privacy cleanup.
+- Windows access uses a simulated inventory in the new tests. Android source and build inputs were unchanged at this checkpoint.

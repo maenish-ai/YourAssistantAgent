@@ -53,3 +53,9 @@ python launcher.py
 Enable Windows desktop access and pair Android with the direct HTTPS QR. In the browser, choose the matching cable capture endpoint. Open the Android desktop and tap the ten-second microphone preview. Android requests microphone permission if needed and waits for another tap before streaming. Tap stop or leave the desktop screen to close the capture. Do not select the laptop speakers as the playback endpoint.
 
 The preview sends 48 kHz mono PCM16 over a single authenticated TLS request with a fixed maximum of ten seconds of audio. Windows opens one named WASAPI output and forwards the samples as they arrive. It allows one active stream, times out stalled input and keeps no audio file. The preview does not use the relay. Direct HTTPS outside the home requires a reachable companion endpoint and remains unverified on physical hardware. Browser capture, device compatibility and latency still require end-to-end checks.
+
+## Keep reviewed procedures versioned and scoped to the chat
+
+The first reusable procedure is the built-in read-only `count_windows` action. It returns the number of observed windows and preserves existing window target IDs. Procedure definitions live in source code. A saved record contains the chat ID, procedure name, reviewed version, last verified time and successful run count. The record contains no window titles or arbitrary executable input.
+
+With learning and chat memory enabled, use `/save_skill count_windows` to review and save it, `/skills` to list it, `/run_skill count_windows` to preview a run, and `/forget_skill count_windows` to delete it. Each run needs a fresh approval. A changed built-in version must be saved again before use. Switching the chat to private or deleting it clears its saved procedures.

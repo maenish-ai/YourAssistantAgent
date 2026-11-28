@@ -121,6 +121,12 @@ class ChatDB:
                 "run_id INTEGER NOT NULL, step INTEGER NOT NULL, tool TEXT NOT NULL, "
                 "state TEXT NOT NULL, PRIMARY KEY(run_id, step))"
             )
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS reviewed_skills ("
+                "session_id INTEGER NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, "
+                "successful_runs INTEGER NOT NULL DEFAULT 0, last_verified_at TEXT, "
+                "PRIMARY KEY(session_id,name))"
+            )
             con.execute("CREATE INDEX IF NOT EXISTS idx_desktop_runs_session ON desktop_runs(session_id,id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_rules_due ON smart_rules(enabled, next_run_at)")
@@ -185,6 +191,7 @@ class ChatDB:
             con.execute(f"UPDATE sessions SET {', '.join(fields)}, updated_at=CURRENT_TIMESTAMP WHERE id=?", values)
             if is_private:
                 self._delete_desktop_runs(con, int(session_id))
+                con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
 
     @staticmethod
     def _delete_desktop_runs(con, session_id):
@@ -197,6 +204,7 @@ class ChatDB:
             con.execute("DELETE FROM messages WHERE session_id=?", (int(session_id),))
             con.execute("DELETE FROM pending_actions WHERE session_id=?", (int(session_id),))
             self._delete_desktop_runs(con, int(session_id))
+            con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
             con.execute("DELETE FROM sessions WHERE id=?", (int(session_id),))
 
     def search_sessions(self, query: str, limit: int = 50) -> list[dict]:
@@ -430,6 +438,40 @@ class ChatDB:
             cur = con.execute("INSERT INTO memory_items(kind,content,source_session_id) VALUES(?,?,?)",
                               (kind[:40], content[:8000], source_session_id))
             return int(cur.lastrowid)
+
+    def save_reviewed_skill(self, session_id: int, name: str, version: int) -> bool:
+        with self._lock, self._connect() as con:
+            cursor = con.execute(
+                "INSERT INTO reviewed_skills(session_id,name,version) "
+                "SELECT id,?,? FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1 "
+                "ON CONFLICT(session_id,name) DO UPDATE SET version=excluded.version, "
+                "successful_runs=0, last_verified_at=NULL WHERE reviewed_skills.version<>excluded.version",
+                (name, version, session_id),
+            )
+            return bool(cursor.rowcount)
+
+    def reviewed_skills(self, session_id: int) -> list[dict]:
+        with self._lock, self._connect() as con:
+            rows = con.execute(
+                "SELECT reviewed_skills.* FROM reviewed_skills JOIN sessions ON sessions.id=reviewed_skills.session_id "
+                "WHERE session_id=? AND is_private=0 AND memory_enabled=1 ORDER BY name",
+                (session_id,),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def record_reviewed_skill_success(self, session_id: int, name: str, version: int) -> None:
+        with self._lock, self._connect() as con:
+            con.execute(
+                "UPDATE reviewed_skills SET successful_runs=successful_runs+1, last_verified_at=CURRENT_TIMESTAMP "
+                "WHERE session_id=? AND name=? AND version=? AND EXISTS "
+                "(SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1)",
+                (session_id, name, version, session_id),
+            )
+
+    def delete_reviewed_skill(self, session_id: int, name: str) -> bool:
+        with self._lock, self._connect() as con:
+            cursor = con.execute("DELETE FROM reviewed_skills WHERE session_id=? AND name=?", (session_id, name))
+            return bool(cursor.rowcount)
 
     def start_desktop_run(self, session_id: int) -> int | None:
         with self._lock, self._connect() as con:

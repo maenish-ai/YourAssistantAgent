@@ -90,3 +90,9 @@
 - An opt-in Windows companion accepts authenticated, bounded mono PCM and plays it through one explicitly selected WASAPI output. The request stays in memory, is independent from the dictation queue and cannot switch to a default device.
 - A local HTTPS integration test uses a simulated WASAPI device and verifies authorization, malformed and oversized input rejection, stereo conversion and absence of audio files. A cancellation regression verifies a block read after stop is discarded.
 - Remaining: physical Android to Windows and browser detection, virtual cable formats, measured latency, and relay transport.
+
+## Phase 6 checkpoint — owner-reviewed reusable procedure
+
+- Added an explicitly reviewed, versioned Windows window-count procedure scoped to the current chat and gated by learning, chat memory and desktop settings.
+- A saved procedure offers a fresh one-time approval for every execution. Version changes require review again. The persistence layer retains only successful-run count and the last verified time alongside the definition key and version.
+- Making the chat private or deleting it removes the saved procedure and its evidence. An outstanding approval is checked again before execution. Model-generated procedures, parameterized tools and reusable dependency plans remain open.

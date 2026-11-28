@@ -270,6 +270,83 @@ class RemoteAssistant:
         if getattr(self.settings, 'learning_enabled', False) and session and session.get('memory_enabled', 1) and not session.get('is_private', 0):
             self.db.add_memory_item('desktop_failure', code, self.session_id)
 
+    _SKILL_NAME = 'count_windows'
+    _SKILL_VERSION = 1
+
+    def _skills_enabled(self, session_id):
+        session = self.db.get_session(session_id)
+        return bool(getattr(self.settings, 'learning_enabled', False) and session
+                    and session.get('memory_enabled') and not session.get('is_private'))
+
+    def _skill_command(self, text):
+        parts = text.casefold().split()
+        action = parts[0]
+        commands = {'/skills', '/save_skill', '/run_skill', '/forget_skill'}
+        if action not in commands:
+            return False
+        session_id = self.session_id
+        if action == '/forget_skill' and parts[1:] == [self._SKILL_NAME]:
+            self._invalidate()
+            deleted = self.db.delete_reviewed_skill(session_id, self._SKILL_NAME)
+            self._reply('حذفت الإجراء المحفوظ.' if deleted else 'لا يوجد إجراء بهذا الاسم في هذه المحادثة.')
+            return True
+        if not self._skills_enabled(session_id):
+            self._reply('الإجراءات المحفوظة غير متاحة في هذه المحادثة أو أن التعلم معطّل.')
+            return True
+        if action == '/skills' and len(parts) == 1:
+            rows = self.db.reviewed_skills(session_id)
+            self._reply('\n'.join(f"{row['name']} v{row['version']} • مرات التحقق: {row['successful_runs']}"
+                                  for row in rows) or 'لا توجد إجراءات محفوظة. للحفظ أرسل /save_skill count_windows.')
+            return True
+        if parts[1:] != [self._SKILL_NAME] or action not in {'/save_skill', '/run_skill'}:
+            self._reply('الأوامر المتاحة: /skills أو /save_skill count_windows أو /run_skill count_windows أو /forget_skill count_windows.')
+            return True
+        if action == '/run_skill' and not self._current_skill_saved(session_id):
+            self._reply('احفظ الإصدار الحالي أولاً باستخدام /save_skill count_windows.')
+            return True
+        kind = 'save_skill' if action == '/save_skill' else 'run_skill'
+        description = ('حفظ إجراء حصر نوافذ Windows في هذه المحادثة' if kind == 'save_skill'
+                       else 'حصر النوافذ المرصودة على Windows الآن')
+        self._offer(kind, (session_id, self._SKILL_VERSION), self._SKILL_NAME,
+                    f'{description} • {self._SKILL_NAME} v{self._SKILL_VERSION}. '
+                    'يعرض الإجراء العدد فقط. هل توافق؟')
+        return True
+
+    def _current_skill_saved(self, session_id):
+        return any(row['name'] == self._SKILL_NAME and row['version'] == self._SKILL_VERSION
+                   for row in self.db.reviewed_skills(session_id))
+
+    def _observed_window_count(self):
+        self.check_desktop()
+        result = self.desktop.list_windows(refresh_targets=False)
+        if result.get('ok') is False or not isinstance(result.get('windows'), list):
+            raise ValueError('Window inventory unavailable')
+        return len(result['windows'])
+
+    def _approved_skill(self, approval):
+        session_id, version = approval.payload
+        if (self.session_id != session_id or version != self._SKILL_VERSION
+                or not self._skills_enabled(session_id)):
+            self._reply('تغيّرت المحادثة أو إعدادات الذاكرة. أعد طلب الإجراء.')
+            return
+        if approval.kind == 'save_skill':
+            self.db.save_reviewed_skill(session_id, self._SKILL_NAME, version)
+            if not self._current_skill_saved(session_id):
+                self._reply('تعذر حفظ الإجراء لهذه المحادثة.')
+                return
+            self._reply('الإجراء محفوظ. لتشغيله أرسل /run_skill count_windows وراجع المعاينة.')
+            return
+        if not self._current_skill_saved(session_id):
+            self._reply('الإجراء غير محفوظ أو يحتاج مراجعة الإصدار.')
+            return
+        try:
+            count = self._observed_window_count()
+        except Exception:
+            self._reply('تعذر حصر النوافذ. تحقق من اتصال Windows وإعدادات التحكم.')
+            return
+        self.db.record_reviewed_skill_success(session_id, self._SKILL_NAME, version)
+        self._reply(f'عدد نوافذ Windows المرصودة الآن: {count}.', session_id=session_id)
+
     def _recheck_desktop_step(self, run_id: int, ordinal: int) -> None:
         run = self.db.get_desktop_run(self.session_id, run_id)
         step = next((step for step in run['steps'] if step['step'] == ordinal), None) if run else None
@@ -280,12 +357,7 @@ class RemoteAssistant:
             self._reply('إعادة الفحص متاحة لخطوة حصر النوافذ. راجع سطح المكتب للتحقق من هذه الخطوة.')
             return
         try:
-            self.check_desktop()
-            result = self.desktop.list_windows(refresh_targets=False)
-            if result.get('ok') is False:
-                self._reply('تعذر حصر النوافذ حالياً.')
-                return
-            count = len(result['windows'])
+            count = self._observed_window_count()
         except Exception:
             self._reply('تعذر حصر النوافذ حالياً. تحقق من اتصال الكمبيوتر وإعدادات التحكم.')
             return
@@ -335,7 +407,7 @@ class RemoteAssistant:
         # commands handled by early-return branches below.
         if not _desktop_choice(text):
             self._desktop_clarification = None
-        if self._memory_command(text):
+        if self._skill_command(text) or self._memory_command(text):
             return
         from ..agent.intent import explicit_example_only
         if explicit_example_only(text):
@@ -617,6 +689,8 @@ class RemoteAssistant:
             except Exception as exc:
                 self.activity('remote_restore_error', type(exc).__name__)
                 self._reply('تعذر استرجاع الملف: ' + str(exc))
+        elif approval.kind in {'save_skill', 'run_skill'}:
+            self._approved_skill(approval)
         elif approval.kind == 'desktop_ai':
             run_id = None
             try:

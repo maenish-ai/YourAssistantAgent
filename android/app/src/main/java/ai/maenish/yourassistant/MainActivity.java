@@ -111,6 +111,7 @@ public final class MainActivity extends Activity {
     private boolean resumed, destroyed, connected, busy, polling;
     private int generation;
     private long cursor;
+    private String eventEpoch = "";
     private boolean allowReconnect;
     private int reconnectAttempts;
     private boolean voiceRequested;
@@ -357,16 +358,16 @@ public final class MainActivity extends Activity {
                 result = "لم أتأكد من وصول الإيقاف. افحص الاتصال وحالة المهمة.";
             }
             final String message = result;
-            main.post(() -> {
-                stopPending = false;
-                if (destroyed) return;
-                if (current(requestGeneration)) {
-                    status.setText(message);
-                    appendText(message, "الإيقاف");
-                }
-                updateButtons();
-            });
+            main.post(() -> completeStop(requestGeneration, message));
         });
+    }
+
+    private void completeStop(int requestGeneration, String message) {
+        if (!current(requestGeneration)) return;
+        stopPending = false;
+        status.setText(message);
+        appendText(message, "الإيقاف");
+        updateButtons();
     }
 
     private void connect() { connect(false); }
@@ -387,6 +388,7 @@ public final class MainActivity extends Activity {
         allowReconnect=ApiClient.automaticOrigin(url);
         if(!resume)reconnectAttempts=0;
         final long after=preserveConversation?cursor:0;
+        final String epoch=preserveConversation?eventEpoch:"";
         disconnect(false,preserveConversation);
         api = client;
         final int requestGeneration = ++generation;
@@ -395,7 +397,7 @@ public final class MainActivity extends Activity {
         updateButtons();
         network.execute(() -> {
             try {
-                JSONObject response = client.events(after);
+                JSONObject response = client.events(after, epoch);
                 JSONObject permissions=client.capabilities();
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
@@ -468,6 +470,7 @@ public final class MainActivity extends Activity {
         ++generation;
         connected = false;
         busy = false;
+        stopPending = false;
         polling = false;
         pollFailed = false;
         main.removeCallbacks(poll);
@@ -491,9 +494,10 @@ public final class MainActivity extends Activity {
         ApiClient client = api;
         int requestGeneration = generation;
         long after = cursor;
+        String epoch = eventEpoch;
         network.execute(() -> {
             try {
-                JSONObject response = client.events(after);
+                JSONObject response = client.events(after, epoch);
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
                     polling = false;
@@ -522,17 +526,30 @@ public final class MainActivity extends Activity {
     }
 
     private void applyConnectedEvents(JSONObject response, boolean resume) {
-        if(!resume){cursor=0;usedApprovalTokens.clear();transcript.removeAllViews();}
+        if (!resume) {
+            eventEpoch = "";
+            resetEventView();
+        }
         applyEvents(response);
     }
 
+    private void resetEventView() {
+        cursor = 0;
+        transcript.removeAllViews();
+        disableApprovals();
+        usedApprovalTokens.clear();
+    }
+
     private void applyEvents(JSONObject response) {
-        if (response.optBoolean("reset", false)) {
-            cursor = 0;
-            transcript.removeAllViews();
-            disableApprovals();
-            usedApprovalTokens.clear();
+        String epoch = response.optString("epoch", "");
+        if (!epoch.matches("[0-9a-f]{32}")) epoch = "";
+        boolean changedEpoch = !eventEpoch.isEmpty() && !eventEpoch.equals(epoch);
+        if (changedEpoch) {
+            endCall();
+            cancelPendingDictation();
         }
+        if (response.optBoolean("reset", false) || changedEpoch) resetEventView();
+        eventEpoch = epoch;
         StringBuilder speech = new StringBuilder();
         JSONArray events = response.optJSONArray("events");
         if (events != null) for (int i = 0; i < events.length(); i++) {

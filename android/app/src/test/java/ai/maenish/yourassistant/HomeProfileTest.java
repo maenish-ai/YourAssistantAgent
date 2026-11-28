@@ -105,6 +105,20 @@ public class HomeProfileTest {
             }
         }
     }
+    @Test public void olderCompanionRejectingEpochGetsFreshSnapshotOverPinnedHttps() throws Exception {
+        try (LocalServer server = new LocalServer(false)) {
+            server.legacyEvents = true;
+            ApiClient client = new ApiClient(new HomeProfile(code(server.url())).encode(), TOKEN);
+            try {
+                assertEquals(0, client.events(42, "b".repeat(32)).getLong("cursor"));
+                assertEquals(2, server.handled.get());
+                assertEquals("GET /v1/events?after=0 HTTP/1.1", server.lastGetRequest);
+                assertEquals(0, server.posts.get());
+            } finally {
+                client.close();
+            }
+        }
+    }
     @Test public void uncertainPostIsNeverReplayedAtAnotherAddress()throws Exception{
         try(LocalServer server=new LocalServer(true)){
             ApiClient client=new ApiClient(new HomeProfile(code(server.url(),"https://127.0.0.1:1")).encode(),TOKEN);
@@ -207,7 +221,8 @@ public class HomeProfileTest {
     private final class LocalServer implements AutoCloseable{
         final SSLServerSocket socket;final Thread thread;volatile boolean stopped;
         final AtomicInteger posts=new AtomicInteger(),handled=new AtomicInteger();
-        volatile String lastPostBody,lastPostRequest;
+        volatile String lastPostBody,lastPostRequest,lastGetRequest;
+        volatile boolean legacyEvents;
         volatile int getStatus = 200;
         LocalServer(boolean dropPost)throws Exception{
             KeyManagerFactory managers=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());managers.init(keys(),"test-only".toCharArray());
@@ -227,9 +242,10 @@ public class HomeProfileTest {
                     for(int i=0;i<length;i++){int character=input.read();if(character<0)throw new EOFException();body.append((char)character);}
                     handled.incrementAndGet();boolean post=request.startsWith("POST");
                     if(post){lastPostRequest=request;lastPostBody=body.toString();posts.incrementAndGet();if(dropPost)continue;}
+                    else { lastGetRequest = request; }
                     String json=post?"{\"job_id\":\"accepted\"}":request.contains("/events?")?"{\"events\":[],\"cursor\":0}":"{\"desktop\":false}";
                     byte[] bytes=json.getBytes(StandardCharsets.UTF_8);OutputStream output=peer.getOutputStream();
-                    int status = post ? 200 : getStatus;
+                    int status = post ? 200 : legacyEvents && request.contains("&epoch=") ? 400 : getStatus;
                     output.write(("HTTP/1.1 " + status + " Test\r\nContent-Type: application/json\r\nContent-Length: "+bytes.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));output.write(bytes);output.flush();
                 }catch(Exception ignored){}
             },"home-https-test");thread.setDaemon(true);thread.start();

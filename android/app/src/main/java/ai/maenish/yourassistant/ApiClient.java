@@ -73,8 +73,19 @@ final class ApiClient {
     ApiClient separateConnection() throws ApiException { return new ApiClient(baseUrl, token); }
 
     JSONObject events(long after) throws ApiException {
-        JSONObject response = request("GET", "/v1/events?after=" + Math.max(0, after), null, null, null);
-        return requireEvents(response);
+        return events(after, "");
+    }
+
+    JSONObject events(long after, String epoch) throws ApiException {
+        String path = "/v1/events?after=" + Math.max(0, after);
+        if (epoch.isEmpty()) return requireEvents(request("GET", path, null, null, null));
+        try {
+            return requireEvents(request("GET", path + "&epoch=" + encode(epoch), null, null, null));
+        } catch (ApiException e) {
+            if (closed || e.status != 400) throw e;
+            // A legacy companion may reject the optional epoch. Fetch a new snapshot.
+            return events(0);
+        }
     }
 
     private static JSONObject requireEvents(JSONObject response) throws ApiException {

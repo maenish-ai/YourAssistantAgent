@@ -173,6 +173,51 @@ public class AppScreensTest {
             assertFalse(button.isEnabled());
         }
     }
+    @Test public void restartedCompanionInvalidatesEarlierApprovalWithOverlappingIds() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            var apply = MainActivity.class.getDeclaredMethod("applyConnectedEvents", JSONObject.class, boolean.class);
+            apply.setAccessible(true);
+            var approval = new JSONObject().put("id", 1).put("type", "approval").put("text", "الطلب القديم")
+                    .put("token", "old-review-token").put("expires_at", System.currentTimeMillis() / 1000.0 + 600);
+            apply.invoke(activity, new JSONObject().put("epoch", "a".repeat(32)).put("cursor", 1)
+                    .put("events", new JSONArray().put(approval)), false);
+            View oldButton = text(activity, "موافق — نفّذ");
+            assertNotNull(oldButton);
+            assertTrue(oldButton.isEnabled());
+
+            var fresh = new JSONObject().put("id", 1).put("type", "message").put("text", "حدث من الجلسة الجديدة");
+            apply.invoke(activity, new JSONObject().put("epoch", "b".repeat(32)).put("cursor", 1)
+                    .put("events", new JSONArray().put(fresh)), true);
+            assertFalse(oldButton.isEnabled());
+            assertNull(text(activity, "المساعد\nالطلب القديم"));
+            assertNotNull(text(activity, "المساعد\nحدث من الجلسة الجديدة"));
+        }
+    }
+
+    @Test public void lateStopResponseCannotClearPendingStopOnNewConnection() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            var generation = MainActivity.class.getDeclaredField("generation");
+            generation.setAccessible(true);
+            var pending = MainActivity.class.getDeclaredField("stopPending");
+            pending.setAccessible(true);
+            var disconnect = MainActivity.class.getDeclaredMethod("disconnect", boolean.class);
+            disconnect.setAccessible(true);
+            int firstGeneration = generation.getInt(activity);
+            pending.setBoolean(activity, true);
+            disconnect.invoke(activity, false);
+            assertFalse(pending.getBoolean(activity));
+
+            var completeStop = MainActivity.class.getDeclaredMethod("completeStop", int.class, String.class);
+            completeStop.setAccessible(true);
+            pending.setBoolean(activity, true);
+            completeStop.invoke(activity, firstGeneration, "رد متأخر");
+            assertTrue(pending.getBoolean(activity));
+            completeStop.invoke(activity, generation.getInt(activity), "رد الإيقاف الحالي");
+            assertFalse(pending.getBoolean(activity));
+        }
+    }
     @Test public void stalledVoiceReplyEndsCallWithoutRetryingRequest() throws Exception {
         try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity activity=controller.get();

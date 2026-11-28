@@ -61,6 +61,7 @@ class MobileServer:
         self._lock = threading.RLock()
         self._events = deque(maxlen=512)
         self._event_id = 0
+        self._event_epoch = secrets.token_hex(16)
         self._requests = {}
         self._stop_requests = {}
         self._desktop_text_status = {}
@@ -130,10 +131,11 @@ class MobileServer:
             return f'Android connected — 127.0.0.1:{self.port}'
         return f'Android waiting for phone — 127.0.0.1:{self.port}'
 
-    def _snapshot(self, after: int) -> dict:
+    def _snapshot(self, after: int, epoch: str | None = None) -> dict:
         with self._lock:
             oldest = self._events[0]['id'] if self._events else self._event_id + 1
-            reset = after > self._event_id or after < oldest - 1
+            reset = ((epoch is not None and epoch != self._event_epoch)
+                     or after > self._event_id or after < oldest - 1)
             selected = []
             # The native app bounds responses to 2 MiB. Account for UTF-8
             # bytes, not character count: full Arabic previews can be large.
@@ -148,7 +150,8 @@ class MobileServer:
                 selected.append(dict(event))
                 encoded_size += event_size
             cursor = selected[-1]['id'] if selected else self._event_id
-            return {'events': selected, 'cursor': cursor, 'reset': reset, 'has_more': cursor < self._event_id}
+            return {'events': selected, 'cursor': cursor, 'epoch': self._event_epoch,
+                    'reset': reset, 'has_more': cursor < self._event_id}
 
     def _enqueue(self, request_id: str, fingerprint: str, task: tuple) -> tuple[int, dict]:
         stop = task[0] == 'desktop_stop'
@@ -370,16 +373,19 @@ class MobileServer:
                 if parsed.path != '/v1/events':
                     return self._send(404, {'error': 'not_found'})
                 try:
-                    query = parse_qs(parsed.query, strict_parsing=bool(parsed.query))
-                    if set(query) - {'after'}:
+                    query = parse_qs(parsed.query, strict_parsing=bool(parsed.query), keep_blank_values=True)
+                    if set(query) - {'after', 'epoch'}:
                         raise ValueError()
                     values = query.get('after', ['0'])
                     if len(values) != 1 or not values[0].isdigit():
                         raise ValueError()
                     after = int(values[0])
+                    epochs = query.get('epoch')
+                    if epochs is not None and (len(epochs) != 1 or not re.fullmatch(r'[0-9a-f]{32}', epochs[0])):
+                        raise ValueError()
                 except ValueError:
                     return self._send(400, {'error': 'invalid_cursor'})
-                self._send(200, companion._snapshot(after))
+                self._send(200, companion._snapshot(after, epochs[0] if epochs else None))
 
             def _length(self, maximum: int, allow_empty=False) -> int | None:
                 lengths = self.headers.get_all('Content-Length') or []

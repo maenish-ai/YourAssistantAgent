@@ -6,7 +6,7 @@
 | Model and reasoning | Groq compatibility tests, structured evidence and real local-provider probe when configured | Direct browser dispatch is explicitly unverified; structured model path and local provider pending |
 | Memory | Consent, relevance, corrections, deletion and persistence after database reopen | Explicit note deduplication, ranked search, correction, reopen and deletion pass; richer memory types pending |
 | Task recovery | Restart mid-task and distinguish safe read retry from uncertain write | Desktop text receipts and approved model step evidence survive SQLite reopen. Older runs are addressable by ID. An explicit recheck can count current windows; mutating steps cannot be replayed from the ledger. General plan resumption remains open. |
-| Cross-device | Authenticated Android/Windows protocol interoperability and physical transfer | Existing local protocol tests identified; physical test pending |
+| Cross-device | Authenticated Android/Windows protocol interoperability and physical transfer | Authenticated capability response drives Android desktop control availability. Local relay regression passes; physical transfer pending. |
 | Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Physical and streaming tests pending |
 | Learning | Versioned procedure, verified outcome and owner review | Open |
 | Security | Adversarial input, authorization, replay and leakage regressions | Existing guards identified; broader evaluation pending |

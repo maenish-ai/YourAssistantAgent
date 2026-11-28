@@ -48,3 +48,10 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - The combined remote and voice selection passed 103 tests, including a simulated Windows inventory proving that previously observed target IDs stay usable after the read-only recheck.
 - The replacement RMS matched the previous calculation across 1,000 deterministic 1,600-frame PCM blocks. The voice service also imported with audioop deliberately unavailable.
 - Final Linux regression with Xvfb passed 607 tests and skipped the Windows-only RichEdit integration. Launcher self-test and browser worker syntax check passed on the same source revision.
+
+## Paired desktop capability checkpoint
+
+- 114 focused remote service, computer and relay tests passed. The new test separates desktop draft insertion capability from chat dictation and checks the Windows and remote-control conditions.
+- Android screen regression covers disabled window selection, files and draft insertion controls alongside enabled draft dictation and command review.
+- Android `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:assembleDebug` succeeded. Gradle reports 52 tests with no failures, errors or skips. Debug APK SHA-256 is 1f26d8f59b410450370cf28dd3b92cf58a6ddf66a835784b28e2e1d1d1a20089.
+- The Linux environment cannot produce the repository's supported Windows installer. The build needs Windows for PyInstaller, a packaged EXE startup check, and Inno Setup. Physical pairing, cross-network operation, browser input, and microphone transfer also need an Android device and a Windows desktop session.

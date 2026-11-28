@@ -54,3 +54,9 @@
 
 - Removed the voice service import of audioop, which was removed from Python 3.13. Native signed 16-bit capture continues to use integer RMS and the existing speech detection thresholds.
 - Verified the calculation against fixed PCM fixtures. The capture and Groq transcription path still requires microphone testing on Windows.
+
+## Phase 4 checkpoint — paired capability discovery
+
+- Windows advertises desktop draft insertion in the authenticated capabilities response separately from chat dictation. Android uses this response when opening the desktop and disables unavailable draft insertion, window selection and file access controls.
+- Older responses that omit desktop text or window support retain the existing desktop behavior. Draft dictation and review remain available for an editable draft.
+- The desktop dictation button identifies its output as a text draft. Streaming the phone microphone to a Windows application still requires a separate capture, transport and Windows audio input path.

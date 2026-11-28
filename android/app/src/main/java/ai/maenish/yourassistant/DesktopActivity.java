@@ -12,6 +12,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public final class DesktopActivity extends Activity {
+    static final String DESKTOP_TEXT_ALLOWED = "desktop_text_allowed";
+    static final String WINDOW_CONTROL_ALLOWED = "window_control_allowed";
+    static final String FILES_ALLOWED = "desktop_files_allowed";
     static final String COMMAND_DRAFT = "desktop_command_draft";
     private final Handler main=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ThreadPoolExecutor network=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.LinkedBlockingQueue<>());
@@ -25,13 +28,14 @@ public final class DesktopActivity extends Activity {
     private String sentTextId;
     private String sentText;
     private int textChecks;
-    private boolean textSending, textChecking;
+    private boolean textSending, textChecking, textAllowed;
     private final Runnable checkText = this::checkTextDelivery;
     private static final int DESKTOP_SPEECH = 301;
     private boolean resumed, destroyed, polling;
     private final Runnable poll=this::frame;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        textAllowed = getIntent().getBooleanExtra(DESKTOP_TEXT_ALLOWED, true);
         LinearLayout root=AppUi.root(this);
         AppUi.header(this,root,"سطح المكتب","تحكم مباشر • جلسة Windows المفتوحة",true);
         status=AppUi.label(this,"",12,true); status.setText("تكبير بإصبعين، نقرة للنقر، ضغط مطوّل للزر الأيمن. الشاشة الرئيسية فقط."); root.addView(status);
@@ -44,7 +48,8 @@ public final class DesktopActivity extends Activity {
         });
         root.addView(screen,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout windows=new LinearLayout(this);
-        add(windows,"اختيار نافذة",this::chooseWindow);
+        add(windows,"اختيار نافذة",this::chooseWindow)
+                .setEnabled(getIntent().getBooleanExtra(WINDOW_CONTROL_ALLOWED, true));
         add(windows,"تبويب جديد",()->keys("CTRL","T"));
         add(windows,"إغلاق تبويب",()->keys("CTRL","W"));
         add(windows,"إغلاق نافذة",()->new android.app.AlertDialog.Builder(this).setTitle("إغلاق النافذة الظاهرة؟")
@@ -59,7 +64,9 @@ public final class DesktopActivity extends Activity {
         root.addView(toolbar);root.addView(keyboard);
         LinearLayout modes=new LinearLayout(this);
         add(modes,"تحديث",()->frame());
-        add(modes,"الملفات",()->startActivity(new android.content.Intent(this, FilesActivity.class))); add(modes,"مفاتيح",()->{
+        add(modes,"الملفات",()->startActivity(new android.content.Intent(this, FilesActivity.class)))
+                .setEnabled(getIntent().getBooleanExtra(FILES_ALLOWED, true));
+        add(modes,"مفاتيح",()->{
             String[] labels={"←","→","↑","↓","Delete","Home","End","Page Up","Page Down","F5","Ctrl+S","Ctrl+F","Start"};
             String[][] values={{"LEFT"},{"RIGHT"},{"UP"},{"DOWN"},{"DELETE"},{"HOME"},{"END"},{"PAGEUP"},{"PAGEDOWN"},{"F5"},{"CTRL","S"},{"CTRL","F"},{"WIN"}};
             new android.app.AlertDialog.Builder(this).setTitle("لوحة المفاتيح").setItems(labels,(dialog,index)->keys(values[index])).show();
@@ -67,7 +74,9 @@ public final class DesktopActivity extends Activity {
         computerText=AppUi.field(this,"اكتب أو أملي النص هنا…");
         computerText.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         computerText.setMaxLines(2);keyboard.addView(computerText);
-        draftStatus = AppUi.label(this, "اختر الحقل على شاشة الكمبيوتر قبل إدخال النص.", 12, true);
+        draftStatus = AppUi.label(this, textAllowed
+                ? "اختر الحقل على شاشة الكمبيوتر قبل إدخال النص. إملاء الهاتف يجهّز نصًا في المسودة."
+                : "نسخة الكمبيوتر المتصلة لا تتيح إدخال المسودة. يمكنك مراجعتها كأمر للمساعد.", 12, true);
         keyboard.addView(draftStatus);
         if (state != null) {
             computerText.setText(state.getString("computerDraft", ""));
@@ -75,13 +84,13 @@ public final class DesktopActivity extends Activity {
             sentText = state.getString("sentComputerDraft");
         }
         LinearLayout typing=new LinearLayout(this);
-        add(typing,"🎙 إملاء",this::startDesktopSpeech);
+        add(typing,"🎙 إملاء للمسودة",this::startDesktopSpeech);
         add(typing,"تأكيد الحقل",()->{
             textFrame=screen.frameId();
             draftStatus.setText(textFrame.isEmpty()?"حدّث الشاشة، وانقر حقل الكتابة على الكمبيوتر أولاً.":"تم تثبيت النافذة الظاهرة. أدخل النص قبل انتهاء صلاحية الصورة.");
-        });
-        add(typing,"إدخال النص",()->typeComputerDraft(false));
-        add(typing,"ChatGPT",()->typeComputerDraft(true));
+        }).setEnabled(textAllowed);
+        add(typing,"إدخال النص",()->typeComputerDraft(false)).setEnabled(textAllowed);
+        add(typing,"ChatGPT",()->typeComputerDraft(true)).setEnabled(textAllowed);
         keyboard.addView(typing);
         keyboard.addView(AppUi.button(this, "راجع أمرًا للمساعد", this::reviewAssistantCommand, false));
         LinearLayout keys=new LinearLayout(this);
@@ -112,7 +121,7 @@ public final class DesktopActivity extends Activity {
     }
 
     private void typeComputerDraft(boolean chatgpt) {
-        if (api == null || textSending || textChecking) return;
+        if (!textAllowed || api == null || textSending || textChecking) return;
         if (sentTextId != null) {
             draftStatus.setText("فيه طلب سابق قيد التحقق. راقب الشاشة قبل تكرار الكتابة.");
             checkTextDelivery();
@@ -236,7 +245,7 @@ public final class DesktopActivity extends Activity {
         }catch(Exception e){showError(e);}});
     }
 
-    private void add(LinearLayout row,String label,Runnable action){Button b=AppUi.button(this,label,action,false);b.setTextSize(12);b.setPadding(2,2,2,2);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(2,3,2,3);row.addView(b,p);}
+    private Button add(LinearLayout row,String label,Runnable action){Button b=AppUi.button(this,label,action,false);b.setTextSize(12);b.setPadding(2,2,2,2);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(2,3,2,3);row.addView(b,p);return b;}
     private void keys(String... values){try{input(new JSONObject().put("action","keys").put("keys",new JSONArray(values)));}catch(Exception ignored){}}
     private void wheel(int amount){try{input(new JSONObject().put("action","scroll").put("amount",amount));}catch(Exception ignored){}}
     private void input(JSONObject data){

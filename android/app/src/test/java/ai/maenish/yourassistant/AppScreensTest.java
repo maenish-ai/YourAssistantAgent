@@ -58,6 +58,25 @@ public class AppScreensTest {
             assertTrue(text(activity,"إرسال Enter").isShown());
         }
     }
+    @Test public void desktopDisablesUnsupportedActionsButKeepsDraftDictation() {
+        android.content.Intent options = new android.content.Intent()
+                .putExtra(DesktopActivity.DESKTOP_TEXT_ALLOWED, false)
+                .putExtra(DesktopActivity.WINDOW_CONTROL_ALLOWED, false)
+                .putExtra(DesktopActivity.FILES_ALLOWED, false);
+        try (ActivityController<DesktopActivity> controller =
+                Robolectric.buildActivity(DesktopActivity.class, options).setup()) {
+            DesktopActivity activity = controller.get();
+            assertTrue(text(activity, "اكتب على الكمبيوتر").performClick());
+            assertFalse(text(activity, "اختيار نافذة").isEnabled());
+            assertFalse(text(activity, "الملفات").isEnabled());
+            assertFalse(text(activity, "تأكيد الحقل").isEnabled());
+            assertFalse(text(activity, "إدخال النص").isEnabled());
+            assertFalse(text(activity, "ChatGPT").isEnabled());
+            assertTrue(text(activity, "🎙 إملاء للمسودة").isEnabled());
+            assertTrue(text(activity, "راجع أمرًا للمساعد").isEnabled());
+        }
+    }
+
     @Test public void unchangedFrameUpdatesInputIdentifierOnlyWhenBitmapExists() {
         try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
             RemoteScreenView screen = org.robolectric.util.ReflectionHelpers.getField(controller.get(), "screen");

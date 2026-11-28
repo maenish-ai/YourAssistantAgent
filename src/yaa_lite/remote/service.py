@@ -712,8 +712,9 @@ class RemoteAssistant:
 
     def capabilities(self):
         enabled = bool(getattr(self.settings,'remote_desktop_enabled',False)) and not self._closed
-        return {'desktop': enabled and os.name=='nt', 'files': enabled,
-                'dictation':not self._closed,'window_control':enabled and os.name=='nt',
+        windows_desktop = enabled and os.name == 'nt'
+        return {'desktop': windows_desktop, 'desktop_text': windows_desktop, 'files': enabled,
+                'dictation':not self._closed,'window_control':windows_desktop,
                 'computer_ai': enabled and bool(getattr(self.settings,'remote_ai_enabled',False)),
                 'transfer_limit': 256*1024*1024, 'primary_monitor_only': True,
                 'all_drives': bool(getattr(self.settings,'remote_files_all_drives',False)),

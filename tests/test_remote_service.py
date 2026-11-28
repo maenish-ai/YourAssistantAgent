@@ -923,3 +923,18 @@ def test_recheck_old_desktop_run_reads_only_list_windows(conversation, monkeypat
     assistant.text(f'/recheck_task {run_id} 2')
     assert 'الخطوة غير موجودة' in conversation.events[-1]['text']
     assert calls == [False]
+
+
+def test_companion_advertises_desktop_text_separately_from_chat_dictation(conversation):
+    import os
+
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = False
+    capabilities = assistant.capabilities()
+    assert capabilities['desktop_text'] is False
+    assert capabilities['dictation'] is True
+
+    conversation.settings.remote_desktop_enabled = True
+    capabilities = assistant.capabilities()
+    assert capabilities['desktop_text'] == capabilities['desktop'] == (os.name == 'nt')
+    assert capabilities['dictation'] is True

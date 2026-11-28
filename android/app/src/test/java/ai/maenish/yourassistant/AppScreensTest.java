@@ -17,8 +17,11 @@ import org.robolectric.annotation.Config;
 import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowTextToSpeech;
+import org.robolectric.util.ReflectionHelpers;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import static org.junit.Assert.*;
@@ -195,6 +198,72 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void historicalApprovalStaysDisabledUntilLaterPageClearsIt() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            var apply = MainActivity.class.getDeclaredMethod("applyEvents", JSONObject.class);
+            apply.setAccessible(true);
+            var approve = MainActivity.class.getDeclaredMethod("submitApproval", String.class, boolean.class, long.class);
+            approve.setAccessible(true);
+            ReflectionHelpers.setField(activity, "connected", true);
+            String token = "intermediate-approval";
+            long expires = System.currentTimeMillis() + 600_000L;
+            var historical = new JSONObject().put("id", 1).put("type", "approval").put("text", "معاينة سابقة")
+                    .put("token", token).put("expires_at", expires / 1000.0);
+            apply.invoke(activity, new JSONObject().put("epoch", "a".repeat(32)).put("cursor", 1)
+                    .put("has_more", true).put("events", new JSONArray().put(historical)));
+            View button = text(activity, "موافق — نفّذ");
+            assertNotNull(button);
+            assertFalse(button.isEnabled());
+            approve.invoke(activity, token, true, expires);
+            Set<String> used = ReflectionHelpers.getField(activity, "usedApprovalTokens");
+            assertFalse(used.contains(token));
+
+            var cleared = new JSONObject().put("id", 2).put("clear_approval", true);
+            apply.invoke(activity, new JSONObject().put("epoch", "a".repeat(32)).put("cursor", 2)
+                    .put("events", new JSONArray().put(cleared)));
+            assertFalse(button.isEnabled());
+        }
+    }
+
+    @Test public void sameEpochResetKeepsConsumedTokensAndRebasePollsImmediately() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            var apply = MainActivity.class.getDeclaredMethod("applyEvents", JSONObject.class);
+            apply.setAccessible(true);
+            var delay = MainActivity.class.getDeclaredMethod("eventPollDelay", JSONObject.class, String.class, long.class);
+            delay.setAccessible(true);
+            String epoch = "a".repeat(32);
+            apply.invoke(activity, new JSONObject().put("epoch", epoch).put("cursor", 200).put("events", new JSONArray()));
+            Set<String> used = ReflectionHelpers.getField(activity, "usedApprovalTokens");
+            used.add("already-used");
+            var consumed = new JSONObject().put("id", 1).put("type", "approval").put("text", "معاينة قديمة")
+                    .put("token", "already-used");
+            var pending = new JSONObject().put("id", 2).put("type", "approval").put("text", "معاينة حالية")
+                    .put("token", "new-review");
+            var reset = new JSONObject().put("epoch", epoch).put("reset", true).put("has_more", true)
+                    .put("cursor", 2).put("events", new JSONArray().put(consumed).put(pending));
+            apply.invoke(activity, reset);
+            assertTrue(used.contains("already-used"));
+            List<View> buttons = ReflectionHelpers.getField(activity, "approvalButtons");
+            assertEquals(2, buttons.size());
+            assertFalse(buttons.get(0).isEnabled());
+            assertEquals(0L, delay.invoke(activity, reset, epoch, 200L));
+
+            var finalPage = new JSONObject().put("epoch", epoch).put("cursor", 3)
+                    .put("events", new JSONArray().put(new JSONObject().put("id", 3).put("text", "تم التحديث")));
+            apply.invoke(activity, finalPage);
+            assertTrue(buttons.get(0).isEnabled());
+            assertEquals(2000L, delay.invoke(activity, finalPage, epoch, 2L));
+
+            var restarted = new JSONObject().put("epoch", "b".repeat(32)).put("has_more", true).put("cursor", 1)
+                    .put("events", new JSONArray().put(new JSONObject().put("id", 1).put("text", "تمت إعادة التشغيل")));
+            apply.invoke(activity, restarted);
+            assertEquals(0L, delay.invoke(activity, restarted, epoch, 3L));
+            assertTrue(used.isEmpty());
+        }
+    }
+
     @Test public void lateStopResponseCannotClearPendingStopOnNewConnection() throws Exception {
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity = controller.get();
@@ -255,6 +324,24 @@ public class AppScreensTest {
             apply.invoke(activity,new JSONObject().put("events",events).put("cursor",2));
             String spoken=Shadows.shadowOf(tts).getLastSpokenText();
             assertTrue(spoken.contains("الجزء الأول") && spoken.contains("الجزء الثاني"));
+        }
+    }
+    @Test public void voiceReplyOnFinalCatchUpPageEndsWaitAndSpeaks() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            TextToSpeech tts = new TextToSpeech(activity, status -> {});
+            ReflectionHelpers.setField(activity, "voice", tts);
+            ReflectionHelpers.setField(activity, "callMode", true);
+            ReflectionHelpers.setField(activity, "waitingForReply", true);
+            var apply = MainActivity.class.getDeclaredMethod("applyEvents", JSONObject.class);
+            apply.setAccessible(true);
+            apply.invoke(activity, new JSONObject().put("cursor", 1).put("has_more", true)
+                    .put("events", new JSONArray().put(new JSONObject().put("id", 1).put("text", "رد قديم"))));
+            assertTrue((Boolean) ReflectionHelpers.getField(activity, "waitingForReply"));
+            apply.invoke(activity, new JSONObject().put("cursor", 2)
+                    .put("events", new JSONArray().put(new JSONObject().put("id", 2).put("text", "الرد الأخير"))));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "waitingForReply"));
+            assertEquals("الرد الأخير", Shadows.shadowOf(tts).getLastSpokenText());
         }
     }
     @Test public void extraMessageDoesNotResumeListeningWhileApprovalIsPending() throws Exception {

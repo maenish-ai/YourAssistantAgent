@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
     private boolean pollFailed;
     private final Set<String> usedApprovalTokens = new HashSet<>();
     private final List<Button> approvalButtons = new ArrayList<>();
+    private long approvalExpiresAt;
     private SecureStore credentials;
     private ApiClient api;
     private EditText serverField, tokenField, composer;
@@ -112,6 +113,7 @@ public final class MainActivity extends Activity {
     private int generation;
     private long cursor;
     private String eventEpoch = "";
+    private boolean catchingUpEvents;
     private boolean allowReconnect;
     private int reconnectAttempts;
     private boolean voiceRequested;
@@ -418,7 +420,7 @@ public final class MainActivity extends Activity {
                     status.setText(desktopAllowed?"● متصل بـ "+permissions.optString("computer_name","الكمبيوتر")+" • Windows "+permissions.optString("version","")+(dictationAllowed?" • الإملاء متاح":" • إملاء المحادثة غير متاح على الاتصال الحالي"):
                         "● متصل • اضغط تفعيل التحكم الكامل وعرض QR في برنامج Windows لإتاحة الشاشة والملفات والمساعد");
                     updateButtons();
-                    schedulePoll(response.optBoolean("has_more") && cursor > 0 ? 0 : 2000);
+                    schedulePoll(eventPollDelay(response, epoch, after));
                 });
             } catch (Exception e) {
                 String error = e instanceof ApiClient.ApiException ? e.getMessage() : "تعذر حفظ إعدادات الاتصال بأمان.";
@@ -506,7 +508,7 @@ public final class MainActivity extends Activity {
                         status.setText("متصل • استؤنف تحديث المحادثة.");
                     }
                     pollFailed = false;
-                    schedulePoll(response.optBoolean("has_more") && cursor > after ? 0 : 2000);
+                    schedulePoll(eventPollDelay(response, epoch, after));
                 });
             } catch (ApiClient.ApiException e) {
                 main.post(() -> {
@@ -527,6 +529,7 @@ public final class MainActivity extends Activity {
 
     private void applyConnectedEvents(JSONObject response, boolean resume) {
         if (!resume) {
+            if (eventEpoch.isEmpty() || !eventEpoch.equals(validEventEpoch(response))) usedApprovalTokens.clear();
             eventEpoch = "";
             resetEventView();
         }
@@ -537,19 +540,32 @@ public final class MainActivity extends Activity {
         cursor = 0;
         transcript.removeAllViews();
         disableApprovals();
-        usedApprovalTokens.clear();
+    }
+
+    private static String validEventEpoch(JSONObject response) {
+        String epoch = response.optString("epoch", "");
+        return epoch.matches("[0-9a-f]{32}") ? epoch : "";
+    }
+
+    private long eventPollDelay(JSONObject response, String previousEpoch, long previousCursor) {
+        boolean rebased = response.optBoolean("reset", false) || !previousEpoch.equals(eventEpoch);
+        return response.optBoolean("has_more") && cursor > (rebased ? 0 : previousCursor) ? 0 : 2000;
     }
 
     private void applyEvents(JSONObject response) {
-        String epoch = response.optString("epoch", "");
-        if (!epoch.matches("[0-9a-f]{32}")) epoch = "";
+        String epoch = validEventEpoch(response);
         boolean changedEpoch = !eventEpoch.isEmpty() && !eventEpoch.equals(epoch);
         if (changedEpoch) {
+            usedApprovalTokens.clear();
             endCall();
             cancelPendingDictation();
         }
         if (response.optBoolean("reset", false) || changedEpoch) resetEventView();
         eventEpoch = epoch;
+        boolean hasMore = response.optBoolean("has_more", false);
+        boolean wasCatchingUp = catchingUpEvents;
+        catchingUpEvents = wasCatchingUp || hasMore;
+        if (catchingUpEvents) refreshApprovalButtons();
         StringBuilder speech = new StringBuilder();
         JSONArray events = response.optJSONArray("events");
         if (events != null) for (int i = 0; i < events.length(); i++) {
@@ -572,7 +588,7 @@ public final class MainActivity extends Activity {
             else if("dictation".equals(event.optString("type")))applyDictation(event);
             else if ("approval".equals(event.optString("type"))) {
                 showApproval(event, text);
-                if(callMode){
+                if(callMode && !catchingUpEvents){
                     main.removeCallbacks(voiceReplyTimeout);
                     waitingForReply=hasUsableApproval();
                     if(speech.length()>0)speech.append(". ");
@@ -581,7 +597,7 @@ public final class MainActivity extends Activity {
             }
             else {
                 appendText(text, "المساعد");
-                if(callMode && !text.isEmpty()){
+                if(callMode && !hasMore && !text.isEmpty()){
                     main.removeCallbacks(voiceReplyTimeout);
                     waitingForReply=hasUsableApproval();
                     if(speech.length()>0)speech.append(". ");
@@ -599,6 +615,13 @@ public final class MainActivity extends Activity {
             cursor = id;
         }
         cursor = Math.max(cursor, response.optLong("cursor", cursor));
+        catchingUpEvents = hasMore;
+        refreshApprovalButtons();
+        if (wasCatchingUp && !catchingUpEvents && callMode && hasUsableApproval()) {
+            main.removeCallbacks(voiceReplyTimeout);
+            waitingForReply = true;
+            speech.append("هناك طلب موافقة على الشاشة. راجعه واضغط موافق أو إلغاء.");
+        }
         if(callMode && speech.length()>0)say(speech.toString());
     }
 
@@ -622,6 +645,13 @@ public final class MainActivity extends Activity {
     private void disableApprovals() {
         for (Button button : approvalButtons) button.setEnabled(false);
         approvalButtons.clear();
+        approvalExpiresAt = 0;
+    }
+
+    private void refreshApprovalButtons() {
+        boolean usable = !catchingUpEvents &&
+                (approvalExpiresAt == 0 || System.currentTimeMillis() < approvalExpiresAt);
+        for (Button button : approvalButtons) button.setEnabled(usable);
     }
 
     private boolean hasUsableApproval(){
@@ -639,11 +669,10 @@ public final class MainActivity extends Activity {
         LinearLayout actions = row();
         Button approve = button("موافق — نفّذ", () -> submitApproval(token, true, expires));
         Button cancel = button("إلغاء", () -> submitApproval(token, false, expires));
-        boolean fresh = expires == 0 || System.currentTimeMillis() < expires;
-        approve.setEnabled(fresh);
-        cancel.setEnabled(fresh);
+        approvalExpiresAt = expires;
         approvalButtons.add(approve);
         approvalButtons.add(cancel);
+        refreshApprovalButtons();
         actions.addView(approve, weighted());
         actions.addView(cancel, weighted());
         transcript.addView(actions);
@@ -652,6 +681,7 @@ public final class MainActivity extends Activity {
 
     private void submitApproval(String token, boolean approve, long expires) {
         if (!connected) { status.setText("الاتصال غير متاح. انتظر عودته ثم راجع صلاحية الموافقة قبل إرسالها."); return; }
+        if (catchingUpEvents) { status.setText("جاري استكمال تحديث المحادثة. انتظر قبل إرسال الموافقة."); return; }
         if (busy || usedApprovalTokens.contains(token)) return;
         if (expires > 0 && System.currentTimeMillis() >= expires) {
             disableApprovals();

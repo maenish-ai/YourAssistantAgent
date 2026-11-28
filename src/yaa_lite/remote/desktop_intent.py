@@ -35,7 +35,14 @@ _SHOPPING_SEARCH = re.compile(
     r'check prices for|compare prices for|find deals for|resale price for) (.+)',
     re.I,
 )
-_READ_PAGE = re.compile(r'(?:اقرا|اعرض|ورجيني|read|show) (?:الصفحه الحاليه|الصفحة الحالية|(?:the )?current page)')
+_CURRENT_PAGE = r'الصفح[هة] (?:الحالي[هة]|المفتوح[هة]|اللي (?:فاتح[هة]|مفتوح[هة]|قدامي))'
+_PAGE_READER = r'(?:اقر[اي](?:لي| لي)?|اعرض|ورجيني|فرجيني)'
+_READ_PAGE = re.compile(
+    rf'{_PAGE_READER} {_CURRENT_PAGE}'
+    rf'|(?:(?:{_PAGE_READER} |احكيلي )?(?:شو|ايش)|{_PAGE_READER} اللي)'
+    rf' مكتوب (?:ب|في |على ){_CURRENT_PAGE}'
+    r'|(?:read|show) (?:the )?current page'
+)
 
 
 _INVENTORY_LOCATION = r'(?:على |ع ?)(?:اللابتوب|الكمبيوتر|الويندوز)'

@@ -10,6 +10,7 @@ import stat
 import tempfile
 import threading
 import zipfile
+from .desktop import AmbiguousDesktopAction
 
 MAX_TRANSFER = 256 * 1024 * 1024
 MAX_ZIP_ENTRIES = 2000
@@ -19,6 +20,14 @@ MAX_ZIP_MEMBER = 100 * 1024 * 1024
 
 class FileError(ValueError):
     pass
+
+
+class PartialFileMove(FileError, AmbiguousDesktopAction):
+    """A destination was published, but the move could not be confirmed."""
+
+
+def _file_identity(metadata):
+    return (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns)
 
 
 class RemoteFiles:
@@ -107,7 +116,7 @@ class RemoteFiles:
             raise FileError('اسم الملف محجوز في Windows.')
         return value
 
-    def import_file(self, source, folder, name):
+    def import_file(self, source, folder, name, *, _capture_identity=False):
         directory = self.resolve(folder)
         target = directory / self.name(name)
         if not directory.is_dir() or target.exists() or target.is_symlink():
@@ -120,6 +129,7 @@ class RemoteFiles:
                 temporary = Path(output.name)
                 with Path(source).open('rb') as input_file:
                     shutil.copyfileobj(input_file, output, 65536)
+            published_identity = _file_identity(temporary.stat()) if _capture_identity else None
             # Windows rename refuses an existing destination and works on FAT
             # as well as NTFS. POSIX rename would replace it, so use an atomic
             # exclusive hard-link there instead.
@@ -127,7 +137,10 @@ class RemoteFiles:
                 os.rename(temporary, target)
             else:
                 os.link(temporary, target)
-            return {'ok': True, 'path': '/'.join(p for p in (folder.strip('/'), target.name) if p)}
+            result = {'ok': True, 'path': '/'.join(p for p in (folder.strip('/'), target.name) if p)}
+            if published_identity is not None:
+                result['_published_identity'] = published_identity
+            return result
         finally:
             if temporary:
                 temporary.unlink(missing_ok=True)
@@ -258,18 +271,23 @@ class RemoteFiles:
         with self._mutation_lock:
             original = self._mutation_path(source, file=True)
             target, relative = self._destination(destination_folder, new_name or original.name)
-            before = original.stat()
-            self.import_file(original, destination_folder, target.name)
+            before = original.stat(follow_symlinks=False)
+            published = self.import_file(original, destination_folder, target.name, _capture_identity=True)
             # A source edited during a copy must remain intact. Keep the new
             # destination too so no completed copy is silently discarded.
-            after = original.stat()
-            if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) !=
-                    (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
-                raise FileError('تغيّر المصدر أثناء النقل. احتفظت بالمصدر والنسخة الجديدة؛ راجعهما قبل المحاولة مجدداً.')
+            try:
+                after = original.stat(follow_symlinks=False)
+                destination = target.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise PartialFileMove('نُشرت نسخة أثناء النقل وتعذر التحقق من المسارين. افحص المصدر والوجهة.') from exc
+            if _file_identity(before) != _file_identity(after):
+                raise PartialFileMove('تغيّر المصدر أثناء النقل. احتفظت بالمصدر والنسخة الجديدة؛ راجعهما قبل المحاولة مجدداً.')
+            if _file_identity(destination) != published['_published_identity'] or destination.st_size != before.st_size:
+                raise PartialFileMove('تعذر التحقق من نسخة الوجهة بعد النقل. لم أحذف المصدر؛ افحص الملفين.')
             try:
                 original.unlink()
             except OSError as exc:
-                raise FileError('تم نسخ الملف لكن تعذر إزالة المصدر؛ ما زالت النسختان موجودتين.') from exc
+                raise PartialFileMove('تم نسخ الملف لكن تعذر تأكيد إزالة المصدر. افحص المسارين قبل إعادة المحاولة.') from exc
             return {'ok': True, 'path': relative, 'source': source, 'result': 'تم نقل الملف إلى: ' + relative}
 
     def extract_zip(self, path, destination_folder, new_name, *, cancelled=None):

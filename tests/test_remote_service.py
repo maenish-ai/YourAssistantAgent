@@ -1332,3 +1332,70 @@ def test_rejected_memory_correction_reports_sensitive_input(conversation):
     assistant.text(f"/correct_note {record['id']} bearer synthetic12345678")
     assert 'لم أحفظ الملاحظة' in conversation.events[-1]['text']
     assert conversation.db.list_memory_items(kind='owner_note')[0]['content'] == record['content']
+
+
+@pytest.mark.parametrize("prompt", [
+    "ممكن تقرالي شو مكتوب بالصفحة اللي فاتحة؟",
+    "فرجيني الصفحة اللي قدامي.",
+    "إيش مكتوب في الصفحة المفتوحة؟",
+])
+def test_colloquial_current_page_reads_only_after_approval(conversation, monkeypatch, prompt):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    observed = []
+
+    def browser_command(name, timeout):
+        observed.append((name, timeout))
+        return {"ok": True, "url": "https://example.test/", "title": "Observed", "text": "Actual page sample"}
+
+    monkeypatch.setattr(assistant.facebook, "browser_bridge",
+                        SimpleNamespace(connected=True, execute=browser_command), raising=False)
+    assistant.runtime = SimpleNamespace(native_turn=lambda *a, **kw: pytest.fail("sent page result to model"))
+    assistant.text(prompt)
+    approval = assistant._approval
+    assert approval is not None
+    assert not observed
+    assistant.callback("approve:" + approval.token)
+    assert observed == [("active_page", 12)]
+    assert "Actual page sample" in conversation.events[-1]["text"]
+
+
+def test_colloquial_current_page_shortcut_does_not_discard_other_actions():
+    from yaa_lite.remote.desktop_intent import direct_task
+
+    assert direct_task("لا تقرا شو مكتوب بالصفحة المفتوحة") is None
+    assert direct_task("اقرالي الصفحة المفتوحة وبعدين لخصها") is None
+    assert direct_task("كيف أقرأ شو مكتوب بالصفحة المفتوحة؟") is None
+    assert direct_task("اللي مكتوب بالصفحة المفتوحة") is None
+
+
+def test_reviewed_file_operation_records_uncertain_outcome_without_replaying(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / 'shared'
+    root.mkdir()
+    source = root / 'report.txt'
+    source.write_text('reviewed file')
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    session = assistant.session_id
+    assistant.text('/trash report.txt')
+    token = assistant._approval.token
+
+    def stop_after_move(payload):
+        current = ChatDB(conversation.db.path).latest_desktop_run(session)
+        assert current['steps'] == [{'step': 1, 'tool': 'recycle_file', 'state': 'pending'}]
+        source.rename(root / 'moved.txt')
+        raise OSError('simulated interruption')
+
+    monkeypatch.setattr(assistant.files, 'move_file_to_recovery', stop_after_move)
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    stored = ChatDB(conversation.db.path).latest_desktop_run(session)
+    assert stored['state'] == 'unverified'
+    assert stored['steps'] == [{'step': 1, 'tool': 'recycle_file', 'state': 'unknown'}]
+    assistant.text(f"/resume_inventory {stored['id']}")
+    assert assistant._approval is None
+    assert (root / 'moved.txt').exists() and not source.exists()

@@ -72,13 +72,17 @@ class CloudVoiceService:
         self.settings = settings
         self.cancel_event = threading.Event()
         self.finish_event = threading.Event()
+        self._cancel_generation = 0
+        self._cancel_lock = threading.Lock()
 
     def finish(self):
         """Finish the current recording and transcribe its tail; do not cancel it."""
         self.finish_event.set()
 
     def cancel(self) -> None:
-        self.cancel_event.set()
+        with self._cancel_lock:
+            self._cancel_generation += 1
+            self.cancel_event.set()
         if os.name == "nt":
             try:
                 import winsound
@@ -87,7 +91,15 @@ class CloudVoiceService:
                 pass
 
     def reset_cancel(self) -> None:
-        self.cancel_event.clear()
+        with self._cancel_lock:
+            self.cancel_event.clear()
+
+    def _check_transcription(self, generation: int | None = None) -> int:
+        with self._cancel_lock:
+            current = self._cancel_generation
+            if self.cancel_event.is_set() or (generation is not None and generation != current):
+                raise VoiceCancelled("Voice listening cancelled.")
+            return current
 
     @staticmethod
     def _rms(raw: bytes) -> int:
@@ -114,17 +126,24 @@ class CloudVoiceService:
             raise VoiceError(str(exc)) from exc
 
     def listen_once(self, level_callback: LevelCallback | None = None, mode: str = "dictation") -> str:
+        generation = self._check_transcription()
         with tempfile.TemporaryDirectory(prefix="yaa_cloud_voice_") as td:
             wav = Path(td) / "input.wav"
             report=self._record_wav(wav, level_callback=level_callback)
             if report and (report.duration<.2 or report.peak_rms<35):raise VoiceError('ما سمعت كلام واضح؛ لم أضف نصاً من الصمت.')
-            if self.cancel_event.is_set():raise VoiceCancelled('Voice listening cancelled.')
-            return self.transcribe_file(wav,mode=mode)
+            self._check_transcription(generation)
+            text = self.transcribe_file(wav, mode=mode, _generation=generation)
+            self._check_transcription(generation)
+            return text
 
-    def transcribe_file(self,path: Path,*,mode='dictation',mime='audio/wav'):
+    def transcribe_file(
+        self, path: Path, *, mode="dictation", mime="audio/wav", _generation: int | None = None,
+    ):
+        generation = self._check_transcription(_generation)
         key = get_groq_api_key(required=True)
         try:
             with Path(path).open("rb") as f:
+                self._check_transcription(generation)
                 response = requests.post(
                     self.STT_URL,
                     headers={
@@ -142,8 +161,10 @@ class CloudVoiceService:
                     timeout=(4, 12) if mode == "live" else (5, 35),
                 )
         except requests.RequestException as exc:
-            raise VoiceError(f"تعذر الاتصال بخدمة فهم الصوت: {exc}") from exc
+            self._check_transcription(generation)
+            raise VoiceError("تعذر الاتصال بخدمة فهم الصوت.") from exc
 
+        self._check_transcription(generation)
         if response.status_code == 401:
             raise VoiceError("GroqCloud رفض مفتاح API. راجع GROQ_API_KEY.")
         if response.status_code == 429:
@@ -162,6 +183,7 @@ class CloudVoiceService:
         except Exception as exc:
             raise VoiceError("وصل رد غير صالح من خدمة فهم الصوت.") from exc
 
+        self._check_transcription(generation)
         text = " ".join(text.split()).strip()
         if not text:
             raise VoiceError("سمعت الصوت، لكن ما قدرت أفهم الكلام. جرّب مرة ثانية.")

@@ -738,6 +738,44 @@ class RemoteAssistant:
             self.activity('remote_zip_error', type(exc).__name__)
             self._reply('تعذر فحص الملف. أرسل أرشيف ZIP صالحاً.')
 
+    def _run_reviewed_file_action(self, approval, session_id):
+        from .files import FileError, PartialFileMove
+
+        actions = {
+            'recycle_file': (self.files.move_file_to_recovery, 'نقل الملف إلى مجلد الاسترداد'),
+            'restore_file': (self.files.restore_file, 'استرجاع الملف'),
+        }
+        operation, label = actions[approval.kind]
+        try:
+            self.check_desktop()
+        except Exception as exc:
+            self.activity(f'remote_{approval.kind}_error', type(exc).__name__)
+            self._reply(f'تعذر {label}: {exc}', session_id=session_id)
+            return
+        run_id = self.db.start_desktop_run(session_id)
+        if run_id is not None:
+            self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending')
+        try:
+            result = operation(approval.payload)
+            message = result['result']
+            if approval.kind == 'recycle_file':
+                message += '\nللاسترجاع أرسل /restore ' + result['recovery_path']
+        except Exception as exc:
+            rejected = isinstance(exc, FileError) and not isinstance(exc, PartialFileMove)
+            if run_id is not None:
+                self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'rejected' if rejected else 'unknown')
+                self.db.finish_desktop_run(run_id, 'failed' if rejected else 'unverified')
+            self.activity(f'remote_{approval.kind}_error', type(exc).__name__)
+            message = f'تعذر {label}: {exc}'
+            if not rejected:
+                message += '\nالنتيجة غير مؤكدة. افحص الملف قبل إعادة الطلب.'
+            self._reply(message, session_id=session_id)
+            return
+        if run_id is not None:
+            self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'returned')
+            self.db.finish_desktop_run(run_id, 'done')
+        self._reply(message, session_id=session_id)
+
     def callback(self, data: str) -> None:
         action, _, token = str(data or '').partition(':')
         if action not in {'approve', 'cancel'}:
@@ -749,6 +787,7 @@ class RemoteAssistant:
                     not secrets.compare_digest(approval.token, token)):
                 return
             self._approval = None  # consume before touching any external service
+            approval_session = self.session_id
         if time.time() > approval.expires_at:
             if approval.kind == 'github':
                 Path(approval.payload.archive).unlink(missing_ok=True)
@@ -771,21 +810,8 @@ class RemoteAssistant:
                 self._reply('تعذر إكمال الرفع. افحص حالة المستودع على الكمبيوتر قبل إعادة الطلب.')
             finally:
                 Path(approval.payload.archive).unlink(missing_ok=True)
-        elif approval.kind == 'recycle_file':
-            try:
-                self.check_desktop()
-                result = self.files.move_file_to_recovery(approval.payload)
-                self._reply(result['result'] + '\nللاسترجاع أرسل /restore ' + result['recovery_path'])
-            except Exception as exc:
-                self.activity('remote_recycle_error', type(exc).__name__)
-                self._reply('تعذر نقل الملف إلى مجلد الاسترداد: ' + str(exc))
-        elif approval.kind == 'restore_file':
-            try:
-                self.check_desktop()
-                self._reply(self.files.restore_file(approval.payload)['result'])
-            except Exception as exc:
-                self.activity('remote_restore_error', type(exc).__name__)
-                self._reply('تعذر استرجاع الملف: ' + str(exc))
+        elif approval.kind in {'recycle_file', 'restore_file'}:
+            self._run_reviewed_file_action(approval, approval_session)
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
         elif approval.kind == 'resume_inventory':

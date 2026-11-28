@@ -222,6 +222,36 @@ public class HomeProfileTest {
         }
     }
 
+    @Test public void cancelledDesktopReceiptKeepsDraftAndRequiresNewFieldConfirmation() throws Exception {
+        try (LocalServer server = new LocalServer(false);
+             ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
+            DesktopActivity activity = controller.get();
+            ApiClient client = new ApiClient(new HomeProfile(code(server.url())).encode(), TOKEN);
+            ReflectionHelpers.setField(activity, "api", client);
+            PendingDesktopText recovery = new PendingDesktopText(activity, client.origin(), TOKEN);
+            String operation = java.util.UUID.randomUUID().toString();
+            assertTrue(recovery.reserve(operation));
+            ReflectionHelpers.setField(activity, "pendingText", recovery);
+            ReflectionHelpers.setField(activity, "sentTextId", operation);
+            ReflectionHelpers.setField(activity, "textFrame", "previous-confirmation");
+            EditText draft = ReflectionHelpers.getField(activity, "computerText");
+            draft.setText("مسودة الإرسال");
+            server.desktopReceipt = "{\"state\":\"cancelled\"}";
+            ReflectionHelpers.callInstanceMethod(activity, "checkTextDelivery");
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while ((Boolean) ReflectionHelpers.getField(activity, "textChecking") && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "textChecking"));
+            assertNull(recovery.pending());
+            assertEquals("", ReflectionHelpers.getField(activity, "textFrame"));
+            assertEquals("مسودة الإرسال", draft.getText().toString());
+            assertEquals("GET /v1/desktop/text?id=" + operation + " HTTP/1.1", server.lastGetRequest);
+            assertEquals(0, server.posts.get());
+        }
+    }
+
     @Test public void stopButtonSendsItsOwnRequestWhileTheChatExecutorIsBusy() throws Exception {
         try (LocalServer server = new LocalServer(false);
              ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
@@ -288,6 +318,7 @@ public class HomeProfileTest {
         final SSLServerSocket socket;final Thread thread;volatile boolean stopped;
         final AtomicInteger posts=new AtomicInteger(),handled=new AtomicInteger();
         volatile String lastPostBody,lastPostRequest,lastGetRequest;
+        volatile String desktopReceipt;
         volatile boolean legacyEvents;
         volatile int getStatus = 200;
         LocalServer(boolean dropPost)throws Exception{
@@ -309,7 +340,8 @@ public class HomeProfileTest {
                     handled.incrementAndGet();boolean post=request.startsWith("POST");
                     if(post){lastPostRequest=request;lastPostBody=body.toString();posts.incrementAndGet();if(dropPost)continue;}
                     else { lastGetRequest = request; }
-                    String json=post?"{\"job_id\":\"accepted\"}":request.contains("/events?")?"{\"events\":[],\"cursor\":0}":"{\"desktop\":false}";
+                    String json=post?"{\"job_id\":\"accepted\"}":request.contains("/events?")?"{\"events\":[],\"cursor\":0}":
+                            request.contains("/desktop/text?") && desktopReceipt != null ? desktopReceipt : "{\"desktop\":false}";
                     byte[] bytes=json.getBytes(StandardCharsets.UTF_8);OutputStream output=peer.getOutputStream();
                     int status = post ? 200 : legacyEvents && request.contains("&epoch=") ? 400 : getStatus;
                     output.write(("HTTP/1.1 " + status + " Test\r\nContent-Type: application/json\r\nContent-Length: "+bytes.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));output.write(bytes);output.flush();

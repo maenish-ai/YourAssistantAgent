@@ -163,3 +163,15 @@ def test_polite_spoken_requests_reuse_direct_navigation_without_changing_url(com
 def test_polite_negation_does_not_route_to_desktop_tools(command):
     assert not is_desktop_request(command)
     assert direct_task(command) is None
+
+
+def test_requested_browser_navigation_is_not_marked_verified():
+    from threading import Event
+    from types import SimpleNamespace
+    from yaa_lite.remote.desktop_agent import run_desktop_task
+
+    states = []
+    desktop = SimpleNamespace(cancel=Event(), open_url=lambda url: {'ok': True, 'result': 'Opening requested'})
+    assert run_desktop_task(None, desktop, 'open https://example.test', lambda _: None,
+                            report_outcome=states.append) == 'Opening requested'
+    assert states == ['unverified']

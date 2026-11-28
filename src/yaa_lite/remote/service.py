@@ -204,6 +204,15 @@ class RemoteAssistant:
             self._reply('الذاكرة المحفوظة:\n' + '\n'.join(f"{r['id']}: {r['content']}" for r in rows)
                         if rows else 'لا توجد ملاحظات متاحة في الذاكرة، أو أن التعلم معطل.')
             return True
+        search = re.fullmatch(r'/memory\s+(.+)', text.strip(), re.I)
+        if search:
+            from ..agent.intent import normalized_command
+
+            query = normalized_command(search[1])
+            matches = [row for row in self._memory_rows() if query in normalized_command(row['content'])]
+            self._reply('الملاحظات المطابقة:\n' + '\n'.join(f"{row['id']}: {row['content']}" for row in matches)
+                        if matches else 'لا توجد ملاحظات مطابقة متاحة.')
+            return True
         forget = re.fullmatch(r'/(?:forget)\s+(\d+)', text.strip(), re.I)
         if forget:
             item = next ( (r for r in self._memory_rows() if r['id'] == int(forget.group(1))), None)
@@ -224,11 +233,13 @@ class RemoteAssistant:
         if len(note) > 300 or re.search(r'password|api.?key|token|secret|كلمة\s*(?:المرور|السر)|مفتاح\s*(?:api|الواجهة)', note, re.I):
             self._reply('لم أحفظ الملاحظة؛ اجعلها أقل من 300 حرف ولا تضع فيها كلمات مرور أو مفاتيح.')
             return True
-        if len(self._memory_rows()) >= 20:
+        identifier, created = self.db.remember_owner_note(note, self.session_id)
+        if identifier is None:
             self._reply('الذاكرة ممتلئة. استخدم /memory ثم /forget ورقم الملاحظة لحذف واحدة.')
-            return True
-        identifier = self.db.add_memory_item('owner_note', note, self.session_id)
-        self._reply(f'حفظت الملاحظة رقم {identifier}: {note}\nلعرض الذاكرة أرسل /memory ولحذفها أرسل /forget {identifier}.')
+        elif created:
+            self._reply(f'حفظت الملاحظة رقم {identifier}: {note}\nلعرض الذاكرة أرسل /memory ولحذفها أرسل /forget {identifier}.')
+        else:
+            self._reply(f'الملاحظة محفوظة مسبقاً برقم {identifier}.')
         return True
 
     def _record_desktop_failure(self, code):
@@ -551,11 +562,18 @@ class RemoteAssistant:
                         self.publish(str(message), progress={'state':'working','step':int(match.group(1))})
                     else:
                         self.publish(str(message), progress={'state':'working','step':0})
+                verified_state = None
+
+                def record_outcome(state):
+                    nonlocal verified_state
+                    verified_state = state
+
                 result = run_desktop_task(self.runtime,self.desktop,str(approval.payload),report_step,
                     files=self.files,history=list(self._desktop_history),
                     owner_notes=[row['content'] for row in self._memory_rows()],
                     phone_uploads=list(self._phone_uploads),
                     browser_bridge=getattr(self.facebook, 'browser_bridge', None),
+                    report_outcome=record_outcome,
                     offer_download=lambda path,name:self.publish('ملف جاهز للتنزيل: '+name,download_path=path,download_name=name))
                 # Only retain an explicit selection question briefly. A new
                 # unrelated request, cancellation or new chat clears it.
@@ -570,9 +588,10 @@ class RemoteAssistant:
                 self._desktop_history.append({'instruction':str(approval.payload)[:1500], 'result':str(result)[:1500]})
                 self._desktop_history = self._desktop_history[-4:]
                 result_text = str(result)
-                state = 'stopped' if 'أُوقف' in result_text or 'توقفت المهمة' in result_text else (
-                    'unverified' if any(term in result_text for term in ('لا أستطيع تأكيد', 'غير مؤكدة', 'لم أتحقق', 'لم أستطع تأكيد', 'أي رابط تقصد', 'أي اسم تقصد')) else (
-                    'failed' if any(term in result_text for term in ('لم تكتمل', 'تعذر', 'لم أنفذ', 'لم ينفذ', 'لم أستطع')) else 'done'))
+                state = verified_state or (
+                    'stopped' if 'أُوقف' in result_text or 'توقفت المهمة' in result_text else (
+                        'unverified' if any(term in result_text for term in ('لا أستطيع تأكيد', 'غير مؤكدة', 'لم أتحقق', 'لم أستطع تأكيد', 'أي رابط تقصد', 'أي اسم تقصد')) else (
+                            'failed' if any(term in result_text for term in ('لم تكتمل', 'تعذر', 'لم أنفذ', 'لم ينفذ', 'لم أستطع')) else 'done')))
                 if state == 'failed':
                     self._record_desktop_failure('desktop_step_failed')
                 self.publish(str(result), progress={'state':state,'step':0})

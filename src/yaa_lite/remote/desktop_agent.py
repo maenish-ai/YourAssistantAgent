@@ -243,9 +243,14 @@ def _find_facebook_page(bridge, name, cancelled):
     return f'فتحت الصفحة المطابقة «{row["name"]}»: {opened["url"]}'
 
 
-def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None):
+def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None, report_outcome=None):
+    def finish(state, message):
+        if report_outcome is not None:
+            report_outcome(state)
+        return message
+
     if desktop.cancel.is_set():
-        return 'أُوقفت المهمة قبل بدء التحكم.'
+        return finish('stopped', 'أُوقفت المهمة قبل بدء التحكم.')
     deadline = time.monotonic() + 180
     from .desktop_intent import direct_task
     direct=direct_task(instruction)
@@ -264,8 +269,9 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             elif name=='shop_search':
                 result = desktop.open_url(args['url'])
                 if result.get('ok') is not False:
-                    return ('فتحت بحث الأسعار في المتصفح. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
-                            'ما تحققت بعد من السعر النهائي أو التوصيل.')
+                    return finish('unverified',
+                        'أرسلت طلب فتح بحث الأسعار. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
+                        'ما تحققت بعد من السعر النهائي أو التوصيل.')
             elif name=='read_web_page':
                 if not browser_bridge or not browser_bridge.connected:
                     return 'تعذر قراءة الصفحة. فعّل إضافة المساعد في المتصفح المفتوح.'
@@ -286,11 +292,21 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             elif name=='browser_action':result=desktop.browser_action(**args)
             else:result=desktop.list_windows()
             if isinstance(result,dict) and result.get('ok') is False:
-                return 'تعذر تنفيذ الإجراء: '+str(result.get('error') or 'لم تقبل أداة الكمبيوتر الإجراء.')
-            if name=='list_windows':return '\n'.join(w['title'] for w in result['windows']) or 'لا توجد نوافذ مستخدم ظاهرة.'
+                return finish('failed', 'تعذر تنفيذ الإجراء: '+str(result.get('error') or 'لم تقبل أداة الكمبيوتر الإجراء.'))
+            if name == 'list_windows':
+                return finish('done', '\n'.join(w['title'] for w in result['windows']) or 'لا توجد نوافذ مستخدم ظاهرة.')
             message = str(result.get('result') or 'أُرسل الإجراء إلى الكمبيوتر. راقب الشاشة للتأكد من النتيجة.')
-            return ('طلبت فتح نتائج البحث. ' + message + ' أي نتيجة تقصد؟ اذكر رقمها أو ترتيبها بعد ظهور النتائج.' if args.get('search') else message)
-        except Exception as exc:return 'تعذر تنفيذ الإجراء: '+str(exc)
+            if name == 'open_url':
+                if args.get('search'):
+                    message = 'طلبت فتح نتائج البحث. ' + message + ' أي نتيجة تقصد؟ اذكر رقمها أو ترتيبها بعد ظهور النتائج.'
+                return finish('unverified', message)
+            if name == 'unzip_on_desktop':
+                return finish('stopped' if desktop.cancel.is_set() else 'done', message)
+            return finish('unverified', message)
+        except AmbiguousDesktopAction:
+            return finish('unverified', 'نتيجة الإجراء غير مؤكدة. افحص الشاشة قبل إعادة المحاولة.')
+        except Exception as exc:
+            return finish('stopped' if desktop.cancel.is_set() else 'failed', 'تعذر تنفيذ الإجراء: '+str(exc))
     observation = _view(_observe(desktop))
     messages = [{'role': 'system', 'content': (
         'You operate the owner\'s visible Windows desktop through allow-listed UI tools. '

@@ -799,3 +799,17 @@ def test_stop_suppresses_in_flight_model_reply_and_review(conversation, monkeypa
     assert not worker.is_alive()
     assert not conversation.events
     assert conversation.db.get_pending_action(assistant.session_id) is None
+
+
+def test_explicit_notes_deduplicate_and_are_searchable_after_database_reopen(conversation):
+    assistant = conversation.assistant
+    assistant.text('/remember أُفضّل اللون الأزرق')
+    assistant.text('/remember افضل اللون الازرق')
+    reopened = ChatDB(conversation.db.path)
+    rows = reopened.list_memory_items(kind='owner_note')
+    assert len(rows) == 1
+    assert rows[0]['source_session_id'] == assistant.session_id
+    assistant.text('/memory الازرق')
+    assert 'اللون الأزرق' in conversation.events[-1]['text']
+    assistant.text('/forget ' + str(rows[0]['id']))
+    assert not reopened.list_memory_items(kind='owner_note')

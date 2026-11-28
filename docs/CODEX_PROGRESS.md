@@ -8,3 +8,12 @@
 - Existing local render.yaml edit predates this goal and is excluded from milestones.
 - Baseline launcher self-test and browser worker syntax passed. Linux Python baseline passed 585 tests and skipped 12 (11 display-dependent and 1 Windows RichEdit).
 - Next task is a small structured verification and context improvement through the existing remote assistant entry point.
+
+## Phase 1 and Phase 2 — verified direct outcomes and explicit notes
+
+- Desktop direct operations can report explicit outcome states to RemoteAssistant. Browser dispatch does not count as verified navigation. List results and completed ZIP extraction have stronger evidence. The legacy model loop still uses its existing result handling.
+- Explicit owner notes now deduplicate in a SQLite write transaction and preserve the original source session. The paired phone supports normalized substring search with /memory followed by text. Existing consent, private-session and deletion boundaries remain in use.
+- Changed remote/desktop_agent.py, remote/service.py, storage/db.py, test_general_navigation.py and test_remote_service.py.
+- Passed 132 focused Python tests covering navigation, phone routing, approvals, note deduplication, search, reopen and deletion.
+- Security review kept the existing approvals intact and left browser outcomes unverified when only dispatch is known. No passwords or model reasoning were added to persisted evidence.
+- Next work: structured outcomes in the model path, provider verification, and durable task receipts with safe reconciliation after interruption. Remaining memory work includes ranked retrieval, correction, and reviewed episodic and procedural records.

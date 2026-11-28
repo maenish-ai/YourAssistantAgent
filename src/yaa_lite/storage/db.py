@@ -411,6 +411,25 @@ class ChatDB:
                               (kind[:40], content[:8000], source_session_id))
             return int(cur.lastrowid)
 
+    def remember_owner_note(self, content: str, source_session_id: int) -> tuple[int | None, bool]:
+        """Insert one explicit note, or reuse its ID without changing provenance."""
+        from ..agent.intent import normalized_command
+
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            notes = con.execute("SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1").fetchall()
+            normalized = normalized_command(content)
+            for note in notes:
+                if normalized_command(note["content"]) == normalized:
+                    return int(note["id"]), False
+            if len(notes) >= 20:
+                return None, False
+            row = con.execute(
+                "INSERT INTO memory_items(kind,content,source_session_id) VALUES('owner_note',?,?)",
+                (content, source_session_id),
+            )
+            return int(row.lastrowid), True
+
     def list_memory_items(self, limit: int = 200, enabled_only: bool = True, *, kind: str | None = None) -> list[dict]:
         with self._lock, self._connect() as con:
             filters = []

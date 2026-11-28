@@ -15,3 +15,9 @@ Date 2026-11-05; base `fce07d0` plus this branch's changes. These are local resu
 | Device/network/account/performance acceptance | Not tested | No physical Android, Windows host, external relay, real social/GitHub account actions or target 4 GB performance measurements. See `FEATURE_GAP_ANALYSIS.md` for all 15 acceptance scenarios. |
 
 A successful tool call or mock test is not proof of task completion on a real account. No actual GitHub Actions run or release has been triggered from this branch.
+
+## Cognitive development baseline and first checkpoint
+
+- Baseline source 4940b44, Linux Python 3.12. Launcher self-test and browser worker syntax passed. Existing suite passed 585 and skipped 12 (11 without Tk display, one requiring Windows RichEdit).
+- Focused cognitive checkpoint: 132 passed across general navigation, remote routing, remote service and mobile progress. This validates unverified browser dispatch reporting and persistence, deduplication, search and deletion of explicit notes.
+- Windows and Android cognitive release artifacts and physical-device tests have not run at this checkpoint.

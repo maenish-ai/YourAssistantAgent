@@ -27,3 +27,4 @@
 - Passed 122 focused Python tests for mobile, relay, desktop control and remote service. Both restart and interruption receipt regressions passed, as did the focused memory privacy tests.
 - This is a checkpoint for one non-idempotent operation. General goal records, dependencies and multi-step recovery remain open.
 - Next task is extending durable evidence to approved multi-step plans while keeping uncertain side effects out of automatic retries.
+- Full Linux regression with Xvfb after the receipt changes passed 600 tests. One Windows-only RichEdit test skipped.

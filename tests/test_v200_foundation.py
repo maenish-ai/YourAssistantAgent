@@ -26,7 +26,10 @@ def test_db_session_controls_memory_and_global_search(tmp_path):
     db.update_session(sid,pinned=True,category="Facebook",is_private=True,memory_enabled=False)
     row=db.get_session(sid)
     assert row["pinned"]==1 and row["category"]=="Facebook" and row["is_private"]==1 and row["memory_enabled"]==0
-    db.add_memory_item("preference","جروبات خلدة",sid)
+    assert db.add_memory_item("preference","جروبات خلدة",sid) is None
+    assert not any(r["type"]=="memory" for r in db.global_search("خلدة"))
+    public_sid=db.create_session("hammer")
+    db.add_memory_item("preference","جروبات خلدة",public_sid)
     assert any(r["type"]=="memory" for r in db.global_search("خلدة"))
 
 

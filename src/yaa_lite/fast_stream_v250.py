@@ -12,7 +12,7 @@ import requests
 
 from .ai.runtime import (GROQ_API_URL, GROQ_MODEL, LocalAIError, LocalAIRuntime,
                          _compact_native_messages, _groq_http_error,
-                         _normalize_tool_calls, _strip_reasoning, get_groq_api_key)
+                         _normalize_tool_calls, _strip_reasoning, _validate_tool_contract, get_groq_api_key)
 
 _APPLIED = False
 PREFIX = "__YAA_STREAM_V250__:"
@@ -139,6 +139,7 @@ def apply_stream_v250():
                 raise LocalAIError("GroqCloud connection timed out or failed.", code="network") from exc
         if not turn["content"] and not turn["tool_calls"]:
             raise LocalAIError("GroqCloud stream ended without a usable response.", code="invalid_response")
+        _validate_tool_contract(turn["tool_calls"], tools)
         self.last_used_monotonic = time.monotonic()
         return turn
 

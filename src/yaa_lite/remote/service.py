@@ -253,11 +253,12 @@ class RemoteAssistant:
             outcome = self.db.correct_owner_note(identifier, note, self.session_id)
             self._reply({'updated': f'حدّثت الملاحظة رقم {identifier}.',
                          'duplicate': 'هذا النص موجود كملاحظة أخرى. اختر تعديلها أو حذف التكرار.',
-                         'missing': 'لم أجد ملاحظة متاحة بهذا الرقم.'}[outcome])
+                         'missing': 'لم أجد ملاحظة متاحة بهذا الرقم.',
+                         'blocked': 'تغيّرت خصوصية المحادثة أو إعدادات الذاكرة. لم أحفظ التعديل.'}[outcome])
             return True
         identifier, created = self.db.remember_owner_note(note, self.session_id)
         if identifier is None:
-            self._reply('الذاكرة ممتلئة. استخدم /memory ثم /forget ورقم الملاحظة لحذف واحدة.')
+            self._reply('تعذر حفظ الملاحظة. تحقق من إعدادات الذاكرة لهذه المحادثة، أو حرّر مساحة باستخدام /memory ثم /forget.')
         elif created:
             self._reply(f'حفظت الملاحظة رقم {identifier}: {note}\nلعرض الذاكرة أرسل /memory ولحذفها أرسل /forget {identifier}.')
         else:

@@ -78,6 +78,23 @@ def _normalize_tool_calls(calls) -> list[dict]:
     return normalized
 
 
+def _validate_tool_contract(calls: list[dict], tools: list[dict] | None, *, code: str = "tool_call") -> None:
+    """Authorize the shape of the model proposal for the current request."""
+    contracts = {tool["function"]["name"]: tool["function"].get("parameters", {})
+                 for tool in tools or [] if tool.get("type") == "function"}
+    seen: set[str] = set()
+    for call in calls:
+        contract = contracts.get(call["name"])
+        if contract is None or call["id"] in seen:
+            raise LocalAIError("The model returned a tool proposal outside the current request.", code=code)
+        seen.add(call["id"])
+        arguments = call["arguments"]
+        if any(key not in arguments for key in contract.get("required", [])):
+            raise LocalAIError("The model omitted required tool arguments.", code=code)
+        if contract.get("additionalProperties") is False and set(arguments) - contract.get("properties", {}).keys():
+            raise LocalAIError("The model returned unexpected tool arguments.", code=code)
+
+
 def bundle_root() -> Path:
     if getattr(sys, "frozen", False):
         meipass = getattr(sys, "_MEIPASS", None)
@@ -645,6 +662,7 @@ class LocalAIRuntime:
 
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])
+            _validate_tool_contract(normalized_calls, tools, code="local_response" if self.using_local_model else "tool_call")
 
             if not content and not normalized_calls:
                 raise LocalAIError(f"{self._provider_name} returned neither text nor a tool call.",

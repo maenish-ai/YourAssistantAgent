@@ -177,20 +177,33 @@ class WindowsDesktop(WindowControl, AppControl):
                 if not user.SetCursorPos(round(x * (width - 1)), round(y * (height - 1))):
                     raise DesktopError('تعذر تحريك المؤشر.')
                 down, up = (8, 16) if action == 'right_click' else (2, 4)
-                for _ in range(2 if action == 'double_click' else 1):
-                    self._send(user, flags=down)
-                    try:
-                        if action == 'drag':
-                            for step in range(1, 11):
-                                if self._revoked:
-                                    break
-                                user.SetCursorPos(round((x + (end_x - x) * step / 10) * (width - 1)),
-                                                  round((y + (end_y - y) * step / 10) * (height - 1)))
-                                time.sleep(.02)
-                    finally:
-                        self._send(user, flags=up)
-                    if action == 'double_click':
-                        time.sleep(.08)
+                started = False
+                try:
+                    for click in range(2 if action == 'double_click' else 1):
+                        if click:
+                            self._check()
+                        self._send(user, flags=down)
+                        started = True
+                        try:
+                            if action == 'drag':
+                                for step in range(1, 11):
+                                    if self._revoked or not self.enabled():
+                                        raise DesktopError('أُوقف التحكم أثناء السحب.')
+                                    moved = user.SetCursorPos(
+                                        round((x + (end_x - x) * step / 10) * (width - 1)),
+                                        round((y + (end_y - y) * step / 10) * (height - 1)),
+                                    )
+                                    if not moved:
+                                        raise DesktopError('تعذر تحريك المؤشر أثناء السحب.')
+                                    time.sleep(.02)
+                        finally:
+                            self._send(user, flags=up)
+                        if action == 'double_click':
+                            time.sleep(.08)
+                except Exception as exc:
+                    if started:
+                        raise AmbiguousDesktopAction('بدأ إجراء الفأرة وقد يكون نُفّذ جزئياً. افحص الشاشة قبل إعادة المحاولة.') from exc
+                    raise
             elif action == 'text':
                 checked_window = None
                 if data.get('guard_window') is True:
@@ -228,14 +241,25 @@ class WindowsDesktop(WindowControl, AppControl):
                 if not isinstance(keys, list) or not 1 <= len(keys) <= 4 or any(not isinstance(k, str) or k.upper() not in mapping for k in keys):
                     raise DesktopError('اختصار لوحة المفاتيح غير صالح.')
                 pressed = []
+                failure = None
                 try:
                     for name in keys:
                         code = mapping[name.upper()]
                         self._send(user, key=code)
                         pressed.append(code)
+                except Exception as exc:
+                    failure = exc
                 finally:
                     for code in reversed(pressed):
-                        self._send(user, key=code, flags=2)
+                        try:
+                            self._send(user, key=code, flags=2)
+                        except Exception as exc:
+                            if failure is None:
+                                failure = exc
+                if failure is not None:
+                    if pressed:
+                        raise AmbiguousDesktopAction('بدأ اختصار لوحة المفاتيح وقد يكون نُفّذ. افحص الشاشة قبل إعادة المحاولة.') from failure
+                    raise failure
             elif action == 'scroll':
                 amount = int(self._number(data.get('amount'), -8, 8))
                 self._send(user, flags=0x0800, wheel=amount * 120)

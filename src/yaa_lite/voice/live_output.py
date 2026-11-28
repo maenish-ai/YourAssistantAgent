@@ -29,6 +29,8 @@ def select_device(audio, name, direction):
 
 def play_pcm(audio, output_name, read, length, cancelled):
     """Read and play little-endian mono PCM16, returning bytes written."""
+    if type(length) is not int or not 0 < length <= PCM_MAX_BYTES or length % PCM_FRAME_BYTES:
+        raise ValueError("Live audio requires a bounded, whole-frame PCM length.")
     index, device = select_device(audio, output_name, "output")
     channels = min(2, device["max_output_channels"])
     deadline = monotonic() + 12
@@ -41,9 +43,12 @@ def play_pcm(audio, output_name, read, length, cancelled):
             while received < length:
                 if cancelled() or monotonic() >= deadline:
                     raise InterruptedError("Live audio stopped or expired.")
-                block = read(min(1920, length - received))
+                requested = min(1920, length - received)
+                block = read(requested)
                 if not block:
                     raise EOFError("The audio sender disconnected.")
+                if len(block) > requested:
+                    raise ValueError("The audio reader exceeded the requested byte count.")
                 received += len(block)
                 block = pending + block
                 aligned = len(block) & ~1
@@ -59,6 +64,9 @@ def play_pcm(audio, output_name, read, length, cancelled):
                     raise InterruptedError("Live audio stopped or expired.")
                 if block:
                     stream.write(block)
+            # A stop during the final write must abort buffered output as well.
+            if cancelled() or monotonic() >= deadline:
+                raise InterruptedError("Live audio stopped or expired.")
         except BaseException:
             stream.abort()
             raise

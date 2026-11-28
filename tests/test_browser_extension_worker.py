@@ -238,3 +238,39 @@ ctx.document.activeElement = {};
 assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'مرفوض'}})).error, 'editor_not_focused');
 assert.equal(calls, 1);
 """)
+
+
+def test_navigation_requires_a_web_address_without_embedded_credentials():
+    run_worker(r"""
+const worker = makeWorker();
+await flush();
+const calls = [];
+worker.context.chrome.tabs.create = async options => {calls.push(options.url); return {id:2, url:options.url};};
+for (const url of ['', 'example.test', 'file:///test.txt', 'about:blank', 'https://owner:secret@example.test/']) {
+  const result = await worker.context.execute({action:'open_url', arguments:{url}});
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'invalid_navigation_url');
+}
+assert.deepEqual(calls, []);
+const opened = await worker.context.execute({action:'open_url', arguments:{url:' https://example.test/path?q=1#section '}});
+assert.equal(opened.url, 'https://example.test/path?q=1#section');
+assert.deepEqual(calls, ['https://example.test/path?q=1#section']);
+""")
+
+
+def test_empty_browser_action_targets_do_not_access_the_active_tab():
+    run_worker(r"""
+const worker = makeWorker();
+await flush();
+worker.context.chrome.tabs.query = async () => {throw new Error('must not query the active tab');};
+for (const [action, arguments, error] of [
+  ['click_text', {}, 'click_target_required'],
+  ['click_text', {text:' \n '}, 'click_target_required'],
+  ['click_selector', {selector:' '}, 'selector_required'],
+  ['type_selector', {selector:null, value:'draft'}, 'selector_required'],
+]) {
+  const result = await worker.context.execute({action, arguments});
+  assert.equal(result.ok, false);
+  assert.equal(result.error, error);
+}
+""")

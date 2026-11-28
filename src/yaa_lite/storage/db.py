@@ -141,6 +141,10 @@ class ChatDB:
             con.execute("CREATE INDEX IF NOT EXISTS idx_share_lookup ON share_history(group_id, post_url, created_at)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_sessions_sidebar ON sessions(archived,pinned,updated_at)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_memory_enabled ON memory_items(enabled,updated_at)")
+            con.execute("CREATE INDEX IF NOT EXISTS idx_memory_source ON memory_items(source_session_id)")
+            # Apply the existing privacy choice to rows written by older builds.
+            con.execute("DELETE FROM memory_items WHERE source_session_id IN "
+                        "(SELECT id FROM sessions WHERE is_private=1)")
 
     # ---------------- Chat sessions ----------------
     def create_session(self, agent: str, title: str = "محادثة جديدة", category: str = "") -> int:
@@ -198,6 +202,7 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute(f"UPDATE sessions SET {', '.join(fields)}, updated_at=CURRENT_TIMESTAMP WHERE id=?", values)
             if is_private:
+                con.execute("DELETE FROM memory_items WHERE source_session_id=?", (int(session_id),))
                 self._delete_desktop_runs(con, int(session_id))
                 con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
 
@@ -211,6 +216,7 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("DELETE FROM messages WHERE session_id=?", (int(session_id),))
             con.execute("DELETE FROM pending_actions WHERE session_id=?", (int(session_id),))
+            con.execute("DELETE FROM memory_items WHERE source_session_id=?", (int(session_id),))
             self._delete_desktop_runs(con, int(session_id))
             con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
             con.execute("DELETE FROM sessions WHERE id=?", (int(session_id),))
@@ -441,11 +447,20 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("INSERT INTO task_events(rule_id,event,detail) VALUES(?,?,?)", (rule_id, event, detail[:4000]))
 
-    def add_memory_item(self, kind: str, content: str, source_session_id: int | None = None) -> int:
+    _MEMORY_SOURCE_VISIBLE = (
+        "(source_session_id IS NULL OR EXISTS (SELECT 1 FROM sessions "
+        "WHERE sessions.id=memory_items.source_session_id AND sessions.is_private=0))"
+    )
+    _MEMORY_SOURCE_WRITABLE = "SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1"
+
+    def add_memory_item(self, kind: str, content: str, source_session_id: int | None = None) -> int | None:
         with self._lock, self._connect() as con:
-            cur = con.execute("INSERT INTO memory_items(kind,content,source_session_id) VALUES(?,?,?)",
-                              (kind[:40], content[:8000], source_session_id))
-            return int(cur.lastrowid)
+            cur = con.execute(
+                "INSERT INTO memory_items(kind,content,source_session_id) "
+                "SELECT ?,?,? WHERE ? IS NULL OR EXISTS (" + self._MEMORY_SOURCE_WRITABLE + ")",
+                (kind[:40], content[:8000], source_session_id, source_session_id, source_session_id),
+            )
+            return int(cur.lastrowid) if cur.rowcount else None
 
     def save_reviewed_skill(self, session_id: int, name: str, version: int) -> bool:
         with self._lock, self._connect() as con:
@@ -537,7 +552,12 @@ class ChatDB:
 
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
-            notes = con.execute("SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1").fetchall()
+            if con.execute(self._MEMORY_SOURCE_WRITABLE, (source_session_id,)).fetchone() is None:
+                return None, False
+            notes = con.execute(
+                "SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1 AND "
+                + self._MEMORY_SOURCE_VISIBLE
+            ).fetchall()
             normalized = normalized_command(content)
             for note in notes:
                 if normalized_command(note["content"]) == normalized:
@@ -555,7 +575,12 @@ class ChatDB:
 
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
-            rows = con.execute("SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1").fetchall()
+            if con.execute(self._MEMORY_SOURCE_WRITABLE, (source_session_id,)).fetchone() is None:
+                return 'blocked'
+            rows = con.execute(
+                "SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1 AND "
+                + self._MEMORY_SOURCE_VISIBLE
+            ).fetchall()
             if not any(row['id'] == memory_id for row in rows):
                 return 'missing'
             normalized = normalized_command(content)
@@ -567,14 +592,14 @@ class ChatDB:
 
     def list_memory_items(self, limit: int = 200, enabled_only: bool = True, *, kind: str | None = None) -> list[dict]:
         with self._lock, self._connect() as con:
-            filters = []
+            filters = [self._MEMORY_SOURCE_VISIBLE]
             args = []
             if enabled_only:
                 filters.append("enabled=1")
             if kind is not None:
                 filters.append("kind=?")
                 args.append(kind)
-            sql = "SELECT * FROM memory_items" + (" WHERE " + " AND ".join(filters) if filters else "") + " ORDER BY updated_at DESC,id DESC LIMIT ?"
+            sql = "SELECT * FROM memory_items WHERE " + " AND ".join(filters) + " ORDER BY updated_at DESC,id DESC LIMIT ?"
             args.append(max(1, int(limit)))
             rows = con.execute(sql, args).fetchall()
         return [dict(r) for r in rows]
@@ -600,7 +625,10 @@ class ChatDB:
                 results.append({"type": "task", "id": r["id"], "title": r["name"], "detail": r["next_run_at"] or ""})
             for r in con.execute("SELECT id,name,url FROM facebook_groups WHERE name LIKE ? OR tags LIKE ? LIMIT ?", (q, q, limit)).fetchall():
                 results.append({"type": "facebook", "id": r["id"], "title": r["name"], "detail": r["url"]})
-            for r in con.execute("SELECT id,kind,content FROM memory_items WHERE enabled=1 AND content LIKE ? LIMIT ?", (q, limit)).fetchall():
+            for r in con.execute(
+                "SELECT id,kind,content FROM memory_items WHERE enabled=1 AND content LIKE ? AND "
+                + self._MEMORY_SOURCE_VISIBLE + " LIMIT ?", (q, limit)
+            ).fetchall():
                 results.append({"type": "memory", "id": r["id"], "title": r["kind"], "detail": r["content"][:240]})
         return results[:limit]
 

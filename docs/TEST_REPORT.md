@@ -75,3 +75,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - Five focused Linux tests with a simulated WASAPI backend passed. The stream spy verified the selected endpoint index, stereo PCM payload and no device opened for missing, partial, input-only or ambiguous names.
 - Verified CLI help and rejection of execution on Linux. No virtual audio device, physical microphone, browser capture or Windows audio driver was exercised.
+- Full Linux regression with Xvfb passed 613 tests and skipped the Windows-only RichEdit integration. Launcher self-test and browser worker syntax check passed.

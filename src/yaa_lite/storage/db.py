@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 from datetime import datetime, timedelta
@@ -453,7 +454,20 @@ class ChatDB:
     )
     _MEMORY_SOURCE_WRITABLE = "SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1"
 
+    _MEMORY_CREDENTIAL = re.compile(
+        r"\b(?:sk-|gsk_|gh[pousr]_|github_pat_)[A-Za-z0-9_-]{15,}\b"
+        r"|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"
+        r"""|https?://[^\s/:"'@]+:[^\s/"'@]+@"""
+        r"|\bbearer[ \t]+[A-Za-z0-9._~+/-]{12,}={0,2}"
+        r"|(?:\b(?:[A-Za-z0-9]{1,24}_)?(?:password|passphrase|api[ _-]?key|"
+        r"access[ _-]?token|refresh[ _-]?token|client[ _-]?secret|token)\b"
+        r"|كلمة[ \t]*(?:المرور|السر))[\"']?[ \t]*[:=][ \t]*[\"']?[^\s\"',;}]+",
+        re.IGNORECASE,
+    )
+
     def add_memory_item(self, kind: str, content: str, source_session_id: int | None = None) -> int | None:
+        if self._MEMORY_CREDENTIAL.search(content):
+            return None
         with self._lock, self._connect() as con:
             cur = con.execute(
                 "INSERT INTO memory_items(kind,content,source_session_id) "
@@ -550,6 +564,9 @@ class ChatDB:
         """Insert one explicit note, or reuse its ID without changing provenance."""
         from ..agent.intent import normalized_command
 
+        if self._MEMORY_CREDENTIAL.search(content):
+            return None, False
+
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             if con.execute(self._MEMORY_SOURCE_WRITABLE, (source_session_id,)).fetchone() is None:
@@ -572,6 +589,9 @@ class ChatDB:
 
     def correct_owner_note(self, memory_id: int, content: str, source_session_id: int) -> str:
         from ..agent.intent import normalized_command
+
+        if self._MEMORY_CREDENTIAL.search(content):
+            return 'sensitive'
 
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")

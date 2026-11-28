@@ -254,7 +254,8 @@ class RemoteAssistant:
             self._reply({'updated': f'حدّثت الملاحظة رقم {identifier}.',
                          'duplicate': 'هذا النص موجود كملاحظة أخرى. اختر تعديلها أو حذف التكرار.',
                          'missing': 'لم أجد ملاحظة متاحة بهذا الرقم.',
-                         'blocked': 'تغيّرت خصوصية المحادثة أو إعدادات الذاكرة. لم أحفظ التعديل.'}[outcome])
+                         'blocked': 'تغيّرت خصوصية المحادثة أو إعدادات الذاكرة. لم أحفظ التعديل.',
+                         'sensitive': 'لم أحفظ الملاحظة؛ احذف بيانات الدخول والمفاتيح منها.'}[outcome])
             return True
         identifier, created = self.db.remember_owner_note(note, self.session_id)
         if identifier is None:
@@ -381,6 +382,10 @@ class RemoteAssistant:
                 or run['state'] not in {'running', 'stopped'}):
             return ()
         steps = run['steps']
+        if (run['source_run_id'] is not None and len(steps) == 1
+                and steps[0]['tool'] in INVENTORY_LABELS
+                and steps[0]['state'] in {'planned', 'pending', 'skipped'}):
+            return (steps[0]['tool'],)
         if (len(steps) == 2 and steps[0]['state'] == 'returned'
                 and steps[1]['state'] in {'planned', 'pending', 'skipped'}
                 and {step['tool'] for step in steps} == set(INVENTORY_LABELS)):
@@ -396,9 +401,10 @@ class RemoteAssistant:
             if not remaining:
                 self._reply('لا توجد خطوة قراءة قابلة للاستئناف في هذه المهمة.')
                 return
+            self.desktop.cancel.clear()
             self._offer('resume_inventory', (session_id, run_id, remaining), str(run_id),
                         f'استئناف المهمة {run_id} بقراءة {INVENTORY_LABELS[remaining[0]]}. '
-                        'تبقى الخطوة الأولى في السجل. هل توافق؟')
+                        'تبقى الخطوات السابقة في السجل. هل توافق؟')
 
     def _resume_inventory(self, approval):
         from .desktop_agent import run_inventory_plan
@@ -414,11 +420,15 @@ class RemoteAssistant:
             except Exception:
                 self._reply('تعذر استئناف القراءة. تحقق من إعدادات التحكم على Windows.')
                 return
+            if self.desktop.cancel.is_set():
+                self._reply('توقفت المتابعة قبل قراءة القائمة.')
+                return
             run_id = self.db.start_desktop_run(session_id, inventory=expected, source_run_id=source_id)
             if run_id is None:
                 self._reply('توجد متابعة محفوظة لهذه المهمة أو أصبحت المحادثة خاصة.')
                 return
-            self.desktop.cancel.clear()
+            self._active_inventory_runs.add(run_id)
+        state = None
         try:
             state, result = run_inventory_plan(
                 self.desktop, expected, self.publish,
@@ -426,7 +436,13 @@ class RemoteAssistant:
             )
         except Exception:
             state, result = 'unverified', 'توقفت متابعة القراءة. افحص سجل المهمة.'
-        self.db.finish_desktop_run(run_id, state)
+        finally:
+            try:
+                if state is not None:
+                    self.db.finish_desktop_run(run_id, state)
+            finally:
+                with self._lock:
+                    self._active_inventory_runs.discard(run_id)
         self._reply(f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}', session_id=session_id)
 
     def text(self, text: str) -> None:
@@ -879,7 +895,7 @@ class RemoteAssistant:
         enabled = bool(getattr(self.settings,'remote_desktop_enabled',False)) and not self._closed
         windows_desktop = enabled and os.name == 'nt'
         return {'desktop': windows_desktop, 'desktop_text': windows_desktop, 'files': enabled,
-                'dictation':not self._closed,'window_control':windows_desktop,
+                'dictation':not self._closed,'task_status':not self._closed,'window_control':windows_desktop,
                 'computer_ai': enabled and bool(getattr(self.settings,'remote_ai_enabled',False)),
                 'transfer_limit': 256*1024*1024, 'primary_monitor_only': True,
                 'all_drives': bool(getattr(self.settings,'remote_files_all_drives',False)),
@@ -955,8 +971,8 @@ class RemoteAssistant:
         finally:Path(path).unlink(missing_ok=True)
 
     def stop_desktop_task(self):
-        self.desktop.cancel.set()
         with self._lock:
+            self.desktop.cancel.set()
             self._reply_generation += 1
             if self._approval:
                 self._invalidate()

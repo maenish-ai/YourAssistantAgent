@@ -70,3 +70,42 @@ def test_partial_pointer_operation_is_not_reported_as_success(desktop, monkeypat
     with pytest.raises(AmbiguousDesktopAction):
         control.input({'action': action, 'frame_id': 'frame', 'x': 0, 'y': 0, 'end_x': 1, 'end_y': 1})
     assert events == ([2, 4, 2] if action == 'double_click' else [2, 4])
+
+
+def test_browser_shortcut_checks_foreground_between_keys(desktop, monkeypatch):
+    control, user = desktop
+    foreground = 42
+    events = []
+
+    def send(_user, *, key, flags=0):
+        nonlocal foreground
+        events.append((key, flags))
+        if key == 17 and flags == 0:
+            foreground = 77
+
+    monkeypatch.setattr(user, 'GetForegroundWindow', lambda: foreground, raising=False)
+    monkeypatch.setattr(control, '_browser_window', lambda _identifier, _user: (SimpleNamespace(handle=42), 123))
+    monkeypatch.setattr(control, '_focus_window', lambda _window, _user: None)
+    monkeypatch.setattr(control, '_send', send)
+    with pytest.raises(AmbiguousDesktopAction):
+        control.browser_action('close_tab')
+    assert events == [(17, 0), (17, 2)]
+
+
+def test_tab_close_rejects_focus_changed_by_selection(desktop, monkeypatch):
+    control, user = desktop
+    foreground = 42
+
+    def select():
+        nonlocal foreground
+        foreground = 77
+
+    window = SimpleNamespace(handle=42, process_id=lambda: 123)
+    tab = SimpleNamespace(is_visible=lambda: True, select=select, is_selected=lambda: True)
+    control._tabs['observed-tab'] = (tab, window, 123, time.monotonic())
+    monkeypatch.setattr(user, 'GetForegroundWindow', lambda: foreground, raising=False)
+    monkeypatch.setattr(control, '_focus_window', lambda _window, _user: None)
+    monkeypatch.setattr(control, '_send', lambda *a, **kw: pytest.fail('shortcut sent outside the observed window'))
+    with pytest.raises(AmbiguousDesktopAction):
+        control.tab_action('observed-tab', 'close')
+    assert 'observed-tab' in control._tabs

@@ -1260,3 +1260,66 @@ def test_inventory_resume_excludes_general_and_private_runs(conversation):
     conversation.db.update_session(session_id, is_private=True)
     assistant.callback('approve:' + token)
     assert conversation.db.latest_desktop_run(session_id) is None
+
+
+def test_inventory_can_resume_an_interrupted_continuation_after_reopen(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    session = assistant.session_id
+    first = conversation.db.start_desktop_run(session, inventory=('list_windows', 'list_applications'))
+    conversation.db.checkpoint_desktop_step(first, 1, 'list_windows', 'returned')
+    child = conversation.db.start_desktop_run(session, inventory=('list_applications',), source_run_id=first)
+    conversation.db.checkpoint_desktop_step(child, 1, 'list_applications', 'pending')
+    assistant.db = ChatDB(conversation.db.path)
+    calls = []
+
+    def list_apps():
+        calls.append(True)
+        active = assistant.db.latest_desktop_run(session)['id']
+        assert assistant._inventory_remaining(session, active) == ()
+        return {'applications': []}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: pytest.fail('repeated the completed read'))
+    monkeypatch.setattr(assistant.desktop, 'list_applications', list_apps)
+    assistant.text(f'/resume_inventory {child}')
+    assert not calls
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == [True]
+    latest = assistant.db.latest_desktop_run(session)
+    assert latest['source_run_id'] == child and latest['state'] == 'done'
+    assistant.text(f"/resume_inventory {latest['id']}")
+    assert assistant._approval is None
+
+
+def test_inventory_stop_after_approval_consumed_prevents_followup(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    session = assistant.session_id
+    first = conversation.db.start_desktop_run(session, inventory=('list_windows', 'list_applications'))
+    conversation.db.checkpoint_desktop_step(first, 1, 'list_windows', 'returned')
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: pytest.fail('read after stop'))
+    resume = assistant._resume_inventory
+
+    def stop_before_resume(approval):
+        assistant.stop_desktop_task()
+        resume(approval)
+
+    monkeypatch.setattr(assistant, '_resume_inventory', stop_before_resume)
+    assistant.text(f'/resume_inventory {first}')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert assistant.db.latest_desktop_run(session)['id'] == first
+    assert 'توقفت المتابعة' in conversation.events[-1]['text']
+
+
+def test_rejected_memory_correction_reports_sensitive_input(conversation):
+    conversation.settings.learning_enabled = True
+    assistant = conversation.assistant
+    assistant.text('/remember فاتورة الكهرباء مستحقة آخر الشهر')
+    record = conversation.db.list_memory_items(kind='owner_note')[0]
+    assistant.text(f"/correct_note {record['id']} bearer synthetic12345678")
+    assert 'لم أحفظ الملاحظة' in conversation.events[-1]['text']
+    assert conversation.db.list_memory_items(kind='owner_note')[0]['content'] == record['content']

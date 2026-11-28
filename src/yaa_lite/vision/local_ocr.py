@@ -30,7 +30,7 @@ def _engine() -> Path:
     raise OCRError("Install Tesseract OCR and add its installation folder to PATH.")
 
 
-def _normalize_image(image_bytes: bytes) -> bytes:
+def _normalize_image(image_bytes: bytes, region: tuple[int, int, int, int] | None) -> bytes:
     if not 0 < len(image_bytes) <= MAX_IMAGE_BYTES:
         raise OCRError("Choose an image no larger than 16 MiB.")
     try:
@@ -39,18 +39,27 @@ def _normalize_image(image_bytes: bytes) -> bytes:
                 raise OCRError("Choose an image no larger than 8 megapixels.")
             if getattr(image, "n_frames", 1) != 1:
                 raise OCRError("Choose a still image.")
-            with io.BytesIO() as normalized:
-                image.convert("RGB").save(normalized, format="PNG")
+            if region is not None:
+                if len(region) != 4 or any(type(value) is not int for value in region):
+                    raise OCRError("Choose four integer pixel coordinates for the region.")
+                left, top, right, bottom = region
+                if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
+                    raise OCRError("The selected region must be inside the image and have a positive area.")
+            selected = image if region is None else image.crop(region)
+            with selected.convert("RGB") as pixels, io.BytesIO() as normalized:
+                pixels.save(normalized, format="PNG")
                 return normalized.getvalue()
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise OCRError("Could not read the selected PNG or JPEG.") from error
 
 
-def recognize_image(image_bytes: bytes, *, language: str = "eng") -> str:
+def recognize_image(
+    image_bytes: bytes, *, language: str = "eng", region: tuple[int, int, int, int] | None = None,
+) -> str:
     """Return bounded, untrusted text without saving the image or transcript."""
     if language not in LANGUAGES:
         raise OCRError("Choose eng, ara, or ara+eng.")
-    png = _normalize_image(image_bytes)
+    png = _normalize_image(image_bytes, region)
     engine = _engine()
     try:
         result = subprocess.run(
@@ -71,12 +80,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path, help="Owner-selected PNG or JPEG")
     parser.add_argument("--language", choices=LANGUAGES, default="eng")
+    parser.add_argument(
+        "--region", nargs=4, type=int, metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+        help="Read only this rectangle in source-image pixels. Right and bottom are exclusive.",
+    )
     args = parser.parse_args()
     try:
         if not args.image.is_file():
             raise OCRError("Choose a regular image file.")
         with args.image.open("rb") as source:
-            text = recognize_image(source.read(MAX_IMAGE_BYTES + 1), language=args.language)
+            text = recognize_image(
+                source.read(MAX_IMAGE_BYTES + 1), language=args.language,
+                region=tuple(args.region) if args.region is not None else None,
+            )
     except (OCRError, OSError) as error:
         parser.exit(1, f"OCR failed: {error}\n")
     print(text or "No text was recognized.")

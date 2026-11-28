@@ -113,7 +113,7 @@ class WindowControl:
             return {'tabs':rows,'window':window.window_text(),'note':'Current tabs only, not a record of tabs opened by earlier tasks. Never infer ownership/history.'}
 
     def tab_action(self,identifier,action):
-        from .desktop import DesktopError
+        from .desktop import AmbiguousDesktopAction, DesktopError
         if action not in {'focus','close'}:raise DesktopError('إجراء التبويب غير مدعوم.')
         with self._lock,self._session() as user:
             item=self._tabs.get(str(identifier))
@@ -121,10 +121,19 @@ class WindowControl:
             tab,window,pid,_=item
             if window.process_id()!=pid or not tab.is_visible():raise DesktopError('تغيّر التبويب. حدّث قائمته.')
             self._focus_window(window,user)
-            tab.select()
-            if not tab.is_selected():raise DesktopError('تعذر تحديد التبويب؛ لم أرسل طلب إغلاق.')
+            try:
+                tab.select()
+                verified = tab.is_selected() and user.GetForegroundWindow() == window.handle
+            except Exception as exc:
+                raise AmbiguousDesktopAction('تعذر التحقق من اختيار التبويب. راجع المتصفح قبل إعادة المحاولة.') from exc
+            if not verified:
+                raise AmbiguousDesktopAction('تعذر التحقق من بقاء التبويب محدداً. راجع المتصفح قبل إعادة المحاولة.')
             if action=='close':
-                self.input({'action':'keys','keys':['CTRL','W']});self._tabs.pop(str(identifier),None)
+                try:
+                    self.input({'action':'keys','keys':['CTRL','W']}, expected_window=window.handle)
+                except DesktopError as exc:
+                    raise AmbiguousDesktopAction('تعذر إكمال إغلاق التبويب بعد اختياره. راجع المتصفح قبل إعادة المحاولة.') from exc
+                self._tabs.pop(str(identifier),None)
             return {'ok':True,'action':action,'result':'تم اختيار التبويب وإرسال الإجراء؛ راقب الشاشة لأي مطالبة بحفظ البيانات.'}
 
     def browser_action(self,action,window_id=''):
@@ -134,4 +143,4 @@ class WindowControl:
         if action not in shortcuts:raise DesktopError('إجراء المتصفح غير مدعوم.')
         with self._lock,self._session() as user:
             window,_=self._browser_window(window_id,user);self._focus_window(window,user)
-            return self.input({'action':'keys','keys':shortcuts[action]})
+            return self.input({'action':'keys','keys':shortcuts[action]}, expected_window=window.handle)

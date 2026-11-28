@@ -156,3 +156,10 @@
 - Android event stream restart recognition and stale stop response guard were verified and committed in a9ecc02. The epoch is optional for old clients. A legacy companion fallback reads a fresh snapshot over the existing paired connection.
 - Physical Windows, Android, browser and relay acceptance remains outstanding. Qwen3-0.6B passed three of six synthetic tool cases, so broader Arabic model reliability remains open.
 - Cross-review identified an intermediate-page approval presentation issue. Android checkpoint fc7e305 locks approvals until event catch-up completes, retains consumed tokens for the same event stream and handles rebased cursors promptly. The final Android build passed 67 unit tests and lint.
+
+## بعد تجديد الاستخدام
+
+- عاد الوكلاء الستة إلى العمل. اكتملت أعمال الذاكرة وWindows والصورة والتقييم، وراجع وكيل الأمان مسار الاستئناف. بقي التحقق النهائي من زر حالة المهمة على Android قيد التنفيذ.
+- يمكن إعادة طلب خطوة الجرد التي انقطعت داخل سجل متابعة، بموافقة جديدة ومن دون تكرار خطوة جرد مكتملة. عالجنا سباق الإيقاف بين الموافقة وبداية القراءة.
+- ترفض قاعدة الذاكرة صيغًا معروفة لمفاتيح وبيانات دخول عند الحفظ أو التصحيح. الفحص يخص الكتابة الجديدة ولا يسترجع الأسرار القديمة أو يفحصها.
+- اختصارات المتصفح تتحقق من النافذة النشطة قبل إرسال المفاتيح. أداة القراءة البصرية المحلية تدعم تحديد جزء من الصورة اختاره المستخدم.

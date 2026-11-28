@@ -16,3 +16,8 @@ Ownership is scoped to this integration batch. Shared contracts are reviewed bef
 ## متابعة هذه الجولة
 
 أكمل `/root/security` اختبارَي قاعدة البيانات الخاصين بعزل الاستئناف. توقف تشغيل `/root/cognitive` و`/root/memory` و`/root/windows` و`/root/android` و`/root/multimodal` بسبب حد الاستخدام. تولّى المنسّق تدقيق معاملات الأدوات وأبقى العمل المستقل جاريًا.
+
+## الحالة بعد تجديد الاستخدام
+
+- `/root/cognitive` و`/root/memory` و`/root/windows` و`/root/multimodal` و`/root/security` أكملوا العمل أو المراجعة المخصصة لهذه الجولة. أُخذت ملاحظة الأمان عن الإيقاف في تعديلات المنسّق.
+- `/root/android` يتحقق من زر حالة آخر مهمة وتوافقه مع نسخ الكمبيوتر السابقة.

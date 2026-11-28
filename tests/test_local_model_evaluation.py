@@ -54,3 +54,24 @@ def test_machine_readable_report_separates_errors_and_incorrect_proposals(monkey
     ]
     assert report["cases"][1]["error"] == "local_response"
     assert "unreported" not in str(report)
+
+
+@pytest.mark.parametrize(("reply", "expected"), [
+    ({"content": " TrainingDocument ", "tool_calls": []}, "passed"),
+    ({"content": "DifferentWindow", "tool_calls": []}, "incorrect_evidence"),
+    ({"content": "", "tool_calls": []}, "missing_text"),
+    ({"content": "TrainingDocument", "tool_calls": [{"name": "list_applications"}]}, "unexpected_tool"),
+])
+def test_evidence_case_requires_observed_answer_without_followup_tool(monkeypatch, reply, expected):
+    monkeypatch.setattr(evaluation, "CASES", [(evaluation._EVIDENCE_CASE, "Synthetic inventory question", None, None)])
+
+    class Runtime:
+        def native_turn(self, _profile, messages, _tools, **_kwargs):
+            assert [message["role"] for message in messages] == ["system", "user", "assistant", "tool"]
+            assert messages[2]["tool_calls"][0]["id"] == messages[3]["tool_call_id"]
+            return reply
+
+    case = evaluation.evaluate(Runtime(), QWEN)["cases"][0]
+    assert case["outcome"] == expected
+    assert case["expected_text"] == "TrainingDocument"
+    assert "DifferentWindow" not in str(case)

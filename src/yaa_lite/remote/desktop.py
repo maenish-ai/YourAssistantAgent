@@ -153,7 +153,7 @@ class WindowsDesktop(WindowControl, AppControl):
             if len(frame) != 4 or not frame[3] or frame[3] != user.GetForegroundWindow():
                 raise DesktopError('تغيّرت النافذة. اختر الحقل وأكّده من جديد.')
 
-    def input(self, data):
+    def input(self, data, *, expected_window=None):
         if not isinstance(data, dict):
             raise DesktopError('طلب تحكم غير صالح.')
         action = data.get('action')
@@ -244,6 +244,8 @@ class WindowsDesktop(WindowControl, AppControl):
                 failure = None
                 try:
                     for name in keys:
+                        if expected_window is not None and user.GetForegroundWindow() != expected_window:
+                            raise DesktopError('تغيّرت النافذة أثناء الاختصار. افحص النافذة المطلوبة.')
                         code = mapping[name.upper()]
                         self._send(user, key=code)
                         pressed.append(code)

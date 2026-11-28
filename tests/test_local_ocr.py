@@ -55,3 +55,27 @@ def test_timeout_uses_safe_message(monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(local_ocr.OCRError, match="timed out"):
         local_ocr.recognize_image(_png())
+
+
+def test_selected_region_excludes_surrounding_pixels_from_engine(monkeypatch):
+    monkeypatch.setattr(local_ocr, "_engine", lambda: Path("/trusted/tesseract"))
+    source = io.BytesIO()
+    with Image.new("RGB", (8, 8), "red") as image:
+        image.paste("white", (2, 1, 6, 7))
+        image.save(source, format="PNG")
+
+    def run(args, **kwargs):
+        with Image.open(io.BytesIO(kwargs["input"])) as image:
+            assert image.size == (4, 6)
+            assert image.getextrema() == ((255, 255),) * 3
+        return subprocess.CompletedProcess(args, 0, stdout=b"cropped")
+
+    monkeypatch.setattr(local_ocr.subprocess, "run", run)
+    assert local_ocr.recognize_image(source.getvalue(), region=(2, 1, 6, 7)) == "cropped"
+
+
+@pytest.mark.parametrize("region", [(-1, 0, 10, 10), (1, 1, 1, 3), (3, 8, 4, 7), (0, 0, 17, 16)])
+def test_invalid_region_never_launches_engine(monkeypatch, region):
+    monkeypatch.setattr(local_ocr, "_engine", lambda: pytest.fail("launched OCR"))
+    with pytest.raises(local_ocr.OCRError, match="selected region"):
+        local_ocr.recognize_image(_png(), region=region)

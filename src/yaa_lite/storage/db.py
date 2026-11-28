@@ -124,9 +124,11 @@ class ChatDB:
             con.execute(
                 "CREATE TABLE IF NOT EXISTS reviewed_skills ("
                 "session_id INTEGER NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, "
-                "successful_runs INTEGER NOT NULL DEFAULT 0, last_verified_at TEXT, "
+                "successful_runs INTEGER NOT NULL DEFAULT 0, last_verified_at TEXT, last_window_count INTEGER, "
                 "PRIMARY KEY(session_id,name))"
             )
+            if "last_window_count" not in self._columns(con, "reviewed_skills"):
+                con.execute("ALTER TABLE reviewed_skills ADD COLUMN last_window_count INTEGER")
             con.execute("CREATE INDEX IF NOT EXISTS idx_desktop_runs_session ON desktop_runs(session_id,id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_rules_due ON smart_rules(enabled, next_run_at)")
@@ -445,7 +447,8 @@ class ChatDB:
                 "INSERT INTO reviewed_skills(session_id,name,version) "
                 "SELECT id,?,? FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1 "
                 "ON CONFLICT(session_id,name) DO UPDATE SET version=excluded.version, "
-                "successful_runs=0, last_verified_at=NULL WHERE reviewed_skills.version<>excluded.version",
+                "successful_runs=0, last_verified_at=NULL, last_window_count=NULL "
+                "WHERE reviewed_skills.version<>excluded.version",
                 (name, version, session_id),
             )
             return bool(cursor.rowcount)
@@ -459,13 +462,13 @@ class ChatDB:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def record_reviewed_skill_success(self, session_id: int, name: str, version: int) -> None:
+    def record_reviewed_skill_success(self, session_id: int, name: str, version: int, *, window_count: int) -> None:
         with self._lock, self._connect() as con:
             con.execute(
-                "UPDATE reviewed_skills SET successful_runs=successful_runs+1, last_verified_at=CURRENT_TIMESTAMP "
-                "WHERE session_id=? AND name=? AND version=? AND EXISTS "
+                "UPDATE reviewed_skills SET successful_runs=successful_runs+1, last_verified_at=CURRENT_TIMESTAMP, "
+                "last_window_count=? WHERE session_id=? AND name=? AND version=? AND EXISTS "
                 "(SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1)",
-                (session_id, name, version, session_id),
+                (window_count, session_id, name, version, session_id),
             )
 
     def delete_reviewed_skill(self, session_id: int, name: str) -> bool:

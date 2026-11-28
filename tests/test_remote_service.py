@@ -957,7 +957,7 @@ def test_reviewed_window_skill_requires_fresh_approval_and_records_verified_run(
     assert not conversation.db.reviewed_skills(session)
     assistant.callback('approve:' + token)
     reopened = ChatDB(conversation.db.path)
-    assert reopened.reviewed_skills(session)[0]['version'] == 1
+    assert reopened.reviewed_skills(session)[0]['version'] == 2
     assert reopened.reviewed_skills(session)[0]['successful_runs'] == 0
 
     assistant.text('/run_skill count_windows')
@@ -976,20 +976,25 @@ def test_reviewed_window_skill_requires_fresh_approval_and_records_verified_run(
     assert 'Private title' not in conversation.events[-1]['text']
     record = reopened.reviewed_skills(session)[0]
     assert record['successful_runs'] == 1 and record['last_verified_at']
+    assert record['last_window_count'] == 1
+    assistant.text('/skills')
+    assert 'آخر رصد محفوظ: 1 نافذة' in conversation.events[-1]['text']
+    assert calls == [False]
 
     conversation.settings.remote_desktop_enabled = False
     assistant.text('/run_skill count_windows')
     assistant.callback('approve:' + assistant._approval.token)
     assert reopened.reviewed_skills(session)[0]['successful_runs'] == 1
 
-    monkeypatch.setattr(assistant, '_SKILL_VERSION', 2)
+    monkeypatch.setattr(assistant, '_SKILL_VERSION', 3)
     assistant.text('/run_skill count_windows')
     assert assistant._approval is None
     assert len(calls) == 1
     assistant.text('/save_skill count_windows')
     assistant.callback('approve:' + assistant._approval.token)
     record = reopened.reviewed_skills(session)[0]
-    assert record['version'] == 2 and not record['successful_runs']
+    assert record['version'] == 3 and not record['successful_runs']
+    assert record['last_window_count'] is None
     assistant.text('/forget_skill count_windows')
     assert not reopened.reviewed_skills(session)
 
@@ -1011,3 +1016,40 @@ def test_reviewed_skill_privacy_change_invalidates_execution_and_clears_record(c
     assert assistant._approval is None
     conversation.db.update_session(session, is_private=False)
     assert not conversation.db.reviewed_skills(session)
+
+
+def test_reviewed_skill_evidence_migrates_without_inventing_a_historical_count(conversation, monkeypatch):
+    import sqlite3
+
+    assistant = conversation.assistant
+    session = assistant.session_id
+    conversation.settings.learning_enabled = True
+    conversation.settings.remote_desktop_enabled = True
+    with sqlite3.connect(conversation.db.path) as old_database:
+        old_database.execute("ALTER TABLE reviewed_skills DROP COLUMN last_window_count")
+        old_database.execute(
+            "INSERT INTO reviewed_skills(session_id,name,version,successful_runs,last_verified_at) "
+            "VALUES (?,'count_windows',1,3,'2026-01-01 10:00:00')",
+            (session,),
+        )
+
+    reopened = ChatDB(conversation.db.path)
+    previous = reopened.reviewed_skills(session)[0]
+    assert previous['successful_runs'] == 3
+    assert previous['last_verified_at'] == '2026-01-01 10:00:00'
+    assert previous['last_window_count'] is None
+    assistant.text('/skills')
+    assert 'آخر رصد محفوظ' not in conversation.events[-1]['text']
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda **kwargs: {'windows': []})
+    assistant.text('/run_skill count_windows')
+    assert assistant._approval is None
+    assistant.text('/save_skill count_windows')
+    assert 'يحفظ آخر عدد مؤكد' in conversation.events[-1]['text']
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/run_skill count_windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/skills')
+    assert 'آخر رصد محفوظ: 0 نافذة' in conversation.events[-1]['text']
+    current = reopened.reviewed_skills(session)[0]
+    assert current['successful_runs'] == 1
+    assert current['last_window_count'] == 0

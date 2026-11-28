@@ -271,7 +271,7 @@ class RemoteAssistant:
             self.db.add_memory_item('desktop_failure', code, self.session_id)
 
     _SKILL_NAME = 'count_windows'
-    _SKILL_VERSION = 1
+    _SKILL_VERSION = 2
 
     def _skills_enabled(self, session_id):
         session = self.db.get_session(session_id)
@@ -295,8 +295,13 @@ class RemoteAssistant:
             return True
         if action == '/skills' and len(parts) == 1:
             rows = self.db.reviewed_skills(session_id)
-            self._reply('\n'.join(f"{row['name']} v{row['version']} • مرات التحقق: {row['successful_runs']}"
-                                  for row in rows) or 'لا توجد إجراءات محفوظة. للحفظ أرسل /save_skill count_windows.')
+            lines = []
+            for row in rows:
+                line = f"{row['name']} v{row['version']} • مرات التحقق: {row['successful_runs']}"
+                if row['last_window_count'] is not None:
+                    line += f"\nآخر رصد محفوظ: {row['last_window_count']} نافذة • {row['last_verified_at']} UTC"
+                lines.append(line)
+            self._reply('\n'.join(lines) or 'لا توجد إجراءات محفوظة. للحفظ أرسل /save_skill count_windows.')
             return True
         if parts[1:] != [self._SKILL_NAME] or action not in {'/save_skill', '/run_skill'}:
             self._reply('الأوامر المتاحة: /skills أو /save_skill count_windows أو /run_skill count_windows أو /forget_skill count_windows.')
@@ -309,7 +314,7 @@ class RemoteAssistant:
                        else 'حصر النوافذ المرصودة على Windows الآن')
         self._offer(kind, (session_id, self._SKILL_VERSION), self._SKILL_NAME,
                     f'{description} • {self._SKILL_NAME} v{self._SKILL_VERSION}. '
-                    'يعرض الإجراء العدد فقط. هل توافق؟')
+                    'يعرض الإجراء العدد فقط ويحفظ آخر عدد مؤكد ووقت رصده في هذه المحادثة. هل توافق؟')
         return True
 
     def _current_skill_saved(self, session_id):
@@ -344,7 +349,7 @@ class RemoteAssistant:
         except Exception:
             self._reply('تعذر حصر النوافذ. تحقق من اتصال Windows وإعدادات التحكم.')
             return
-        self.db.record_reviewed_skill_success(session_id, self._SKILL_NAME, version)
+        self.db.record_reviewed_skill_success(session_id, self._SKILL_NAME, version, window_count=count)
         self._reply(f'عدد نوافذ Windows المرصودة الآن: {count}.', session_id=session_id)
 
     def _recheck_desktop_step(self, run_id: int, ordinal: int) -> None:

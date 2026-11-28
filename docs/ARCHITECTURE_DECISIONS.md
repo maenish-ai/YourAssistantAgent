@@ -56,6 +56,8 @@ The preview sends 48 kHz mono PCM16 over a single authenticated TLS request with
 
 ## Keep reviewed procedures versioned and scoped to the chat
 
-The first reusable procedure is the built-in read-only `count_windows` action. It returns the number of observed windows and preserves existing window target IDs. Procedure definitions live in source code. A saved record contains the chat ID, procedure name, reviewed version, last verified time and successful run count. The record contains no window titles or arbitrary executable input.
+The first reusable procedure is the built-in read-only `count_windows` action. It returns the number of observed windows and preserves existing window target IDs. Procedure definitions live in source code. A saved record contains the chat ID, procedure name, reviewed version, last verified time, successful run count and, starting in version 2, the last observed count. The record contains no window titles or arbitrary executable input.
 
 With learning and chat memory enabled, use `/save_skill count_windows` to review and save it, `/skills` to list it, `/run_skill count_windows` to preview a run, and `/forget_skill count_windows` to delete it. Each run needs a fresh approval. A changed built-in version must be saved again before use. Switching the chat to private or deleting it clears its saved procedures.
+
+Version 2 previews retention of the last observed count and UTC observation time. A version 1 approval cannot authorize that retention. The migration preserves existing run metadata and leaves historical counts empty. The `/skills` command displays a stored observation without querying Windows. A new approved run updates that observation.

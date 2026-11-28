@@ -96,3 +96,9 @@
 - Added an explicitly reviewed, versioned Windows window-count procedure scoped to the current chat and gated by learning, chat memory and desktop settings.
 - A saved procedure offers a fresh one-time approval for every execution. Version changes require review again. The persistence layer retains only successful-run count and the last verified time alongside the definition key and version.
 - Making the chat private or deleting it removes the saved procedure and its evidence. An outstanding approval is checked again before execution. Model-generated procedures, parameterized tools and reusable dependency plans remain open.
+
+## Phases 2 and 6 checkpoint — retrieve the last verified observation
+
+- Version 2 of the reviewed window-count procedure records the last observed count and UTC time after a successful observation. Calling /skills shows the saved evidence without contacting Windows.
+- Existing version 1 records retain run count and timestamp without an invented result. Owners must review version 2 before it can save the observation. Failed runs preserve the previous evidence.
+- The saved record contains only the count and operational metadata. Privacy and deletion use the existing procedure lifecycle.

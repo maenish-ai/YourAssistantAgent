@@ -547,7 +547,7 @@ class RemoteAssistant:
         desktop_intent = not discussion and is_desktop_request(text) and (not is_upload_request(text) or file_work)
         from .request_router import uses_facebook_tools
         closing=bool(re.search(r'اغلق|اغلاق|سكر|اقفل|اخرج|اطلع|\bclose\b',normalized_command(text)))
-        from .desktop_intent import direct_task
+        from .desktop_intent import INVENTORY_TOOLS, direct_task
         navigation = direct_task(text) if desktop_intent else None
         simple_navigation = bool(navigation and (
             navigation[0] in {'focus_window', 'unzip_on_desktop', 'open_named_application', 'shop_search', 'read_web_page'} or
@@ -563,8 +563,14 @@ class RemoteAssistant:
                 return
             self.db.add_message('user', instruction, 'hammer', self.session_id)
             self.desktop.cancel.clear()
+            if navigation and navigation[0] in INVENTORY_TOOLS:
+                listing = ('النوافذ المفتوحة' if navigation[0] == 'list_windows' else 'اختصارات البرامج من قائمة ابدأ')
+                self._offer('desktop_ai', instruction, instruction,
+                            f'قراءة {listing} على Windows وعرض الأسماء هنا. هل توافق؟')
+                return
+            provider = 'النموذج المحلي' if getattr(self.runtime, 'using_local_model', False) else 'Groq'
             self._offer('desktop_ai', instruction, instruction,
-                'مهمة على الكمبيوتر:\n' + instruction + '\n\nبعد الموافقة ينفّذ المساعد أدوات الكمبيوتر، ويستخدم Groq لتخطيط المهام المركّبة وقراءة تسميات الواجهة. الحد 24 خطوة خلال 3 دقائق. '
+                'مهمة على الكمبيوتر:\n' + instruction + f'\n\nبعد الموافقة ينفّذ المساعد أدوات الكمبيوتر، ويستخدم {provider} لتخطيط المهام المركّبة وقراءة تسميات الواجهة. الحد 24 خطوة خلال 3 دقائق. '
                 'قد تتضمن الخطوات نقرات وكتابة وفتح صفحات. راقب الشاشة، ويمكنك إيقاف الخطوات التالية من زر إيقاف المهمة. '
                 'يمكنك التعامل مع تسجيل دخول المواقع والحفظ من شاشة الهاتف؛ شاشة قفل Windows وUAC خارج الجلسة العادية. هل توافق على هذه المهمة؟')
             return

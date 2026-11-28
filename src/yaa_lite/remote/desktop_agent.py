@@ -252,12 +252,39 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     if desktop.cancel.is_set():
         return finish('stopped', 'أُوقفت المهمة قبل بدء التحكم.')
     deadline = time.monotonic() + 180
-    from .desktop_intent import direct_task
+    from .desktop_intent import INVENTORY_TOOLS, direct_task
     direct=direct_task(instruction)
     if direct:
         name,args=direct
         try:
             publish('بدأت المهمة: '+_progress_label(name))
+            if name in INVENTORY_TOOLS:
+                if checkpoint:
+                    checkpoint(1, name, 'pending')
+                if desktop.cancel.is_set():
+                    if checkpoint:
+                        checkpoint(1, name, 'skipped')
+                    return finish('stopped', 'أُوقفت المهمة قبل قراءة القائمة.')
+                try:
+                    result = desktop.list_windows() if name == 'list_windows' else desktop.list_applications()
+                    if result.get('ok') is False:
+                        raise ValueError('Inventory tool rejected the request')
+                    key, label = ('windows', 'title') if name == 'list_windows' else ('applications', 'name')
+                    labels = [row[label] for row in result[key]]
+                except Exception:
+                    if checkpoint:
+                        checkpoint(1, name, 'rejected')
+                    return finish('failed', 'تعذرت قراءة القائمة من Windows.')
+                if checkpoint:
+                    checkpoint(1, name, 'returned')
+                if name == 'list_windows':
+                    return finish('done', '\n'.join(labels) or 'لا توجد نوافذ مستخدم ظاهرة.')
+                lines = ['البرامج المرصودة من قائمة ابدأ في Windows.'] + labels
+                if not labels:
+                    lines.append('لم أجد اختصارات في القائمة المرصودة.')
+                if result.get('truncated') or result.get('next_offset') is not None:
+                    lines.append('النتيجة تعرض جزءاً من الاختصارات المتاحة.')
+                return finish('done', '\n'.join(lines))
             if name=='active_window':
                 windows=desktop.list_windows()['windows'];active=next((w for w in windows if w['active']),None)
                 if not active:raise ValueError('لا توجد نافذة مستخدم نشطة قابلة للتحكم. اطلب عرض النوافذ واختر واحدة.')
@@ -290,11 +317,9 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                     return _find_facebook_page(browser_bridge, parse_qs(link.query)['q'][0], desktop.cancel.is_set)
                 result=desktop.open_url(args['url'])
             elif name=='browser_action':result=desktop.browser_action(**args)
-            else:result=desktop.list_windows()
+            else:raise ValueError('Unknown direct desktop action')
             if isinstance(result,dict) and result.get('ok') is False:
                 return finish('failed', 'تعذر تنفيذ الإجراء: '+str(result.get('error') or 'لم تقبل أداة الكمبيوتر الإجراء.'))
-            if name == 'list_windows':
-                return finish('done', '\n'.join(w['title'] for w in result['windows']) or 'لا توجد نوافذ مستخدم ظاهرة.')
             message = str(result.get('result') or 'أُرسل الإجراء إلى الكمبيوتر. راقب الشاشة للتأكد من النتيجة.')
             if name == 'open_url':
                 if args.get('search'):

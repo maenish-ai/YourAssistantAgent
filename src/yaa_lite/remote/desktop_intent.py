@@ -38,6 +38,28 @@ _SHOPPING_SEARCH = re.compile(
 _READ_PAGE = re.compile(r'(?:اقرا|اعرض|ورجيني|read|show) (?:الصفحه الحاليه|الصفحة الحالية|(?:the )?current page)')
 
 
+_WINDOW_INVENTORY = re.compile(
+    r'(?:اعرض|ورجيني|شوفلي|list|show) (?:النوافذ|البرامج المفتوحه|البرامج المفتوحة|windows|open windows)'
+    r'|(?:(?:ورجيني|احكيلي) )?(?:شو|ايش) النوافذ (?:اللي )?(?:فاتحه|فاتحة|مفتوحه|مفتوحة)'
+    r'(?: (?:هسه|هسا|هلا|حاليا))?(?: (?:عاللابتوب|ع اللابتوب|على اللابتوب|على الكمبيوتر|على الويندوز))?'
+)
+_APPLICATION_INVENTORY = re.compile(
+    r'(?:(?:اعرض|ورجيني|شوفلي|احكيلي)(?: (?:شو|ايش))?|شو|ايش) البرامج (?:المثبته|المثبتة|المنزله|المنزلة)'
+    r'(?: (?:عاللابتوب|ع اللابتوب|على اللابتوب|على الكمبيوتر|على الويندوز))?'
+    r'(?:[،,]? حتى لو (?:مش فاتحه|مش فاتحة|مش مفتوحه|مش مفتوحة))?'
+    r'|(?:list|show) (?:installed (?:applications|apps|programs))'
+)
+INVENTORY_TOOLS = frozenset({'list_windows', 'list_applications'})
+
+
+def _inventory_task(value):
+    if _WINDOW_INVENTORY.fullmatch(value):
+        return ('list_windows', {})
+    if _APPLICATION_INVENTORY.fullmatch(value):
+        return ('list_applications', {})
+    return None
+
+
 _FOCUS_WINDOW = r'(?:رجعني على|بدل الى|انتقل الى|switch to|focus) (?:نافذه |نافذة |window )?(.+)'
 
 
@@ -102,11 +124,12 @@ def is_desktop_request(text):
     if _declines_action(command):
         return False
     value = normalized_command(command)
-    if _SHOPPING_SEARCH.fullmatch(value.strip(' .،!؟?')) or _READ_PAGE.fullmatch(value.strip(' .،!؟?')):
+    standalone = value.strip(' .،!؟?')
+    if _inventory_task(standalone) or _SHOPPING_SEARCH.fullmatch(standalone) or _READ_PAGE.fullmatch(standalone):
         return True
     if value.startswith('/computer ') or re.fullmatch(_FOCUS_WINDOW, value) or _DESKTOP_UNZIP.fullmatch(value.strip(' .،!؟?')):
         return True
-    if re.match(r'^(اشرح|كيف|ما هي|ما هو|هل|ليش|لماذا|what is|how to|can you explain|why)\b', value):
+    if re.match(r'^(اشرح|كيف|ما هي|ما هو|هل|ليش|لماذا|شو يعني|ايش يعني|سؤال للتوضيح فقط|what is|how to|can you explain|why)\b', value):
         return False
     # Natural follow-ups need the approved-task context and a fresh UI read;
     # route them to planning without guessing which page/window is meant.
@@ -124,6 +147,9 @@ def direct_task(text):
     if explicit_example_only(raw) or _declines_action(raw):
         return None
     value = normalized_command(raw).strip(' .،!؟?')
+    inventory = _inventory_task(value)
+    if inventory:
+        return inventory
     if _READ_PAGE.fullmatch(value):
         return ('read_web_page', {})
     shopping = _SHOPPING_SEARCH.fullmatch(value)
@@ -160,8 +186,6 @@ def direct_task(text):
         return ('active_window', {'action': 'maximize'})
     if re.fullmatch(opening + r' (?:تبويب جديد|صفحه جديده|صفحة جديدة|new tab)', value):
         return ('browser_action', {'action': 'new_tab'})
-    if re.fullmatch(r'(?:اعرض|ورجيني|شوفلي|list|show) (?:النوافذ|البرامج المفتوحه|البرامج المفتوحة|windows|open windows)', value):
-        return ('list_windows', {})
     # Preserve the exact original URL; normalization is for intent only.
     url = re.search(r'https?://\S+', raw, re.I)
     if url and re.fullmatch(opening + r'\s+(?:(?:الرابط|صفحة|الصفحة|صفحه|page|url)\s+)?https?://\S+', value):

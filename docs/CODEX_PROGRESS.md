@@ -113,3 +113,9 @@
 
 - Added a reproducible tool-selection evaluation for English and Jordanian Arabic prompts. The evaluation sends synthetic inputs to the configured loopback model and validates its proposed tool and arguments without opening Windows resources.
 - Added a companion regression that verifies no local model request or desktop observation occurs before approval, denial consumes approval, and a fresh approval dispatches once. A model summary remains unverified after the tool return.
+
+## Phase 1 checkpoint — Jordanian Arabic inventory requests
+
+- Recognize standalone Jordanian Arabic requests for open windows and installed applications. After the owner approves a read-only preview, Windows tool results are returned directly.
+- Application inventory reports observed Start menu shortcut names and marks pagination or a truncated scan. A definition question does not open a desktop approval. Compound commands remain with the existing reviewed planner.
+- Both previously missed Arabic prompts now pass a companion regression through actual routing and approval using simulated Windows evidence. The language model evaluation remains available for separate model selection.

@@ -1109,3 +1109,49 @@ def test_configured_local_provider_needs_owner_approval_to_dispatch_tools(conver
     run = conversation.db.latest_desktop_run(assistant.session_id)
     assert run['steps'] == [{'step': 1, 'tool': 'list_windows', 'state': 'returned'}]
     assert run['state'] == 'unverified'
+
+
+@pytest.mark.parametrize(('prompt', 'tool', 'name'), [
+    ('شو النوافذ اللي فاتحة هسّه عاللابتوب؟', 'list_windows', 'Editor'),
+    ('ورجيني شو البرامج المثبّتة على الويندوز، حتى لو مش فاتحة.', 'list_applications', 'Calculator'),
+])
+def test_jordanian_inventory_is_reviewed_and_reports_observed_windows_data(
+        conversation, monkeypatch, prompt, tool, name):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    accesses = []
+    calls = {
+        'list_windows': {'windows': [{'title': 'Editor'}]},
+        'list_applications': {'applications': [{'name': 'Calculator'}], 'next_offset': 10},
+    }
+
+    def observe():
+        accesses.append(tool)
+        return calls[tool]
+
+    monkeypatch.setattr(assistant.desktop, tool, observe)
+    assistant.runtime = SimpleNamespace(native_turn=lambda *a, **kw: pytest.fail('inventory reached the model'))
+    assistant.text(prompt)
+    approval = assistant._approval
+    assert approval and not accesses
+    assert 'عرض الأسماء' in conversation.events[-1]['text']
+    assistant.callback('approve:' + approval.token)
+    assert accesses == [tool]
+    assert name in conversation.events[-1]['text']
+    if tool == 'list_applications':
+        assert 'قائمة ابدأ' in conversation.events[-1]['text']
+        assert 'جزءاً' in conversation.events[-1]['text']
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'done'
+    assert run['steps'] == [{'step': 1, 'tool': tool, 'state': 'returned'}]
+
+
+def test_inventory_definition_and_compound_task_are_not_recognized_as_standalone_inventory():
+    from yaa_lite.remote.desktop_intent import direct_task, is_desktop_request
+
+    definition = 'سؤال للتوضيح فقط: شو يعني نافذة بالويندوز؟ لا تفحص أي شيء.'
+    assert not is_desktop_request(definition)
+    assert direct_task(definition) is None
+    assert direct_task('شو النوافذ اللي فاتحة هسه عاللابتوب وبعدين سكرهم') is None
+    assert direct_task('لا تعرض البرامج المثبتة على الويندوز') is None

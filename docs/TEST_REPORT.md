@@ -116,3 +116,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - The actual SmolLM2-135M-Instruct Q4_K_M model passed the definition question without dispatching a tool. It failed all three tool selection cases by returning no tool call. It is suitable evidence for local text transport and is unverified for Windows tool selection.
 - Full Linux regression with Xvfb passed 625 tests and skipped one Windows-only RichEdit test. Android source and build inputs did not change.
 - Actual Qwen3-0.6B Q4_K_M via llama.cpp b12823 passed two of four cases. It proposed `list_windows` for English and refrained from using tools for the Arabic definition question. It returned no tool for both Jordanian Arabic inspection requests. The model artifact matched SHA-256 9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14.
+
+## Arabic inventory routing
+
+- 132 focused remote service, computer, and navigation tests passed. The two Jordanian Arabic evaluation requests now exercise the normal companion chat route and each dispatches the expected inventory tool exactly once after approval. The app records a returned tool checkpoint and reports the observed names. Tests also verify no standalone inventory dispatch for definition, negated, or compound requests.
+- The new fixtures simulate Windows. This checkpoint does not measure broader dialect recognition or physical Windows application inventory.

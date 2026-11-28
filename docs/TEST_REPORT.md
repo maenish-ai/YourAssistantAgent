@@ -127,3 +127,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - 135 focused remote service, desktop and navigation tests passed. Tests read the SQLite ledger through a separate connection before each simulated Windows observation and verify approved ordering, failure dependency skip, and cancellation after the first read.
 - The two-step plan uses the read-only Windows inventory path. Physical Windows execution and arbitrary plan resumption remain unverified.
+- Full Linux regression with Xvfb passed 631 tests and skipped the Windows-only RichEdit test. Launcher self-test and browser worker syntax passed. Android build inputs did not change.

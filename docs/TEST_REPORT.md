@@ -101,3 +101,4 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - Migration regression reopens a database with a version 1 reviewed procedure, confirms that its prior counters survive without an invented window count, blocks execution until version 2 review, and verifies that zero windows are recorded as a real observation.
 - Retrieval is checked separately from execution. Reading /skills displays saved results without calling Windows inventory. A new procedure version clears old observation data only after owner review.
+- Full Linux regression with Xvfb passed 622 tests and skipped the Windows-only RichEdit integration. All three focused reviewed-procedure tests passed independently. Android inputs were unchanged from the last 61-test build.

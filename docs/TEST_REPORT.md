@@ -21,3 +21,9 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Baseline source 4940b44, Linux Python 3.12. Launcher self-test and browser worker syntax passed. Existing suite passed 585 and skipped 12 (11 without Tk display, one requiring Windows RichEdit).
 - Focused cognitive checkpoint: 132 passed across general navigation, remote routing, remote service and mobile progress. This validates unverified browser dispatch reporting and persistence, deduplication, search and deletion of explicit notes.
 - Windows and Android cognitive release artifacts and physical-device tests have not run at this checkpoint.
+
+## Desktop text recovery checkpoint
+
+- Mobile, relay, desktop and remote service regression selection passed 122 tests.
+- The restart and interrupted-reservation tests passed. They verify retained outcomes, no duplicate execution after reopening, request conflict detection, pairing scoping, and absence of raw draft bytes in the receipt database.
+- Targeted memory tests passed with a synthetic credential rejection case.

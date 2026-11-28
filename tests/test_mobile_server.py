@@ -291,3 +291,49 @@ def test_tracked_desktop_text_deduplicates_after_reconnect_and_reports_result(co
     assert request(server, path + '?id=test_operation_1')[1] == {'state': 'verified'}
     assert request(server, path + '?id=unknown_job')[1] == {'state': 'unknown'}
     assert writes == ['نص عربي']
+
+
+def test_desktop_text_receipt_prevents_duplicate_write_after_server_restarts(tmp_path):
+    class DesktopHandler(Assistant):
+        def check_desktop(self):
+            pass
+
+        def desktop_text(self, data):
+            self.calls.put(data['text'])
+            return {'state': 'verified'}
+
+    handler = DesktopHandler()
+    first = MobileServer(TOKEN, handler, tmp_path/'inbox', port=0)
+    first.start()
+    payload = dict(operation_id='persistent_draft_1', frame_id='known', text='مسودة عربية', chatgpt=True)
+    try:
+        assert request(first, '/v1/desktop/text', payload)[0] == 202
+        first._jobs.join()
+        assert handler.calls.get_nowait() == 'مسودة عربية'
+    finally:
+        first.stop()
+
+    next_handler = DesktopHandler()
+    restarted = MobileServer(TOKEN, next_handler, tmp_path/'inbox', port=0)
+    restarted.start()
+    try:
+        assert request(restarted, '/v1/desktop/text?id=persistent_draft_1')[1] == {'state': 'verified'}
+        retry = request(restarted, '/v1/desktop/text', payload)
+        assert retry[0] == 202 and retry[1]['duplicate']
+        assert request(restarted, '/v1/desktop/text', dict(payload, text='different'))[0] == 409
+        assert next_handler.calls.empty()
+    finally:
+        restarted.stop()
+    assert 'مسودة عربية'.encode() not in (tmp_path/'desktop-receipts.sqlite3').read_bytes()
+
+
+def test_interrupted_receipt_is_unknown_and_cannot_be_reserved_again(tmp_path):
+    from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
+
+    path = tmp_path / 'receipts.sqlite3'
+    assert DesktopTextReceipts(path, TOKEN).reserve('operation', 'fingerprint') == 'new'
+    reopened = DesktopTextReceipts(path, TOKEN)
+    assert reopened.lookup('operation') == {'state': 'unknown'}
+    assert reopened.reserve('operation', 'fingerprint') == 'duplicate'
+    assert reopened.reserve('operation', 'different') == 'conflict'
+    assert DesktopTextReceipts(path, 'B' * 43).reserve('operation', 'fingerprint') == 'new'

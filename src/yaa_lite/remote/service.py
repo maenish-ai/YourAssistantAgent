@@ -230,7 +230,12 @@ class RemoteAssistant:
             self._reply('الذاكرة معطلة لهذه المحادثة أو من إعدادات التعلم؛ لم أحفظ الملاحظة.')
             return True
         note = ' '.join(match.group(1).split())
-        if len(note) > 300 or re.search(r'password|api.?key|token|secret|كلمة\s*(?:المرور|السر)|مفتاح\s*(?:api|الواجهة)', note, re.I):
+        if len(note) > 300 or re.search(
+            r'password|api.?key|token|secret|كلمة\s*(?:المرور|السر)|مفتاح\s*(?:api|الواجهة)'
+            r'|\b(?:sk-|gsk_|gh[pousr]_|github_pat_)[A-Za-z0-9_-]{15,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+            r'|https?://[^\s/]+:[^\s/]+@',
+            note, re.I,
+        ):
             self._reply('لم أحفظ الملاحظة؛ اجعلها أقل من 300 حرف ولا تضع فيها كلمات مرور أو مفاتيح.')
             return True
         identifier, created = self.db.remember_owner_note(note, self.session_id)

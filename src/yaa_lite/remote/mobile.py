@@ -59,6 +59,7 @@ class MobileServer:
         self._requests = {}
         self._stop_requests = {}
         self._desktop_text_status = {}
+        self._desktop_receipts = None
         self._jobs = queue.Queue(maxsize=16)
         self._audio_jobs=queue.Queue(maxsize=2)
         self._stopping = threading.Event()
@@ -166,6 +167,14 @@ class MobileServer:
             else:
                 if len(self._requests) >= 4096:
                     return 429, {'error': 'request_limit_restart_connection'}
+                if tracked_text:
+                    if self._jobs.full():
+                        return 429, {'error': 'task_queue_full'}
+                    receipt = self._desktop_receipts.reserve(job_id, fingerprint)
+                    if receipt == 'conflict':
+                        return 409, {'error': 'request_id_conflict'}
+                    if receipt == 'duplicate':
+                        return 202, {'job_id': job_id, 'duplicate': True}
                 try:
                     (self._audio_jobs if task[0]=='dictation' else self._jobs).put_nowait((job_id, task))
                 except queue.Full:
@@ -204,6 +213,7 @@ class MobileServer:
                     with self._lock:
                         self._desktop_text_status[job_id] = {'state': 'working'}
                     result = self.handler.desktop_text(value)
+                    self._desktop_receipts.finish(job_id, result.get('state'))
                     with self._lock:
                         self._desktop_text_status[job_id] = result
                 elif kind == 'file_import':
@@ -233,6 +243,9 @@ class MobileServer:
         if self._stopping.is_set():
             raise MobileServerError('Create a new Android connection after stopping it')
         self.inbox.mkdir(parents=True, exist_ok=True)
+        from .desktop_receipts import DesktopTextReceipts
+
+        self._desktop_receipts = DesktopTextReceipts(self.inbox.parent / 'desktop-receipts.sqlite3', self._token)
         companion = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -292,9 +305,10 @@ class MobileServer:
                     identifier = parse_qs(parsed.query).get('id', [''])[0]
                     if not _REQUEST_ID.fullmatch(identifier) or len(identifier) > 110:
                         return self._send(400, {'error': 'invalid_operation_id'})
+                    job_id = 'desktop_text_' + identifier
                     with companion._lock:
-                        status = companion._desktop_text_status.get('desktop_text_' + identifier, {'state': 'unknown'})
-                    return self._send(200, status)
+                        status = companion._desktop_text_status.get(job_id)
+                    return self._send(200, status if status is not None else companion._desktop_receipts.lookup(job_id))
                 if parsed.path=='/v1/windows':
                     try:
                         companion.handler.check_desktop()

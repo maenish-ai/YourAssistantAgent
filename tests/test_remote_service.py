@@ -418,6 +418,7 @@ def test_explicit_memory_persists_and_can_be_deleted(conversation):
 def test_memory_respects_settings_and_refuses_obvious_secrets(conversation):
     assistant = conversation.assistant
     assistant.text('/remember API key is private')
+    assistant.text('/remember هذا للرجوع gsk_' + 'X' * 40)
     assert not assistant._memory_rows()
     conversation.settings.learning_enabled = False
     assistant.text('/remember أفضل الاختصار')

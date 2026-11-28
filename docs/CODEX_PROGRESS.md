@@ -17,3 +17,13 @@
 - Passed 132 focused Python tests covering navigation, phone routing, approvals, note deduplication, search, reopen and deletion.
 - Security review kept the existing approvals intact and left browser outcomes unverified when only dispatch is known. No passwords or model reasoning were added to persisted evidence.
 - Next work: structured outcomes in the model path, provider verification, and durable task receipts with safe reconciliation after interruption. Remaining memory work includes ranked retrieval, correction, and reviewed episodic and procedural records.
+
+## Phase 3 — durable desktop text receipts
+
+- Before writing to a window or editor, reserve the operation in a local SQLite receipt scoped to the pairing. An exact replay returns the previous operation ID, and changed input under the same ID returns a conflict.
+- An interrupted reservation remains unknown after reopening. It is never an instruction to try writing again. Completed verification is still available to the phone after restarting the Windows API.
+- The database stores operation IDs, keyed fingerprints and terminal states. It does not store draft text or detailed error messages. The app creates the receipt database beside the existing internal inbox and leaves the existing chat database unchanged.
+- Strengthened explicit-note checks for common credential formats and credentialed URLs.
+- Passed 122 focused Python tests for mobile, relay, desktop control and remote service. Both restart and interruption receipt regressions passed, as did the focused memory privacy tests.
+- This is a checkpoint for one non-idempotent operation. General goal records, dependencies and multi-step recovery remain open.
+- Next task is extending durable evidence to approved multi-step plans while keeping uncertain side effects out of automatic retries.

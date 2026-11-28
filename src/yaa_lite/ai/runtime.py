@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -78,8 +79,28 @@ def _normalize_tool_calls(calls) -> list[dict]:
     return normalized
 
 
+def _matches_argument(value, schema: dict) -> bool:
+    expected = schema.get("type")
+    scalar_types = {"integer": int, "string": str, "boolean": bool, "object": dict, "array": list}
+    if expected in scalar_types and type(value) is not scalar_types[expected]:
+        return False
+    if expected == "number" and (type(value) not in (int, float) or
+                                 (type(value) is float and not math.isfinite(value))):
+        return False
+    if "enum" in schema and not any(type(value) is type(option) and value == option for option in schema["enum"]):
+        return False
+    if type(value) in (int, float):
+        if "minimum" in schema and not value >= schema["minimum"]:
+            return False
+        if "maximum" in schema and not value <= schema["maximum"]:
+            return False
+    if type(value) is list and isinstance(schema.get("items"), dict):
+        return all(_matches_argument(item, schema["items"]) for item in value)
+    return True
+
+
 def _validate_tool_contract(calls: list[dict], tools: list[dict] | None, *, code: str = "tool_call") -> None:
-    """Authorize the shape of the model proposal for the current request."""
+    """Validate proposed tool names and arguments against the current request."""
     contracts = {tool["function"]["name"]: tool["function"].get("parameters", {})
                  for tool in tools or [] if tool.get("type") == "function"}
     seen: set[str] = set()
@@ -91,8 +112,11 @@ def _validate_tool_contract(calls: list[dict], tools: list[dict] | None, *, code
         arguments = call["arguments"]
         if any(key not in arguments for key in contract.get("required", [])):
             raise LocalAIError("The model omitted required tool arguments.", code=code)
-        if contract.get("additionalProperties") is False and set(arguments) - contract.get("properties", {}).keys():
+        properties = contract.get("properties", {})
+        if contract.get("additionalProperties") is False and set(arguments) - properties.keys():
             raise LocalAIError("The model returned unexpected tool arguments.", code=code)
+        if any(not _matches_argument(arguments[key], properties[key]) for key in arguments.keys() & properties.keys()):
+            raise LocalAIError("The model returned invalid tool argument values.", code=code)
 
 
 def bundle_root() -> Path:
@@ -662,7 +686,10 @@ class LocalAIRuntime:
 
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])
-            _validate_tool_contract(normalized_calls, tools, code="local_response" if self.using_local_model else "tool_call")
+            tool_error = "local_response" if self.using_local_model else "tool_call"
+            if normalized_calls and choice.get("finish_reason") not in (None, "tool_calls"):
+                raise LocalAIError("The model did not finish its tool proposal.", code=tool_error)
+            _validate_tool_contract(normalized_calls, tools, code=tool_error)
 
             if not content and not normalized_calls:
                 raise LocalAIError(f"{self._provider_name} returned neither text nor a tool call.",

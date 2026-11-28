@@ -12,3 +12,7 @@ The root orchestrator owns integration, remote service coordination, acceptance 
 | `/root/security` | Defensive browser validation and dedicated security tests | COMPLETED. Browser tests, Linux benchmark and epoch compatibility review delivered. |
 
 Ownership is scoped to this integration batch. Shared contracts are reviewed before integration. [Task graph](PARALLEL_TASK_GRAPH.md)
+
+## متابعة هذه الجولة
+
+أكمل `/root/security` اختبارَي قاعدة البيانات الخاصين بعزل الاستئناف. توقف تشغيل `/root/cognitive` و`/root/memory` و`/root/windows` و`/root/android` و`/root/multimodal` بسبب حد الاستخدام. تولّى المنسّق تدقيق معاملات الأدوات وأبقى العمل المستقل جاريًا.

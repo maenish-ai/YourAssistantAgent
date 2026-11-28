@@ -76,3 +76,30 @@ def test_streaming_turn_rejects_unadvertised_tool(monkeypatch):
     with pytest.raises(LocalAIError) as error:
         LocalAIRuntime(retry_count=0).native_turn(QWEN, [], TOOLS, 128, 10, status=lambda _: None)
     assert error.value.code == "tool_call"
+
+
+@pytest.mark.parametrize("value,schema", [
+    (True, {"type": "integer"}),
+    (81, {"type": "integer", "maximum": 80}),
+    (-1, {"type": "integer", "minimum": 0}),
+    ("unlisted", {"type": "string", "enum": ["focus", "close"]}),
+    (["CTRL", 5], {"type": "array", "items": {"type": "string"}}),
+])
+def test_rejects_invalid_advertised_values(value, schema):
+    from yaa_lite.ai.runtime import _validate_tool_contract
+
+    tools = [{"type": "function", "function": {"name": "test", "parameters": {
+        "properties": {"value": schema},
+    }}}]
+    with pytest.raises(LocalAIError, match="argument values"):
+        _validate_tool_contract([{"id": "test", "name": "test", "arguments": {"value": value}}], tools)
+
+
+@pytest.mark.parametrize("reason", ["stop", "content_filter"])
+def test_native_turn_rejects_unfinished_tool_even_with_valid_arguments(monkeypatch, reason):
+    runtime = LocalAIRuntime(retry_count=0)
+    monkeypatch.setattr(runtime, "_post", lambda *args, **kwargs: {
+        "choices": [{"finish_reason": reason, "message": {"tool_calls": [call()]}}],
+    })
+    with pytest.raises(LocalAIError, match="finish"):
+        runtime.native_turn(QWEN, [], TOOLS, 128, 10)

@@ -149,3 +149,9 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - A clean Linux run after provider, privacy, backup, OCR, Windows control, browser and paired event integration passed 671 tests and skipped one Windows-only RichEdit case. Launcher self-test and browser worker syntax passed. The debug APK signing certificate and package identity were checked independently.
 - The Android follow-up fc7e305 passed 67 unit tests, debug lint, test-signed debug assembly and unsigned release assembly. It covers disabled approval controls during paging, terminal-page voice response, retained consumed tokens on same-stream replay and immediate catch-up on epoch rebase.
 - Final debug APK SHA-256 is `b897d82b93816161cc1d78b7c1eb518c0aced2545e7fa421a519d7f7eeca40e7`. Final unsigned release SHA-256 is `32cd285e14a403da03b9be6e9de4b01de29e8fb16a83b8e7a57474a3081a439f`. No physical Android test was run.
+
+## تحقق تدقيق الأدوات واستئناف المهام
+
+- نجح 92 اختبارًا مستهدفًا لطبقة الأدوات وGroq والنموذج المحلي وخدمة المحادثة. شملت الاختبارات قيمًا خارج الحدود، ونوعًا خاطئًا داخل قائمة، واستدعاء عاد مع رد متوقف أو محجوب.
+- نجحت أربعة اختبارات مستهدفة للاستئناف. شملت اتصالين متزامنين بقاعدة SQLite وعزل المحادثة الخاصة فعليًا في جداول السجل.
+- مدخلات بناء Android بقيت كما كانت عند اختبار 67 حالة وبناء آخر APK. اختبار Windows الفعلي يحتاج بيئته.

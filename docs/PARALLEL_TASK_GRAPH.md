@@ -21,3 +21,12 @@ Status vocabulary is READY, RUNNING, DEPENDENT, BLOCKED, UNDER_REVIEW, VERIFIED 
 The source audit and earlier regression checkpoints remain in the repository. This graph covers the current parallel batch. [Progress](CODEX_PROGRESS.md) · [Acceptance](ACCEPTANCE_MATRIX.md)
 
 Next ready work includes validating advertised argument values and final provider status before dispatch, followed by fresh approval for a one-step inventory continuation interrupted by restart. The cognitive review identified both slices and their compatibility boundaries. General plans still require durable dependency and write reconciliation contracts.
+
+## حالة المتابعة بالعربي
+
+| المهمة | المسؤول | الحالة |
+| --- | --- | --- |
+| التحقق من قيم معاملات الأداة وحالة اكتمال الرد | المنسّق | نجح الاختبار المستهدف |
+| عزل المحادثات ومنع ازدواج سجل الاستئناف | `/root/security` | نجح الاختبار المستهدف |
+| تحسينات الذاكرة وWindows وAndroid والصوت والصورة | التخصصات المعنية | توقفت مهام هذه الجولة عند حد الاستخدام |
+| تثبيت Windows واختبار الربط الفعلي من شبكة ثانية | المنسّق | يتطلب أجهزة وبيئة Windows |

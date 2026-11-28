@@ -87,7 +87,7 @@ $env:YAA_LOCAL_PORT = "8080"
 python tools/evaluate_local_model.py
 ```
 
-The probe sends four synthetic requests with two read-only tool definitions. It checks the exact proposed tool and empty argument object, or a text response for the definition question. It reports elapsed time for each case and does not execute tool calls. Model approval is independently checked through the real companion service entry point using a simulated local completion and Windows inventory.
+The probe sends six synthetic requests with two read-only tool definitions. It checks the exact proposed tool and arguments, including offset and preserved case, or a text response for the definition question. Its versioned JSON reports outcome and elapsed time for each case and does not execute tool calls. Model approval is independently checked through the real companion service entry point using a simulated local completion and Windows inventory.
 
 ## Preview a bounded sequence of inventory reads
 

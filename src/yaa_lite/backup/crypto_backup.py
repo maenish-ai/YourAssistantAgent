@@ -5,9 +5,11 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import struct
 import tempfile
 import zipfile
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +25,27 @@ LEGACY_MAGIC = b"YAA2"
 def generate_recovery_key() -> str:
     """Legacy helper kept for older callers/tests."""
     return base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+
+
+def _assistant_database_snapshot(path: Path) -> bytes:
+    """Capture a fresh SQLite backup and exclude legacy memory without a public source."""
+    uri = path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as source, closing(sqlite3.connect(":memory:")) as snapshot:
+        source.backup(snapshot)
+        with snapshot:
+            tables = set(row[0] for row in snapshot.execute("SELECT name FROM sqlite_master WHERE type='table'"))
+            if {"memory_items", "sessions"} <= tables:
+                memory_columns = {row[1] for row in snapshot.execute("PRAGMA table_info(memory_items)")}
+                session_columns = {row[1] for row in snapshot.execute("PRAGMA table_info(sessions)")}
+                if "source_session_id" in memory_columns and {"id", "is_private"} <= session_columns:
+                    snapshot.execute(
+                        "DELETE FROM memory_items WHERE source_session_id IS NOT NULL AND NOT EXISTS "
+                        "(SELECT 1 FROM sessions WHERE sessions.id=memory_items.source_session_id "
+                        "AND sessions.is_private=0)"
+                    )
+        snapshot.execute("PRAGMA temp_store=MEMORY")
+        snapshot.execute("VACUUM")
+        return snapshot.serialize()
 
 
 def _zip_payload(include_attachments: bool = True, include_facebook_credentials: bool = False) -> bytes:
@@ -53,7 +76,10 @@ def _zip_payload(include_attachments: bool = True, include_facebook_credentials:
                     continue
                 if p.name == "unlock-session.json":
                     continue
-                z.write(p, Path(arc) / rel)
+                if arc == "data" and rel == Path("assistant.sqlite3"):
+                    z.writestr("data/assistant.sqlite3", _assistant_database_snapshot(p))
+                else:
+                    z.write(p, Path(arc) / rel)
     return buf.getvalue()
 
 

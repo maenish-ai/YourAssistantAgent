@@ -138,3 +138,9 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - The preceding resumable-inventory checkpoint finished its Linux regression with 633 passed and one Windows-only RichEdit skip. Launcher self-test and browser worker syntax passed.
 - Initial specialist checks reported 44 provider tests, 65 Windows-control tests, 16 browser tests, and 22 voice and hosting tests with five headless Tk skips. The combined suite is tracked separately.
+
+## Parallel checkpoint evidence
+
+- The memory and provenance agent passed 87 focused tests, then eight encrypted backup, SQLite WAL and memory tests. The combined targeted OCR, model evaluation, event epoch and provenance selection passed 18 tests.
+- Local Tesseract recognized generated English and Arabic text on Linux. The Arabic smoke used the upstream Arabic language pack in a temporary directory. No application capture, visual semantics or physical device was tested.
+- The updated six-case Qwen3-0.6B tool probe passed three cases. English open windows, Arabic definition abstention and English offset 12 passed. Arabic window inventory chose the expected tool with incorrect arguments, and both Arabic application requests proposed no tool. The probe did not execute the tools.

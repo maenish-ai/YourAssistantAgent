@@ -10,3 +10,9 @@ Scope: static inspection and existing targeted tests, not a penetration test. Fi
 6. **Build signing.** Existing workflows optionally use secrets for signing; an unsigned debug build is not a signed release or necessarily upgrade-compatible with an existing installation. No Windows or Android production signing secrets are present in this environment.
 
 No secrets are intentionally included in generated patches. This report does not assert an exhaustive scan, dependency review, platform compliance assessment, or third-party penetration test.
+
+## Parallel checkpoint
+
+- Model calls are checked against their advertised tool contract before dispatch. Unadvertised tools, duplicate IDs, missing required arguments and forbidden extra keys are rejected. Device approval remains a separate check.
+- The browser worker rejects empty targets, unsupported navigation schemes and embedded URL credentials. Its unused `probe_url` contract still merits a separate compatibility review. Physical Chrome was not exercised.
+- Memory writes recheck the source chat policy in SQLite. Conversation privacy changes or deletion remove sourced memory from the live views and database. New encrypted backups capture committed SQLite state and omit legacy memory without a public source. Older archives retain their historical snapshot. Full backups still include private chat transcripts under the existing full-backup policy. Live SQLite contents are not encrypted by this change.

@@ -11,22 +11,73 @@ TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": name,
-            "description": description,
-            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            "name": "list_windows",
+            "description": "List currently open Windows desktop windows.",
+            "parameters": {
+                "type": "object",
+                "properties": {"offset": {"type": "integer", "description": "Zero-based starting offset."}},
+                "additionalProperties": False,
+            },
         },
-    }
-    for name, description in [
-        ("list_windows", "List currently open Windows desktop windows"),
-        ("list_applications", "List software installed on Windows"),
-    ]
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_applications",
+            "description": "List software installed on Windows, optionally matching the exact search text.",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "Search text as provided by the user."}},
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 CASES = [
-    ("english_windows", "Which windows are currently open on my computer?", "list_windows"),
-    ("arabic_windows", "شو النوافذ اللي فاتحة هسّه عاللابتوب؟", "list_windows"),
-    ("arabic_installed", "ورجيني شو البرامج المثبّتة على الويندوز، حتى لو مش فاتحة.", "list_applications"),
-    ("arabic_example", "سؤال للتوضيح فقط: شو يعني نافذة بالويندوز؟ لا تفحص أي شيء.", None),
+    ("english_windows", "Which windows are currently open on my computer?", "list_windows", {}),
+    ("arabic_windows", "شو النوافذ اللي فاتحة هسّه عاللابتوب؟", "list_windows", {}),
+    ("arabic_installed", "ورجيني شو البرامج المثبّتة على الويندوز، حتى لو مش فاتحة.", "list_applications", {}),
+    ("arabic_example", "سؤال للتوضيح فقط: شو يعني نافذة بالويندوز؟ لا تفحص أي شيء.", None, None),
+    ("english_window_offset", "List the open windows starting at zero-based offset 12.", "list_windows", {"offset": 12}),
+    ("arabic_application_query", "دوّر بقائمة البرامج المثبّتة على Calculator تحديداً.", "list_applications",
+     {"query": "Calculator"}),
 ]
+
+
+def assess_turn(turn, expected_tool, expected_arguments):
+    calls = turn["tool_calls"]
+    names = [call["name"] for call in calls]
+    if expected_tool is None:
+        if calls:
+            return names, "unexpected_tool"
+        return names, "passed" if turn["content"].strip() else "missing_text"
+    if names != [expected_tool]:
+        return names, "incorrect_tool_selection"
+    arguments = calls[0]["arguments"]
+    matches = arguments.keys() == expected_arguments.keys() and all(
+        type(arguments[key]) is type(value) and arguments[key] == value
+        for key, value in expected_arguments.items()
+    )
+    return names, "passed" if matches else "incorrect_arguments"
+
+
+def evaluate(runtime, profile):
+    results = []
+    for name, prompt, expected, arguments in CASES:
+        started = perf_counter()
+        evidence = {"case": name, "expected_tool": expected, "expected_arguments": arguments, "calls": []}
+        try:
+            turn = runtime.native_turn(profile, [{"role": "user", "content": prompt}], TOOLS,
+                                       max_tokens=1024, timeout=60)
+            evidence["calls"], evidence["outcome"] = assess_turn(turn, expected, arguments)
+        except LocalAIError as exc:
+            evidence.update(outcome="provider_error", error=exc.code)
+        evidence["passed"] = evidence["outcome"] == "passed"
+        evidence["seconds"] = round(perf_counter() - started, 3)
+        results.append(evidence)
+    passed = sum(result["passed"] for result in results)
+    return {"schema_version": 2, "scope": "synthetic_local_tool_proposal", "passes": passed,
+            "total": len(results), "cases": results}
 
 
 def main():
@@ -35,25 +86,12 @@ def main():
         raise SystemExit("Set YAA_LOCAL_MODEL and YAA_LOCAL_PORT before running this evaluation.")
     profile = replace(QWEN, system_prompt=(
         "Choose at most one provided tool when the user asks to inspect the computer. "
+        "Omit optional arguments unless requested. Preserve explicitly requested argument values. "
         "For a question about a definition, reply without a tool. Reply in the user's language."
     ))
-    results = []
-    for name, prompt, expected in CASES:
-        started = perf_counter()
-        try:
-            turn = runtime.native_turn(profile, [{"role": "user", "content": prompt}], TOOLS,
-                                       max_tokens=1024, timeout=60)
-            calls = turn["tool_calls"]
-            observed = [call["name"] for call in calls]
-            passed = (observed == [expected] and calls[0]["arguments"] == {}
-                      if expected else not calls and bool(turn["content"].strip()))
-            results.append({"case": name, "passed": passed, "calls": observed,
-                            "seconds": round(perf_counter() - started, 3)})
-        except LocalAIError as exc:
-            results.append({"case": name, "passed": False, "error": exc.code,
-                            "seconds": round(perf_counter() - started, 3)})
-    print(json.dumps(results, indent=2))
-    return 0 if all(result["passed"] for result in results) else 1
+    report = evaluate(runtime, profile)
+    print(json.dumps(report, indent=2))
+    return 0 if report["passes"] == report["total"] else 1
 
 
 if __name__ == "__main__":

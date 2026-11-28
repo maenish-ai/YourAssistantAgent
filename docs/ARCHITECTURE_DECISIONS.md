@@ -94,3 +94,9 @@ The probe sends four synthetic requests with two read-only tool definitions. It 
 A request such as `اعرض النوافذ، ثم اعرض البرامج المثبتة` previews two ordered Windows reads. The existing owner approval covers the exact sequence. Each step starts only after its predecessor returns successfully. A stop request or failed read prevents the next step, while any earlier observed output remains in the reply.
 
 The task ledger records planned, pending, returned, rejected and skipped states. It contains tool names and ordinals. A task interrupted between steps can be inspected with `/task_status ID`. The first bounded sequence supports open windows and Start menu shortcut inventory. Requests containing other actions still use their existing approval and planning paths.
+
+### Resume an unfinished inventory read
+
+For an inventory plan recorded by this version, `/task_status ID` can offer `/resume_inventory ID` when the first read returned and the second remains unfinished. A new approval runs the remaining read and creates a linked continuation. The original checkpoint states stay available. SQLite permits one continuation per source run, and an active run cannot be resumed through this command.
+
+This command applies to the two distinct inventory steps with no stored arguments. Older ledgers and general model-driven tasks retain their existing inspection and recheck behavior. There is no automatic replay of desktop writes.

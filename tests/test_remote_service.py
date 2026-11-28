@@ -1204,3 +1204,59 @@ def test_ordered_inventory_plan_stops_when_dependency_fails_or_owner_cancels(
         assert 'Editor' in conversation.events[-1]['text']
     assistant.text('/task_status')
     assert 'list_applications' in conversation.events[-1]['text']
+
+
+def test_interrupted_inventory_resumes_only_unfinished_read_with_fresh_approval(conversation, monkeypatch):
+    assistant = conversation.assistant
+    session_id = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    run_id = conversation.db.start_desktop_run(session_id, inventory=('list_windows', 'list_applications'))
+    conversation.db.checkpoint_desktop_step(run_id, 1, 'list_windows', 'returned')
+    reopened = ChatDB(conversation.db.path)
+    assistant.db = reopened
+    original = reopened.get_desktop_run(session_id, run_id)
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: pytest.fail('replayed finished step'))
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: calls.append(True) or {'applications': []})
+
+    assistant.text(f'/task_status {run_id}')
+    assert f'/resume_inventory {run_id}' in conversation.events[-1]['text']
+    assistant.text(f'/resume_inventory {run_id}')
+    cancelled = assistant._approval.token
+    assistant.callback('cancel:' + cancelled)
+    assistant.callback('approve:' + cancelled)
+    assert not calls
+
+    assistant.text(f'/resume_inventory {run_id}')
+    token = assistant._approval.token
+    assert not calls
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == [True]
+    resumed = reopened.latest_desktop_run(session_id)
+    assert resumed['source_run_id'] == run_id and resumed['state'] == 'done'
+    assert resumed['steps'] == [{'step': 1, 'tool': 'list_applications', 'state': 'returned'}]
+    assert reopened.get_desktop_run(session_id, run_id) == {**original, 'continuation_id': resumed['id']}
+
+    assistant.text(f'/resume_inventory {run_id}')
+    assert assistant._approval is None
+    assert calls == [True]
+
+
+def test_inventory_resume_excludes_general_and_private_runs(conversation):
+    assistant = conversation.assistant
+    session_id = assistant.session_id
+    run_id = conversation.db.start_desktop_run(session_id)
+    conversation.db.checkpoint_desktop_step(run_id, 1, 'list_windows', 'returned')
+    conversation.db.checkpoint_desktop_step(run_id, 2, 'list_applications', 'pending')
+    assistant.text(f'/resume_inventory {run_id}')
+    assert assistant._approval is None
+
+    run_id = conversation.db.start_desktop_run(session_id, inventory=('list_windows', 'list_applications'))
+    conversation.db.checkpoint_desktop_step(run_id, 1, 'list_windows', 'returned')
+    assistant.text(f'/resume_inventory {run_id}')
+    token = assistant._approval.token
+    conversation.db.update_session(session_id, is_private=True)
+    assistant.callback('approve:' + token)
+    assert conversation.db.latest_desktop_run(session_id) is None

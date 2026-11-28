@@ -261,10 +261,7 @@ def _inventory_result(desktop, name):
     return '\n'.join(lines)
 
 
-def _run_inventory_plan(desktop, steps, publish, checkpoint):
-    for number, name in enumerate(steps, 1):
-        if checkpoint:
-            checkpoint(number, name, 'planned')
+def run_inventory_plan(desktop, steps, publish, checkpoint):
     state = 'done'
     results = []
     for number, name in enumerate(steps, 1):
@@ -310,7 +307,7 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     from .desktop_intent import direct_task, inventory_plan
     plan = inventory_plan(instruction)
     if plan:
-        state, result = _run_inventory_plan(desktop, plan, publish, checkpoint)
+        state, result = run_inventory_plan(desktop, plan, publish, checkpoint)
         return finish(state, result)
     direct=direct_task(instruction)
     if direct:

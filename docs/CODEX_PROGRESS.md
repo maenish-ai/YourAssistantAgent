@@ -125,3 +125,10 @@
 - An explicit request joining open window and installed application inventory previews both reads in order. The second read depends on successful completion of the first.
 - The chat ledger shows both planned steps before the first observation, and records dependency skips after failure or cancellation. If the first read succeeded before cancellation, its output stays visible.
 - Successful, failed, and cancelled sequences pass regression through the companion approval entry point with simulated Windows tools. General dependency scheduling and automatic resumption are still open.
+
+## Phase 3 checkpoint — approved continuation of an unfinished inventory plan
+
+- Inventory plans now save their type and both planned steps together before dispatch. The migration preserves older desktop task records as general runs.
+- /resume_inventory ID can preview the unfinished second read when the first read returned and the source execution ended or was interrupted. Approval creates one SQLite-linked continuation and leaves the prior step evidence readable.
+- Regression evidence covers recovery after reopening SQLite, fresh approval, no replay of the first read, rejection of general runs, and revocation when a chat becomes private.
+- General plans with parameters and write reconciliation remain outside this continuation path.

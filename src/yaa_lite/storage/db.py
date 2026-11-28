@@ -114,8 +114,14 @@ class ChatDB:
             con.execute(
                 "CREATE TABLE IF NOT EXISTS desktop_runs ("
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL, "
-                "state TEXT NOT NULL DEFAULT 'running')"
+                "state TEXT NOT NULL DEFAULT 'running', kind TEXT NOT NULL DEFAULT 'general', source_run_id INTEGER)"
             )
+            run_columns = self._columns(con, "desktop_runs")
+            if "kind" not in run_columns:
+                con.execute("ALTER TABLE desktop_runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'general'")
+            if "source_run_id" not in run_columns:
+                con.execute("ALTER TABLE desktop_runs ADD COLUMN source_run_id INTEGER")
+            con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_desktop_run_source ON desktop_runs(source_run_id)")
             con.execute(
                 "CREATE TABLE IF NOT EXISTS desktop_run_steps ("
                 "run_id INTEGER NOT NULL, step INTEGER NOT NULL, tool TEXT NOT NULL, "
@@ -476,11 +482,23 @@ class ChatDB:
             cursor = con.execute("DELETE FROM reviewed_skills WHERE session_id=? AND name=?", (session_id, name))
             return bool(cursor.rowcount)
 
-    def start_desktop_run(self, session_id: int) -> int | None:
+    def start_desktop_run(self, session_id: int, *, inventory=(), source_run_id=None) -> int | None:
         with self._lock, self._connect() as con:
-            row = con.execute("INSERT INTO desktop_runs(session_id) "
-                              "SELECT id FROM sessions WHERE id=? AND is_private=0", (session_id,))
-            return int(row.lastrowid) if row.rowcount else None
+            row = con.execute(
+                "INSERT OR IGNORE INTO desktop_runs(session_id,kind,source_run_id) "
+                "SELECT id,?,? FROM sessions WHERE id=? AND is_private=0 "
+                "AND (? IS NULL OR EXISTS (SELECT 1 FROM desktop_runs AS source "
+                "WHERE source.id=? AND source.session_id=sessions.id AND source.kind='inventory'))",
+                ("inventory" if inventory else "general", source_run_id, session_id, source_run_id, source_run_id),
+            )
+            if not row.rowcount:
+                return None
+            run_id = int(row.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((run_id, ordinal, name) for ordinal, name in enumerate(inventory, 1)),
+            )
+            return run_id
 
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> None:
         with self._lock, self._connect() as con:
@@ -500,7 +518,9 @@ class ChatDB:
 
     def get_desktop_run(self, session_id: int, run_id: int | None = None) -> dict | None:
         with self._lock, self._connect() as con:
-            row = con.execute("SELECT desktop_runs.* FROM desktop_runs JOIN sessions "
+            row = con.execute("SELECT desktop_runs.*, (SELECT continuation.id FROM desktop_runs AS continuation "
+                              "WHERE continuation.source_run_id=desktop_runs.id) AS continuation_id "
+                              "FROM desktop_runs JOIN sessions "
                               "ON sessions.id=desktop_runs.session_id "
                               "WHERE desktop_runs.session_id=? AND sessions.is_private=0 "
                               "AND (? IS NULL OR desktop_runs.id=?) "

@@ -64,6 +64,7 @@ class RemoteAssistant:
         self._notified: set[int] = set()
         self._last_failure: dict | None = None
         self._desktop_history: list[dict] = []
+        self._active_inventory_runs: set[int] = set()
         self._desktop_clarification = None
         self._phone_uploads: list[dict] = []
         self.session_id = self._load_session()
@@ -369,6 +370,64 @@ class RemoteAssistant:
         self._reply(f'حصر جديد للمهمة {run_id}، الخطوة {ordinal}. عدد النوافذ المرصودة الآن: {count}. '
                     'حالة التنفيذ الأصلية محفوظة كما ظهرت في السجل.')
 
+    def _inventory_remaining(self, session_id, run_id):
+        from .desktop_intent import INVENTORY_LABELS
+
+        if run_id in self._active_inventory_runs:
+            return ()
+        run = self.db.get_desktop_run(session_id, run_id)
+        if (not run or run['kind'] != 'inventory' or run['continuation_id'] is not None
+                or run['state'] not in {'running', 'stopped'}):
+            return ()
+        steps = run['steps']
+        if (len(steps) == 2 and steps[0]['state'] == 'returned'
+                and steps[1]['state'] in {'planned', 'pending', 'skipped'}
+                and {step['tool'] for step in steps} == set(INVENTORY_LABELS)):
+            return (steps[1]['tool'],)
+        return ()
+
+    def _offer_inventory_resume(self, run_id):
+        from .desktop_intent import INVENTORY_LABELS
+
+        with self._lock:
+            session_id = self.session_id
+            remaining = self._inventory_remaining(session_id, run_id)
+            if not remaining:
+                self._reply('لا توجد خطوة قراءة قابلة للاستئناف في هذه المهمة.')
+                return
+            self._offer('resume_inventory', (session_id, run_id, remaining), str(run_id),
+                        f'استئناف المهمة {run_id} بقراءة {INVENTORY_LABELS[remaining[0]]}. '
+                        'تبقى الخطوة الأولى في السجل. هل توافق؟')
+
+    def _resume_inventory(self, approval):
+        from .desktop_agent import run_inventory_plan
+
+        session_id, source_id, expected = approval.payload
+        with self._lock:
+            if (self.session_id != session_id or self._inventory_remaining(session_id, source_id) != expected
+                    or not getattr(self.settings, 'remote_ai_enabled', False)):
+                self._reply('تغيّرت حالة المهمة أو إعدادات التحكم. راجع السجل قبل الاستئناف.')
+                return
+            try:
+                self.check_desktop()
+            except Exception:
+                self._reply('تعذر استئناف القراءة. تحقق من إعدادات التحكم على Windows.')
+                return
+            run_id = self.db.start_desktop_run(session_id, inventory=expected, source_run_id=source_id)
+            if run_id is None:
+                self._reply('توجد متابعة محفوظة لهذه المهمة أو أصبحت المحادثة خاصة.')
+                return
+            self.desktop.cancel.clear()
+        try:
+            state, result = run_inventory_plan(
+                self.desktop, expected, self.publish,
+                lambda step, tool, status: self.db.checkpoint_desktop_step(run_id, step, tool, status),
+            )
+        except Exception:
+            state, result = 'unverified', 'توقفت متابعة القراءة. افحص سجل المهمة.'
+        self.db.finish_desktop_run(run_id, state)
+        self._reply(f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}', session_id=session_id)
+
     def text(self, text: str) -> None:
         with self._lock:
             if self._closed:
@@ -399,14 +458,22 @@ class RemoteAssistant:
                 lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
                 if any(step['tool'] == 'list_windows' for step in run['steps'][-8:]):
                     lines.append(f'لحصر النوافذ من جديد، أرسل /recheck_task {run["id"]} ثم رقم الخطوة.')
+                if run['continuation_id'] is not None:
+                    lines.append(f'سجل المتابعة: {run["continuation_id"]}.')
+                if self._inventory_remaining(self.session_id, run['id']):
+                    lines.append(f'لطلب معاينة استئناف القراءة أرسل /resume_inventory {run["id"]}.')
                 self._reply('\n'.join(lines))
+            return
+        resume = re.fullmatch(r'/resume_inventory\s+([0-9]{1,18})', text, re.I)
+        if resume:
+            self._offer_inventory_resume(int(resume.group(1)))
             return
         recheck = re.fullmatch(r'/recheck_task\s+([0-9]{1,18})\s+([0-9]{1,18})', text, re.I)
         if recheck:
             self._recheck_desktop_step(int(recheck.group(1)), int(recheck.group(2)))
             return
-        if text.split(maxsplit=1)[0].casefold() in {'/task_status', '/recheck_task'}:
-            self._reply('للاطلاع أرسل /task_status أو /task_status ID. لإعادة الحصر أرسل /recheck_task ID STEP.')
+        if text.split(maxsplit=1)[0].casefold() in {'/task_status', '/recheck_task', '/resume_inventory'}:
+            self._reply('للاطلاع أرسل /task_status أو /task_status ID. لإعادة الحصر أرسل /recheck_task ID STEP. للاستئناف أرسل /resume_inventory ID.')
             return
         # Any unrelated new message invalidates a pending choice, including
         # commands handled by early-return branches below.
@@ -704,6 +771,8 @@ class RemoteAssistant:
                 self._reply('تعذر استرجاع الملف: ' + str(exc))
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
+        elif approval.kind == 'resume_inventory':
+            self._resume_inventory(approval)
         elif approval.kind == 'desktop_ai':
             run_id = None
             try:
@@ -718,7 +787,12 @@ class RemoteAssistant:
                         self.publish(str(message), progress={'state':'working','step':int(match.group(1))})
                     else:
                         self.publish(str(message), progress={'state':'working','step':0})
-                run_id = self.db.start_desktop_run(self.session_id)
+                from .desktop_intent import inventory_plan
+                inventory = inventory_plan(approval.payload)
+                with self._lock:
+                    run_id = self.db.start_desktop_run(self.session_id, inventory=inventory)
+                    if inventory and run_id is not None:
+                        self._active_inventory_runs.add(run_id)
                 verified_state = None
 
                 def record_outcome(state):
@@ -768,6 +842,9 @@ class RemoteAssistant:
                     self._reply('توقفت مهمة الكمبيوتر. ' + failure_message(self._last_failure))
                 else:
                     self._reply('توقفت مهمة الكمبيوتر: ' + str(exc))
+            finally:
+                with self._lock:
+                    self._active_inventory_runs.discard(run_id)
         else:
             try:
                 result = execute_reviewed_action(self.controller, self.session_id, approval.signature)

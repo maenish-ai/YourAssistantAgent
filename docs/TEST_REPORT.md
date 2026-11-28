@@ -133,3 +133,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 
 - 137 focused remote service, desktop and navigation tests passed. The recovery fixture reopens SQLite after recording the first read, requests a fresh approval and verifies one new read and a linked continuation. Tests reject cancelled and repeated approvals, general task records and private chats.
 - Windows tools were simulated. Android source and build inputs did not change.
+
+## Parallel integration baseline
+
+- The preceding resumable-inventory checkpoint finished its Linux regression with 633 passed and one Windows-only RichEdit skip. Launcher self-test and browser worker syntax passed.
+- Initial specialist checks reported 44 provider tests, 65 Windows-control tests, 16 browser tests, and 22 voice and hosting tests with five headless Tk skips. The combined suite is tracked separately.

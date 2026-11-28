@@ -132,3 +132,8 @@
 - /resume_inventory ID can preview the unfinished second read when the first read returned and the source execution ended or was interrupted. Approval creates one SQLite-linked continuation and leaves the prior step evidence readable.
 - Regression evidence covers recovery after reopening SQLite, fresh approval, no replay of the first read, rejection of general runs, and revocation when a chat becomes private.
 - General plans with parameters and write reconciliation remain outside this continuation path.
+
+## Parallel engineering kickoff
+
+- Continued from local checkpoint 9093991. The prior Render plan edit remains outside the development commits.
+- Started six native specialist agents with scoped file ownership under the root orchestrator. See the assignment record and dependency graph for the live integration batch.

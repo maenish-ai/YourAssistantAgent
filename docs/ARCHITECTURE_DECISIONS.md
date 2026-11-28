@@ -27,3 +27,14 @@ The current phone dictation path finishes an AAC recording, then uploads it for 
 For a live-audio prototype, use Android foreground capture and a paired, explicitly started Windows receiver. On Windows, route playback to a user-selected virtual cable whose capture end is selected by the browser. A physical Windows test must confirm the browser can read that capture end and that no phone audio is played through the default speakers. An app-owned Windows driver would require separate validation and signing. [Android AudioRecord reference](https://developer.android.com/reference/android/media/AudioRecord) · [Microsoft SysVAD sample](https://learn.microsoft.com/en-us/samples/microsoft/windows-driver-samples/sysvad-virtual-audio-device-driver-sample/)
 
 Measure the local path before choosing an internet transport. Evaluate WebRTC for cross-network streaming, with authentication bound to the existing pairing and an explicit check of TURN availability and cost. The current relay's recorded upload endpoint remains useful for dictation. A live stream requires bounded buffering and teardown on stop, disconnect and backgrounding. Physical acceptance includes measuring first audible audio and jitter, checking the selected device in the browser, and verifying teardown from either device. [W3C WebRTC specification](https://www.w3.org/TR/webrtc/)
+
+### Validate the Windows device route before adding transport
+
+Run these commands from the checkout on Windows with the project's Python dependencies installed.
+
+```powershell
+python tools/check_windows_audio_route.py --list
+python tools/check_windows_audio_route.py --output "exact WASAPI playback device name"
+```
+
+Use the virtual cable's playback endpoint for the second command. In Windows or the target browser, select the matching cable capture endpoint, then confirm its meter reacts to the short tone. Check that the laptop speakers remain quiet. Repeat after disconnecting the cable to verify an unavailable endpoint fails. The diagnostic opens no capture device and uses no network. It generates the tone in memory and refuses to open a stream if the requested name is absent or ambiguous. A successful command establishes that the playback stream accepted the tone. Browser capture and audible delivery require the meter and listening checks.

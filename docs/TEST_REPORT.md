@@ -70,3 +70,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Android debug unit tests, debug lint, debug APK and unsigned release APK succeeded. Gradle reports 60 tests with no failures or skips. The quiet-call regression ran against simulated API 28 and API 35 and verified microphone teardown, local file deletion and absence of a pending upload.
 - APK SHA-256: debug 4f12abe71f7364bd052d270cd6842bd17f6a665109e52e0ad8167ce78b350e7d, unsigned release c118c4db68c93a9e10afbfce73c96ec668d4470cdb109fa3240d379d19c3d13c.
 - The live audio route is a documented proposal. Physical microphone, Windows capture endpoint, browser delivery and cross-network latency have not been exercised.
+
+## Windows audio route diagnostic
+
+- Five focused Linux tests with a simulated WASAPI backend passed. The stream spy verified the selected endpoint index, stereo PCM payload and no device opened for missing, partial, input-only or ambiguous names.
+- Verified CLI help and rejection of execution on Linux. No virtual audio device, physical microphone, browser capture or Windows audio driver was exercised.

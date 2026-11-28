@@ -73,3 +73,8 @@
 - Voice calls discard a still-silent recording after 12 seconds and stop the local microphone. A turn with detected speech keeps the existing upload behavior.
 - MediaRecorder callbacks for released recorders are ignored, so an earlier recording cannot stop a newer one.
 - Validated the proposed live path against primary Android, Windows and WebRTC documentation. Windows still needs a browser-visible capture endpoint and an end-to-end device test. No live transport or driver was added in this checkpoint.
+
+## Phase 5 checkpoint — Windows audio route diagnostic
+
+- Added a checkout diagnostic that enumerates WASAPI playback endpoints and plays a short generated tone on one exact, uniquely named output. It does not use the default device if the selected cable is missing or ambiguous.
+- Automated fixtures exercise selection across host APIs and rejection of missing, partial and duplicated names. Running the Windows diagnostic against a virtual cable and the matching browser microphone remains a physical-device acceptance check.

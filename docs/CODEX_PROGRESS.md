@@ -83,3 +83,10 @@
 
 - The optional audio diagnostic input argument explicitly opens the paired cable capture endpoint and verifies two generated tones in order. The bounded probe uses neither storage nor network and preserves output-only operation.
 - The simulated duplex stream verifies a delayed stereo-to-mono loop, silence rejection, wrong-order rejection and no fallback when the requested capture device is missing. The installed cable and Windows browser still require a real-device test.
+
+## Phase 5 checkpoint — bounded direct HTTPS microphone preview
+
+- Android can explicitly start or stop a ten-second microphone preview from the desktop screen when the direct HTTPS companion advertises support. Opening the screen does not start capture. Backgrounding closes the preview.
+- An opt-in Windows companion accepts authenticated, bounded mono PCM and plays it through one explicitly selected WASAPI output. The request stays in memory, is independent from the dictation queue and cannot switch to a default device.
+- A local HTTPS integration test uses a simulated WASAPI device and verifies authorization, malformed and oversized input rejection, stereo conversion and absence of audio files. A cancellation regression verifies a block read after stop is discarded.
+- Remaining: physical Android to Windows and browser detection, virtual cable formats, measured latency, and relay transport.

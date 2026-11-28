@@ -30,12 +30,26 @@ Measure the local path before choosing an internet transport. Evaluate WebRTC fo
 
 ### Validate the Windows device route before adding transport
 
-Run these commands from the checkout on Windows with the project's Python dependencies installed.
+Run these commands from the checkout on Windows with the project's Python dependencies installed. Add the source directory to the diagnostic shell’s Python path.
 
 ```powershell
+$env:PYTHONPATH = "$PWD\src"
 python tools/check_windows_audio_route.py --list
 python tools/check_windows_audio_route.py --output "exact WASAPI playback device name"
 python tools/check_windows_audio_route.py --output "exact cable playback name" --input "exact cable capture name"
 ```
 
 Use the virtual cable's playback endpoint for the second command. In Windows or the target browser, select the matching cable capture endpoint, then confirm its meter reacts to the short tone. Check that the laptop speakers remain quiet. Repeat after disconnecting the cable to verify an unavailable endpoint fails. The output-only command opens no capture device. Adding the explicit input name opens the selected capture endpoint for less than two seconds and tests for two generated tones in order. Captured samples stay in memory and are discarded after the test. Both modes use no network and fail if a device name is absent or ambiguous. If WASAPI cannot open the pair at the playback endpoint’s default sample rate, check both devices’ Windows format settings. A passing duplex probe establishes delivery to the selected Windows capture endpoint. Browser delivery and speaker isolation still require the meter and listening checks.
+
+### Run the direct HTTPS microphone preview
+
+After verifying the virtual cable, launch the Windows companion from PowerShell with an explicit WASAPI playback endpoint.
+
+```powershell
+$env:YAA_LIVE_AUDIO_OUTPUT = "exact cable playback name"
+python launcher.py
+```
+
+Enable Windows desktop access and pair Android with the direct HTTPS QR. In the browser, choose the matching cable capture endpoint. Open the Android desktop and tap the ten-second microphone preview. Android requests microphone permission if needed and waits for another tap before streaming. Tap stop or leave the desktop screen to close the capture. Do not select the laptop speakers as the playback endpoint.
+
+The preview sends 48 kHz mono PCM16 over a single authenticated TLS request with a fixed maximum of ten seconds of audio. Windows opens one named WASAPI output and forwards the samples as they arrive. It allows one active stream, times out stalled input and keeps no audio file. The preview does not use the relay. Direct HTTPS outside the home requires a reachable companion endpoint and remains unverified on physical hardware. Browser capture, device compatibility and latency still require end-to-end checks.

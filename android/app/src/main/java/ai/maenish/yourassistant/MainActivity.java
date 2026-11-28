@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     private Button connectButton, disconnectButton, diagnosticsButton, sendButton, attachButton, newChatButton, desktopButton, filesButton, computerButton;
     private boolean desktopAllowed, filesAllowed, aiAllowed;
     private boolean dictationAllowed;
-    private boolean desktopTextAllowed, windowControlAllowed;
+    private boolean desktopTextAllowed, windowControlAllowed, liveAudioAllowed;
     private enum RecordingRequest { DRAFT, CALL }
     private RecordingRequest microphoneRequest;
     private boolean microphonePermissionGranted, microphonePermissionInFlight;
@@ -199,7 +199,8 @@ public final class MainActivity extends Activity {
         desktopButton=AppUi.button(this,"سطح المكتب",()->startActivityForResult(new Intent(this,DesktopActivity.class)
                 .putExtra(DesktopActivity.DESKTOP_TEXT_ALLOWED,desktopTextAllowed)
                 .putExtra(DesktopActivity.WINDOW_CONTROL_ALLOWED,windowControlAllowed)
-                .putExtra(DesktopActivity.FILES_ALLOWED,filesAllowed), REVIEW_DESKTOP_COMMAND),false);
+                .putExtra(DesktopActivity.FILES_ALLOWED,filesAllowed)
+                .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED,liveAudioAllowed), REVIEW_DESKTOP_COMMAND),false);
         filesButton=AppUi.button(this,"الملفات",()->startActivity(new Intent(this,FilesActivity.class)),false);
         computerButton=AppUi.button(this,"طلب مهمة على الكمبيوتر",()->{showPage(0);composer.setText("/computer ");composer.setSelection(composer.length());composer.requestFocus();},false);
         computer.addView(desktopButton,AppUi.space(this));computer.addView(filesButton,AppUi.space(this));computer.addView(computerButton,AppUi.space(this));
@@ -408,6 +409,7 @@ public final class MainActivity extends Activity {
                     dictationAllowed=permissions.optBoolean("dictation");
                     desktopTextAllowed=permissions.optBoolean("desktop_text",desktopAllowed);
                     windowControlAllowed=permissions.optBoolean("window_control",desktopAllowed);
+                    liveAudioAllowed=permissions.optBoolean("live_audio_preview")&&client.origin().startsWith("home+");
                     busy = false;
                     connectionFields.setVisibility(View.GONE);
                     applyConnectedEvents(response,preserveConversation);

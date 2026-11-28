@@ -173,3 +173,45 @@ def test_refresh_qr_uses_new_lan_address_without_restarting_host(home_view, monk
     view.remote_ready = lambda: False
     view._show_pairing_qr_when_ready()
     assert not any(child.cget('image') for child in view._qr_panel.winfo_children())
+
+
+def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(security, tmp_path, monkeypatch):
+    from contextlib import contextmanager
+    import sys
+
+    token = secrets.token_urlsafe(32)
+    context, _ = tls_context(security)
+    handler = SimpleNamespace(capabilities=lambda: {'desktop': True}, check_desktop=lambda: None)
+    server = MobileServer(token, handler, tmp_path / 'inbox', port=0, tls_context=context)
+    assert not server._live_audio_output
+    server._live_audio_output = 'Virtual cable'
+    written = []
+
+    @contextmanager
+    def output_stream(**options):
+        assert options == {'device': 0, 'samplerate': 48000, 'channels': 2, 'dtype': 'int16'}
+        yield SimpleNamespace(write=written.append, abort=lambda: None)
+
+    audio = SimpleNamespace(
+        query_devices=lambda: [{'name': 'Virtual cable', 'max_output_channels': 2}],
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0]}],
+        RawOutputStream=output_stream,
+    )
+    monkeypatch.setitem(sys.modules, 'sounddevice', audio)
+    server.start()
+    base = f'https://127.0.0.1:{server.port}'
+    options = {'verify': str(security.root / CERT_FILE), 'timeout': 3}
+    headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/octet-stream'}
+    path = f'{base}/v1/desktop/live-audio'
+    try:
+        assert requests.get(f'{base}/v1/capabilities', headers=headers, **options).json()['live_audio_preview']
+        assert requests.post(path, data=b'\x01\x02', **options).status_code == 401
+        assert requests.post(path, data=b'\x01', headers=headers, **options).status_code == 400
+        assert requests.post(path, data=bytes(960002), headers=headers, **options).status_code == 413
+        response = requests.post(path, data=b'\x01\x02\x03\x04', headers=headers, **options)
+        assert response.status_code == 200
+        assert response.json()['received_bytes'] == 4
+        assert b''.join(written) == b'\x01\x02\x01\x02\x03\x04\x03\x04'
+        assert not list(server.inbox.iterdir())
+    finally:
+        server.stop()

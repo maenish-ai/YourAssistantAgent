@@ -6,22 +6,7 @@ import sys
 from threading import Event
 
 
-def wasapi_devices(audio, direction):
-    devices = audio.query_devices()
-    return [
-        (index, device)
-        for host in audio.query_hostapis()
-        if host["name"] == "Windows WASAPI"
-        for index in host["devices"]
-        if (device := devices[index])[f"max_{direction}_channels"] > 0
-    ]
-
-
-def select_device(audio, name, direction):
-    matches = [(index, device) for index, device in wasapi_devices(audio, direction) if device["name"] == name]
-    if len(matches) != 1:
-        raise ValueError(f"The exact WASAPI {direction} name must match one device. Run --list again.")
-    return matches[0]
+from yaa_lite.voice.live_output import select_device, wasapi_devices
 
 
 def tone(rate, channels, frequency):

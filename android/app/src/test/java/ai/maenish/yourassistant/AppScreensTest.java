@@ -56,8 +56,19 @@ public class AppScreensTest {
             assertTrue(text(activity,"اكتب على الكمبيوتر").performClick());
             assertTrue(text(activity,"إدخال النص").isShown());
             assertTrue(text(activity,"إرسال Enter").isShown());
+            assertNull(text(activity,"بث الميكروفون إلى Windows • 10 ثوانٍ"));
         }
     }
+    @Test public void advertisedLiveMicrophoneControlStartsIdle() {
+        android.content.Intent options = new android.content.Intent().putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED, true);
+        try (ActivityController<DesktopActivity> controller =
+                Robolectric.buildActivity(DesktopActivity.class, options).setup()) {
+            DesktopActivity activity = controller.get();
+            assertNotNull(text(activity, "بث الميكروفون إلى Windows • 10 ثوانٍ"));
+            assertNull(org.robolectric.util.ReflectionHelpers.getField(activity, "liveAudioConnection"));
+        }
+    }
+
     @Test public void desktopDisablesUnsupportedActionsButKeepsDraftDictation() {
         android.content.Intent options = new android.content.Intent()
                 .putExtra(DesktopActivity.DESKTOP_TEXT_ALLOWED, false)

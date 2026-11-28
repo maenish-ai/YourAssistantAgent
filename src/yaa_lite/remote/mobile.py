@@ -50,6 +50,11 @@ class MobileServer:
         if bind not in ('127.0.0.1','0.0.0.0','::') or (bind!='127.0.0.1' and tls_context is None):
             raise MobileServerError('Non-loopback connections require HTTPS')
         self.bind,self.tls_context=bind,tls_context
+        self._live_audio_output = (
+            os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '').strip()
+            if tls_context is not None and sys.platform == 'win32' else ''
+        )
+        self._live_audio_cancel = None
         self.activity = activity or (lambda *_: None)
         from .power import AwakeGuard
         self._power = AwakeGuard(keep_awake, activity=self.activity)
@@ -300,7 +305,10 @@ class MobileServer:
                     return
                 parsed = urlsplit(self.path)
                 if parsed.path == '/v1/capabilities':
-                    return self._send(200, companion.handler.capabilities())
+                    capabilities = companion.handler.capabilities()
+                    if companion._live_audio_output and capabilities.get('desktop'):
+                        capabilities = {**capabilities, 'live_audio_preview': True}
+                    return self._send(200, capabilities)
                 if parsed.path == '/v1/desktop/text':
                     identifier = parse_qs(parsed.query).get('id', [''])[0]
                     if not _REQUEST_ID.fullmatch(identifier) or len(identifier) > 110:
@@ -387,11 +395,50 @@ class MobileServer:
                     return None
                 return length
 
+            def _live_audio(self):
+                from ..voice.live_output import PCM_FRAME_BYTES, PCM_MAX_BYTES, play_pcm
+
+                if not companion._live_audio_output:
+                    return self._send(404, {'error': 'not_found'})
+                if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type') != 'application/octet-stream':
+                    return self._send(415, {'error': 'unsupported_media_type'})
+                length = self._length(PCM_MAX_BYTES)
+                if length is None:
+                    return
+                if length % PCM_FRAME_BYTES:
+                    return self._send(400, {'error': 'invalid_pcm_length'})
+                try:
+                    companion.handler.check_desktop()
+                except Exception:
+                    return self._send(403, {'error': 'desktop_disabled'})
+                with companion._lock:
+                    cancelled = None
+                    if companion._live_audio_cancel is None:
+                        cancelled = companion._live_audio_cancel = threading.Event()
+                if cancelled is None:
+                    return self._send(409, {'error': 'live_audio_busy'})
+                try:
+                    import sounddevice
+
+                    self.connection.settimeout(1.5)
+                    played = play_pcm(sounddevice, companion._live_audio_output, self.rfile.read1, length,
+                                      lambda: companion._stopping.is_set() or cancelled.is_set())
+                    return self._send(200, {'received_bytes': played})
+                except (InterruptedError, EOFError, TimeoutError):
+                    return self._send(409, {'error': 'live_audio_interrupted'})
+                except Exception:
+                    return self._send(503, {'error': 'live_audio_output_unavailable'})
+                finally:
+                    with companion._lock:
+                        companion._live_audio_cancel = None
+
             def do_POST(self):
                 if not self._authorized():
                     return
                 parsed = urlsplit(self.path)
                 path = parsed.path
+                if path == '/v1/desktop/live-audio' and not parsed.query:
+                    return self._live_audio()
                 if path not in {'/v1/messages', '/v1/new-chat', '/v1/uploads', '/v1/approvals', '/v1/desktop/input', '/v1/desktop/text', '/v1/desktop/stop', '/v1/files/upload','/v1/windows/action','/v1/dictation'}:
                     return self._send(404, {'error': 'not_found'})
                 request_id = self.headers.get('X-Request-ID', '')
@@ -476,6 +523,9 @@ class MobileServer:
                             task=('desktop_control',data)
                         elif path == '/v1/desktop/stop':
                             if data:raise ValueError()
+                            with companion._lock:
+                                if companion._live_audio_cancel is not None:
+                                    companion._live_audio_cancel.set()
                             task = ('desktop_stop', None)
                         elif path == '/v1/new-chat':
                             if data:

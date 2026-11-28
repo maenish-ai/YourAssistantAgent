@@ -114,3 +114,25 @@ def test_missing_capture_input_never_opens_stream(audio):
     with pytest.raises(ValueError, match="exact WASAPI input name"):
         route.verify_capture_route(audio, "Cable", "Wrong device")
     assert not audio.calls
+
+
+def test_live_pcm_cancels_before_playing_bytes_read_after_stop(audio):
+    from yaa_lite.voice.live_output import play_pcm
+
+    stopped = False
+    aborted = []
+
+    @contextmanager
+    def output_stream(**options):
+        yield SimpleNamespace(write=lambda block: pytest.fail("played audio after cancellation"),
+                              abort=lambda: aborted.append(True))
+
+    def read(length):
+        nonlocal stopped
+        stopped = True
+        return bytes(length)
+
+    audio.RawOutputStream = output_stream
+    with pytest.raises(InterruptedError):
+        play_pcm(audio, "Cable", read, 1920, lambda: stopped)
+    assert aborted == [True]

@@ -14,11 +14,16 @@ import org.json.JSONObject;
 public final class DesktopActivity extends Activity {
     static final String DESKTOP_TEXT_ALLOWED = "desktop_text_allowed";
     static final String WINDOW_CONTROL_ALLOWED = "window_control_allowed";
+    static final String LIVE_AUDIO_ALLOWED = "desktop_live_audio_allowed";
     static final String FILES_ALLOWED = "desktop_files_allowed";
     static final String COMMAND_DRAFT = "desktop_command_draft";
     private final Handler main=new Handler(Looper.getMainLooper());
     private final java.util.concurrent.ThreadPoolExecutor network=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.LinkedBlockingQueue<>());
+    private static final int LIVE_AUDIO_PERMISSION = 302;
     private ApiClient api;
+    private volatile ApiClient liveAudioConnection;
+    private Button liveAudioButton;
+    private boolean liveAudioPermissionPending;
     private RemoteScreenView screen;
     private TextView status;
     private EditText computerText;
@@ -60,8 +65,12 @@ public final class DesktopActivity extends Activity {
         add(toolbar,"اكتب على الكمبيوتر",()->keyboard.setVisibility(keyboard.getVisibility()==android.view.View.VISIBLE?android.view.View.GONE:android.view.View.VISIBLE));
         add(toolbar,"ملاءمة",()->screen.reset());
         add(toolbar,"سحب / نقر",()->{screen.dragMode=!screen.dragMode;status.setText(screen.dragMode?"وضع سحب العناصر مفعّل":"وضع النقر مفعّل");});
-        add(toolbar,"إيقاف المهمة",()->post("/v1/desktop/stop",new JSONObject()));
+        add(toolbar,"إيقاف المهمة",()->{stopLiveAudio();post("/v1/desktop/stop",new JSONObject());});
         root.addView(toolbar);root.addView(keyboard);
+        if (getIntent().getBooleanExtra(LIVE_AUDIO_ALLOWED, false)) {
+            liveAudioButton = AppUi.button(this, "بث الميكروفون إلى Windows • 10 ثوانٍ", this::toggleLiveAudio, false);
+            root.addView(liveAudioButton);
+        }
         LinearLayout modes=new LinearLayout(this);
         add(modes,"تحديث",()->frame());
         add(modes,"الملفات",()->startActivity(new android.content.Intent(this, FilesActivity.class)))
@@ -102,6 +111,72 @@ public final class DesktopActivity extends Activity {
         try{SecureStore store=new SecureStore(this);api=new ApiClient(store.url(),store.token());}
         catch(Exception e){status.setText("ارجع للمحادثة واضبط الاتصال أولاً.");}
     }
+    private void toggleLiveAudio() {
+        if (liveAudioConnection != null) {
+            stopLiveAudio();
+            return;
+        }
+        if (!resumed || api == null || liveAudioPermissionPending) return;
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            liveAudioPermissionPending = true;
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, LIVE_AUDIO_PERMISSION);
+            return;
+        }
+        startLiveAudio();
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        if (request != LIVE_AUDIO_PERMISSION) return;
+        boolean requested = liveAudioPermissionPending;
+        liveAudioPermissionPending = false;
+        if (requested && resumed && grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            status.setText("تم منح الإذن. اضغط زر البث لتشغيل الميكروفون.");
+        }
+    }
+
+    private void startLiveAudio() {
+        final ApiClient client;
+        try {
+            client = api.separateConnection();
+        } catch (ApiClient.ApiException e) {
+            status.setText(e.getMessage());
+            return;
+        }
+        liveAudioConnection = client;
+        liveAudioButton.setText("إيقاف بث الميكروفون");
+        status.setText("جاري بث الميكروفون إلى مخرج الصوت المحدد على Windows…");
+        new Thread(() -> {
+            String message;
+            try {
+                client.liveAudio(LiveMicrophone.BYTES, output ->
+                        LiveMicrophone.capture(this, output, () -> liveAudioConnection != client));
+                message = "انتهى بث الميكروفون. تحقق من مدخل الصوت في برنامج Windows.";
+            } catch (Exception e) {
+                message = e instanceof ApiClient.ApiException ? e.getMessage() : "تعذر بث الميكروفون. افحص الاتصال وجهاز الصوت في Windows.";
+            } finally {
+                client.close();
+            }
+            final String result = message;
+            main.post(() -> {
+                if (liveAudioConnection != client) return;
+                stopLiveAudio();
+                status.setText(result);
+            });
+        }, "yaa-live-microphone").start();
+    }
+
+    private void stopLiveAudio() {
+        liveAudioPermissionPending = false;
+        ApiClient client = liveAudioConnection;
+        liveAudioConnection = null;
+        if (client != null) {
+            liveAudioButton.setText("بث الميكروفون إلى Windows • 10 ثوانٍ");
+            status.setText("توقف بث الميكروفون.");
+            new Thread(client::close, "yaa-stop-live-microphone").start();
+        }
+    }
+
     private void reviewAssistantCommand() {
         String draft = computerText.getText().toString().trim();
         if (draft.isEmpty()) {
@@ -300,6 +375,6 @@ public final class DesktopActivity extends Activity {
     private void schedule(){main.removeCallbacks(poll);if(resumed&&!destroyed)main.postDelayed(poll,1000);}
     private void showError(Exception e){String message=e instanceof ApiClient.ApiException?e.getMessage():"تعذر تحديث الشاشة. افحص الكمبيوتر والاتصال.";main.post(()->{if(!destroyed)status.setText(message);});}
     @Override protected void onResume(){super.onResume();resumed=true;frame();checkTextDelivery();}
-    @Override protected void onPause(){resumed=false;main.removeCallbacks(poll);main.removeCallbacks(checkText);super.onPause();}
+    @Override protected void onPause(){resumed=false;stopLiveAudio();main.removeCallbacks(poll);main.removeCallbacks(checkText);super.onPause();}
     @Override protected void onDestroy(){destroyed=true;main.removeCallbacksAndMessages(null);if(api!=null)api.close();network.shutdownNow();super.onDestroy();}
 }

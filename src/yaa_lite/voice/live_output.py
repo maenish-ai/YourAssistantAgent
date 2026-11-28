@@ -1,0 +1,65 @@
+"""Bounded playback into an explicitly configured Windows audio endpoint."""
+from __future__ import annotations
+
+from array import array
+from time import monotonic
+
+PCM_RATE = 48_000
+PCM_FRAME_BYTES = 2
+PCM_MAX_BYTES = PCM_RATE * PCM_FRAME_BYTES * 10
+
+
+def wasapi_devices(audio, direction):
+    devices = audio.query_devices()
+    return [
+        (index, device)
+        for host in audio.query_hostapis()
+        if host["name"] == "Windows WASAPI"
+        for index in host["devices"]
+        if (device := devices[index])[f"max_{direction}_channels"] > 0
+    ]
+
+
+def select_device(audio, name, direction):
+    matches = [(index, device) for index, device in wasapi_devices(audio, direction) if device["name"] == name]
+    if len(matches) != 1:
+        raise ValueError(f"The exact WASAPI {direction} name must match one device. Run --list again.")
+    return matches[0]
+
+
+def play_pcm(audio, output_name, read, length, cancelled):
+    """Read and play little-endian mono PCM16, returning bytes written."""
+    index, device = select_device(audio, output_name, "output")
+    channels = min(2, device["max_output_channels"])
+    deadline = monotonic() + 12
+    received = 0
+    pending = b""
+    if cancelled():
+        raise InterruptedError("Live audio stopped.")
+    with audio.RawOutputStream(device=index, samplerate=PCM_RATE, channels=channels, dtype="int16") as stream:
+        try:
+            while received < length:
+                if cancelled() or monotonic() >= deadline:
+                    raise InterruptedError("Live audio stopped or expired.")
+                block = read(min(1920, length - received))
+                if not block:
+                    raise EOFError("The audio sender disconnected.")
+                received += len(block)
+                block = pending + block
+                aligned = len(block) & ~1
+                pending = block[aligned:]
+                block = block[:aligned]
+                if channels == 2:
+                    samples = memoryview(block).cast("h")
+                    stereo = array("h", [0]) * (len(samples) * 2)
+                    stereo[::2] = array("h", samples)
+                    stereo[1::2] = stereo[::2]
+                    block = stereo.tobytes()
+                if cancelled() or monotonic() >= deadline:
+                    raise InterruptedError("Live audio stopped or expired.")
+                if block:
+                    stream.write(block)
+        except BaseException:
+            stream.abort()
+            raise
+    return received

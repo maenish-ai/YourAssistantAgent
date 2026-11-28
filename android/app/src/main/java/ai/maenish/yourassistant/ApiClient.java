@@ -112,6 +112,35 @@ final class ApiClient {
         if(audio.length()<12||audio.length()>2L*1024*1024)throw new ApiException("حجم التسجيل غير صالح أو يتجاوز 2 MiB.");
         return request("POST","/v1/dictation?id="+encode(id),null,audio,UUID.randomUUID().toString(),"audio/mp4");
     }
+    interface LiveAudioWriter { void write(OutputStream output) throws Exception; }
+
+    void liveAudio(int length, LiveAudioWriter writer) throws Exception {
+        if (home == null || closed) throw new ApiException("يتطلب بث الميكروفون اقتران HTTPS المباشر.");
+        ensureHomeOrigin();
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(selectedOrigin + "/v1/desktop/live-audio").openConnection();
+        active.set(connection);
+        try {
+            if (closed) throw new ApiException("انقطع الاتصال.");
+            home.apply(connection);
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(12000);
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            connection.setRequestProperty("Content-Type", "application/octet-stream");
+            connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(length);
+            try (OutputStream output = connection.getOutputStream()) {
+                writer.write(output);
+            }
+            int status = connection.getResponseCode();
+            if (status != 200) throw new ApiException("تعذر بث الميكروفون إلى الكمبيوتر (HTTP " + status + ").", status);
+        } finally {
+            active.compareAndSet(connection, null);
+            connection.disconnect();
+        }
+    }
+
     JSONObject files(String path) throws ApiException {
         return request("GET", "/v1/files?path=" + encode(path), null, null, null);
     }

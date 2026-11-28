@@ -82,3 +82,10 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Nine focused audio route tests passed. Duplex fixtures check explicit device IDs, a delayed PCM loop including a short final buffer, missing input rejection, silence and wrong-tone ordering.
 - Real WASAPI duplex compatibility, browser microphone selection, and phone-to-Windows latency remain unverified. Android source and build inputs were unchanged at this checkpoint.
 - Full Linux regression with Xvfb passed 617 tests and skipped the Windows-only RichEdit integration.
+
+## Direct HTTPS microphone preview
+
+- Focused Linux run passed 15 tests and skipped five Tk display tests. The HTTPS integration uses a real local TLS listener and simulated Windows playback. Tested authorization, framing, maximum length, exact output selection and PCM channel conversion.
+- Android tests cover capability-gated microphone controls and idle startup. Actual Android microphone capture and the Windows browser's capture endpoint require hardware validation.
+- Android debug unit tests, debug lint, debug APK and unsigned release APK succeeded. Gradle reports 61 tests with no failures or skips.
+- APK SHA-256: debug f36ecc3006efeb9567baeef4146cfa713ea7dac7bd778109a8ab0e8ccf7d46db, unsigned release 2cb7132a7134d6b0ad51e7ab251a8c8d96e055bb852f78ed42c51e1349e74c8c.

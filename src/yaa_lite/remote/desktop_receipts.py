@@ -34,7 +34,7 @@ class DesktopTextReceipts:
             return 'duplicate' if hmac.compare_digest(previous, digest) else 'conflict'
 
     def finish(self, operation_id, state):
-        if state not in {'verified', 'injected', 'failed', 'unknown'}:
+        if state not in {'verified', 'injected', 'failed', 'unknown', 'cancelled'}:
             state = 'unknown'
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('UPDATE desktop_text_receipts SET state=? WHERE scope=? AND operation_id=?',

@@ -337,3 +337,40 @@ def test_interrupted_receipt_is_unknown_and_cannot_be_reserved_again(tmp_path):
     assert reopened.reserve('operation', 'fingerprint') == 'duplicate'
     assert reopened.reserve('operation', 'different') == 'conflict'
     assert DesktopTextReceipts(path, 'B' * 43).reserve('operation', 'fingerprint') == 'new'
+
+
+def test_graceful_shutdown_marks_queued_desktop_write_cancelled_without_replay(tmp_path):
+    started, release = threading.Event(), threading.Event()
+
+    class DesktopHandler(Assistant):
+        def check_desktop(self):
+            pass
+
+        def text(self, value):
+            started.set()
+            release.wait(5)
+
+        def desktop_text(self, data):
+            self.calls.put(data['text'])
+            return {'state': 'verified'}
+
+    handler = DesktopHandler()
+    first = MobileServer(TOKEN, handler, tmp_path / 'inbox', port=0)
+    first.start()
+    payload = dict(operation_id='queued_draft_1', frame_id='known', text='مسودة', chatgpt=True)
+    try:
+        assert request(first, '/v1/messages', {'text': 'hold queue'})[0] == 202
+        assert started.wait(2)
+        assert request(first, '/v1/desktop/text', payload, request_id='queued_transport_01')[0] == 202
+        first.stop()
+    finally:
+        release.set()
+    restarted = MobileServer(TOKEN, handler, tmp_path / 'inbox', port=0)
+    restarted.start()
+    try:
+        assert request(restarted, '/v1/desktop/text?id=queued_draft_1')[1] == {'state': 'cancelled'}
+        retry = request(restarted, '/v1/desktop/text', payload)
+        assert retry[0] == 202 and retry[1]['duplicate']
+        assert handler.calls.empty()
+    finally:
+        restarted.stop()

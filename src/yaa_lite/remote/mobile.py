@@ -196,6 +196,19 @@ class MobileServer:
             self.handler.stop_desktop_task()
         return 202, {'job_id': job_id}
 
+    def _discard_queued_job(self, job_id, task):
+        if task[0] == 'document':
+            task[1].unlink(missing_ok=True)
+        elif task[0] in {'file_import', 'dictation'}:
+            task[1][0].unlink(missing_ok=True)
+        elif task[0] == 'desktop_text':
+            try:
+                self._desktop_receipts.finish(job_id, 'cancelled')
+            except Exception:
+                self.activity('remote_receipt_error', 'Could not persist queued desktop cancellation')
+            with self._lock:
+                self._desktop_text_status[job_id] = {'state': 'cancelled'}
+
     def _run_jobs(self,jobs=None):
         jobs=self._jobs if jobs is None else jobs
         while not self._stopping.is_set():
@@ -205,10 +218,7 @@ class MobileServer:
                 continue
             try:
                 if self._stopping.is_set():
-                    if task[0] == 'document':
-                        task[1].unlink(missing_ok=True)
-                    elif task[0] in {'file_import','dictation'}:
-                        task[1][0].unlink(missing_ok=True)
+                    self._discard_queued_job(job_id, task)
                     continue
                 kind, value = task
                 if kind == 'text':
@@ -591,8 +601,9 @@ class MobileServer:
 
     def stop(self) -> None:
         self._power.stop()
-        self._accepting.clear()
-        self._stopping.set()
+        with self._lock:
+            self._accepting.clear()
+            self._stopping.set()
         if hasattr(self.handler, 'close'):
             try:
                 self.handler.close()
@@ -600,11 +611,12 @@ class MobileServer:
                 self.activity('remote_close_error', 'Android handler cleanup failed')
         for jobs in (self._jobs,self._audio_jobs):
             while True:
-                try:_,task=jobs.get_nowait()
+                try:job_id,task=jobs.get_nowait()
                 except queue.Empty:break
-                if task[0]=='document':task[1].unlink(missing_ok=True)
-                elif task[0] in {'file_import','dictation'}:task[1][0].unlink(missing_ok=True)
-                jobs.task_done()
+                try:
+                    self._discard_queued_job(job_id, task)
+                finally:
+                    jobs.task_done()
         if self._server:
             self._server.shutdown()
             self._server.server_close()

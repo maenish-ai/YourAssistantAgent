@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [ main ]
   push:
-    branches: [ main ]
+    branches: [ main, codex/cognitive-development ]
 
 concurrency:
   group: your-assistant-agent-windows-${{ github.ref }}
@@ -88,6 +88,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Packaged startup self-test failed with exit code $($p.ExitCode)" }
 
       - name: Optional Authenticode sign application EXE
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
@@ -117,6 +118,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
 
       - name: Optional Authenticode sign Setup EXE
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}

@@ -57,3 +57,10 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - The Linux environment cannot produce the repository's supported Windows installer. The build needs Windows for PyInstaller, a packaged EXE startup check, and Inno Setup. Physical pairing, cross-network operation, browser input, and microphone transfer also need an Android device and a Windows desktop session.
 - Full Linux regression with Xvfb passed 608 tests and skipped one Windows-only RichEdit case.
 - Android `:app:assembleRelease` and its release lint task succeeded without production signing variables. The unsigned APK SHA-256 is e65a4cdb8b61132592328d2737898f1515298157fe87fbb3bdc6ca8e4c19e231. APK verification confirmed the debug artifact uses the Android Debug certificate and the release artifact has no signature. Neither artifact was published or installed on a device.
+
+## Android voice cancellation checkpoint
+
+- Added lifecycle regressions for late microphone permission after disconnect, call recording exclusion from saved activity state, temporary audio deletion, late transcript suppression, and blocking automatic submission of manual dictation.
+- These tests use simulated Android APIs. Physical Android audio capture, provider latency and a Windows application consuming real-time audio remain unverified.
+- Final Android debug unit tests, debug lint, debug APK and unsigned release APK all succeeded. Gradle reports 58 tests with zero failures or skips.
+- APK SHA-256 for this checkpoint: debug 4de910cfba679108511945215e6e3c9c2d64672ca6467aae8f7f08fad6e974d5, unsigned release 2e2ce80b455a4d1b7981515ec16839ce4ece145470c63b8b2e7eea1f2b720834. Python source was unchanged since its recorded 608-test run.

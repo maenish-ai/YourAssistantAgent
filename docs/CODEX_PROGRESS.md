@@ -60,3 +60,10 @@
 - Windows advertises desktop draft insertion in the authenticated capabilities response separately from chat dictation. Android uses this response when opening the desktop and disables unavailable draft insertion, window selection and file access controls.
 - Older responses that omit desktop text or window support retain the existing desktop behavior. Draft dictation and review remain available for an editable draft.
 - The desktop dictation button identifies its output as a text draft. Streaming the phone microphone to a Windows application still requires a separate capture, transport and Windows audio input path.
+
+## Phase 5 checkpoint — Android voice cancellation
+
+- Ending a call drops its transcript correlation ID, clears the local upload file, and suppresses late replies. Call recordings are excluded from activity state restoration. A regular manually requested dictation can still recover its editable transcript after same-pairing reconnect.
+- A microphone permission response is tied to the outstanding draft or call request. Explicit stop or disconnect clears the recording request, so approval arriving later cannot start the microphone.
+- Entering call mode is blocked while manual dictation is recording, waiting for permission or awaiting a transcript. This keeps the manually requested transcript in the review path.
+- Cancellation discards results on the phone. Audio already received by the companion or its transcription provider can still be processed upstream. Desktop microphone streaming remains open.

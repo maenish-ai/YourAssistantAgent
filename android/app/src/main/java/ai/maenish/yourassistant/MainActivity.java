@@ -62,7 +62,9 @@ public final class MainActivity extends Activity {
     private boolean desktopAllowed, filesAllowed, aiAllowed;
     private boolean dictationAllowed;
     private boolean desktopTextAllowed, windowControlAllowed;
-    private boolean recordAfterPermission;
+    private enum RecordingRequest { DRAFT, CALL }
+    private RecordingRequest microphoneRequest;
+    private boolean microphonePermissionGranted, microphonePermissionInFlight;
     private Button micButton, callButton;
     private TextToSpeech voice;
     private BundledFemaleVoice bundledVoice;
@@ -83,8 +85,10 @@ public final class MainActivity extends Activity {
         }
     };
     private PhoneDictation dictation;
-    private String pendingDictationId;
-    private final Runnable dictationTimeout=()->{if(pendingDictationId!=null){pendingDictationId=null;status.setText("تأخر تفريغ الصوت. لم يُرسل أي أمر؛ يمكنك إعادة التسجيل.");if(callMode)main.postDelayed(this::startCallListening,600);updateButtons();}};
+    private volatile String pendingDictationId;
+    private String uploadingDictationId;
+    private File dictationUpload;
+    private final Runnable dictationTimeout=()->{if(pendingDictationId!=null){cancelPendingDictation();status.setText("تأخر تفريغ الصوت. لم يُرسل أي أمر؛ يمكنك إعادة التسجيل.");if(callMode)main.postDelayed(this::startCallListening,600);updateButtons();}};
     private final Runnable voiceReplyTimeout=()->{
         if(callMode&&waitingForReply){
             endCall();
@@ -143,7 +147,7 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putBoolean("was_connected", connected);
         state.putInt("selected_page",selectedPage);
-        state.putString("dictation_id",pendingDictationId);
+        state.putString("dictation_id",callMode?null:pendingDictationId);
         super.onSaveInstanceState(state);
     }
 
@@ -311,7 +315,7 @@ public final class MainActivity extends Activity {
         newChatButton.setEnabled(connected && !busy&&!voiceActive&&!voiceWaiting);
         diagnosticsButton.setEnabled(connected && !busy&&!voiceActive&&!voiceWaiting);
         micButton.setEnabled(!callMode&&(voiceActive||(connected&&dictationAllowed&&!busy&&!voiceWaiting)));
-        if(callButton!=null){callButton.setEnabled(callMode||(connected&&dictationAllowed));callButton.setText(callMode?"■ إنهاء المكالمة":"☎ بدء محادثة صوتية");}
+        if(callButton!=null){callButton.setEnabled(callMode||canStartCall());callButton.setText(callMode?"■ إنهاء المكالمة":"☎ بدء محادثة صوتية");}
         composer.setEnabled(connected && !busy);
         connectButton.setEnabled(!busy);
         stopButton.setEnabled(connected && !stopPending);
@@ -325,9 +329,8 @@ public final class MainActivity extends Activity {
         final int requestGeneration = generation;
         endCall();
         if (dictation != null) dictation.cancel();
-        pendingDictationId = null;
-        recordAfterPermission = false;
-        main.removeCallbacks(dictationTimeout);
+        cancelPendingDictation();
+        microphoneRequest = null;
         stopPending = true;
         updateButtons();
         status.setText("جاري إرسال طلب الإيقاف…");
@@ -371,7 +374,7 @@ public final class MainActivity extends Activity {
             catch(Exception ignored){samePair=false;}
         }
         final boolean preserveConversation=resume&&samePair;
-        if(!preserveConversation){pendingDictationId=null;main.removeCallbacks(dictationTimeout);}
+        if(!preserveConversation)cancelPendingDictation();
         allowReconnect=ApiClient.automaticOrigin(url);
         if(!resume)reconnectAttempts=0;
         final long after=preserveConversation?cursor:0;
@@ -447,7 +450,9 @@ public final class MainActivity extends Activity {
     private void disconnect(boolean userRequested, boolean preserveView) {
         endCall();
         if(dictation!=null)dictation.cancel();
-        if(userRequested){pendingDictationId=null;recordAfterPermission=false;main.removeCallbacks(dictationTimeout);}
+        microphoneRequest=null;
+        if(userRequested)cancelPendingDictation();
+        uploadingDictationId=null;
         if(userRequested){allowReconnect=false;credentials.autoConnect(false);}
         main.removeCallbacks(reconnect);
         ++generation;
@@ -796,7 +801,7 @@ public final class MainActivity extends Activity {
             else if("yaa-relay".equals(code.optString("type")))address="relay+"+code.getString("url");
             else throw new Exception();
             ApiClient validation=new ApiClient(address,secret);validation.close();
-            pendingDictationId=null;main.removeCallbacks(dictationTimeout);
+            cancelPendingDictation();
             serverField.setText(address);tokenField.setText(secret);allowReconnect=true;
             connect();
         }catch(Exception e){status.setText("هذا ليس رمز إقران صالحاً. امسح الرمز من برنامج الكمبيوتر الجديد.");}
@@ -962,9 +967,14 @@ public final class MainActivity extends Activity {
         voice.setPitch(1.0f);
     }
 
+    private boolean canStartCall(){
+        return connected&&dictationAllowed&&!busy&&pendingDictationId==null
+                &&microphoneRequest==null&&!dictation.active();
+    }
+
     private void toggleCall(){
         if(callMode){endCall();status.setText("انتهت المكالمة. يمكنك متابعة الكتابة.");return;}
-        if(!connected||!dictationAllowed)return;
+        if(!canStartCall())return;
         ensureVoice();
         callMode=true;waitingForReply=false;updateButtons();
         if(safeMode || (!ttsInitializing && voice==null)){
@@ -989,12 +999,14 @@ public final class MainActivity extends Activity {
     private void startCallListening(){
         if(!callMode||!resumed||!connected||busy||speaking||waitingForReply||pendingDictationId!=null)return;
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},RECORD_PERMISSION);return;
+            requestMicrophone(RecordingRequest.CALL);return;
         }
         dictation.start();listeningSinceMs=android.os.SystemClock.elapsedRealtime();lastSpeechMs=0;
         main.removeCallbacks(silenceDetector);main.postDelayed(silenceDetector,200);
     }
     private void endCall(){
+        if(callMode)cancelPendingDictation();
+        if(microphoneRequest==RecordingRequest.CALL)microphoneRequest=null;
         callMode=false;waitingForReply=false;speaking=false;
         main.removeCallbacks(voiceReplyTimeout);
         main.removeCallbacks(silenceDetector);
@@ -1007,39 +1019,105 @@ public final class MainActivity extends Activity {
         if(dictation.active()){dictation.finish();return;}
         if(!connected||!dictationAllowed||busy||pendingDictationId!=null)return;
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},RECORD_PERMISSION);return;
+            requestMicrophone(RecordingRequest.DRAFT);return;
         }
         dictation.start();
     }
 
+    private void requestMicrophone(RecordingRequest request){
+        if(microphonePermissionInFlight||microphoneRequest!=null)return;
+        microphoneRequest=request;
+        microphonePermissionInFlight=true;
+        microphonePermissionGranted=false;
+        try{
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},RECORD_PERMISSION);
+        }catch(RuntimeException e){
+            microphonePermissionInFlight=false;
+            microphoneRequest=null;
+            status.setText("تعذر طلب إذن الميكروفون.");
+        }
+        updateButtons();
+    }
+
+    private void startAfterMicrophonePermission(){
+        if(microphoneRequest==null||!microphonePermissionGranted||!resumed)return;
+        RecordingRequest request=microphoneRequest;
+        microphoneRequest=null;
+        if(!connected||!dictationAllowed||busy||pendingDictationId!=null)return;
+        if(request==RecordingRequest.CALL){
+            if(callMode)startCallListening();
+        }else if(!callMode)dictation.start();
+    }
+
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
-        if(code!=RECORD_PERMISSION)return;
-        if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
-            recordAfterPermission=true;
-            if(resumed&&connected&&!busy&&pendingDictationId==null){recordAfterPermission=false;if(callMode)startCallListening();else dictation.start();}
-        }else status.setText("لم يُسمح بالميكروفون. فعّل إذن التسجيل من إعدادات التطبيق؛ يمكنك الاستمرار بالكتابة.");
+        if(code!=RECORD_PERMISSION||!microphonePermissionInFlight)return;
+        microphonePermissionInFlight=false;
+        if(microphoneRequest==null)return;
+        microphonePermissionGranted=results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if(microphonePermissionGranted){
+            startAfterMicrophonePermission();
+        }else{
+            microphoneRequest=null;
+            status.setText("لم يُسمح بالميكروفون. فعّل إذن التسجيل من إعدادات التطبيق؛ يمكنك الاستمرار بالكتابة.");
+            updateButtons();
+        }
+    }
+
+    private void cancelPendingDictation(){
+        if(pendingDictationId!=null&&pendingDictationId.equals(uploadingDictationId)){
+            uploadingDictationId=null;
+            busy=false;
+        }
+        pendingDictationId=null;
+        if(dictationUpload!=null){
+            dictationUpload.delete();
+            dictationUpload=null;
+        }
+        main.removeCallbacks(dictationTimeout);
     }
 
     private void uploadDictation(File audio){
         ApiClient client=api;
         if(client==null||!connected||destroyed){audio.delete();return;}
-        String id=java.util.UUID.randomUUID().toString();pendingDictationId=id;
-        int requestGeneration=generation;busy=true;status.setText("أرسل الصوت للكمبيوتر لتفريغه…");updateButtons();
-        main.removeCallbacks(dictationTimeout);main.postDelayed(dictationTimeout,90000);
+        String id=java.util.UUID.randomUUID().toString();
+        pendingDictationId=id;
+        uploadingDictationId=id;
+        dictationUpload=audio;
+        int requestGeneration=generation;
+        busy=true;
+        status.setText("أرسل الصوت للكمبيوتر لتفريغه…");
+        updateButtons();
+        main.removeCallbacks(dictationTimeout);
+        main.postDelayed(dictationTimeout,90000);
         network.execute(()->{
             try{
+                if(!id.equals(pendingDictationId))return;
                 client.dictation(audio,id);
-                main.post(()->{if(!current(requestGeneration))return;busy=false;status.setText(callMode?"أحلل كلامك عبر Groq…":"وصل التسجيل. أنتظر النص من Groq؛ لن يُرسل كطلب تلقائياً.");updateButtons();schedulePoll(0);});
+                main.post(()->{
+                    if(!current(requestGeneration)||!id.equals(pendingDictationId))return;
+                    uploadingDictationId=null;
+                    dictationUpload=null;
+                    busy=false;
+                    status.setText(callMode?"أحلل كلامك عبر Groq…":"وصل التسجيل. أنتظر النص من Groq؛ لن يُرسل كطلب تلقائياً.");
+                    updateButtons();
+                    schedulePoll(0);
+                });
             }catch(Exception e){
-                main.post(()->{if(!current(requestGeneration))return;busy=false;pendingDictationId=null;main.removeCallbacks(dictationTimeout);status.setText(e instanceof ApiClient.ApiException?e.getMessage():"تعذر إرسال التسجيل؛ لم يُرسل أمر للمساعد.");updateButtons();if(callMode)main.postDelayed(this::startCallListening,600);});
+                main.post(()->{
+                    if(!current(requestGeneration)||!id.equals(pendingDictationId))return;
+                    cancelPendingDictation();
+                    status.setText(e instanceof ApiClient.ApiException?e.getMessage():"تعذر إرسال التسجيل؛ لم يُرسل أمر للمساعد.");
+                    updateButtons();
+                    if(callMode)main.postDelayed(this::startCallListening,600);
+                });
             }finally{audio.delete();}
         });
     }
 
     private void applyDictation(JSONObject event){
         if(pendingDictationId==null||!pendingDictationId.equals(event.optString("dictation_id")))return;
-        pendingDictationId=null;main.removeCallbacks(dictationTimeout);
+        cancelPendingDictation();
         String text=event.optString("dictation_text","").trim();
         if(!text.isEmpty()){
             if(callMode){
@@ -1064,7 +1142,7 @@ public final class MainActivity extends Activity {
 
         resumed = true;
         if(pendingDictationId!=null){main.removeCallbacks(dictationTimeout);main.postDelayed(dictationTimeout,90000);}
-        if(recordAfterPermission&&connected&&!busy&&pendingDictationId==null){recordAfterPermission=false;dictation.start();}
+        startAfterMicrophonePermission();
         if(allowReconnect&&api==null&&!busy){
             crashDiagnostics.stage("auto_connect_scheduled");
             scheduleReconnect();
@@ -1086,6 +1164,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if(dictationUpload!=null)dictationUpload.delete();
         if(dictation!=null)dictation.cancel();
         if(bundledVoice!=null)bundledVoice.close();
         if(voice!=null){voice.stop();voice.shutdown();}

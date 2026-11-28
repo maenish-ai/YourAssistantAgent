@@ -83,4 +83,57 @@ public class PhoneDictationTest {
             assertNotNull(audio);assertEquals(0,audio.length);assertNull(ReflectionHelpers.getField(a,"pendingDictationId"));
         }
     }
+
+    @Test public void endingCallDiscardsLateTranscript() throws Exception {
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            ReflectionHelpers.setField(a,"callMode",true);
+            ReflectionHelpers.setField(a,"pendingDictationId","ended-call");
+            ReflectionHelpers.setField(a,"uploadingDictationId","ended-call");
+            ReflectionHelpers.setField(a,"busy",true);
+            File audio=File.createTempFile("dictation-", ".m4a", a.getCacheDir());
+            ReflectionHelpers.setField(a,"dictationUpload",audio);
+            android.os.Bundle state=new android.os.Bundle();
+            a.onSaveInstanceState(state);
+            assertNull(state.getString("dictation_id"));
+            ReflectionHelpers.callInstanceMethod(a,"endCall");
+            assertFalse(audio.exists());
+            assertFalse((Boolean)ReflectionHelpers.getField(a,"busy"));
+            JSONObject event=new JSONObject().put("dictation_id","ended-call").put("dictation_text","أغلق النافذة");
+            ReflectionHelpers.callInstanceMethod(a,"applyDictation",ReflectionHelpers.ClassParameter.from(JSONObject.class,event));
+            EditText composer=ReflectionHelpers.getField(a,"composer");
+            assertEquals("",composer.getText().toString());
+            assertNull(ReflectionHelpers.getField(a,"pendingDictationId"));
+        }
+    }
+
+    @Test public void permissionGrantedAfterExplicitDisconnectDoesNotStartRecording(){
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            Shadows.shadowOf(a.getApplication()).denyPermissions(Manifest.permission.RECORD_AUDIO);
+            ReflectionHelpers.setField(a,"connected",true);
+            ReflectionHelpers.setField(a,"dictationAllowed",true);
+            ReflectionHelpers.callInstanceMethod(a,"toggleDictation");
+            int request=Shadows.shadowOf(a).getLastRequestedPermission().requestCode;
+            ReflectionHelpers.callInstanceMethod(a,"disconnect");
+            ReflectionHelpers.setField(a,"connected",true);
+            Shadows.shadowOf(a.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO);
+            a.onRequestPermissionsResult(request,new String[]{Manifest.permission.RECORD_AUDIO},new int[]{PackageManager.PERMISSION_GRANTED});
+            PhoneDictation recorder=ReflectionHelpers.getField(a,"dictation");
+            assertFalse(recorder.active());
+        }
+    }
+
+    @Test public void pendingManualDictationCannotTurnIntoAnAutomaticVoiceCommand(){
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            ReflectionHelpers.setField(a,"connected",true);
+            ReflectionHelpers.setField(a,"dictationAllowed",true);
+            ReflectionHelpers.setField(a,"pendingDictationId","draft-recording");
+            ReflectionHelpers.callInstanceMethod(a,"updateButtons");
+            assertFalse(text(a,"☎ بدء محادثة صوتية").isEnabled());
+            ReflectionHelpers.callInstanceMethod(a,"toggleCall");
+            assertFalse((Boolean)ReflectionHelpers.getField(a,"callMode"));
+        }
+    }
 }

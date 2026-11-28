@@ -111,6 +111,17 @@ class ChatDB:
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, rule_id INTEGER, event TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', "
                 "created_at TEXT DEFAULT CURRENT_TIMESTAMP)"
             )
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS desktop_runs ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL, "
+                "state TEXT NOT NULL DEFAULT 'running')"
+            )
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS desktop_run_steps ("
+                "run_id INTEGER NOT NULL, step INTEGER NOT NULL, tool TEXT NOT NULL, "
+                "state TEXT NOT NULL, PRIMARY KEY(run_id, step))"
+            )
+            con.execute("CREATE INDEX IF NOT EXISTS idx_desktop_runs_session ON desktop_runs(session_id,id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_rules_due ON smart_rules(enabled, next_run_at)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_share_lookup ON share_history(group_id, post_url, created_at)")
@@ -172,11 +183,20 @@ class ChatDB:
         values.append(int(session_id))
         with self._lock, self._connect() as con:
             con.execute(f"UPDATE sessions SET {', '.join(fields)}, updated_at=CURRENT_TIMESTAMP WHERE id=?", values)
+            if is_private:
+                self._delete_desktop_runs(con, int(session_id))
+
+    @staticmethod
+    def _delete_desktop_runs(con, session_id):
+        con.execute("DELETE FROM desktop_run_steps WHERE run_id IN "
+                    "(SELECT id FROM desktop_runs WHERE session_id=?)", (session_id,))
+        con.execute("DELETE FROM desktop_runs WHERE session_id=?", (session_id,))
 
     def delete_session(self, session_id: int) -> None:
         with self._lock, self._connect() as con:
             con.execute("DELETE FROM messages WHERE session_id=?", (int(session_id),))
             con.execute("DELETE FROM pending_actions WHERE session_id=?", (int(session_id),))
+            self._delete_desktop_runs(con, int(session_id))
             con.execute("DELETE FROM sessions WHERE id=?", (int(session_id),))
 
     def search_sessions(self, query: str, limit: int = 50) -> list[dict]:
@@ -410,6 +430,36 @@ class ChatDB:
             cur = con.execute("INSERT INTO memory_items(kind,content,source_session_id) VALUES(?,?,?)",
                               (kind[:40], content[:8000], source_session_id))
             return int(cur.lastrowid)
+
+    def start_desktop_run(self, session_id: int) -> int | None:
+        with self._lock, self._connect() as con:
+            row = con.execute("INSERT INTO desktop_runs(session_id) "
+                              "SELECT id FROM sessions WHERE id=? AND is_private=0", (session_id,))
+            return int(row.lastrowid) if row.rowcount else None
+
+    def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> None:
+        with self._lock, self._connect() as con:
+            con.execute(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) "
+                "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' "
+                "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state",
+                (step, tool, state, run_id),
+            )
+
+    def finish_desktop_run(self, run_id: int, state: str) -> None:
+        with self._lock, self._connect() as con:
+            con.execute("UPDATE desktop_runs SET state=? WHERE id=? AND state='running'", (state, run_id))
+
+    def latest_desktop_run(self, session_id: int) -> dict | None:
+        with self._lock, self._connect() as con:
+            row = con.execute("SELECT desktop_runs.* FROM desktop_runs JOIN sessions "
+                              "ON sessions.id=desktop_runs.session_id WHERE session_id=? AND is_private=0 "
+                              "ORDER BY desktop_runs.id DESC LIMIT 1", (session_id,)).fetchone()
+            if row is None:
+                return None
+            steps = con.execute("SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                                (row['id'],)).fetchall()
+            return {**dict(row), 'steps': [dict(step) for step in steps]}
 
     def remember_owner_note(self, content: str, source_session_id: int) -> tuple[int | None, bool]:
         """Insert one explicit note, or reuse its ID without changing provenance."""

@@ -28,3 +28,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - The restart and interrupted-reservation tests passed. They verify retained outcomes, no duplicate execution after reopening, request conflict detection, pairing scoping, and absence of raw draft bytes in the receipt database.
 - Targeted memory tests passed with a synthetic credential rejection case.
 - Full Linux regression with Xvfb after the receipt changes passed 600 and skipped one Windows-only RichEdit test. The synthetic credential case was also checked separately.
+
+## Desktop step evidence checkpoint
+
+- Linux focused regression passed 130 tests across remote service, navigation recovery, general computer tools, remote routing and mobile progress.
+- New cases exercised an approved multi-step model stub and inspected SQLite before dispatch and after reopening. They also verified that an interrupted record does not run again when inspected and that private sessions exclude checkpoint records.

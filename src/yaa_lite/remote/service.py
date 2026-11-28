@@ -265,13 +265,27 @@ class RemoteAssistant:
         if len(text) > 5000:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
+        if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
+            self._reply(self.diagnostics())
+            return
+        if text.casefold() == '/task_status':
+            run = self.db.latest_desktop_run(self.session_id)
+            if not run:
+                self._reply('لا يوجد سجل تنفيذ متاح لهذه المحادثة.')
+            else:
+                states = {'running': 'النتيجة النهائية غير مسجّلة', 'stopped': 'توقفت',
+                          'done': 'انتهت الخطوات', 'failed': 'تعذرت', 'unverified': 'النتيجة تحتاج إلى تحقق'}
+                step_states = {'pending': 'النتيجة غير مؤكدة', 'unknown': 'النتيجة غير مؤكدة',
+                               'rejected': 'تعذرت الخطوة', 'returned': 'وصل رد الأداة', 'skipped': 'لم تبدأ الخطوة'}
+                lines = [f"المهمة {run['id']}: {states[run['state']]}"]
+                lines.extend(f"{step['step']}. {step['tool']} — {step_states[step['state']]}" for step in run['steps'][-8:])
+                lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
+                self._reply('\n'.join(lines))
+            return
         # Any unrelated new message invalidates a pending choice, including
         # commands handled by early-return branches below.
         if not _desktop_choice(text):
             self._desktop_clarification = None
-        if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
-            self._reply(self.diagnostics())
-            return
         if self._memory_command(text):
             return
         from ..agent.intent import explicit_example_only
@@ -555,6 +569,7 @@ class RemoteAssistant:
                 self.activity('remote_restore_error', type(exc).__name__)
                 self._reply('تعذر استرجاع الملف: ' + str(exc))
         elif approval.kind == 'desktop_ai':
+            run_id = None
             try:
                 from .desktop_agent import run_desktop_task
                 self.check_desktop()
@@ -567,6 +582,7 @@ class RemoteAssistant:
                         self.publish(str(message), progress={'state':'working','step':int(match.group(1))})
                     else:
                         self.publish(str(message), progress={'state':'working','step':0})
+                run_id = self.db.start_desktop_run(self.session_id)
                 verified_state = None
 
                 def record_outcome(state):
@@ -579,6 +595,8 @@ class RemoteAssistant:
                     phone_uploads=list(self._phone_uploads),
                     browser_bridge=getattr(self.facebook, 'browser_bridge', None),
                     report_outcome=record_outcome,
+                    checkpoint=(lambda step, tool, state: self.db.checkpoint_desktop_step(run_id, step, tool, state))
+                    if run_id is not None else None,
                     offer_download=lambda path,name:self.publish('ملف جاهز للتنزيل: '+name,download_path=path,download_name=name))
                 # Only retain an explicit selection question briefly. A new
                 # unrelated request, cancellation or new chat clears it.
@@ -597,6 +615,8 @@ class RemoteAssistant:
                     'stopped' if 'أُوقف' in result_text or 'توقفت المهمة' in result_text else (
                         'unverified' if any(term in result_text for term in ('لا أستطيع تأكيد', 'غير مؤكدة', 'لم أتحقق', 'لم أستطع تأكيد', 'أي رابط تقصد', 'أي اسم تقصد')) else (
                             'failed' if any(term in result_text for term in ('لم تكتمل', 'تعذر', 'لم أنفذ', 'لم ينفذ', 'لم أستطع')) else 'done')))
+                if run_id is not None:
+                    self.db.finish_desktop_run(run_id, state)
                 if state == 'failed':
                     self._record_desktop_failure('desktop_step_failed')
                 self.publish(str(result), progress={'state':state,'step':0})

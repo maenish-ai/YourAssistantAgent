@@ -814,3 +814,57 @@ def test_explicit_notes_deduplicate_and_are_searchable_after_database_reopen(con
     assert 'اللون الأزرق' in conversation.events[-1]['text']
     assistant.text('/forget ' + str(rows[0]['id']))
     assert not reopened.list_memory_items(kind='owner_note')
+
+
+def test_model_steps_store_only_tool_evidence_and_are_inspectable_after_reopen(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.settings.remote_desktop_enabled = True
+    assistant.settings.remote_ai_enabled = True
+    executed = []
+    turns = iter([
+        {'tool_calls': [{'name': 'list_windows', 'arguments': {'offset': 0}}]},
+        {'tool_calls': [{'name': 'type_text', 'arguments': {'text': 'نص خاص للاختبار'}}]},
+        {'content': 'أرسلت الكتابة.'},
+    ])
+    assistant.runtime = SimpleNamespace(native_turn=lambda *a, **kw: next(turns))
+    monkeypatch.setattr(assistant.desktop, 'observe', lambda: {'window': '', 'elements': []})
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: {'windows': []})
+
+    def insert(data):
+        active = conversation.db.latest_desktop_run(assistant.session_id)
+        assert active['steps'][-1] == {'step': 2, 'tool': 'type_text', 'state': 'pending'}
+        executed.append(data['text'])
+        return {'ok': True}
+
+    monkeypatch.setattr(assistant.desktop, 'input', insert)
+    assistant.text('/computer اكتب النص في النافذة الظاهرة')
+    approval = assistant._approval
+    assert approval is not None and not executed
+    assistant.callback('approve:' + approval.token)
+    reopened = ChatDB(conversation.db.path)
+    run = reopened.latest_desktop_run(assistant.session_id)
+    assert executed == ['نص خاص للاختبار']
+    assert run['state'] == 'unverified'
+    assert run['steps'] == [
+        {'step': 1, 'tool': 'list_windows', 'state': 'returned'},
+        {'step': 2, 'tool': 'type_text', 'state': 'returned'},
+    ]
+    assistant.text('/task_status')
+    assert 'type_text' in conversation.events[-1]['text']
+    assert 'نص خاص للاختبار' not in conversation.events[-1]['text']
+    reopened.update_session(assistant.session_id, is_private=True)
+    assert reopened.latest_desktop_run(assistant.session_id) is None
+    assert reopened.start_desktop_run(assistant.session_id) is None
+
+
+def test_interrupted_desktop_checkpoint_is_read_only_after_reopen(conversation):
+    session = conversation.assistant.session_id
+    identifier = conversation.db.start_desktop_run(session)
+    conversation.db.checkpoint_desktop_step(identifier, 1, 'click_element', 'pending')
+    reopened = ChatDB(conversation.db.path)
+    run = reopened.latest_desktop_run(session)
+    assert run['state'] == 'running'
+    assert run['steps'] == [{'step': 1, 'tool': 'click_element', 'state': 'pending'}]
+    conversation.assistant.text('/task_status')
+    assert 'النتيجة غير مؤكدة' in conversation.events[-1]['text']
+    assert reopened.latest_desktop_run(session) == run

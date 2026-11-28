@@ -243,7 +243,7 @@ def _find_facebook_page(bridge, name, cancelled):
     return f'فتحت الصفحة المطابقة «{row["name"]}»: {opened["url"]}'
 
 
-def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None, report_outcome=None):
+def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None, report_outcome=None, checkpoint=None):
     def finish(state, message):
         if report_outcome is not None:
             report_outcome(state)
@@ -368,10 +368,12 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     performed_tools = 0
     successful_actions = 0
     progress_ledger = []
+    tool_manifest = tools()
+    allowed_names = {tool['function']['name'] for tool in tool_manifest}
     for step in range(max_steps):
         if desktop.cancel.is_set() or time.monotonic() > deadline:
             return 'توقفت المهمة. افحص الشاشة لمعرفة آخر خطوة؛ الإجراءات التي نُفّذت لا يتم التراجع عنها تلقائياً.'
-        turn = runtime.native_turn(QWEN, messages, tools=tools(), max_tokens=500,
+        turn = runtime.native_turn(QWEN, messages, tools=tool_manifest, max_tokens=500,
                                    timeout=min(30, max(1, int(deadline - time.monotonic()))))
         calls = turn.get('tool_calls') or []
         if not calls:
@@ -390,7 +392,7 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 # Generic clicks and page observations have no independent
                 # contract proving a third-party publish/send/delete/upload.
                 return 'لا أستطيع تأكيد النشر أو الإرسال أو الحذف أو الرفع من نتائج الأدوات المتاحة. راجع الوجهة وحالة العملية قبل إعادة المحاولة.'
-            return answer or 'انتهت الخطوات. راجع الشاشة للتأكد من النتيجة.'
+            return finish('unverified', answer or 'انتهت الخطوات. راجع الشاشة للتأكد من النتيجة.')
         call = calls[0]
         name, args = call.get('name'), call.get('arguments') or {}
         try:
@@ -403,6 +405,13 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
         if desktop.cancel.is_set() or time.monotonic() > deadline:
             return 'أُوقفت المهمة قبل الخطوة التالية.'
         publish(f'خطوة {step + 1}: {_progress_label(name)}')
+        recorded_tool = name if isinstance(name, str) and name in allowed_names else 'unsupported_tool'
+        if checkpoint:
+            checkpoint(step + 1, recorded_tool, 'pending')
+        if desktop.cancel.is_set():
+            if checkpoint:
+                checkpoint(step + 1, recorded_tool, 'skipped')
+            return finish('stopped', 'أُوقفت المهمة قبل الخطوة التالية.')
         try:
             if name == 'observe_desktop': result = _view(_observe(desktop),max(0,min(120,int(args.get('offset',0)))))
             elif name == 'wait_for_ui': result = _wait_for_ui(desktop, args.get('text'), min(args.get('timeout_seconds', 5), max(1, deadline-time.monotonic())))
@@ -447,9 +456,13 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 time.sleep(.35)
                 result['observation'] = _view(_observe(desktop))
         except AmbiguousDesktopAction:
+            if checkpoint:
+                checkpoint(step + 1, recorded_tool, 'unknown')
             return 'توقفت المهمة لأن نتيجة الإجراء غير مؤكدة وقد يكون نُفّذ. افحص الشاشة قبل إعادة الطلب لتجنب تكراره.'
         except Exception as exc:
             result = {'ok': False, 'error': str(exc)}
+        if checkpoint:
+            checkpoint(step + 1, recorded_tool, 'rejected' if result.get('ok') is False else 'returned')
         if result.get('ok') is False:
             failure_streak_error = str(result.get('error') or 'لم تقبل الأداة الإجراء')[:300]
             if action_key == failure_streak_key:

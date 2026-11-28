@@ -28,3 +28,11 @@
 - This is a checkpoint for one non-idempotent operation. General goal records, dependencies and multi-step recovery remain open.
 - Next task is extending durable evidence to approved multi-step plans while keeping uncertain side effects out of automatic retries.
 - Full Linux regression with Xvfb after the receipt changes passed 600 tests. One Windows-only RichEdit test skipped.
+
+## Phase 3 checkpoint — step-level evidence for model-driven desktop tasks
+
+- Approved phone desktop runs now checkpoint the tool name and ordinal before dispatch. A returned result, rejection or explicitly ambiguous action records a corresponding state. A run without a terminal record remains inspectable via /task_status and is not resumed by that command.
+- Model wording alone no longer marks a returned action as verified. Direct-tool evidence retains its separate contract.
+- Privacy: checkpoint rows omit instructions, tool arguments, model reasoning, paths and error details. Private sessions do not create rows, and converting a session to private or deleting it removes its checkpoint rows.
+- Modified storage/db.py, remote/service.py, remote/desktop_agent.py and test_remote_service.py. Focused Linux regression passed 130 tests. The tests cover pre-dispatch recording, inspection after reopening SQLite, private-session cleanup, and interrupted status without execution.
+- Remaining: reusable plan definitions, dependency scheduling and explicit safe resume. Next work is ranked memory retrieval and correction, then verified plan recovery.

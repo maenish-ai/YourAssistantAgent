@@ -21,6 +21,8 @@ def audio():
         {"name": "Microphone", "max_output_channels": 0, "default_samplerate": 48000},
         {"name": "Speakers", "max_output_channels": 2, "default_samplerate": 48000},
     ]
+    for device in devices:
+        device["max_input_channels"] = int(device["name"] == "Microphone")
     calls = []
 
     @contextmanager
@@ -41,7 +43,7 @@ def audio():
 
 
 def test_tone_uses_only_explicit_wasapi_output(audio):
-    assert [device["name"] for _, device in route.wasapi_outputs(audio)] == ["Cable", "Speakers"]
+    assert [device["name"] for _, device in route.wasapi_devices(audio, "output")] == ["Cable", "Speakers"]
     route.play_test_tone(audio, "Cable")
     config, samples = audio.calls
     assert config == {"device": 1, "samplerate": 48000, "channels": 2, "dtype": "int16"}
@@ -60,4 +62,55 @@ def test_no_output_when_device_name_is_ambiguous(audio):
     audio.devices[3]["name"] = "Cable"
     with pytest.raises(ValueError, match="exact WASAPI output name"):
         route.play_test_tone(audio, "Cable")
+    assert not audio.calls
+
+
+@pytest.mark.parametrize("loopback", [True, False])
+def test_capture_confirmation_uses_explicit_devices_and_requires_signal(audio, loopback):
+    class CallbackStop(Exception):
+        pass
+
+    @contextmanager
+    def exchange(**options):
+        assert options["device"] == (2, 1)
+        assert options["channels"] == (1, 2)
+        assert options["samplerate"] == 48000
+        frames = 441
+        captured = bytes(frames * 2)
+        for _ in range(190):
+            played = bytearray(frames * 4)
+            try:
+                options["callback"](captured, played, frames, None, False)
+            except CallbackStop:
+                options["finished_callback"]()
+                break
+            if loopback:
+                from array import array
+                samples = array("h")
+                samples.frombytes(played)
+                captured = samples[::2].tobytes()
+        else:
+            pytest.fail("The capture did not stop at the configured frame limit.")
+        yield
+
+    audio.CallbackStop = CallbackStop
+    audio.RawStream = exchange
+    if loopback:
+        route.verify_capture_route(audio, "Cable", "Microphone")
+    else:
+        with pytest.raises(RuntimeError, match="did not detect"):
+            route.verify_capture_route(audio, "Cable", "Microphone")
+
+
+def test_capture_rejects_wrong_pattern_or_order():
+    rate = 48000
+    first = route.tone(rate, 1, 660)
+    second = route.tone(rate, 1, 1170)
+    assert not route.heard_test_pattern(second + first, rate)
+    assert not route.heard_test_pattern(first + first, rate)
+
+
+def test_missing_capture_input_never_opens_stream(audio):
+    with pytest.raises(ValueError, match="exact WASAPI input name"):
+        route.verify_capture_route(audio, "Cable", "Wrong device")
     assert not audio.calls

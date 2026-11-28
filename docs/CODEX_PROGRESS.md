@@ -78,3 +78,8 @@
 
 - Added a checkout diagnostic that enumerates WASAPI playback endpoints and plays a short generated tone on one exact, uniquely named output. It does not use the default device if the selected cable is missing or ambiguous.
 - Automated fixtures exercise selection across host APIs and rejection of missing, partial and duplicated names. Running the Windows diagnostic against a virtual cable and the matching browser microphone remains a physical-device acceptance check.
+
+## Phase 5 checkpoint — verify a selected Windows capture endpoint
+
+- The optional audio diagnostic input argument explicitly opens the paired cable capture endpoint and verifies two generated tones in order. The bounded probe uses neither storage nor network and preserves output-only operation.
+- The simulated duplex stream verifies a delayed stereo-to-mono loop, silence rejection, wrong-order rejection and no fallback when the requested capture device is missing. The installed cable and Windows browser still require a real-device test.

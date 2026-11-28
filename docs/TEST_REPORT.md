@@ -76,3 +76,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Five focused Linux tests with a simulated WASAPI backend passed. The stream spy verified the selected endpoint index, stereo PCM payload and no device opened for missing, partial, input-only or ambiguous names.
 - Verified CLI help and rejection of execution on Linux. No virtual audio device, physical microphone, browser capture or Windows audio driver was exercised.
 - Full Linux regression with Xvfb passed 613 tests and skipped the Windows-only RichEdit integration. Launcher self-test and browser worker syntax check passed.
+
+## Windows duplex audio route diagnostic
+
+- Nine focused audio route tests passed. Duplex fixtures check explicit device IDs, a delayed PCM loop including a short final buffer, missing input rejection, silence and wrong-tone ordering.
+- Real WASAPI duplex compatibility, browser microphone selection, and phone-to-Windows latency remain unverified. Android source and build inputs were unchanged at this checkpoint.

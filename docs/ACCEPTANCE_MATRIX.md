@@ -5,7 +5,7 @@
 | Baseline | Startup, browser syntax and existing regression results | Linux baseline passed 585, skipped 12. Launcher and browser syntax passed. |
 | Model and reasoning | Groq compatibility tests, structured evidence and real local-provider probe when configured | Direct browser dispatch is explicitly unverified; structured model path and local provider pending |
 | Memory | Consent, relevance, corrections, deletion and persistence after database reopen | Explicit note deduplication, ranked search, correction, reopen and deletion pass; richer memory types pending |
-| Task recovery | Restart mid-task and distinguish safe read retry from uncertain write | Desktop text receipts and approved model step evidence survive SQLite reopen. Inspection does not replay actions. General plan resumption remains open. |
+| Task recovery | Restart mid-task and distinguish safe read retry from uncertain write | Desktop text receipts and approved model step evidence survive SQLite reopen. Older runs are addressable by ID. An explicit recheck can count current windows; mutating steps cannot be replayed from the ledger. General plan resumption remains open. |
 | Cross-device | Authenticated Android/Windows protocol interoperability and physical transfer | Existing local protocol tests identified; physical test pending |
 | Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Physical and streaming tests pending |
 | Learning | Versioned procedure, verified outcome and owner review | Open |

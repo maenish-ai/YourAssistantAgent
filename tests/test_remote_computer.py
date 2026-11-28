@@ -382,3 +382,17 @@ def test_partial_unicode_input_is_ambiguous_and_is_not_retried_by_agent(desktop,
     assert 'غير مؤكدة' in result
     assert len(calls) == 1 and len(events) == 2
     assert states == [(1, 'type_text', 'pending'), (1, 'type_text', 'unknown')]
+
+
+def test_window_inventory_recheck_preserves_previously_observed_target(desktop, monkeypatch):
+    control, events = desktop
+    window = SimpleNamespace(
+        handle=42, window_text=lambda: 'Editor', process_id=lambda: 99999,
+        is_visible=lambda: True,
+    )
+    monkeypatch.setattr(control, '_enumerate_windows', lambda: [window])
+    monkeypatch.setattr(control, '_process_image', lambda pid: 'editor.exe')
+    previous = control.list_windows()['windows'][0]['id']
+    assert len(control.list_windows(refresh_targets=False)['windows']) == 1
+    assert control._window_entry(previous)[0] is window
+    assert not events

@@ -451,10 +451,15 @@ class ChatDB:
             con.execute("UPDATE desktop_runs SET state=? WHERE id=? AND state='running'", (state, run_id))
 
     def latest_desktop_run(self, session_id: int) -> dict | None:
+        return self.get_desktop_run(session_id)
+
+    def get_desktop_run(self, session_id: int, run_id: int | None = None) -> dict | None:
         with self._lock, self._connect() as con:
             row = con.execute("SELECT desktop_runs.* FROM desktop_runs JOIN sessions "
-                              "ON sessions.id=desktop_runs.session_id WHERE session_id=? AND is_private=0 "
-                              "ORDER BY desktop_runs.id DESC LIMIT 1", (session_id,)).fetchone()
+                              "ON sessions.id=desktop_runs.session_id "
+                              "WHERE desktop_runs.session_id=? AND sessions.is_private=0 "
+                              "AND (? IS NULL OR desktop_runs.id=?) "
+                              "ORDER BY desktop_runs.id DESC LIMIT 1", (session_id, run_id, run_id)).fetchone()
             if row is None:
                 return None
             steps = con.execute("SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",

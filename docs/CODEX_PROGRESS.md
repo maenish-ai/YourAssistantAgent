@@ -43,3 +43,14 @@
 - Explicit note search prioritizes the normalized query phrase, then the number of matching query terms.
 - Raw Windows Unicode input and mouse clicks report unknown outcome when initial input was accepted and a later input event failed. Unknown outcomes stop the model tool loop and remain visible in the desktop checkpoint.
 - Android debug tests, lint and assembly succeeded locally. Voice transfer, pairing and end-to-end Windows input still require physical-device verification.
+
+## Phase 3 checkpoint — explicit read-only recovery
+
+- /task_status accepts a task ID, so a newer task does not hide an interrupted run in the same conversation.
+- /recheck_task ID STEP performs a fresh window inventory for a recorded list_windows step. The reply contains only the count. It preserves the original checkpoint and existing Windows target IDs.
+- Recovery uses the desktop-enabled guard and conversation privacy check. Clicks, typing and other steps require independent inspection. Dependency-based plan recovery remains open.
+
+## Phase 5 checkpoint — microphone level calculation
+
+- Removed the voice service import of audioop, which was removed from Python 3.13. Native signed 16-bit capture continues to use integer RMS and the existing speech detection thresholds.
+- Verified the calculation against fixed PCM fixtures. The capture and Groq transcription path still requires microphone testing on Windows.

@@ -40,3 +40,10 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - The Linux suite under Xvfb passed 603 tests and skipped the Windows RichEdit case. This run started before the raw Windows input patch. The launcher self-test and browser worker syntax check also exited successfully.
 - Android Gradle tasks :app:testDebugUnitTest, :app:lintDebug and :app:assembleDebug succeeded. Gradle XML reports 51 unit tests with no failures, errors or skips. The local debug APK SHA-256 is 9e4050c99c572a36b33e9c54a8970182ba8e48b535512b7d346fdaff007dad61. Physical Android and Windows integration remains unverified.
 - After the raw Windows input patch, 60 focused desktop and navigation tests passed. A mocked Windows input API accepted key-down and rejected key-up. The run recorded an unknown outcome and made no second model or input attempt.
+
+## Read-only recovery and audio portability
+
+- 90 focused remote service and computer tests passed. The recovery regression opens the database again, inspects an older run, denies click replay, permits a new window count and verifies that disabled desktop settings or a private chat prevent another read.
+- 12 focused voice tests passed, including PCM silence, rounding and signed 16-bit amplitude extremes. Python 3.12 was used. No microphone or Python 3.13 runtime was exercised.
+- The combined remote and voice selection passed 103 tests, including a simulated Windows inventory proving that previously observed target IDs stay usable after the read-only recheck.
+- The replacement RMS matched the previous calculation across 1,000 deterministic 1,600-frame PCM blocks. The voice service also imported with audioop deliberately unavailable.

@@ -41,3 +41,14 @@ def test_checksum_failure_never_installs_download(voice_builder, tmp_path, monke
         voice_builder.fetch('https://example.invalid/voice', target, '0' * 64)
     assert target.read_bytes() == b'old bytes'
     assert not target.with_suffix('.onnx.download').exists()
+
+
+def test_microphone_level_from_native_pcm16():
+    from array import array
+    from yaa_lite.voice.service import _pcm16_rms
+
+    assert _pcm16_rms(b'') == 0
+    assert _pcm16_rms(array('h', [0, 0]).tobytes()) == 0
+    assert _pcm16_rms(array('h', [-32768]).tobytes()) == 32768
+    assert _pcm16_rms(array('h', [-300, 400, 0, 0]).tobytes()) == 250
+    assert _pcm16_rms(array('h', [1, 2]).tobytes()) == 1

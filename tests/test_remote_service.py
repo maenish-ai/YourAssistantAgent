@@ -888,3 +888,38 @@ def test_note_correction_preserves_id_and_lexical_search_ranks_exact_phrase(conv
     assistant.text(f'/correct_note {target} gsk_' + 'X' * 40)
     assert 'لم أحفظ' in conversation.events[-1]['text']
     assert {row['id']: row for row in reopened.list_memory_items(kind='owner_note')}[target]['content'] == 'تقارير المدرسة الشهرية'
+
+
+def test_recheck_old_desktop_run_reads_only_list_windows(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    session = assistant.session_id
+    run_id = conversation.db.start_desktop_run(session)
+    conversation.db.checkpoint_desktop_step(run_id, 1, 'click_element', 'pending')
+    conversation.db.checkpoint_desktop_step(run_id, 2, 'list_windows', 'pending')
+    conversation.db.start_desktop_run(session)
+    reopened = ChatDB(conversation.db.path)
+    before = reopened.get_desktop_run(session, run_id)
+    calls = []
+
+    def list_windows(*, refresh_targets):
+        calls.append(refresh_targets)
+        return {'windows': [{'title': 'private window title'}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', list_windows)
+    assistant.text(f'/task_status {run_id}')
+    assert 'list_windows' in conversation.events[-1]['text']
+    assistant.text(f'/recheck_task {run_id} 1')
+    assert not calls
+    assistant.text(f'/recheck_task {run_id} 2')
+    assert calls == [False]
+    assert 'الآن: 1' in conversation.events[-1]['text']
+    assert 'private window title' not in conversation.events[-1]['text']
+    assert reopened.get_desktop_run(session, run_id) == before
+    conversation.settings.remote_desktop_enabled = False
+    assistant.text(f'/recheck_task {run_id} 2')
+    conversation.db.update_session(session, is_private=True)
+    conversation.settings.remote_desktop_enabled = True
+    assistant.text(f'/recheck_task {run_id} 2')
+    assert 'الخطوة غير موجودة' in conversation.events[-1]['text']
+    assert calls == [False]

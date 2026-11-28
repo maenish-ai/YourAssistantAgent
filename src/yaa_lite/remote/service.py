@@ -270,6 +270,28 @@ class RemoteAssistant:
         if getattr(self.settings, 'learning_enabled', False) and session and session.get('memory_enabled', 1) and not session.get('is_private', 0):
             self.db.add_memory_item('desktop_failure', code, self.session_id)
 
+    def _recheck_desktop_step(self, run_id: int, ordinal: int) -> None:
+        run = self.db.get_desktop_run(self.session_id, run_id)
+        step = next((step for step in run['steps'] if step['step'] == ordinal), None) if run else None
+        if step is None:
+            self._reply('الخطوة غير موجودة في سجل هذه المحادثة.')
+            return
+        if step['tool'] != 'list_windows':
+            self._reply('إعادة الفحص متاحة لخطوة حصر النوافذ. راجع سطح المكتب للتحقق من هذه الخطوة.')
+            return
+        try:
+            self.check_desktop()
+            result = self.desktop.list_windows(refresh_targets=False)
+            if result.get('ok') is False:
+                self._reply('تعذر حصر النوافذ حالياً.')
+                return
+            count = len(result['windows'])
+        except Exception:
+            self._reply('تعذر حصر النوافذ حالياً. تحقق من اتصال الكمبيوتر وإعدادات التحكم.')
+            return
+        self._reply(f'حصر جديد للمهمة {run_id}، الخطوة {ordinal}. عدد النوافذ المرصودة الآن: {count}. '
+                    'حالة التنفيذ الأصلية محفوظة كما ظهرت في السجل.')
+
     def text(self, text: str) -> None:
         with self._lock:
             if self._closed:
@@ -284,8 +306,10 @@ class RemoteAssistant:
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
             return
-        if text.casefold() == '/task_status':
-            run = self.db.latest_desktop_run(self.session_id)
+        status = re.fullmatch(r'/task_status(?:\s+([0-9]{1,18}))?', text, re.I)
+        if status:
+            run_id = int(status.group(1)) if status.group(1) else None
+            run = self.db.get_desktop_run(self.session_id, run_id)
             if not run:
                 self._reply('لا يوجد سجل تنفيذ متاح لهذه المحادثة.')
             else:
@@ -296,7 +320,16 @@ class RemoteAssistant:
                 lines = [f"المهمة {run['id']}: {states[run['state']]}"]
                 lines.extend(f"{step['step']}. {step['tool']} — {step_states[step['state']]}" for step in run['steps'][-8:])
                 lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
+                if any(step['tool'] == 'list_windows' for step in run['steps'][-8:]):
+                    lines.append(f'لحصر النوافذ من جديد، أرسل /recheck_task {run["id"]} ثم رقم الخطوة.')
                 self._reply('\n'.join(lines))
+            return
+        recheck = re.fullmatch(r'/recheck_task\s+([0-9]{1,18})\s+([0-9]{1,18})', text, re.I)
+        if recheck:
+            self._recheck_desktop_step(int(recheck.group(1)), int(recheck.group(2)))
+            return
+        if text.split(maxsplit=1)[0].casefold() in {'/task_status', '/recheck_task'}:
+            self._reply('للاطلاع أرسل /task_status أو /task_status ID. لإعادة الحصر أرسل /recheck_task ID STEP.')
             return
         # Any unrelated new message invalidates a pending choice, including
         # commands handled by early-return branches below.

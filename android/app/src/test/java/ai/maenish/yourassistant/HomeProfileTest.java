@@ -156,6 +156,44 @@ public class HomeProfileTest {
             LinearLayout fields=ReflectionHelpers.getField(activity,"connectionFields");assertEquals(View.GONE,fields.getVisibility());
         }
     }
+    @Test public void taskStatusButtonReadsLedgerWithoutChangingDraftOrApproval() throws Exception {
+        try (LocalServer server = new LocalServer(false);
+             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            Button taskStatus = ReflectionHelpers.getField(activity, "taskStatusButton");
+            assertFalse(taskStatus.isEnabled());
+            ApiClient client = new ApiClient(new HomeProfile(code(server.url())).encode(), TOKEN);
+            ReflectionHelpers.setField(activity, "api", client);
+            ReflectionHelpers.setField(activity, "connected", true);
+            EditText draft = ReflectionHelpers.getField(activity, "composer");
+            draft.setText("مسودة قبل قراءة السجل");
+            List<Button> approvals = ReflectionHelpers.getField(activity, "approvalButtons");
+            Button approval = new Button(activity);
+            approvals.add(approval);
+            ReflectionHelpers.callInstanceMethod(activity, "showPage", ReflectionHelpers.ClassParameter.from(int.class, 1));
+            ReflectionHelpers.callInstanceMethod(activity, "updateButtons");
+            assertTrue(taskStatus.isShown());
+            assertFalse(taskStatus.isEnabled());
+            ReflectionHelpers.setField(activity, "taskStatusAllowed", true);
+            ReflectionHelpers.callInstanceMethod(activity, "updateButtons");
+            assertTrue(taskStatus.isEnabled());
+            assertTrue(taskStatus.performClick());
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while ((Boolean) ReflectionHelpers.getField(activity, "busy") && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+            assertEquals(1, server.posts.get());
+            assertEquals("POST /v1/messages HTTP/1.1", server.lastPostRequest);
+            assertEquals("/task_status", new JSONObject(server.lastPostBody).getString("text"));
+            assertEquals("مسودة قبل قراءة السجل", draft.getText().toString());
+            assertTrue(approval.isEnabled());
+            assertEquals(1, approvals.size());
+            assertEquals(0, (int) ReflectionHelpers.getField(activity, "selectedPage"));
+        }
+    }
+
     @Test public void stopButtonSendsItsOwnRequestWhileTheChatExecutorIsBusy() throws Exception {
         try (LocalServer server = new LocalServer(false);
              ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {

@@ -57,10 +57,11 @@ public final class MainActivity extends Activity {
     private SecureStore credentials;
     private ApiClient api;
     private EditText serverField, tokenField, composer;
-    private Button stopButton;
+    private Button stopButton, taskStatusButton;
     private TextView status;
     private Button connectButton, disconnectButton, diagnosticsButton, sendButton, attachButton, newChatButton, desktopButton, filesButton, computerButton;
     private boolean desktopAllowed, filesAllowed, aiAllowed;
+    private boolean taskStatusAllowed;
     private boolean dictationAllowed;
     private boolean desktopTextAllowed, windowControlAllowed, liveAudioAllowed;
     private enum RecordingRequest { DRAFT, CALL }
@@ -206,7 +207,9 @@ public final class MainActivity extends Activity {
                 .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED,liveAudioAllowed), REVIEW_DESKTOP_COMMAND),false);
         filesButton=AppUi.button(this,"الملفات",()->startActivity(new Intent(this,FilesActivity.class)),false);
         computerButton=AppUi.button(this,"طلب مهمة على الكمبيوتر",()->{showPage(0);composer.setText("/computer ");composer.setSelection(composer.length());composer.requestFocus();},false);
+        taskStatusButton = AppUi.button(this, "حالة آخر مهمة", this::requestTaskStatus, false);
         computer.addView(desktopButton,AppUi.space(this));computer.addView(filesButton,AppUi.space(this));computer.addView(computerButton,AppUi.space(this));
+        computer.addView(taskStatusButton, AppUi.space(this));
         computerScroll.addView(computer);computerPage=computerScroll;pages.addView(computerScroll,new FrameLayout.LayoutParams(-1,-1));
 
         ScrollView settingsScroll=new ScrollView(this);settingsScroll.setFillViewport(true);
@@ -326,6 +329,7 @@ public final class MainActivity extends Activity {
         attachButton.setEnabled(connected && !busy&&!voiceActive&&!voiceWaiting);
         newChatButton.setEnabled(connected && !busy&&!voiceActive&&!voiceWaiting);
         diagnosticsButton.setEnabled(connected && !busy&&!voiceActive&&!voiceWaiting);
+        taskStatusButton.setEnabled(connected && taskStatusAllowed && !busy && !voiceActive && !voiceWaiting);
         micButton.setEnabled(!callMode&&(voiceActive||(connected&&dictationAllowed&&!busy&&!voiceWaiting)));
         if(callButton!=null){callButton.setEnabled(callMode||canStartCall());callButton.setText(callMode?"■ إنهاء المكالمة":"☎ بدء محادثة صوتية");}
         composer.setEnabled(connected && !busy);
@@ -410,6 +414,7 @@ public final class MainActivity extends Activity {
                     connected = true;
                     reconnectAttempts=0;
                     desktopAllowed=permissions.optBoolean("desktop");filesAllowed=permissions.optBoolean("files");aiAllowed=permissions.optBoolean("computer_ai");
+                    taskStatusAllowed = permissions.optBoolean("task_status");
                     dictationAllowed=permissions.optBoolean("dictation");
                     desktopTextAllowed=permissions.optBoolean("desktop_text",desktopAllowed);
                     windowControlAllowed=permissions.optBoolean("window_control",desktopAllowed);
@@ -471,6 +476,7 @@ public final class MainActivity extends Activity {
         main.removeCallbacks(reconnect);
         ++generation;
         connected = false;
+        taskStatusAllowed = false;
         busy = false;
         stopPending = false;
         polling = false;
@@ -500,9 +506,15 @@ public final class MainActivity extends Activity {
         network.execute(() -> {
             try {
                 JSONObject response = client.events(after, epoch);
+                JSONObject permissions = !epoch.isEmpty() && !epoch.equals(validEventEpoch(response))
+                        ? client.capabilities() : null;
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
                     polling = false;
+                    if (permissions != null) {
+                        taskStatusAllowed = permissions.optBoolean("task_status");
+                        updateButtons();
+                    }
                     CharSequence before=status.getText();applyEvents(response);
                     if (pollFailed && android.text.TextUtils.equals(before, status.getText())) {
                         status.setText("متصل • استؤنف تحديث المحادثة.");
@@ -729,6 +741,20 @@ public final class MainActivity extends Activity {
                 connectionFields.setVisibility(View.GONE);
             },false);
         } catch(Exception e) { status.setText("تعذر تجهيز طلب التشخيص."); }
+    }
+
+    private void requestTaskStatus() {
+        if (!connected || !taskStatusAllowed || busy || (dictation != null && dictation.active())
+                || pendingDictationId != null) return;
+        try {
+            JSONObject body = new JSONObject().put("text", "/task_status");
+            submit("/v1/messages", body, "طلبت حالة آخر مهمة. يظهر السجل في المحادثة.", () -> {
+                showPage(0);
+                appendText("حالة آخر مهمة", "أنت");
+            }, false);
+        } catch (org.json.JSONException e) {
+            status.setText("تعذر تجهيز طلب حالة المهمة.");
+        }
     }
 
     private void submit(String path, JSONObject body, String success, Runnable accepted) {

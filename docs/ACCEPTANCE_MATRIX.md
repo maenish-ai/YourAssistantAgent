@@ -11,3 +11,13 @@
 | Learning | Versioned procedure, verified outcome and owner review | Built-in window inventory count uses per-chat version review, fresh run approval and verified-use evidence. Parameterized and multi-step procedures pending. |
 | Security | Adversarial input, authorization, replay and leakage regressions | Provider tool contracts, browser target validation, source-chat privacy and partial Windows input regressions pass. Broader adversarial evaluation remains open. |
 | Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | Local Android test-signed debug and unsigned release APKs built. Lint and 67 unit tests passed. Windows build pending. |
+
+## آخر نتائج القبول بالعربي
+
+| الميزة | المتحقق | المتبقي |
+| --- | --- | --- |
+| متابعة المهام | قراءة متابعة منقطعة بموافقة جديدة؛ الإيقاف يمنع القراءة إذا وصل بين الموافقة والبدء | استئناف الخطط العامة التي تحتوي على كتابة |
+| حماية الذاكرة | رفض صيغ معروفة لبيانات الدخول عند كتابة الذاكرة أو تصحيحها | تشفير قاعدة البيانات الحية والتعامل مع الأرشيفات السابقة |
+| Windows | محاكاة تغيّر التركيز أثناء اختصارات المتصفح | تثبيت وتشغيل النسخة والتحقق من المتصفح على Windows |
+| فهم الصور | قراءة منطقة مختارة من صورة اصطناعية باستخدام Tesseract فعلي على Linux | التحقق داخل تطبيقات Windows وAndroid |
+| الربط | اختبار محلي للربط والاسترجاع، وزر حالة المهمة عبر Android | الهاتف والكمبيوتر الفعليان عبر شبكتين، واختبار الصوت في المتصفح |

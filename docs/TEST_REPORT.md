@@ -109,3 +109,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Downloaded the official llama.cpp b12823 CPU asset and checked its published SHA-256. Ran a pinned SmolLM2-135M-Instruct Q4_K_M model on Linux. The readiness probe and both chat and native text completion returned valid responses. Both text entry points answered a synthetic arithmetic prompt correctly. The native entry point ran with the Groq streaming patch installed.
 - No model artifact or runtime binary was added to Git. Model tool reliability, Arabic response quality, and Windows resource use were not measured.
 - Full Linux regression with Xvfb passed 624 tests and skipped the Windows-only RichEdit integration. Launcher self-test and browser worker syntax passed. Android inputs did not change.
+
+## Local tool selection and approval evaluation
+
+- 71 focused provider, Groq compatibility and remote service tests passed. The companion regression routes through the opt-in local runtime with simulated completion transport and Windows results. It covers no access before approval, rejection of cancelled and repeated approvals, and an unverified model summary.
+- The actual SmolLM2-135M-Instruct Q4_K_M model passed the definition question without dispatching a tool. It failed all three tool selection cases by returning no tool call. It is suitable evidence for local text transport and is unverified for Windows tool selection.

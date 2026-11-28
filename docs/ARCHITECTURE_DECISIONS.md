@@ -75,3 +75,16 @@ python launcher.py
 This applies to runtime text chat and tool planning. The local client sends only to `127.0.0.1`, disables proxy use and redirects, and passes no Groq credentials. An explicit local failure stays local. Chat readiness uses a synthetic completion. The existing speech transcription path still requires its configured Groq key. The app does not download, start or manage a model server. Tool execution remains subject to existing approvals and requires a model that supports the expected tool protocol.
 
 The smoke test ran llama.cpp b12823 with a pinned Q4_K_M build of SmolLM2-135M-Instruct on Linux. This establishes local text inference. Arabic quality, native tool reliability, and Windows performance depend on the selected model and still require validation. [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) · [Pinned test model](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/tree/09816acd5d99df7be770d85ea30822623dab342c)
+
+### Evaluate local model tool selection
+
+Run the evaluation from a checkout with the project dependencies installed and a model server bound to loopback.
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$env:YAA_LOCAL_MODEL = "your-local-model-name"
+$env:YAA_LOCAL_PORT = "8080"
+python tools/evaluate_local_model.py
+```
+
+The probe sends four synthetic requests with two read-only tool definitions. It checks the exact proposed tool and empty argument object, or a text response for the definition question. It reports elapsed time for each case and does not execute tool calls. Model approval is independently checked through the real companion service entry point using a simulated local completion and Windows inventory.

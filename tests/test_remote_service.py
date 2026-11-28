@@ -1053,3 +1053,59 @@ def test_reviewed_skill_evidence_migrates_without_inventing_a_historical_count(c
     current = reopened.reviewed_skills(session)[0]
     assert current['successful_runs'] == 1
     assert current['last_window_count'] == 0
+
+
+def test_configured_local_provider_needs_owner_approval_to_dispatch_tools(conversation, monkeypatch):
+    from yaa_lite.ai.runtime import LocalAIRuntime
+    from yaa_lite.ai import runtime as runtime_module
+
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    monkeypatch.setenv('YAA_LOCAL_MODEL', 'test-approval-model')
+    sent = []
+    accesses = []
+
+    class LocalSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def post(self, url, *, json, **options):
+            assert url == 'http://127.0.0.1:8080/v1/chat/completions'
+            assert options['allow_redirects'] is False
+            sent.append(json)
+            message = {'content': 'وجدت نافذة واحدة.'}
+            if len(sent) == 1:
+                message = {'tool_calls': [{'type': 'function', 'function': {
+                    'name': 'list_windows', 'arguments': '{"offset": 0}',
+                }}]}
+            return SimpleNamespace(status_code=200, json=lambda: {'choices': [{'message': message}]})
+
+    def list_windows():
+        accesses.append('observed')
+        return {'windows': [{'id': 'window1', 'title': 'Editor', 'process': 'editor.exe', 'active': True}]}
+
+    monkeypatch.setenv('YAA_LOCAL_PORT', '8080')
+    assistant.runtime = LocalAIRuntime(retry_count=0)
+    monkeypatch.setattr(runtime_module.requests, 'Session', LocalSession)
+    monkeypatch.setattr(assistant.desktop, 'observe', lambda: {'window': '', 'elements': []})
+    monkeypatch.setattr(assistant.desktop, 'list_windows', list_windows)
+    assistant.text('/computer افحص الكمبيوتر ثم اكتب تقريراً قصيراً')
+    token = assistant._approval.token
+    assert not sent and not accesses
+    assistant.callback('cancel:' + token)
+    assistant.callback('approve:' + token)
+    assert not sent and not accesses
+
+    assistant.text('/computer افحص الكمبيوتر ثم اكتب تقريراً قصيراً')
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert len(sent) == 2
+    assert accesses == ['observed']
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['steps'] == [{'step': 1, 'tool': 'list_windows', 'state': 'returned'}]
+    assert run['state'] == 'unverified'

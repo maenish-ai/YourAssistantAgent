@@ -108,3 +108,8 @@
 - The model runtime uses an explicitly configured loopback OpenAI-compatible provider when YAA_LOCAL_MODEL is set. Groq remains the default. The Groq streaming patch delegates local requests to the non-streaming local runtime.
 - The local provider verifies a real response before marking itself ready and rejects redirects. It sends no cloud credentials and does not fall back to Groq on an error.
 - Linux real-inference smoke passed for readiness and both text completion entry points with llama.cpp b12823 and SmolLM2-135M-Instruct Q4_K_M. Tool-call protocol tests use a simulated model response. Tools with a real local model and Windows performance remain unverified.
+
+## Phases 1 and 7 checkpoint — local tool selection and approval evaluation
+
+- Added a reproducible tool-selection evaluation for English and Jordanian Arabic prompts. The evaluation sends synthetic inputs to the configured loopback model and validates its proposed tool and arguments without opening Windows resources.
+- Added a companion regression that verifies no local model request or desktop observation occurs before approval, denial consumes approval, and a fresh approval dispatches once. A model summary remains unverified after the tool return.

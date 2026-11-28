@@ -102,3 +102,9 @@
 - Version 2 of the reviewed window-count procedure records the last observed count and UTC time after a successful observation. Calling /skills shows the saved evidence without contacting Windows.
 - Existing version 1 records retain run count and timestamp without an invented result. Owners must review version 2 before it can save the observation. Failed runs preserve the previous evidence.
 - The saved record contains only the count and operational metadata. Privacy and deletion use the existing procedure lifecycle.
+
+## Phase 1 checkpoint — opt-in local model
+
+- The model runtime uses an explicitly configured loopback OpenAI-compatible provider when YAA_LOCAL_MODEL is set. Groq remains the default. The Groq streaming patch delegates local requests to the non-streaming local runtime.
+- The local provider verifies a real response before marking itself ready and rejects redirects. It sends no cloud credentials and does not fall back to Groq on an error.
+- Linux real-inference smoke passed for readiness and both text completion entry points with llama.cpp b12823 and SmolLM2-135M-Instruct Q4_K_M. Tool-call protocol tests use a simulated model response. Tools with a real local model and Windows performance remain unverified.

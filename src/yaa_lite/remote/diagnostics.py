@@ -12,6 +12,9 @@ from ..ai.runtime import LocalAIError
 
 
 MESSAGES = {
+    'local_configuration': 'منفذ النموذج المحلي غير صالح. راجع إعدادات الخادم المحلي على الكمبيوتر.',
+    'local_unavailable': 'تعذر الوصول إلى النموذج المحلي. تحقق من تشغيل الخادم المحلي واسم النموذج.',
+    'local_response': 'النموذج المحلي لم يرجع استجابة صالحة لهذا الطلب.',
     'groq_missing_key': 'مفتاح Groq غير مضبوط على الكمبيوتر. أضفه من إعدادات GroqCloud في نسخة Windows.',
     'groq_auth': 'Groq رفض مفتاح الاتصال. حدّث المفتاح في إعدادات GroqCloud على الكمبيوتر.',
     'groq_rate_limit': 'وصل Groq إلى حد الاستخدام مؤقتاً. انتظر قليلاً ثم أعد الطلب.',
@@ -34,7 +37,8 @@ def failure_report(exc: Exception) -> dict:
     from ..facebook_backend.facebook import FacebookError, LoginRequired, CheckpointDetected
 
     if isinstance(exc, LocalAIError):
-        code = 'groq_' + str(getattr(exc, 'code', 'invalid_response'))
+        kind = str(getattr(exc, 'code', 'invalid_response'))
+        code = kind if kind.startswith('local_') else 'groq_' + kind
         if code not in MESSAGES:
             code = 'groq_invalid_response'
     elif isinstance(exc, CheckpointDetected):

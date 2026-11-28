@@ -102,3 +102,9 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Migration regression reopens a database with a version 1 reviewed procedure, confirms that its prior counters survive without an invented window count, blocks execution until version 2 review, and verifies that zero windows are recorded as a real observation.
 - Retrieval is checked separately from execution. Reading /skills displays saved results without calling Windows inventory. A new procedure version clears old observation data only after owner review.
 - Full Linux regression with Xvfb passed 622 tests and skipped the Windows-only RichEdit integration. All three focused reviewed-procedure tests passed independently. Android inputs were unchanged from the last 61-test build.
+
+## Local provider checkpoint
+
+- 70 focused Linux provider and remote service tests passed. The localhost HTTP fixture verified native tool payload shape, disabled proxy use even when HTTP_PROXY is set, absence of Authorization, rejected redirects, and error classification.
+- Downloaded the official llama.cpp b12823 CPU asset and checked its published SHA-256. Ran a pinned SmolLM2-135M-Instruct Q4_K_M model on Linux. The readiness probe and both chat and native text completion returned valid responses. Both text entry points answered a synthetic arithmetic prompt correctly. The native entry point ran with the Groq streaming patch installed.
+- No model artifact or runtime binary was added to Git. Model tool reliability, Arabic response quality, and Windows resource use were not measured.

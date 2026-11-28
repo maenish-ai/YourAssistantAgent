@@ -96,7 +96,7 @@ def apply_stream_v250():
     original = LocalAIRuntime.native_turn
 
     def native_turn(self, profile, messages, tools, max_tokens, timeout, status=None):
-        if status is None:
+        if status is None or self.using_local_model:
             return original(self, profile, messages, tools, max_tokens, timeout, status=status)
         key = get_groq_api_key(required=True)
         compact = _compact_native_messages(messages)

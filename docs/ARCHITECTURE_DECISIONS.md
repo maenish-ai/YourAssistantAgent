@@ -61,3 +61,17 @@ The first reusable procedure is the built-in read-only `count_windows` action. I
 With learning and chat memory enabled, use `/save_skill count_windows` to review and save it, `/skills` to list it, `/run_skill count_windows` to preview a run, and `/forget_skill count_windows` to delete it. Each run needs a fresh approval. A changed built-in version must be saved again before use. Switching the chat to private or deleting it clears its saved procedures.
 
 Version 2 previews retention of the last observed count and UTC observation time. A version 1 approval cannot authorize that retention. The migration preserves existing run metadata and leaves historical counts empty. The `/skills` command displays a stored observation without querying Windows. A new approved run updates that observation.
+
+## Opt in to a loopback model provider
+
+Groq remains the default chat provider. To try a locally managed OpenAI-compatible model server, bind it to IPv4 loopback and set its model name and port before starting the Windows companion.
+
+```powershell
+$env:YAA_LOCAL_MODEL = "your-local-model-name"
+$env:YAA_LOCAL_PORT = "8080"
+python launcher.py
+```
+
+This applies to runtime text chat and tool planning. The local client sends only to `127.0.0.1`, disables proxy use and redirects, and passes no Groq credentials. An explicit local failure stays local. Chat readiness uses a synthetic completion. The existing speech transcription path still requires its configured Groq key. The app does not download, start or manage a model server. Tool execution remains subject to existing approvals and requires a model that supports the expected tool protocol.
+
+The smoke test ran llama.cpp b12823 with a pinned Q4_K_M build of SmolLM2-135M-Instruct on Linux. This establishes local text inference. Arabic quality, native tool reliability, and Windows performance depend on the selected model and still require validation. [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) · [Pinned test model](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/tree/09816acd5d99df7be770d85ea30822623dab342c)

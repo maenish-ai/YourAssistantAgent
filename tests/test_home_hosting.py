@@ -177,6 +177,8 @@ def test_refresh_qr_uses_new_lan_address_without_restarting_host(home_view, monk
 
 def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(security, tmp_path, monkeypatch):
     from contextlib import contextmanager
+    from http.client import HTTPSConnection
+    import ssl
     import sys
 
     token = secrets.token_urlsafe(32)
@@ -207,7 +209,17 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
         assert requests.get(f'{base}/v1/capabilities', headers=headers, **options).json()['live_audio_preview']
         assert requests.post(path, data=b'\x01\x02', **options).status_code == 401
         assert requests.post(path, data=b'\x01', headers=headers, **options).status_code == 400
-        assert requests.post(path, data=bytes(960002), headers=headers, **options).status_code == 413
+        # An oversized declaration is rejected before the server reads the body.
+        # A full write racing the TLS close can surface EOF on Windows instead
+        # of allowing the client to read the rejection response.
+        connection = HTTPSConnection('127.0.0.1', server.port, timeout=3,
+                                     context=ssl.create_default_context(cafile=options['verify']))
+        try:
+            connection.request('POST', '/v1/desktop/live-audio',
+                               headers={**headers, 'Content-Length': '960002'})
+            assert connection.getresponse().status == 413
+        finally:
+            connection.close()
         response = requests.post(path, data=b'\x01\x02\x03\x04', headers=headers, **options)
         assert response.status_code == 200
         assert response.json()['received_bytes'] == 4

@@ -20,7 +20,7 @@ def test_ocr_uses_in_memory_stdin_without_metadata_or_shell(monkeypatch):
     monkeypatch.setattr(local_ocr, "_engine", lambda: Path("/trusted/tesseract"))
 
     def run(args, **kwargs):
-        assert args == ["/trusted/tesseract", "stdin", "stdout", "-l", "ara+eng"]
+        assert args == [str(Path("/trusted/tesseract")), "stdin", "stdout", "-l", "ara+eng"]
         assert kwargs["timeout"] == 10
         assert "shell" not in kwargs
         assert b"must not reach engine" not in kwargs["input"]

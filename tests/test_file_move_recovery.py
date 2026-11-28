@@ -65,3 +65,59 @@ def test_source_removal_failure_reports_partial_and_keeps_both_copies(files, mon
     with pytest.raises(PartialFileMove, match='تعذر تأكيد إزالة المصدر'):
         files.move_file('source.txt', 'target')
     assert source.read_bytes() == (files.root / 'target' / source.name).read_bytes() == b'original'
+
+
+@pytest.mark.parametrize(('source_exists', 'destination_contents', 'state'), [
+    (True, b'original', 'identical'),
+    (True, b'modified', 'different'),
+    (True, b'short', 'different'),
+    (True, None, 'source_only'),
+    (False, b'original', 'destination_only'),
+    (False, None, 'both_missing'),
+])
+def test_read_only_reconciliation_reports_present_evidence(files, source_exists, destination_contents, state):
+    source = files.root / 'source.txt'
+    destination = files.root / 'target' / 'copy.txt'
+    if not source_exists:
+        source.unlink()
+    if destination_contents is not None:
+        destination.write_bytes(destination_contents)
+    assert files.reconcile_move('source.txt', 'target/copy.txt') == {'state': state}
+    assert source.exists() is source_exists
+    assert destination.exists() is (destination_contents is not None)
+    if source_exists:
+        assert source.read_bytes() == b'original'
+    if destination_contents is not None:
+        assert destination.read_bytes() == destination_contents
+
+
+def test_reconciliation_rejects_outside_scope_and_directories(files):
+    with pytest.raises(FileError):
+        files.reconcile_move('source.txt', '../elsewhere.txt')
+    with pytest.raises(FileError):
+        files.reconcile_move('source.txt', 'target')
+
+
+def test_reconciliation_detects_changes_after_reading(files, monkeypatch):
+    destination = files.root / 'target' / 'copy.txt'
+    destination.write_bytes(b'original')
+    digest = files._reconcile_digest
+
+    def digest_then_edit(snapshot, cancelled):
+        evidence = digest(snapshot, cancelled)
+        if snapshot[0] == destination:
+            destination.write_bytes(b'changed after observation')
+        return evidence
+
+    monkeypatch.setattr(files, '_reconcile_digest', digest_then_edit)
+    assert files.reconcile_move('source.txt', 'target/copy.txt') == {'state': 'unverified'}
+    assert destination.read_bytes() == b'changed after observation'
+
+
+def test_reconciliation_does_not_read_oversized_files_or_stopped_operation(files, monkeypatch):
+    destination = files.root / 'target' / 'copy.txt'
+    destination.write_bytes(b'original')
+    monkeypatch.setattr('yaa_lite.remote.files.MAX_TRANSFER', 4)
+    monkeypatch.setattr(files, '_reconcile_digest', lambda *_: pytest.fail('invalid reconciliation read content'))
+    assert files.reconcile_move('source.txt', 'target/copy.txt') == {'state': 'unverified'}
+    assert files.reconcile_move('source.txt', 'target/copy.txt', cancelled=lambda: True) == {'state': 'unverified'}

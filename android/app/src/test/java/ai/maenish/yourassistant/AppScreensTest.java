@@ -72,6 +72,19 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void advertisedRelayMicrophoneUsesClipPreviewLabel() {
+        android.content.Intent options = new android.content.Intent()
+                .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED, true)
+                .putExtra(DesktopActivity.RELAY_AUDIO_PREVIEW, true);
+        try (ActivityController<DesktopActivity> controller =
+                Robolectric.buildActivity(DesktopActivity.class, options).setup()) {
+            DesktopActivity activity = controller.get();
+            assertNotNull(text(activity, "معاينة صوت على Windows • مقطع 10 ثوانٍ"));
+            assertNull(text(activity, "بث الميكروفون إلى Windows • 10 ثوانٍ"));
+            assertNull(ReflectionHelpers.getField(activity, "liveAudioConnection"));
+        }
+    }
+
     @Test public void desktopDisablesUnsupportedActionsButKeepsDraftDictation() {
         android.content.Intent options = new android.content.Intent()
                 .putExtra(DesktopActivity.DESKTOP_TEXT_ALLOWED, false)

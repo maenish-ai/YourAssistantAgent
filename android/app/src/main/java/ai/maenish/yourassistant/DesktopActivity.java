@@ -15,6 +15,7 @@ public final class DesktopActivity extends Activity {
     static final String DESKTOP_TEXT_ALLOWED = "desktop_text_allowed";
     static final String WINDOW_CONTROL_ALLOWED = "window_control_allowed";
     static final String LIVE_AUDIO_ALLOWED = "desktop_live_audio_allowed";
+    static final String RELAY_AUDIO_PREVIEW = "desktop_relay_audio_preview";
     static final String FILES_ALLOWED = "desktop_files_allowed";
     static final String COMMAND_DRAFT = "desktop_command_draft";
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -23,7 +24,7 @@ public final class DesktopActivity extends Activity {
     private ApiClient api;
     private volatile ApiClient liveAudioConnection;
     private Button liveAudioButton;
-    private boolean liveAudioPermissionPending;
+    private boolean liveAudioPermissionPending, relayAudioPreview;
     private RemoteScreenView screen;
     private TextView status;
     private EditText computerText;
@@ -41,6 +42,7 @@ public final class DesktopActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         textAllowed = getIntent().getBooleanExtra(DESKTOP_TEXT_ALLOWED, true);
+        relayAudioPreview = getIntent().getBooleanExtra(RELAY_AUDIO_PREVIEW, false);
         LinearLayout root=AppUi.root(this);
         AppUi.header(this,root,"سطح المكتب","تحكم مباشر • جلسة Windows المفتوحة",true);
         status=AppUi.label(this,"",12,true); status.setText("تكبير بإصبعين، نقرة للنقر، ضغط مطوّل للزر الأيمن. الشاشة الرئيسية فقط."); root.addView(status);
@@ -68,7 +70,7 @@ public final class DesktopActivity extends Activity {
         add(toolbar,"إيقاف المهمة",()->{stopLiveAudio();post("/v1/desktop/stop",new JSONObject());});
         root.addView(toolbar);root.addView(keyboard);
         if (getIntent().getBooleanExtra(LIVE_AUDIO_ALLOWED, false)) {
-            liveAudioButton = AppUi.button(this, "بث الميكروفون إلى Windows • 10 ثوانٍ", this::toggleLiveAudio, false);
+            liveAudioButton = AppUi.button(this, audioButtonLabel(), this::toggleLiveAudio, false);
             root.addView(liveAudioButton);
         }
         LinearLayout modes=new LinearLayout(this);
@@ -131,7 +133,7 @@ public final class DesktopActivity extends Activity {
         boolean requested = liveAudioPermissionPending;
         liveAudioPermissionPending = false;
         if (requested && resumed && grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            status.setText("تم منح الإذن. اضغط زر البث لتشغيل الميكروفون.");
+            status.setText("تم منح الإذن. اضغط زر الميكروفون للبدء.");
         }
     }
 
@@ -144,16 +146,26 @@ public final class DesktopActivity extends Activity {
             return;
         }
         liveAudioConnection = client;
-        liveAudioButton.setText("إيقاف بث الميكروفون");
-        status.setText("جاري بث الميكروفون إلى مخرج الصوت المحدد على Windows…");
+        liveAudioButton.setText(relayAudioPreview ? "إيقاف معاينة الصوت" : "إيقاف بث الميكروفون");
+        status.setText(relayAudioPreview ? "جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…"
+                : "جاري بث الميكروفون إلى مخرج الصوت المحدد على Windows…");
         new Thread(() -> {
             String message;
             try {
-                client.liveAudio(LiveMicrophone.BYTES, output ->
-                        LiveMicrophone.capture(this, output, () -> liveAudioConnection != client));
-                message = "انتهى بث الميكروفون. تحقق من مدخل الصوت في برنامج Windows.";
+                ApiClient.LiveAudioWriter capture = output ->
+                        LiveMicrophone.capture(this, output, () -> liveAudioConnection != client);
+                if (relayAudioPreview) {
+                    client.relayAudioPreview(capture, () -> liveAudioConnection != client, () -> main.post(() -> {
+                        if (liveAudioConnection == client) status.setText("جاري إرسال المقطع المشفّر للمعاينة على Windows…");
+                    }));
+                    message = "اكتملت معاينة الصوت. تحقق من مدخل الصوت في برنامج Windows.";
+                } else {
+                    client.liveAudio(LiveMicrophone.BYTES, capture);
+                    message = "انتهى بث الميكروفون. تحقق من مدخل الصوت في برنامج Windows.";
+                }
             } catch (Exception e) {
-                message = e instanceof ApiClient.ApiException ? e.getMessage() : "تعذر بث الميكروفون. افحص الاتصال وجهاز الصوت في Windows.";
+                message = e instanceof ApiClient.ApiException ? e.getMessage()
+                        : "تعذر إرسال صوت الميكروفون. افحص الاتصال وجهاز الصوت في Windows.";
             } finally {
                 client.close();
             }
@@ -166,13 +178,17 @@ public final class DesktopActivity extends Activity {
         }, "yaa-live-microphone").start();
     }
 
+    private String audioButtonLabel() {
+        return relayAudioPreview ? "معاينة صوت على Windows • مقطع 10 ثوانٍ" : "بث الميكروفون إلى Windows • 10 ثوانٍ";
+    }
+
     private void stopLiveAudio() {
         liveAudioPermissionPending = false;
         ApiClient client = liveAudioConnection;
         liveAudioConnection = null;
         if (client != null) {
-            liveAudioButton.setText("بث الميكروفون إلى Windows • 10 ثوانٍ");
-            status.setText("توقف بث الميكروفون.");
+            liveAudioButton.setText(audioButtonLabel());
+            status.setText(relayAudioPreview ? "أوقفت التسجيل وطلبت إيقاف المعاينة على Windows." : "توقف بث الميكروفون.");
             new Thread(client::close, "yaa-stop-live-microphone").start();
         }
     }

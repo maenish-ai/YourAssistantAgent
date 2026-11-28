@@ -303,3 +303,43 @@ def test_encrypted_desktop_text_status_survives_new_transport_ids(relay):
     state, _ = relay.rpc('http', http_args('GET', path + '?id=draft_reconnect_01'))
     assert json.loads(unb64(state['body'])) == {'state': 'verified'}
     assert writes == ['نص عربي']
+
+
+def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeypatch):
+    from contextlib import contextmanager
+    import sys
+
+    captured = []
+
+    @contextmanager
+    def output_stream(**settings):
+        assert settings == {'device': 0, 'samplerate': 48000, 'channels': 1, 'dtype': 'int16'}
+        yield SimpleNamespace(write=captured.append, abort=lambda: None)
+
+    fake = SimpleNamespace(
+        query_devices=lambda: [{'name': 'explicit output', 'max_output_channels': 1}],
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0]}],
+        RawOutputStream=output_stream,
+    )
+    monkeypatch.setitem(sys.modules, 'sounddevice', fake)
+    assert not relay.rpc('audio_begin', {'length': 4})[0]['ok']
+    relay.bridge._audio_output = 'explicit output'
+    capability, _ = relay.rpc('http', http_args('GET', '/v1/capabilities'))
+    from yaa_lite.remote.relay_protocol import unb64
+    assert json.loads(unb64(capability['body']))['live_audio_preview'] is True
+    start, _ = relay.rpc('audio_begin', {'length': 4})
+    stream = {'stream': start['stream']}
+    assert not relay.rpc('audio_finish', stream)[0]['ok']
+    assert not relay.rpc('audio_append', {**stream, 'offset': 2, 'body': b64(b'ab')})[0]['ok']
+    packet = {**stream, 'offset': 0, 'body': b64(b'abcd')}
+    assert relay.rpc('audio_append', packet)[0]['ok']
+    assert relay.rpc('audio_append', packet)[0]['ok']
+    assert not captured
+    assert relay.rpc('audio_finish', stream)[0]['ok']
+    wait_for(lambda: bool(captured))
+    assert relay.rpc('audio_finish', stream)[0]['ok']
+    wait_for(lambda: relay.rpc('audio_status', stream)[0]['state'] == 'done')
+    assert captured == [b'abcd']
+    newer, _ = relay.rpc('audio_begin', {'length': 4})
+    assert relay.rpc('audio_stop', {'stream': newer['stream']})[0]['state'] == 'stopped'
+    assert not relay.rpc('audio_append', {**packet, 'stream': newer['stream']})[0]['ok']

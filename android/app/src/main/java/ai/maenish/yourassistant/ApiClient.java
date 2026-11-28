@@ -12,6 +12,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -130,6 +131,11 @@ final class ApiClient {
         return request("POST","/v1/dictation?id="+encode(id),null,audio,UUID.randomUUID().toString(),"audio/mp4");
     }
     interface LiveAudioWriter { void write(OutputStream output) throws Exception; }
+
+    void relayAudioPreview(LiveAudioWriter writer, BooleanSupplier stopped, Runnable submitting) throws Exception {
+        if (relay == null || closed) throw new ApiException("معاينة الصوت تتطلب اتصال وسيط الربط المشفّر.");
+        relay.audioPreview(writer, stopped, submitting);
+    }
 
     void liveAudio(int length, LiveAudioWriter writer) throws Exception {
         if (home == null || closed) throw new ApiException("يتطلب بث الميكروفون اقتران HTTPS المباشر.");

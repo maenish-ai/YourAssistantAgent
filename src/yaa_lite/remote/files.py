@@ -1,6 +1,7 @@
 """Owner-selected local file area, with bounded uploads and streaming downloads."""
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -289,6 +290,69 @@ class RemoteFiles:
             except OSError as exc:
                 raise PartialFileMove('تم نسخ الملف لكن تعذر تأكيد إزالة المصدر. افحص المسارين قبل إعادة المحاولة.') from exc
             return {'ok': True, 'path': relative, 'source': source, 'result': 'تم نقل الملف إلى: ' + relative}
+
+    def _reconcile_file_snapshot(self, relative):
+        try:
+            path = self._mutation_path(relative)
+            metadata = path.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISREG(metadata.st_mode):
+            raise FileError('اختر مسار ملف عادي لفحص النقل.')
+        return path, metadata.st_size, (*_file_identity(metadata), metadata.st_ctime_ns)
+
+    @staticmethod
+    def _reconcile_digest(snapshot, cancelled):
+        path, size, signature = snapshot
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            metadata = os.fstat(stream.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or (*_file_identity(metadata), metadata.st_ctime_ns) != signature:
+                raise OSError('File changed before reconciliation')
+            digest = hashlib.sha256()
+            remaining = size
+            while remaining:
+                if cancelled and cancelled():
+                    raise InterruptedError('File reconciliation stopped')
+                block = stream.read(min(64 * 1024, remaining))
+                if not block:
+                    raise OSError('File changed during reconciliation')
+                digest.update(block)
+                remaining -= len(block)
+            metadata = os.fstat(stream.fileno())
+            if (*_file_identity(metadata), metadata.st_ctime_ns) != signature:
+                raise OSError('File changed during reconciliation')
+            return digest.digest()
+
+    def reconcile_move(self, source, destination, *, cancelled=None):
+        """Compare current file evidence without completing or repeating a move."""
+        with self._mutation_lock:
+            if cancelled and cancelled():
+                return {'state': 'unverified'}
+            try:
+                original = self._reconcile_file_snapshot(source)
+                target = self._reconcile_file_snapshot(destination)
+                if original is None:
+                    state = 'both_missing' if target is None else 'destination_only'
+                elif target is None:
+                    state = 'source_only'
+                else:
+                    source_size = original[1]
+                    target_size = target[1]
+                    if source_size != target_size:
+                        state = 'different'
+                    elif source_size > MAX_TRANSFER:
+                        state = 'unverified'
+                    else:
+                        same = self._reconcile_digest(original, cancelled) == self._reconcile_digest(target, cancelled)
+                        state = 'identical' if same else 'different'
+                if ((cancelled and cancelled())
+                        or self._reconcile_file_snapshot(source) != original
+                        or self._reconcile_file_snapshot(destination) != target):
+                    state = 'unverified'
+            except OSError:
+                state = 'unverified'
+            return {'state': state}
 
     def extract_zip(self, path, destination_folder, new_name, *, cancelled=None):
         """Extract into a new reviewed folder; never execute archive contents."""

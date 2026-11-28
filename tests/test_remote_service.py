@@ -1399,3 +1399,32 @@ def test_reviewed_file_operation_records_uncertain_outcome_without_replaying(con
     assistant.text(f"/resume_inventory {stored['id']}")
     assert assistant._approval is None
     assert (root / 'moved.txt').exists() and not source.exists()
+
+
+def test_verify_move_waits_for_review_and_leaves_files_unchanged(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / 'shared'
+    root.mkdir()
+    source, target = root / 'file one.txt', root / 'file two.txt'
+    source.write_bytes(b'same bytes')
+    target.write_bytes(b'same bytes')
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    executed = []
+    inspect = assistant.files.reconcile_move
+
+    def inspect_after_approval(*paths, **options):
+        executed.append(paths)
+        return inspect(*paths, **options)
+
+    monkeypatch.setattr(assistant.files, 'reconcile_move', inspect_after_approval)
+    assistant.text('/verify_move file one.txt | file two.txt')
+    assert assistant._approval and not executed
+    approval = assistant._approval.token
+    assistant.callback('approve:' + approval)
+    assistant.callback('approve:' + approval)
+    assert executed == [('file one.txt', 'file two.txt')]
+    assert 'محتواهما متطابق' in conversation.events[-1]['text']
+    assert source.read_bytes() == target.read_bytes() == b'same bytes'

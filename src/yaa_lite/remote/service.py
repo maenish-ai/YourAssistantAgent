@@ -445,6 +445,46 @@ class RemoteAssistant:
                     self._active_inventory_runs.discard(run_id)
         self._reply(f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}', session_id=session_id)
 
+    def _offer_move_reconciliation(self, text):
+        match = re.fullmatch(r'/verify_move(?:\s+(.*))?', text, re.I)
+        if not match:
+            return False
+        paths = tuple(part.strip() for part in (match[1] or '').split('|'))
+        if len(paths) != 2 or not all(paths) or any(len(path) > 500 for path in paths):
+            self._reply('أرسل /verify_move ثم مسار المصدر | مسار الوجهة داخل مجلد المشاركة.')
+            return True
+        with self._lock:
+            self.desktop.cancel.clear()
+            self._offer('verify_move', (self.session_id, paths), 'verify_move',
+                        f'فحص الملفين للمقارنة:\nالمصدر: {paths[0]}\nالوجهة: {paths[1]}\n'
+                        'سأقرأهما محليًا عند توفرهما وأعرض حالة المقارنة فقط. هل توافق؟')
+        return True
+
+    def _verify_move(self, approval, session_id):
+        requested_session, paths = approval.payload
+        with self._lock:
+            if self._closed or self.session_id != requested_session or session_id != requested_session:
+                return
+        try:
+            self.check_desktop()
+            if self.desktop.cancel.is_set():
+                self._reply('أُوقف فحص الملفين.', session_id=session_id)
+                return
+            evidence = self.files.reconcile_move(*paths, cancelled=self.desktop.cancel.is_set)
+        except Exception:
+            self._reply('تعذر فحص الملفين. تأكد من أن المسارين داخل مجلد المشاركة.', session_id=session_id)
+            return
+        messages = {
+            'identical': 'الملفان موجودان ومحتواهما متطابق وقت الفحص.',
+            'different': 'الملفان موجودان ومحتواهما مختلف.',
+            'source_only': 'وجدت ملف المصدر فقط.',
+            'destination_only': 'وجدت ملف الوجهة فقط.',
+            'both_missing': 'لم أجد الملفين في المسارين المحددين.',
+            'unverified': 'تعذر تثبيت نتيجة الفحص. أعد المعاينة بعد استقرار الملفين.',
+        }
+        observed = messages.get(evidence['state'], messages['unverified'])
+        self._reply(observed + '\nهذه حالة المسارين وقت الفحص. بقي الملفان بلا تعديل.', session_id=session_id)
+
     def text(self, text: str) -> None:
         with self._lock:
             if self._closed:
@@ -455,6 +495,8 @@ class RemoteAssistant:
             return
         if len(text) > 5000:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
+            return
+        if self._offer_move_reconciliation(text):
             return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
@@ -810,6 +852,8 @@ class RemoteAssistant:
                 self._reply('تعذر إكمال الرفع. افحص حالة المستودع على الكمبيوتر قبل إعادة الطلب.')
             finally:
                 Path(approval.payload.archive).unlink(missing_ok=True)
+        elif approval.kind == 'verify_move':
+            self._verify_move(approval, approval_session)
         elif approval.kind in {'recycle_file', 'restore_file'}:
             self._run_reviewed_file_action(approval, approval_session)
         elif approval.kind in {'save_skill', 'run_skill'}:

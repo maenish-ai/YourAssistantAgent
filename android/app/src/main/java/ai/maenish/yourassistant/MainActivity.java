@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
     private boolean desktopAllowed, filesAllowed, aiAllowed;
     private boolean taskStatusAllowed;
     private boolean dictationAllowed;
-    private boolean desktopTextAllowed, windowControlAllowed, liveAudioAllowed;
+    private boolean desktopTextAllowed, windowControlAllowed, liveAudioAllowed, relayAudioPreview;
     private enum RecordingRequest { DRAFT, CALL }
     private RecordingRequest microphoneRequest;
     private boolean microphonePermissionGranted, microphonePermissionInFlight;
@@ -205,7 +205,8 @@ public final class MainActivity extends Activity {
                 .putExtra(DesktopActivity.DESKTOP_TEXT_ALLOWED,desktopTextAllowed)
                 .putExtra(DesktopActivity.WINDOW_CONTROL_ALLOWED,windowControlAllowed)
                 .putExtra(DesktopActivity.FILES_ALLOWED,filesAllowed)
-                .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED,liveAudioAllowed), REVIEW_DESKTOP_COMMAND),false);
+                .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED,liveAudioAllowed)
+                .putExtra(DesktopActivity.RELAY_AUDIO_PREVIEW,relayAudioPreview), REVIEW_DESKTOP_COMMAND),false);
         filesButton=AppUi.button(this,"الملفات",()->startActivity(new Intent(this,FilesActivity.class)),false);
         computerButton=AppUi.button(this,"طلب مهمة على الكمبيوتر",()->{showPage(0);composer.setText("/computer ");composer.setSelection(composer.length());composer.requestFocus();},false);
         taskStatusButton = AppUi.button(this, "حالة آخر مهمة", this::requestTaskStatus, false);
@@ -419,7 +420,9 @@ public final class MainActivity extends Activity {
                     dictationAllowed=permissions.optBoolean("dictation");
                     desktopTextAllowed=permissions.optBoolean("desktop_text",desktopAllowed);
                     windowControlAllowed=permissions.optBoolean("window_control",desktopAllowed);
-                    liveAudioAllowed=permissions.optBoolean("live_audio_preview")&&client.origin().startsWith("home+");
+                    relayAudioPreview=client.origin().startsWith("relay+https://");
+                    liveAudioAllowed=permissions.optBoolean("live_audio_preview")
+                            && (relayAudioPreview || client.origin().startsWith("home+"));
                     busy = false;
                     connectionFields.setVisibility(View.GONE);
                     applyConnectedEvents(response,preserveConversation);

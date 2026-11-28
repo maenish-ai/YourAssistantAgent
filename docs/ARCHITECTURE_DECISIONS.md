@@ -100,3 +100,13 @@ The task ledger records planned, pending, returned, rejected and skipped states.
 For an inventory plan recorded by this version, `/task_status ID` can offer `/resume_inventory ID` when the first read returned and the second remains unfinished. A new approval runs the remaining read and creates a linked continuation. The original checkpoint states stay available. SQLite permits one continuation per source run, and an active run cannot be resumed through this command.
 
 This command applies to the two distinct inventory steps with no stored arguments. Older ledgers and general model-driven tasks retain their existing inspection and recheck behavior. There is no automatic replay of desktop writes.
+
+### معاينة الميكروفون عبر الوسيط
+
+المسار اختياري. من جلسة PowerShell على Windows، اضبط `YAA_RELAY_AUDIO_PREVIEW=1` و`YAA_LIVE_AUDIO_OUTPUT` على الاسم المطابق لمخرج الكابل الافتراضي ثم شغّل البرنامج من الجلسة نفسها. اختر مدخل الكابل المقابل داخل المتصفح. يظهر زر المعاينة في Android بعد أن يعلن الكمبيوتر المقترن دعمها.
+
+الهاتف يسجل حتى 10 ثوانٍ ويبعث مقاطع مشفّرة على قناة الإقران القائمة. الكمبيوتر يجمع الصوت في الذاكرة، ويتحقق من تسلسل المقاطع، ثم يبدأ التشغيل على المخرج المحدد بعد وصول المقطع كاملًا. يمكن الإيقاف، وتسقط المعاينة غير المكتملة عند انتهاء المدة أو انقطاع الوسيط. الوسيط الحالي يمرر المغلفات المشفّرة كما هي. هذا المسار اختبار لتشغيل المقطع بعد نقله. البث اللحظي يحتاج مسارًا بمهلة وتأخير مناسبين.
+
+### فحص نتيجة نقل ملف
+
+للتحقق بعد نتيجة نقل غير مؤكدة، أرسل `/verify_move مسار المصدر | مسار الوجهة` ثم وافق على المعاينة. المساران نسبيان داخل مجلد المشاركة. يعرض الفحص ما إذا كان الملفان موجودين، وهل يتطابق محتواهما وقت القراءة، من دون تعديل أي ملف. إثبات حالة الملفين الآن لا يحسم تاريخ العملية السابقة.

@@ -6,9 +6,11 @@ import hashlib
 import json
 import os
 import random
+import re
 from pathlib import Path
 import secrets
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -38,6 +40,10 @@ class RelayBridge:
         self.stop_event=threading.Event();self.thread=None;self.connected=False;self._state='waiting'
         self.remote=requests.Session();self.local=requests.Session();self.local.trust_env=False
         self.cache=OrderedDict();self.transfers={}
+        self._audio_lock = threading.Lock()
+        self._audio_stream = None
+        self._audio_output = (os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '').strip()
+                              if sys.platform == 'win32' and os.environ.get('YAA_RELAY_AUDIO_PREVIEW') == '1' else '')
         self.database=self.root/'relay-replay.sqlite3'
         with sqlite3.connect(self.database) as db:db.execute('CREATE TABLE IF NOT EXISTS seen(channel TEXT,id TEXT,created REAL,PRIMARY KEY(channel,id))')
 
@@ -78,6 +84,7 @@ class RelayBridge:
                     with self.remote.post(self.channel_url+'/response/'+envelope['id'],headers=self._headers('desktop'),json=result,timeout=(10,20),allow_redirects=False) as posted:
                         if posted.status_code not in (200,404):raise ValueError('Unexpected relay response')
             except Exception:
+                self._cancel_audio_preview()
                 self._state='retry';self.connected=False
                 failures+=1
                 self.stop_event.wait(_retry_delay(failures))
@@ -133,13 +140,111 @@ class RelayBridge:
                 if len(content)>2*1024*1024:raise ValueError('desktop_response_too_large')
             return {'status':response.status_code,'body':b64(bytes(content))}
 
+    def _cancel_audio_preview(self):
+        with self._audio_lock:
+            current = self._audio_stream
+            if current and current['state'] in {'receiving', 'queued', 'playing'}:
+                current['state'] = 'stopped'
+                current['consumer'].cancel()
+
+    def _play_audio_preview(self, current):
+        with self._audio_lock:
+            if current['state'] != 'queued':
+                return
+            current['state'] = 'playing'
+        state = 'failed'
+        try:
+            self.server.handler.check_desktop()
+            current['consumer'].run()
+            state = 'done'
+        except InterruptedError:
+            state = 'stopped'
+        except Exception:
+            pass
+        finally:
+            current['consumer'].cancel()
+            with self._audio_lock:
+                if current['state'] == 'playing':
+                    current['state'] = state
+
+    def _audio_preview(self, op, args):
+        from ..voice.relay_pcm import MAX_CHUNK_BYTES, RelayPCMPlayback
+
+        fields = {
+            'audio_begin': {'length'},
+            'audio_append': {'stream', 'offset', 'body'},
+            'audio_finish': {'stream'},
+            'audio_status': {'stream'},
+            'audio_stop': {'stream'},
+        }
+        if not self._audio_output or set(args) != fields[op]:
+            raise ValueError('relay_audio_unavailable_or_invalid')
+        if op not in {'audio_stop', 'audio_status'}:
+            try:
+                self.server.handler.check_desktop()
+            except Exception:
+                self._cancel_audio_preview()
+                raise ValueError('relay_audio_desktop_disabled') from None
+        with self._audio_lock:
+            if self.stop_event.is_set():
+                raise ValueError('connection_stopped')
+            current = self._audio_stream
+            if current and current['state'] == 'receiving' and time.monotonic() >= current['expires']:
+                current['consumer'].cancel()
+                current['state'] = 'stopped'
+            if op == 'audio_begin':
+                if current and (current['state'] in {'receiving', 'queued', 'playing'}
+                                or (current['worker'] and current['worker'].is_alive())):
+                    raise ValueError('relay_audio_busy')
+                import sounddevice
+
+                consumer = RelayPCMPlayback(sounddevice, self._audio_output, args['length'])
+                stream = secrets.token_urlsafe(18)
+                self._audio_stream = {'id': stream, 'state': 'receiving', 'consumer': consumer,
+                                      'expires': time.monotonic() + 90, 'worker': None}
+                return {'stream': stream}
+            if not current or args['stream'] != current['id']:
+                raise ValueError('relay_audio_unknown_stream')
+            if op == 'audio_stop':
+                if current['state'] in {'receiving', 'queued', 'playing'}:
+                    current['state'] = 'stopped'
+                    current['consumer'].cancel()
+            elif op == 'audio_append':
+                body = args['body']
+                if (current['state'] != 'receiving' or not isinstance(body, str)
+                        or len(body) > (MAX_CHUNK_BYTES * 4 + 2) // 3
+                        or not re.fullmatch(r'[A-Za-z0-9_-]+', body)):
+                    raise ValueError('relay_audio_invalid_chunk')
+                current['consumer'].push(args['offset'], unb64(body))
+            elif op == 'audio_finish':
+                if current['state'] == 'receiving':
+                    if not current['consumer'].complete:
+                        raise ValueError('relay_audio_incomplete')
+                    current['state'] = 'queued'
+                    worker = threading.Thread(target=self._play_audio_preview, args=(current,),
+                                              daemon=True, name='yaa-relay-audio')
+                    current['worker'] = worker
+                    worker.start()
+            return {'state': current['state']}
+
     def _dispatch(self,identifier,value):
         op=value.get('op');args=value.get('args')
         if not isinstance(args,dict):raise ValueError('invalid_arguments')
+        if op in {'audio_begin', 'audio_append', 'audio_status', 'audio_finish', 'audio_stop'}:
+            return self._audio_preview(op, args)
         if op=='http':
             body=unb64(args.get('body',''))
             if len(body)>32768:raise ValueError('use_chunked_upload')
-            return self._api(identifier,args.get('method'),args.get('path'),body=body or None)
+            path, method = args.get('path'), args.get('method')
+            if path == '/v1/desktop/stop' and method == 'POST' and body == b'{}':
+                self._cancel_audio_preview()
+            result = self._api(identifier, method, path, body=body or None)
+            if self._audio_output and method == 'GET' and path == '/v1/capabilities' and result['status'] == 200:
+                capabilities = json.loads(unb64(result['body']))
+                if capabilities.get('desktop'):
+                    capabilities['live_audio_preview'] = True
+                    result['body'] = b64(json.dumps(capabilities, separators=(',', ':')).encode())
+            return result
         self._cleanup()
         if op=='upload_start':
             if len(self.transfers)>=4:raise ValueError('too_many_file_transfers')
@@ -201,10 +306,16 @@ class RelayBridge:
             item['file'].close()
             if item['kind']=='upload':item['path'].unlink(missing_ok=True)
     def _cleanup(self,all_transfers=False):
+        with self._audio_lock:
+            current = self._audio_stream
+            if current and current['state'] == 'receiving' and time.monotonic() >= current['expires']:
+                current['state'] = 'stopped'
+                current['consumer'].cancel()
         for transfer,item in list(self.transfers.items()):
             if all_transfers or time.monotonic()-item['last']>300:self._discard(transfer)
     def stop(self):
         self.stop_event.set();self.connected=False;self._state='stopped'
+        self._cancel_audio_preview()
 
 
 class RelayWorker:

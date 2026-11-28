@@ -392,7 +392,7 @@ class RemoteAssistant:
             else:
                 states = {'running': 'النتيجة النهائية غير مسجّلة', 'stopped': 'توقفت',
                           'done': 'انتهت الخطوات', 'failed': 'تعذرت', 'unverified': 'النتيجة تحتاج إلى تحقق'}
-                step_states = {'pending': 'النتيجة غير مؤكدة', 'unknown': 'النتيجة غير مؤكدة',
+                step_states = {'planned': 'مخططة، لم تبدأ', 'pending': 'النتيجة غير مؤكدة', 'unknown': 'النتيجة غير مؤكدة',
                                'rejected': 'تعذرت الخطوة', 'returned': 'وصل رد الأداة', 'skipped': 'لم تبدأ الخطوة'}
                 lines = [f"المهمة {run['id']}: {states[run['state']]}"]
                 lines.extend(f"{step['step']}. {step['tool']} — {step_states[step['state']]}" for step in run['steps'][-8:])
@@ -547,7 +547,7 @@ class RemoteAssistant:
         desktop_intent = not discussion and is_desktop_request(text) and (not is_upload_request(text) or file_work)
         from .request_router import uses_facebook_tools
         closing=bool(re.search(r'اغلق|اغلاق|سكر|اقفل|اخرج|اطلع|\bclose\b',normalized_command(text)))
-        from .desktop_intent import INVENTORY_TOOLS, direct_task
+        from .desktop_intent import INVENTORY_LABELS, direct_task, inventory_plan
         navigation = direct_task(text) if desktop_intent else None
         simple_navigation = bool(navigation and (
             navigation[0] in {'focus_window', 'unzip_on_desktop', 'open_named_application', 'shop_search', 'read_web_page'} or
@@ -563,10 +563,12 @@ class RemoteAssistant:
                 return
             self.db.add_message('user', instruction, 'hammer', self.session_id)
             self.desktop.cancel.clear()
-            if navigation and navigation[0] in INVENTORY_TOOLS:
-                listing = ('النوافذ المفتوحة' if navigation[0] == 'list_windows' else 'اختصارات البرامج من قائمة ابدأ')
+            plan = inventory_plan(instruction)
+            if plan:
+                listing = '\n'.join(f'{index}. {INVENTORY_LABELS[name]}' for index, name in enumerate(plan, 1))
                 self._offer('desktop_ai', instruction, instruction,
-                            f'قراءة {listing} على Windows وعرض الأسماء هنا. هل توافق؟')
+                            'قراءة القوائم على Windows وعرض الأسماء هنا:\n' + listing
+                            + '\nإذا تعذرت خطوة، تتوقف القراءة عندها. هل توافق؟')
                 return
             provider = 'النموذج المحلي' if getattr(self.runtime, 'using_local_model', False) else 'Groq'
             self._offer('desktop_ai', instruction, instruction,

@@ -88,3 +88,9 @@ python tools/evaluate_local_model.py
 ```
 
 The probe sends four synthetic requests with two read-only tool definitions. It checks the exact proposed tool and empty argument object, or a text response for the definition question. It reports elapsed time for each case and does not execute tool calls. Model approval is independently checked through the real companion service entry point using a simulated local completion and Windows inventory.
+
+## Preview a bounded sequence of inventory reads
+
+A request such as `اعرض النوافذ، ثم اعرض البرامج المثبتة` previews two ordered Windows reads. The existing owner approval covers the exact sequence. Each step starts only after its predecessor returns successfully. A stop request or failed read prevents the next step, while any earlier observed output remains in the reply.
+
+The task ledger records planned, pending, returned, rejected and skipped states. It contains tool names and ordinals. A task interrupted between steps can be inspected with `/task_status ID`. The first bounded sequence supports open windows and Start menu shortcut inventory. Requests containing other actions still use their existing approval and planning paths.

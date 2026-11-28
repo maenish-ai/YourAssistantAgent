@@ -119,3 +119,9 @@
 - Recognize standalone Jordanian Arabic requests for open windows and installed applications. After the owner approves a read-only preview, Windows tool results are returned directly.
 - Application inventory reports observed Start menu shortcut names and marks pagination or a truncated scan. A definition question does not open a desktop approval. Compound commands remain with the existing reviewed planner.
 - Both previously missed Arabic prompts now pass a companion regression through actual routing and approval using simulated Windows evidence. The language model evaluation remains available for separate model selection.
+
+## Phase 3 checkpoint — approved ordered inventory plan
+
+- An explicit request joining open window and installed application inventory previews both reads in order. The second read depends on successful completion of the first.
+- The chat ledger shows both planned steps before the first observation, and records dependency skips after failure or cancellation. If the first read succeeded before cancellation, its output stays visible.
+- Successful, failed, and cancelled sequences pass regression through the companion approval entry point with simulated Windows tools. General dependency scheduling and automatic resumption are still open.

@@ -1155,3 +1155,52 @@ def test_inventory_definition_and_compound_task_are_not_recognized_as_standalone
     assert direct_task(definition) is None
     assert direct_task('شو النوافذ اللي فاتحة هسه عاللابتوب وبعدين سكرهم') is None
     assert direct_task('لا تعرض البرامج المثبتة على الويندوز') is None
+
+
+@pytest.mark.parametrize(('first_outcome', 'expected_state', 'expected_steps'), [
+    ('success', 'done', ('returned', 'returned')),
+    ('failure', 'failed', ('rejected', 'skipped')),
+    ('cancel', 'stopped', ('returned', 'skipped')),
+])
+def test_ordered_inventory_plan_stops_when_dependency_fails_or_owner_cancels(
+        conversation, monkeypatch, first_outcome, expected_state, expected_steps):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    assistant.runtime = SimpleNamespace(native_turn=lambda *args, **kwargs: pytest.fail('used model for inventory plan'))
+    calls = []
+    reopened = ChatDB(conversation.db.path)
+
+    def windows():
+        calls.append('list_windows')
+        run = reopened.latest_desktop_run(assistant.session_id)
+        assert [step['state'] for step in run['steps']] == ['pending', 'planned']
+        if first_outcome == 'failure':
+            return {'ok': False}
+        if first_outcome == 'cancel':
+            assistant.stop_desktop_task()
+        return {'windows': [{'title': 'Editor'}]}
+
+    def applications():
+        calls.append('list_applications')
+        run = reopened.latest_desktop_run(assistant.session_id)
+        assert [step['state'] for step in run['steps']] == ['returned', 'pending']
+        return {'applications': [{'name': 'Calculator'}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', windows)
+    monkeypatch.setattr(assistant.desktop, 'list_applications', applications)
+    assistant.text('اعرض النوافذ، ثم اعرض البرامج المثبتة')
+    approval = assistant._approval
+    assert approval and not calls
+    assert '1. النوافذ المفتوحة' in conversation.events[-1]['text']
+    assert '2. اختصارات البرامج من قائمة ابدأ' in conversation.events[-1]['text']
+    assistant.callback('approve:' + approval.token)
+
+    run = reopened.latest_desktop_run(assistant.session_id)
+    assert run['state'] == expected_state
+    assert [step['state'] for step in run['steps']] == list(expected_steps)
+    assert calls == (['list_windows', 'list_applications'] if first_outcome == 'success' else ['list_windows'])
+    if first_outcome == 'cancel':
+        assert 'Editor' in conversation.events[-1]['text']
+    assistant.text('/task_status')
+    assert 'list_applications' in conversation.events[-1]['text']

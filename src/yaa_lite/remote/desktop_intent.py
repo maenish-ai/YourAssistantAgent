@@ -49,7 +49,27 @@ _APPLICATION_INVENTORY = re.compile(
     r'(?:[،,]? حتى لو (?:مش فاتحه|مش فاتحة|مش مفتوحه|مش مفتوحة))?'
     r'|(?:list|show) (?:installed (?:applications|apps|programs))'
 )
-INVENTORY_TOOLS = frozenset({'list_windows', 'list_applications'})
+INVENTORY_LABELS = {
+    'list_windows': 'النوافذ المفتوحة',
+    'list_applications': 'اختصارات البرامج من قائمة ابدأ',
+}
+_INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|and then)\s+')
+
+
+def inventory_plan(text):
+    raw = _command_words(str(text).removeprefix('/computer '))
+    if explicit_example_only(raw) or _declines_action(raw):
+        return ()
+    return _inventory_steps(normalized_command(raw).strip(' .،!؟?'))
+
+
+def _inventory_steps(value):
+    tasks = tuple(_inventory_task(part.strip(' .،!؟?'))
+                  for part in _INVENTORY_SEPARATOR.split(value, maxsplit=1))
+    if any(task is None for task in tasks):
+        return ()
+    names = tuple(task[0] for task in tasks)
+    return names if len(set(names)) == len(names) else ()
 
 
 def _inventory_task(value):
@@ -125,7 +145,7 @@ def is_desktop_request(text):
         return False
     value = normalized_command(command)
     standalone = value.strip(' .،!؟?')
-    if _inventory_task(standalone) or _SHOPPING_SEARCH.fullmatch(standalone) or _READ_PAGE.fullmatch(standalone):
+    if _inventory_steps(standalone) or _SHOPPING_SEARCH.fullmatch(standalone) or _READ_PAGE.fullmatch(standalone):
         return True
     if value.startswith('/computer ') or re.fullmatch(_FOCUS_WINDOW, value) or _DESKTOP_UNZIP.fullmatch(value.strip(' .،!؟?')):
         return True

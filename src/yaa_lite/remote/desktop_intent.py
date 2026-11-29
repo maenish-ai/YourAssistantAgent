@@ -45,12 +45,15 @@ _SHOPPING_FOLLOW_ON = re.compile(
     r'\b(?:وبعدها|(?:و)?(?:اشتري|اشتر|اشتريلي|اطلب|اطلبلي|ادفع|احجز|بيع)(?:ه|ها|هم)?|'
     r'checkout|buy|order|pay|reserve|sell)\b'
 )
-_CURRENT_PAGE = r'الصفح[هة] (?:الحالي[هة]|المفتوح[هة]|اللي (?:فاتح[هة]|مفتوح[هة]|قدامي))'
+_CURRENT_PAGE = (
+    r'(?:الصفح[هة] (?:الحالي[هة]|المفتوح[هة]|اللي (?:فاتح[هة]|مفتوح[هة]|قدامي|قدامك))'
+    r'|هالصفح[هة]|(?:هاي|هي) الصفح[هة])'
+)
 _PAGE_READER = r'(?:اقر[اي](?:لي| لي)?|اعرض|ورجيني|فرجيني)'
 _READ_PAGE = re.compile(
-    rf'{_PAGE_READER} {_CURRENT_PAGE}'
+    rf'{_PAGE_READER} (?:محتوى )?{_CURRENT_PAGE}'
     rf'|(?:(?:{_PAGE_READER} |احكيلي )?(?:شو|ايش)|{_PAGE_READER} اللي)'
-    rf' مكتوب (?:ب|في |على ){_CURRENT_PAGE}'
+    rf' مكتوب (?:ب ?|ع ?|في |على ){_CURRENT_PAGE}'
     r'|(?:read|show) (?:the )?current page'
 )
 
@@ -75,6 +78,7 @@ _APPLICATION_INVENTORY = re.compile(
     rf'(?:{_INVENTORY_SHOW}(?: {_INVENTORY_QUESTION})?|{_INVENTORY_QUESTION}) البرامج ال{_INSTALLED_APPS}'
     rf'(?: {_INVENTORY_LOCATION})?'
     rf'(?:[،,]? حتى لو (?:مش {_OPEN_WINDOWS}))?'
+    rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} البرامج اللي {_INSTALLED_APPS}{_INVENTORY_WHERE_WHEN}'
     rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} (?:في|عندي) برامج {_INSTALLED_APPS}'
     rf'(?: {_INVENTORY_LOCATION})?'
     r'|(?:list|show) (?:installed (?:applications|apps|programs))'
@@ -83,7 +87,8 @@ INVENTORY_LABELS = {
     'list_windows': 'النوافذ المفتوحة',
     'list_applications': 'اختصارات البرامج من قائمة ابدأ',
 }
-_INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|وبعدها|and then)\s+')
+INVENTORY_MAX_STEPS = 8
+_INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|وبعدها|ومن بعدين|ومن بعدها|and then)\s+')
 
 
 def inventory_plan(text):
@@ -94,12 +99,13 @@ def inventory_plan(text):
 
 
 def _inventory_steps(value):
-    tasks = tuple(_inventory_task(part.strip(' .،!؟?'))
-                  for part in _INVENTORY_SEPARATOR.split(value, maxsplit=1))
+    parts = _INVENTORY_SEPARATOR.split(value, maxsplit=INVENTORY_MAX_STEPS)
+    if len(parts) > INVENTORY_MAX_STEPS:
+        return ()
+    tasks = tuple(_inventory_task(part.strip(' .،!؟?')) for part in parts)
     if any(task is None for task in tasks):
         return ()
-    names = tuple(task[0] for task in tasks)
-    return names if len(set(names)) == len(names) else ()
+    return tuple(task[0] for task in tasks)
 
 
 def _inventory_task(value):

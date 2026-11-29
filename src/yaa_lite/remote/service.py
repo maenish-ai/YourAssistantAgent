@@ -616,14 +616,26 @@ class RemoteAssistant:
         with self._lock:
             if self._closed or self.session_id != requested_session or session_id != requested_session:
                 return
+            generation = self._reply_generation
+
+        def cancelled():
+            with self._lock:
+                return (self._closed or self.session_id != session_id
+                        or self._reply_generation != generation or self.desktop.cancel.is_set()
+                        or not getattr(self.settings, 'remote_desktop_enabled', False))
+
+        if not getattr(self.settings, 'remote_desktop_enabled', False):
+            self._reply('تعذر فحص الملفين. تحقق من إعدادات التحكم على Windows.', session_id=session_id)
+            return
         try:
             self.check_desktop()
-            if self.desktop.cancel.is_set():
-                self._reply('أُوقف فحص الملفين.', session_id=session_id)
+            if cancelled():
                 return
-            evidence = self.files.reconcile_move(*paths, cancelled=self.desktop.cancel.is_set)
+            evidence = self.files.reconcile_move(*paths, cancelled=cancelled)
         except Exception:
-            self._reply('تعذر فحص الملفين. تأكد من أن المسارين داخل مجلد المشاركة.', session_id=session_id)
+            with self._lock:
+                if not cancelled():
+                    self._reply('تعذر فحص الملفين. تأكد من أن المسارين داخل مجلد المشاركة.', session_id=session_id)
             return
         messages = {
             'same_file': 'المساران يشيران إلى الملف نفسه وقت الفحص.',
@@ -635,7 +647,9 @@ class RemoteAssistant:
             'unverified': 'تعذر تثبيت نتيجة الفحص. أعد المعاينة بعد استقرار الملفين.',
         }
         observed = messages.get(evidence['state'], messages['unverified'])
-        self._reply(observed + '\nهذه حالة المسارين وقت الفحص. بقي الملفان بلا تعديل.', session_id=session_id)
+        with self._lock:
+            if not cancelled():
+                self._reply(observed + '\nهذه حالة المسارين وقت الفحص. بقي الملفان بلا تعديل.', session_id=session_id)
 
     def _offer_image_read(self, text):
         match = re.fullmatch(r'/read_image(?:\s+(.*))?', text, re.I)

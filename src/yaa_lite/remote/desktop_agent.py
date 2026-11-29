@@ -78,7 +78,12 @@ def _wait_for_ui(desktop, text, timeout_seconds):
 
 
 def _metadata_view(data,key,offset=0):
-    rows=data.get(key,[]);offset=max(0,int(offset));shown=[];next_offset=None
+    if data.get('ok') is False:
+        return {'ok': False, 'error': str(data.get('error') or 'تعذرت قراءة القائمة المطلوبة.')[:300]}
+    rows = data.get(key)
+    if not isinstance(rows, list):
+        return {'ok': False, 'error': 'رد أداة القراءة لا يحتوي على قائمة صالحة.'}
+    offset=max(0,int(offset));shown=[];next_offset=None
     for index,row in enumerate(rows[offset:],start=offset):
         if len(json.dumps(shown,ensure_ascii=False))+len(json.dumps(row,ensure_ascii=False))>2800:
             next_offset=index;break
@@ -419,7 +424,8 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     failure_streak_key = None
     failure_streak_count = 0
     failure_streak_error = ''
-    performed_tools = 0
+    successful_tools = 0
+    unresolved_reads = set()
     successful_actions = 0
     progress_ledger = []
     tool_manifest = tools()
@@ -435,7 +441,11 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 failure = next(reversed(unresolved_failures.values()))
                 return 'لم تكتمل المهمة بصورة مؤكدة؛ فشلت خطوة تنفيذية: '+failure+' راقب الشاشة أو حدّد الخطوة المطلوبة ثم أعد الطلب.'
             answer = str(turn.get('content') or '').strip()
-            if not performed_tools:
+            if unresolved_reads:
+                if not successful_tools:
+                    return finish('failed', 'تعذرت قراءة البيانات المطلوبة من الكمبيوتر. افحص الاتصال وحاول مجدداً.')
+                return finish('unverified', 'نجحت بعض الخطوات، وتعذرت قراءة بعض البيانات. راجع الشاشة أو أعد طلب القراءة المطلوبة.')
+            if not successful_tools:
                 # A generated answer is not evidence that an action occurred.
                 if re.search(r'\b(?:تم|انجزت|أنجزت|نفذت|نفّذت|نجحت|done|completed|published|sent|deleted)\b', answer, re.I):
                     answer = 'أحتاج تحديد الخطوة أو الهدف قبل أن أستطيع تنفيذ المهمة.'
@@ -467,7 +477,10 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 checkpoint(step + 1, recorded_tool, 'skipped')
             return finish('stopped', 'أُوقفت المهمة قبل الخطوة التالية.')
         try:
-            if name == 'observe_desktop': result = _view(_observe(desktop),max(0,min(120,int(args.get('offset',0)))))
+            if name == 'observe_desktop':
+                result = _view(_observe(desktop), max(0, min(120, int(args.get('offset', 0)))))
+                if result.get('error'):
+                    result['ok'] = False
             elif name == 'wait_for_ui': result = _wait_for_ui(desktop, args.get('text'), min(args.get('timeout_seconds', 5), max(1, deadline-time.monotonic())))
             elif name == 'click_element': result = desktop.click_element(args.get('id'))
             elif name == 'type_text': result = desktop.input({'action': 'text', 'text': args.get('text')})
@@ -505,7 +518,6 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 operation=getattr(files,name)
                 result=operation(**args)
             else: raise ValueError('Unknown desktop tool')
-            performed_tools += 1
             if name not in {'observe_desktop','wait_for_ui','list_files','find_recent_uploads','send_file_to_phone','list_windows','list_browser_tabs','list_applications'}:
                 time.sleep(.35)
                 result['observation'] = _view(_observe(desktop))
@@ -529,7 +541,14 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             if name not in {'observe_desktop','wait_for_ui','list_files','find_recent_uploads','list_windows','list_browser_tabs','list_applications'}:
                 publish(f'الخطوة {step + 1} أُرسلت للكمبيوتر؛ جاري فحص النتيجة')
         read_only={'observe_desktop','wait_for_ui','list_files','find_recent_uploads','send_file_to_phone','list_windows','list_browser_tabs','list_applications'}
-        if name not in read_only:
+        if result.get('ok') is not False:
+            successful_tools += 1
+        if name in read_only:
+            if result.get('ok') is False:
+                unresolved_reads.add(action_key)
+            else:
+                unresolved_reads.discard(action_key)
+        else:
             if result.get('ok') is not False:
                 successful_actions += 1
             if result.get('ok') is False:

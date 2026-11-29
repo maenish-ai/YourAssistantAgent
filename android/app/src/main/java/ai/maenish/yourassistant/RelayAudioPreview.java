@@ -29,6 +29,7 @@ final class RelayAudioPreview {
             checkCancelled(cancelled);
             if (capture.written != pcm.length) throw new IOException("Incomplete audio preview");
             submitting.run();
+            checkCancelled(cancelled);
             JSONObject begin = requireAccepted(exchange.call("audio_begin", new JSONObject().put("length", pcm.length)));
             String identifier = begin.getString("stream");
             if (!identifier.matches("[A-Za-z0-9_-]{8,128}")) throw new IOException("Invalid audio stream");

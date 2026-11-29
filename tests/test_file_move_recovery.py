@@ -181,3 +181,44 @@ def test_same_sized_write_during_copy_prevents_publication(files, monkeypatch):
         files.import_file(source, 'target', 'copy.txt')
     assert list((files.root / 'target').iterdir()) == []
     assert source.read_bytes() == b'modified'
+
+
+def test_replaced_source_path_does_not_publish_previous_file(files, monkeypatch):
+    import os
+    from contextlib import contextmanager
+
+    source = files.root / 'source.txt'
+    replacement = files.root / 'replacement.txt'
+    replacement.write_bytes(b'replaced')
+    open_stream = os.fdopen
+
+    @contextmanager
+    def replace_after_close(*args, **kwargs):
+        with open_stream(*args, **kwargs) as stream:
+            yield stream
+        replacement.replace(source)
+
+    monkeypatch.setattr(os, 'fdopen', replace_after_close)
+    with pytest.raises(FileError, match='تغيّر مسار المصدر'):
+        files.import_file(source, 'target', 'copy.txt')
+    assert source.read_bytes() == b'replaced'
+    assert not list((files.root / 'target').iterdir())
+
+
+def test_destination_created_during_copy_remains_intact(files, monkeypatch):
+    import os
+
+    target = files.root / 'target' / 'copy.txt'
+    publication = 'rename' if os.name == 'nt' else 'link'
+    publish = getattr(os, publication)
+
+    def create_destination_first(temporary, destination):
+        assert destination == target
+        target.write_bytes(b'other writer')
+        publish(temporary, destination)
+
+    monkeypatch.setattr(os, publication, create_destination_first)
+    with pytest.raises(FileError, match='ظهر ملف أو مجلد في الوجهة'):
+        files.import_file(files.root / 'source.txt', 'target', target.name)
+    assert target.read_bytes() == b'other writer'
+    assert list(target.parent.iterdir()) == [target]

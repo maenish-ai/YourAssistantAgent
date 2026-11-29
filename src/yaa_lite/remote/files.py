@@ -145,14 +145,24 @@ class RemoteFiles:
                     if (written != before.st_size or _file_identity(before) != _file_identity(after)
                             or before.st_ctime_ns != after.st_ctime_ns):
                         raise FileError('تغيّر المصدر أثناء القراءة. أعد اختيار الملف.')
+            try:
+                current = Path(source).stat()
+            except FileNotFoundError as exc:
+                raise FileError('اختفى مسار المصدر أثناء النسخ. لم أنشر النسخة.') from exc
+            if (_file_identity(current) != _file_identity(before)
+                    or current.st_ctime_ns != before.st_ctime_ns):
+                raise FileError('تغيّر مسار المصدر أثناء النسخ. لم أنشر النسخة.')
             published_identity = _file_identity(temporary.stat()) if _capture_identity else None
             # Windows rename refuses an existing destination and works on FAT
             # as well as NTFS. POSIX rename would replace it, so use an atomic
             # exclusive hard-link there instead.
-            if os.name == 'nt':
-                os.rename(temporary, target)
-            else:
-                os.link(temporary, target)
+            try:
+                if os.name == 'nt':
+                    os.rename(temporary, target)
+                else:
+                    os.link(temporary, target)
+            except FileExistsError as exc:
+                raise FileError('ظهر ملف أو مجلد في الوجهة أثناء النسخ. بقيت الوجهة بلا تعديل.') from exc
             result = {'ok': True, 'path': '/'.join(p for p in (folder.strip('/'), target.name) if p)}
             if published_identity is not None:
                 result['_published_identity'] = published_identity

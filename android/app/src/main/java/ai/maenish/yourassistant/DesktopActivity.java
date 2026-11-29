@@ -24,7 +24,7 @@ public final class DesktopActivity extends Activity {
     private ApiClient api;
     private volatile ApiClient liveAudioConnection;
     private Button liveAudioButton;
-    private boolean liveAudioPermissionPending, relayAudioPreview;
+    private boolean liveAudioPermissionPending, liveAudioWorkerPending, relayAudioPreview;
     private RemoteScreenView screen;
     private TextView status;
     private EditText computerText;
@@ -128,7 +128,7 @@ public final class DesktopActivity extends Activity {
             stopLiveAudio();
             return;
         }
-        if (!resumed || api == null || liveAudioPermissionPending) return;
+        if (!resumed || api == null || liveAudioPermissionPending || liveAudioWorkerPending) return;
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             liveAudioPermissionPending = true;
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, LIVE_AUDIO_PERMISSION);
@@ -156,6 +156,7 @@ public final class DesktopActivity extends Activity {
             return;
         }
         liveAudioConnection = client;
+        liveAudioWorkerPending = true;
         liveAudioButton.setText(relayAudioPreview ? "إيقاف معاينة الصوت" : "إيقاف بث الميكروفون");
         status.setText(relayAudioPreview ? "جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…"
                 : "جاري بث الميكروفون إلى مخرج الصوت المحدد على Windows…");
@@ -181,9 +182,13 @@ public final class DesktopActivity extends Activity {
             }
             final String result = message;
             main.post(() -> {
-                if (liveAudioConnection != client) return;
-                stopLiveAudio();
-                status.setText(result);
+                if (destroyed) return;
+                boolean wasActive = liveAudioConnection == client;
+                liveAudioConnection = null;
+                liveAudioWorkerPending = false;
+                liveAudioButton.setText(audioButtonLabel());
+                liveAudioButton.setEnabled(true);
+                if (wasActive) status.setText(result);
             });
         }, "yaa-live-microphone").start();
     }
@@ -198,8 +203,12 @@ public final class DesktopActivity extends Activity {
         liveAudioConnection = null;
         if (client != null) {
             liveAudioButton.setText(audioButtonLabel());
-            status.setText(relayAudioPreview ? "أوقفت التسجيل وطلبت إيقاف المعاينة على Windows." : "توقف بث الميكروفون.");
-            new Thread(client::close, "yaa-stop-live-microphone").start();
+            liveAudioButton.setEnabled(!liveAudioWorkerPending);
+            status.setText(relayAudioPreview ? "أوقفت التسجيل محليًا. سيحاول التطبيق إنهاء المعاينة عبر الوسيط."
+                    : "توقف بث الميكروفون.");
+            // A relay begin may already have reserved a stream. Let its response
+            // supply the ID that the worker uses for a targeted stop.
+            if (!relayAudioPreview) new Thread(client::close, "yaa-stop-live-microphone").start();
         }
     }
 

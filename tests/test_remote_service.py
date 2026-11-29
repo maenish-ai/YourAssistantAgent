@@ -1674,3 +1674,26 @@ def test_inventory_checks_originating_permission_before_next_step(conversation, 
     run = conversation.db.latest_desktop_run(assistant.session_id)
     assert run['state'] == 'stopped'
     assert [step['state'] for step in run['steps']] == ['returned', 'skipped']
+
+
+@pytest.mark.parametrize('interrupt', ['stop', 'new_chat', 'revoke'])
+def test_verify_move_discards_stale_result(conversation, monkeypatch, interrupt):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+
+    def reconcile(*paths, cancelled):
+        assert not cancelled()
+        if interrupt == 'stop':
+            assistant.stop_desktop_task()
+            assistant.desktop.cancel.clear()
+        elif interrupt == 'new_chat':
+            assistant.text('/new')
+        else:
+            conversation.settings.remote_desktop_enabled = False
+        assert cancelled()
+        return {'state': 'destination_only'}
+
+    monkeypatch.setattr(assistant.files, 'reconcile_move', reconcile)
+    assistant.text('/verify_move source.txt | destination.txt')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert all('وجدت ملف الوجهة' not in event['text'] for event in conversation.events)

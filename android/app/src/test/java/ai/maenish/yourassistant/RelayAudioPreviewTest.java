@@ -82,6 +82,39 @@ public class RelayAudioPreviewTest {
         }
     }
 
+    @Test public void cancellationWhileOpeningUsesReturnedStreamIdForCleanup() throws Exception {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AtomicInteger stopped = new AtomicInteger();
+        try {
+            RelayAudioPreview.run(output -> output.write(new byte[LiveMicrophone.BYTES]), (operation, args) -> {
+                assertEquals("audio_begin", operation);
+                cancelled.set(true);
+                return new JSONObject().put("ok", true).put("stream", "preview-test");
+            }, (operation, args) -> {
+                assertEquals("audio_stop", operation);
+                assertEquals("preview-test", args.getString("stream"));
+                stopped.incrementAndGet();
+                return new JSONObject().put("ok", true);
+            }, cancelled::get, () -> {});
+            fail("Cancelled preview reported completion");
+        } catch (IOException expected) {
+            assertEquals(1, stopped.get());
+        }
+    }
+
+    @Test public void cancellationAtSubmittingBoundaryDoesNotOpenRelayStream() throws Exception {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        try {
+            RelayAudioPreview.run(output -> output.write(new byte[LiveMicrophone.BYTES]),
+                    (operation, args) -> { throw new AssertionError(operation); },
+                    (operation, args) -> { throw new AssertionError(operation); },
+                    cancelled::get, () -> cancelled.set(true));
+            fail("Cancelled preview started an exchange");
+        } catch (IOException expected) {
+            assertEquals("Audio preview cancelled", expected.getMessage());
+        }
+    }
+
     @Test public void partialOrOversizeCaptureNeverOpensRemoteStream() throws Exception {
         for (int length : Arrays.asList(LiveMicrophone.BYTES - 2, LiveMicrophone.BYTES + 2)) {
             try {

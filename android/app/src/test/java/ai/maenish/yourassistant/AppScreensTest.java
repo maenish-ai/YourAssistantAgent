@@ -123,6 +123,29 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void stoppingRelayPreviewWaitsForTargetedCleanup() throws Exception {
+        android.content.Intent options = new android.content.Intent()
+                .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED, true)
+                .putExtra(DesktopActivity.RELAY_AUDIO_PREVIEW, true);
+        try (ActivityController<DesktopActivity> controller =
+                Robolectric.buildActivity(DesktopActivity.class, options).setup()) {
+            DesktopActivity activity = controller.get();
+            ApiClient client = new ApiClient("relay+https://example.test",
+                    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+            try {
+                ReflectionHelpers.setField(activity, "liveAudioConnection", client);
+                ReflectionHelpers.setField(activity, "liveAudioWorkerPending", true);
+                View audio = text(activity, "معاينة صوت على Windows • مقطع 10 ثوانٍ");
+                assertTrue(audio.performClick());
+                assertNull(ReflectionHelpers.getField(activity, "liveAudioConnection"));
+                assertFalse((Boolean) ReflectionHelpers.getField(client, "closed"));
+                assertFalse(audio.isEnabled());
+            } finally {
+                client.close();
+            }
+        }
+    }
+
     @Test public void advertisedRelayMicrophoneUsesClipPreviewLabel() {
         android.content.Intent options = new android.content.Intent()
                 .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED, true)

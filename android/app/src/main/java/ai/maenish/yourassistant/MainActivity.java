@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final ExecutorService stopNetwork = Executors.newSingleThreadExecutor();
     private boolean stopPending;
-    private boolean pollFailed;
+    private int pollFailures;
     private final Set<String> usedApprovalTokens = new HashSet<>();
     private final List<Button> approvalButtons = new ArrayList<>();
     private long approvalExpiresAt;
@@ -555,7 +555,7 @@ public final class MainActivity extends Activity {
         busy = false;
         stopPending = false;
         polling = false;
-        pollFailed = false;
+        pollFailures = 0;
         main.removeCallbacks(poll);
         if (api != null) api.close();
         api = null;
@@ -591,30 +591,38 @@ public final class MainActivity extends Activity {
                         updateButtons();
                     }
                     CharSequence before=status.getText();applyEvents(response);
-                    if (pollFailed && android.text.TextUtils.equals(before, status.getText())) {
+                    if (pollFailures > 0 && android.text.TextUtils.equals(before, status.getText())) {
                         status.setText("متصل • استؤنف تحديث المحادثة.");
                     }
-                    pollFailed = false;
+                    pollFailures = 0;
                     schedulePoll(eventPollDelay(response, epoch, after));
                 });
             } catch (ApiClient.ApiException e) {
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
-                    polling = false;
-                    pollFailed = true;
-                    if (pairingNeedsAttention(e, reconnectAttempts)) {
-                        showPairingRejected();
-                        return;
-                    }
-                    if (reconnectAfterPollFailure(e, allowReconnect)) {
-                        disconnect(false, true);
-                        scheduleReconnect();
-                    }
-                    status.setText(e.getMessage());
-                    schedulePoll();
+                    handlePollFailure(e);
                 });
             }
         });
+    }
+
+    private void handlePollFailure(ApiClient.ApiException error) {
+        polling = false;
+        if (pairingNeedsAttention(error, reconnectAttempts)) {
+            showPairingRejected();
+            return;
+        }
+        if (reconnectAfterPollFailure(error, allowReconnect)) {
+            disconnect(false, true);
+            status.setText(error.getMessage());
+            scheduleReconnect();
+            return;
+        }
+        pollFailures = Math.min(pollFailures + 1, 5);
+        status.setText(error.status == 429
+                ? "الخادم طلب تخفيف الطلبات. سيحاول التطبيق تحديث المحادثة بعد مهلة."
+                : error.getMessage());
+        schedulePoll(reconnectDelayMs(pollFailures - 1, 0.8 + Math.random() * 0.4));
     }
 
     private void applyConnectedEvents(JSONObject response, boolean resume) {

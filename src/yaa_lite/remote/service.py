@@ -454,10 +454,12 @@ class RemoteAssistant:
             message = (f'حصر جديد للمهمة {run_id}، الخطوة {ordinal}. {observation} '
                        'حالة التنفيذ الأصلية محفوظة كما ظهرت في السجل.')
         except Exception:
+            observation = None
             message = 'تعذر الحصر حاليًا. تحقق من اتصال الكمبيوتر وإعدادات التحكم.'
         with self._lock:
             if (self._reply_generation == generation and self.session_id == session_id
-                    and self.db.get_desktop_run(session_id, run_id) is not None):
+                    and self.db.get_desktop_run(session_id, run_id) is not None
+                    and (observation is None or getattr(self.settings, 'remote_desktop_enabled', False))):
                 self._reply(message, persist=False)
 
     def _inventory_remaining(self, session_id, run_id):

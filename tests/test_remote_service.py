@@ -1773,3 +1773,20 @@ def test_completed_move_does_not_publish_to_stale_session(conversation, tmp_path
     assert run['steps'][0]['state'] == 'returned'
     assert not source.exists()
     assert all('للاسترجاع أرسل' not in event['text'] for event in conversation.events)
+
+
+def test_recheck_suppresses_observation_after_desktop_permission_is_revoked(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    session_id = assistant.session_id
+    run_id = conversation.db.start_desktop_run(session_id)
+    conversation.db.checkpoint_desktop_step(run_id, 1, 'list_windows', 'pending')
+
+    def list_windows(*, refresh_targets):
+        conversation.settings.remote_desktop_enabled = False
+        return {'windows': [{'title': 'window'}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', list_windows)
+    assistant.text(f'/recheck_task {run_id} 1')
+    assert all('عدد النوافذ المرصودة الآن' not in event['text'] for event in conversation.events)
+    assert conversation.db.get_desktop_run(session_id, run_id)['steps'][0]['state'] == 'pending'

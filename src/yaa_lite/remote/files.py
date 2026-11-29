@@ -1,6 +1,7 @@
 """Owner-selected local file area, with bounded uploads and streaming downloads."""
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 from pathlib import Path
@@ -271,8 +272,32 @@ class RemoteFiles:
             current = self.preview_restore(reviewed['source'].get('path', ''))
             if current != reviewed:
                 raise FileError('تغيّر الملف بعد المعاينة؛ لم أسترجعه.')
-            result = self.move_file(reviewed['source']['path'], reviewed['parent'], reviewed['name'])
-            return {'ok': True, 'path': result['path'], 'result': 'استرجعت الملف إلى: ' + result['path']}
+            source = reviewed['source']
+            original = self._mutation_path(source['path'], file=True)
+            target, relative = self._destination(reviewed['parent'], reviewed['name'])
+            try:
+                self._rename_without_replacement(original, target)
+            except FileExistsError as exc:
+                raise FileError('ظهر ملف في وجهة الاسترجاع؛ بقي الملفان بلا تعديل.') from exc
+            except OSError as exc:
+                if exc.errno == errno.EXDEV or getattr(exc, 'winerror', None) == 17:
+                    result = self.move_file(source['path'], reviewed['parent'], reviewed['name'])
+                    return {'ok': True, 'path': result['path'], 'result': 'استرجعت الملف إلى: ' + result['path']}
+                raise FileError('تعذر استرجاع الملف دون استبدال الوجهة. بقي ملف الاسترداد في موقعه.') from exc
+            expected = (source['device'], source['inode'], source['size'], source['mtime_ns'])
+            try:
+                observed = target.stat(follow_symlinks=False)
+                try:
+                    original.lstat()
+                except FileNotFoundError:
+                    source_remains = False
+                else:
+                    source_remains = True
+            except OSError as exc:
+                raise PartialFileMove('تعذر التحقق من نتيجة الاسترجاع. افحص: ' + relative) from exc
+            if source_remains or not stat.S_ISREG(observed.st_mode) or _file_identity(observed) != expected:
+                raise PartialFileMove('تغيّر أحد المسارين بعد الاسترجاع. افحص: ' + relative)
+            return {'ok': True, 'path': relative, 'result': 'استرجعت الملف إلى: ' + relative}
 
     @staticmethod
     def _relative_child(parent, name):
@@ -518,22 +543,30 @@ class RemoteFiles:
 
     @staticmethod
     def _publish_directory(temporary, target):
+        try:
+            RemoteFiles._rename_without_replacement(temporary, target)
+        except OSError as exc:
+            if os.name == 'nt':
+                raise
+            if exc.errno in {errno.ENOSYS, errno.EINVAL, errno.ENOTSUP}:
+                raise FileError('نظام الملفات لا يدعم نشر المجلد دون استبدال؛ لم أكتب مجلد الوجهة.') from exc
+            raise FileError('تعذر نشر مجلد فك الضغط؛ قد توجد وجهة بنفس الاسم.') from exc
+
+    @staticmethod
+    def _rename_without_replacement(source, target):
         if os.name == 'nt':
             # Windows rename never replaces an existing destination.
-            temporary.rename(target)
+            source.rename(target)
             return
-        # Linux renameat2 preserves atomic folder publication AND refuses to
-        # replace a concurrently created empty directory (plain rename does not).
+        # Linux renameat2 refuses to replace a concurrently created target.
         import ctypes
-        import errno
         library = ctypes.CDLL(None, use_errno=True)
         rename = getattr(library, 'renameat2', None)
         if rename is not None:
             rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
             rename.restype = ctypes.c_int
-            if rename(-100, os.fsencode(temporary), -100, os.fsencode(target), 1) == 0:
+            if rename(-100, os.fsencode(source), -100, os.fsencode(target), 1) == 0:
                 return
             error = ctypes.get_errno()
-            if error not in {errno.ENOSYS, errno.EINVAL, errno.ENOTSUP}:
-                raise FileError('تعذر نشر مجلد فك الضغط؛ قد توجد وجهة بنفس الاسم.') from OSError(error, os.strerror(error))
-        raise FileError('نظام الملفات لا يدعم نشر المجلد دون استبدال؛ لم أكتب مجلد الوجهة.')
+            raise OSError(error, os.strerror(error))
+        raise OSError(errno.ENOSYS, 'Atomic rename without replacement is unavailable')

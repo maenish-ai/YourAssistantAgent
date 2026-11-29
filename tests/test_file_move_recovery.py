@@ -1,3 +1,4 @@
+import errno
 from pathlib import Path
 
 import pytest
@@ -298,3 +299,79 @@ def test_recovery_move_result_is_uncertain_when_published_file_changes(files, mo
         assert target.read_bytes() == b'replacement content'
     else:
         assert not target.exists()
+
+
+def test_restore_returns_same_file_identity_without_a_copy(files, monkeypatch):
+    moved = files.move_file_to_recovery(files.preview_recovery_move('source.txt'))
+    recovery_path = files.root / moved['recovery_path']
+    before = recovery_path.stat()
+    reviewed = files.preview_restore(moved['recovery_path'])
+    monkeypatch.setattr(files, 'import_file', lambda *args: pytest.fail('restore copied the recovery file'))
+    result = files.restore_file(reviewed)
+    restored = files.root / result['path']
+    assert restored.read_bytes() == b'original'
+    assert restored.stat().st_ino == before.st_ino
+    assert not recovery_path.exists()
+
+
+def test_restore_collision_at_publication_keeps_both_files(files, monkeypatch):
+    moved = files.move_file_to_recovery(files.preview_recovery_move('source.txt'))
+    reviewed = files.preview_restore(moved['recovery_path'])
+    rename = files._rename_without_replacement
+
+    def add_competing_file(source, destination):
+        destination.write_bytes(b'foreground edit')
+        rename(source, destination)
+
+    monkeypatch.setattr(files, '_rename_without_replacement', add_competing_file)
+    with pytest.raises(FileError, match='ظهر ملف في وجهة الاسترجاع'):
+        files.restore_file(reviewed)
+    assert (files.root / moved['recovery_path']).read_bytes() == b'original'
+    assert (files.root / 'source.txt').read_bytes() == b'foreground edit'
+
+
+def test_restore_does_not_claim_success_if_destination_changes_after_rename(files, monkeypatch):
+    moved = files.move_file_to_recovery(files.preview_recovery_move('source.txt'))
+    reviewed = files.preview_restore(moved['recovery_path'])
+    rename = files._rename_without_replacement
+
+    def replace_restored_file(source, destination):
+        rename(source, destination)
+        destination.write_bytes(b'concurrent change')
+
+    monkeypatch.setattr(files, '_rename_without_replacement', replace_restored_file)
+    with pytest.raises(PartialFileMove, match='تغيّر أحد المسارين بعد الاسترجاع'):
+        files.restore_file(reviewed)
+    assert (files.root / 'source.txt').read_bytes() == b'concurrent change'
+
+
+def test_cross_volume_restore_uses_verified_copy_fallback(files, monkeypatch):
+    moved = files.move_file_to_recovery(files.preview_recovery_move('source.txt'))
+    reviewed = files.preview_restore(moved['recovery_path'])
+
+    def cross_volume(*args):
+        raise OSError(errno.EXDEV, 'Different filesystems')
+
+    monkeypatch.setattr(files, '_rename_without_replacement', cross_volume)
+    assert files.restore_file(reviewed)['path'] == 'source.txt'
+    assert (files.root / 'source.txt').read_bytes() == b'original'
+    assert not (files.root / moved['recovery_path']).exists()
+
+
+@pytest.mark.parametrize('failure', [
+    PermissionError(errno.EACCES, 'Destination access denied'),
+    OSError(errno.ENOSYS, 'Exclusive rename unavailable'),
+])
+def test_restore_rejection_before_publication_is_definitive(files, monkeypatch, failure):
+    moved = files.move_file_to_recovery(files.preview_recovery_move('source.txt'))
+    reviewed = files.preview_restore(moved['recovery_path'])
+
+    def deny(*args):
+        raise failure
+
+    monkeypatch.setattr(files, '_rename_without_replacement', deny)
+    with pytest.raises(FileError, match='بقي ملف الاسترداد في موقعه') as error:
+        files.restore_file(reviewed)
+    assert not isinstance(error.value, AmbiguousDesktopAction)
+    assert not (files.root / 'source.txt').exists()
+    assert (files.root / moved['recovery_path']).read_bytes() == b'original'

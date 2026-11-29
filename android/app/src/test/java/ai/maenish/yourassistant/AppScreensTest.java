@@ -529,6 +529,23 @@ public class AppScreensTest {
             assertEquals("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", token.getText().toString());
         }
     }
+    @Test public void rateLimitedEventPollingBacksOffWithoutDroppingPairing() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            ReflectionHelpers.setField(activity, "connected", true);
+            ReflectionHelpers.setField(activity, "allowReconnect", true);
+            var failure = MainActivity.class.getDeclaredMethod("handlePollFailure", ApiClient.ApiException.class);
+            failure.setAccessible(true);
+            failure.invoke(activity, new ApiClient.ApiException("busy", 429));
+            assertEquals(1, (int) ReflectionHelpers.getField(activity, "pollFailures"));
+            for (int i = 0; i < 12; i++) failure.invoke(activity, new ApiClient.ApiException("busy", 429));
+            assertEquals(5, (int) ReflectionHelpers.getField(activity, "pollFailures"));
+            assertTrue((Boolean) ReflectionHelpers.getField(activity, "connected"));
+            assertTrue((Boolean) ReflectionHelpers.getField(activity, "allowReconnect"));
+            assertNotNull(text(activity, "الخادم طلب تخفيف الطلبات. سيحاول التطبيق تحديث المحادثة بعد مهلة."));
+        }
+    }
+
     @Test public void reconnectsOnTransientNetworkFailuresWithoutRetryingEveryHttpError(){
         assertTrue(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("offline"), true));
         assertTrue(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("offline", 503), true));

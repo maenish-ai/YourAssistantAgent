@@ -465,14 +465,16 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                     'send_file_to_phone', 'list_windows', 'list_browser_tabs', 'list_applications'}
     for step in range(max_steps):
         if desktop.cancel.is_set() or time.monotonic() > deadline:
-            return 'توقفت المهمة. افحص الشاشة لمعرفة آخر خطوة؛ الإجراءات التي نُفّذت لا يتم التراجع عنها تلقائياً.'
+            return finish('stopped', 'توقفت المهمة. افحص الشاشة لمعرفة آخر خطوة؛ الإجراءات التي نُفّذت لا يتم التراجع عنها تلقائياً.')
         turn = runtime.native_turn(QWEN, messages, tools=tool_manifest, max_tokens=500,
                                    timeout=min(30, max(1, int(deadline - time.monotonic()))))
+        if desktop.cancel.is_set() or time.monotonic() > deadline:
+            return finish('stopped', 'أُوقفت المهمة قبل اعتماد رد النموذج.')
         calls = turn.get('tool_calls') or []
         if not calls:
             if unresolved_failures:
                 failure = next(reversed(unresolved_failures.values()))
-                return 'لم تكتمل المهمة بصورة مؤكدة؛ فشلت خطوة تنفيذية: '+failure+' راقب الشاشة أو حدّد الخطوة المطلوبة ثم أعد الطلب.'
+                return finish('failed', 'لم تكتمل المهمة بصورة مؤكدة؛ فشلت خطوة تنفيذية: '+failure+' راقب الشاشة أو حدّد الخطوة المطلوبة ثم أعد الطلب.')
             answer = str(turn.get('content') or '').strip()
             if unresolved_reads:
                 if not successful_tools:
@@ -482,13 +484,13 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 # A generated answer is not evidence that an action occurred.
                 if re.search(r'\b(?:تم|انجزت|أنجزت|نفذت|نفّذت|نجحت|done|completed|published|sent|deleted)\b', answer, re.I):
                     answer = 'أحتاج تحديد الخطوة أو الهدف قبل أن أستطيع تنفيذ المهمة.'
-                return 'لم أنفذ أي خطوة على الكمبيوتر في هذه المهمة. ' + (answer or 'حدد المطلوب ثم أعد المحاولة.')
+                return finish('failed', 'لم أنفذ أي خطوة على الكمبيوتر في هذه المهمة. ' + (answer or 'حدد المطلوب ثم أعد المحاولة.'))
             if not successful_actions and re.search(r'\b(?:فتحت|اغلقت|أغلقت|نسخت|نقلت|انشأت|أنشأت|استخرجت|فككت|opened|closed|copied|moved|created|extracted)\b|تم\s+(?:الفتح|الاغلاق|الإغلاق|النسخ|النقل|الانشاء|الإنشاء|الاستخراج)', answer, re.I):
-                return 'لم أنفذ إجراءً على الكمبيوتر؛ فحصت المعلومات المتاحة فقط. راجع المطلوب قبل الاعتماد على النتيجة.'
+                return finish('unverified', 'لم أنفذ إجراءً على الكمبيوتر؛ فحصت المعلومات المتاحة فقط. راجع المطلوب قبل الاعتماد على النتيجة.')
             if re.search(r'\b(?:نشرت|ارسل(?:ت|نا)|أرسلت|حذفت|رفعت|published|sent|deleted|uploaded)\b|تم\s+(?:النشر|الارسال|الإرسال|الحذف|الرفع)', answer, re.I):
                 # Generic clicks and page observations have no independent
                 # contract proving a third-party publish/send/delete/upload.
-                return 'لا أستطيع تأكيد النشر أو الإرسال أو الحذف أو الرفع من نتائج الأدوات المتاحة. راجع الوجهة وحالة العملية قبل إعادة المحاولة.'
+                return finish('unverified', 'لا أستطيع تأكيد النشر أو الإرسال أو الحذف أو الرفع من نتائج الأدوات المتاحة. راجع الوجهة وحالة العملية قبل إعادة المحاولة.')
             return finish('unverified', answer or 'انتهت الخطوات. راجع الشاشة للتأكد من النتيجة.')
         call = calls[0]
         name, args = call.get('name'), call.get('arguments') or {}
@@ -497,10 +499,10 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
         except (TypeError, ValueError):
             action_key = (name, repr(args))
         if action_key == failure_streak_key and failure_streak_count >= 2:
-            return ('لم تكتمل المهمة؛ حاولت الخطوة نفسها مرتين دون نجاح، فتوقفت لتجنب التكرار. '
+            return finish('failed', 'لم تكتمل المهمة؛ حاولت الخطوة نفسها مرتين دون نجاح، فتوقفت لتجنب التكرار. '
                     'آخر خطأ: ' + failure_streak_error + '. حدّد خطوة أخرى أو أعد الطلب بعد معالجة المشكلة.')
         if desktop.cancel.is_set() or time.monotonic() > deadline:
-            return 'أُوقفت المهمة قبل الخطوة التالية.'
+            return finish('stopped', 'أُوقفت المهمة قبل الخطوة التالية.')
         publish(f'خطوة {step + 1}: {_progress_label(name)}')
         recorded_tool = name if isinstance(name, str) and name in allowed_names else 'unsupported_tool'
         if checkpoint:
@@ -620,4 +622,4 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
         # This avoids orphaned tool results when the runtime trims long chats.
         if len(messages)>base_messages+4:
             messages=messages[:base_messages]+messages[-4:]
-    return 'وصلت المهمة إلى حد الخطوات. راجع الشاشة وحدد الخطوة التالية؛ لم أعتبر المهمة مكتملة تلقائياً.'
+    return finish('unverified', 'وصلت المهمة إلى حد الخطوات. راجع الشاشة وحدد الخطوة التالية؛ لم أعتبر المهمة مكتملة تلقائياً.')

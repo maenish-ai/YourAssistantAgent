@@ -1136,7 +1136,11 @@ class RemoteAssistant:
                 self.publish(str(result), progress={'state':state,'step':0})
                 self._reply(result)
             except Exception as exc:
-                self.publish('توقفت مهمة الكمبيوتر', progress={'state':'failed','step':0})
+                state = 'failed'
+                if run_id is not None:
+                    self.db.finish_desktop_run(run_id, 'unverified')
+                    state = 'unverified'
+                self.publish('توقفت مهمة الكمبيوتر', progress={'state': state, 'step': 0})
                 from ..ai.runtime import LocalAIError
                 if isinstance(exc, LocalAIError):
                     from .diagnostics import failure_report, failure_message

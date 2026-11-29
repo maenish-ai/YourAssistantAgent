@@ -1623,3 +1623,22 @@ def test_spoken_inventory_uses_the_reviewed_read_executor(conversation, monkeypa
     assert run['state'] == 'stopped'
     assert [step['state'] for step in run['steps']] == ['returned', 'skipped']
     assert title not in repr(conversation.db.recent_messages('hammer', session_id=session_id))
+
+
+def test_caught_desktop_interruption_finalizes_uncertain_run(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+
+    def interrupted(*args, checkpoint, **kwargs):
+        checkpoint(1, 'type_text', 'pending')
+        raise RuntimeError('simulated interruption')
+
+    monkeypatch.setattr('yaa_lite.remote.desktop_agent.run_desktop_task', interrupted)
+    assistant.text('/computer اكتب النص في النافذة الظاهرة')
+    assistant.callback('approve:' + assistant._approval.token)
+
+    run = ChatDB(conversation.db.path).latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'unverified'
+    assert run['steps'] == [{'step': 1, 'tool': 'type_text', 'state': 'pending'}]
+    assert any(event.get('progress', {}).get('state') == 'unverified' for event in conversation.events)

@@ -64,3 +64,4 @@ Next ready work includes validating advertised argument values and final provide
 | إعادة تفاوض الإمكانات بعد إعادة تشغيل Windows | Android | VERIFIED بـ78 اختبارًا وlint وبناء محلي |
 | توحيد منفّذ الجرد المحكي والجرد الصريح | المنسّق | VERIFIED باسترجاع حالة الخطوات وسحب الإذن |
 | القبول عبر شبكتين على أجهزة فعلية | المنسّق | BLOCKED حتى تتوفر الأجهزة |
+| تثبيت نتيجة مهمة Windows بعد اعتراض استثناء | المنسّق | VERIFIED باختبار خدمة الهاتف وإعادة فتح SQLite |

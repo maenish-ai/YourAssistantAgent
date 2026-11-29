@@ -267,3 +267,34 @@ def test_copy_result_is_unverified_if_destination_changes_after_publication(file
     assert list(target.parent.iterdir()) == ([] if replacement is None else [target])
     if replacement is not None:
         assert target.read_bytes() == replacement
+
+
+@pytest.mark.parametrize('replacement', [False, True])
+def test_recovery_move_result_is_uncertain_when_published_file_changes(files, monkeypatch, replacement):
+    import os
+
+    root = files.root
+    source = root / 'report.txt'
+    source.write_bytes(b'reviewed')
+    reviewed = files.preview_recovery_move(source.name)
+    rename = os.rename
+    published = []
+
+    def rename_then_change(original, target):
+        rename(original, target)
+        published.append(target)
+        target.unlink()
+        if replacement:
+            target.write_bytes(b'replacement content')
+
+    monkeypatch.setattr(os, 'rename', rename_then_change)
+    with pytest.raises(PartialFileMove) as error:
+        files.move_file_to_recovery(reviewed)
+
+    [target] = published
+    assert target.relative_to(root).as_posix() in str(error.value)
+    assert not source.exists()
+    if replacement:
+        assert target.read_bytes() == b'replacement content'
+    else:
+        assert not target.exists()

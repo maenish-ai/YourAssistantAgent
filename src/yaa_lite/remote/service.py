@@ -1043,19 +1043,29 @@ class RemoteAssistant:
             'restore_file': (self.files.restore_file, 'استرجاع الملف'),
         }
         operation, label = actions[approval.kind]
+
+        def current():
+            return (not self._closed and self.session_id == session_id
+                    and self._reply_generation == generation)
+
+        def reply(message):
+            with self._lock:
+                if current() and getattr(self.settings, 'remote_desktop_enabled', False):
+                    self._reply(message, session_id=session_id)
+
         try:
             self.check_desktop()
         except Exception as exc:
             self.activity(f'remote_{approval.kind}_error', type(exc).__name__)
-            self._reply(f'تعذر {label}: {exc}', session_id=session_id)
+            with self._lock:
+                if current():
+                    self._reply(f'تعذر {label}: {exc}', session_id=session_id)
             return
         run_id = self.db.start_desktop_run(session_id)
         if run_id is not None:
             self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending')
         with self._lock:
-            permitted = (not self._closed and self.session_id == session_id
-                         and self._reply_generation == generation
-                         and getattr(self.settings, 'remote_desktop_enabled', False))
+            permitted = current() and getattr(self.settings, 'remote_desktop_enabled', False)
             if not permitted:
                 if run_id is not None:
                     self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'skipped')
@@ -1075,12 +1085,12 @@ class RemoteAssistant:
             message = f'تعذر {label}: {exc}'
             if not rejected:
                 message += '\nالنتيجة غير مؤكدة. افحص الملف قبل إعادة الطلب.'
-            self._reply(message, session_id=session_id)
+            reply(message)
             return
         if run_id is not None:
             self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'returned')
             self.db.finish_desktop_run(run_id, 'done')
-        self._reply(message, session_id=session_id)
+        reply(message)
 
     def callback(self, data: str) -> None:
         action, _, token = str(data or '').partition(':')

@@ -712,7 +712,8 @@ public final class MainActivity extends Activity {
             waitingForReply = true;
             speech.append("هناك طلب موافقة على الشاشة. راجعه واضغط موافق أو إلغاء.");
         }
-        if(callMode && speech.length()>0)say(speech.toString());
+        if (callMode && speech.length() > 0) say(speech.toString());
+        else if (wasCatchingUp && !catchingUpEvents) startCallListening();
     }
 
     private void appendText(String text, String sender) {
@@ -1169,7 +1170,8 @@ public final class MainActivity extends Activity {
         if (!waitingForReply) startCallListening();
     }
     private void startCallListening(){
-        if(!callMode||!resumed||!connected||busy||speaking||waitingForReply||pendingDictationId!=null)return;
+        if (!callMode || !resumed || !connected || !dictationAllowed || catchingUpEvents || hasUsableApproval()
+                || busy || speaking || waitingForReply || pendingDictationId != null || dictation.active()) return;
         if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
             requestMicrophone(RecordingRequest.CALL);return;
         }

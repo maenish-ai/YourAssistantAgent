@@ -243,6 +243,13 @@ class RemoteFiles:
                 target_folder.rmdir()
                 raise
             recovery_path = self._relative_child(self._relative_child(recovery_parent, identifier), path.name)
+            expected = (reviewed['device'], reviewed['inode'], reviewed['size'], reviewed['mtime_ns'])
+            try:
+                observed = target.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise PartialFileMove('تعذر التحقق من الملف بعد نقله إلى مجلد الاسترداد. افحص: ' + recovery_path) from exc
+            if not stat.S_ISREG(observed.st_mode) or _file_identity(observed) != expected:
+                raise PartialFileMove('تغيّر الملف في مجلد الاسترداد بعد النقل. افحص: ' + recovery_path)
             return {'ok': True, 'path': relative, 'recovery_path': recovery_path,
                     'result': 'نقلت الملف إلى مجلد الاسترداد، وليس سلة Windows. لاسترجاعه انقله من: ' + recovery_path}
 

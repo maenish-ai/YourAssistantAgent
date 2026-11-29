@@ -137,6 +137,39 @@ public class PhoneDictationTest {
         }
     }
 
+    @Test public void delayedVoiceListeningChecksCurrentAuthorizationAndEventCatchUp() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            Shadows.shadowOf(activity.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO);
+            ReflectionHelpers.setField(activity, "connected", true);
+            ReflectionHelpers.setField(activity, "callMode", true);
+            PhoneDictation recorder = ReflectionHelpers.getField(activity, "dictation");
+
+            ReflectionHelpers.callInstanceMethod(activity, "startCallListening");
+            assertFalse(recorder.active());
+            ReflectionHelpers.setField(activity, "dictationAllowed", true);
+            ReflectionHelpers.setField(activity, "catchingUpEvents", true);
+            ReflectionHelpers.callInstanceMethod(activity, "startCallListening");
+            assertFalse(recorder.active());
+
+            JSONObject lastPage = new JSONObject().put("events", new JSONArray()).put("cursor", 1);
+            ReflectionHelpers.callInstanceMethod(activity, "applyEvents",
+                    ReflectionHelpers.ClassParameter.from(JSONObject.class, lastPage));
+            assertTrue(recorder.active());
+            recorder.cancel();
+
+            JSONObject approval = new JSONObject().put("id", 2).put("type", "approval")
+                    .put("text", "راجع المعاينة").put("token", "live-approval")
+                    .put("expires_at", System.currentTimeMillis() / 1000.0 + 60);
+            ReflectionHelpers.callInstanceMethod(activity, "applyEvents", ReflectionHelpers.ClassParameter.from(
+                    JSONObject.class, new JSONObject().put("events", new JSONArray().put(approval)).put("cursor", 2)));
+            // Even an independently delivered callback must respect the approval.
+            ReflectionHelpers.setField(activity, "waitingForReply", false);
+            ReflectionHelpers.callInstanceMethod(activity, "startCallListening");
+            assertFalse(recorder.active());
+        }
+    }
+
     @Test public void silentVoiceCallDiscardsLocalRecordingAtTimeout(){
         try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity a=c.get();

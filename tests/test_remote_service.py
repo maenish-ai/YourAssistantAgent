@@ -1741,3 +1741,35 @@ def test_stop_after_file_checkpoint_prevents_approved_move(conversation, tmp_pat
     assert run['state'] == 'stopped'
     assert run['steps'][0]['state'] == 'skipped'
     assert source.read_text() == 'sample'
+
+
+@pytest.mark.parametrize('interrupt', ['new_chat', 'stop', 'revoke'])
+def test_completed_move_does_not_publish_to_stale_session(conversation, tmp_path, monkeypatch, interrupt):
+    from yaa_lite.remote.files import RemoteFiles
+
+    assistant = conversation.assistant
+    session_id = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    source = tmp_path / 'example.txt'
+    source.write_text('sample')
+    assistant.files = RemoteFiles(tmp_path)
+    move = assistant.files.move_file_to_recovery
+
+    def finish_after_interrupt(preview):
+        outcome = move(preview)
+        if interrupt == 'new_chat':
+            assistant.text('/new')
+        elif interrupt == 'stop':
+            assistant.stop_desktop_task()
+        else:
+            conversation.settings.remote_desktop_enabled = False
+        return outcome
+
+    monkeypatch.setattr(assistant.files, 'move_file_to_recovery', finish_after_interrupt)
+    assistant.text('/trash example.txt')
+    assistant.callback('approve:' + assistant._approval.token)
+    run = conversation.db.latest_desktop_run(session_id)
+    assert run['state'] == 'done'
+    assert run['steps'][0]['state'] == 'returned'
+    assert not source.exists()
+    assert all('للاسترجاع أرسل' not in event['text'] for event in conversation.events)

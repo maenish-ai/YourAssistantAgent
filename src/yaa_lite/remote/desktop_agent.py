@@ -248,6 +248,46 @@ def _find_facebook_page(bridge, name, cancelled):
     return f'فتحت الصفحة المطابقة «{row["name"]}»: {opened["url"]}'
 
 
+def _read_current_page(bridge, cancelled, checkpoint):
+    def record(state):
+        if checkpoint:
+            checkpoint(1, 'read_web_page', state)
+
+    if not bridge or not bridge.connected:
+        return 'failed', 'تعذر قراءة الصفحة. فعّل إضافة المساعد في المتصفح المفتوح.'
+    record('pending')
+    if cancelled():
+        record('skipped')
+        return 'stopped', 'أُوقفت المهمة قبل قراءة الصفحة.'
+    try:
+        page = bridge.execute('active_page', timeout=12)
+        if not isinstance(page, dict) or page.get('ok') is not True:
+            raise ValueError('Invalid page observation result')
+        url, text = page.get('url'), page.get('text')
+        if not isinstance(url, str) or not isinstance(text, str):
+            raise ValueError('Invalid page observation payload')
+        link = urlsplit(url)
+        if link.scheme not in ('http', 'https') or not link.hostname or link.username or link.password:
+            raise ValueError('Invalid observed page URL')
+    except Exception:
+        if cancelled():
+            record('unknown')
+            return 'stopped', 'أُوقفت قراءة الصفحة. لم أستخدم الرد المتأخر.'
+        record('rejected')
+        return 'failed', 'تعذر قراءة صفحة ويب مفتوحة.'
+    if cancelled():
+        record('unknown')
+        return 'stopped', 'أُوقفت قراءة الصفحة. لم أستخدم الرد المتأخر.'
+
+    record('returned')
+    sample = text.strip()[:1200]
+    if not sample:
+        return 'unverified', 'لم أجد نصاً ظاهراً. افتح العرض وانتظر تحميل الصفحة.'
+    title = page.get('title')
+    title = title.strip()[:150] if isinstance(title, str) else ''
+    return 'done', f'من الصفحة المفتوحة «{title or link.hostname}» على {link.hostname}:\n{sample}'
+
+
 def _inventory_result(desktop, name):
     if name == 'list_windows':
         result = desktop.list_windows()
@@ -334,16 +374,7 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                         'أرسلت طلب فتح بحث الأسعار. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
                         'ما تحققت بعد من السعر النهائي أو التوصيل.')
             elif name=='read_web_page':
-                if not browser_bridge or not browser_bridge.connected:
-                    return 'تعذر قراءة الصفحة. فعّل إضافة المساعد في المتصفح المفتوح.'
-                page = browser_bridge.execute('active_page', timeout=12)
-                link = urlsplit(str(page.get('url', '')))
-                if not page.get('ok') or link.scheme not in ('http', 'https') or not link.hostname or link.username or link.password:
-                    return 'تعذر قراءة صفحة ويب مفتوحة.'
-                sample = str(page.get('text') or '').strip()[:1200]
-                if not sample:
-                    return 'لم أجد نصاً ظاهراً. افتح العرض وانتظر تحميل الصفحة.'
-                return 'من الصفحة المفتوحة «' + str(page.get('title') or link.hostname)[:150] + '» على ' + link.hostname + ':\n' + sample
+                return finish(*_read_current_page(browser_bridge, desktop.cancel.is_set, checkpoint))
             elif name=='open_url':
                 link = urlsplit(args['url'])
                 if (browser_bridge and browser_bridge.connected and args.get('search')

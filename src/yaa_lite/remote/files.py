@@ -27,6 +27,10 @@ class PartialFileMove(FileError, AmbiguousDesktopAction):
     """A destination was published, but the move could not be confirmed."""
 
 
+class UnverifiedFilePublication(AmbiguousDesktopAction):
+    """The publication syscall succeeded, but the destination changed."""
+
+
 def _file_identity(metadata):
     return (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns)
 
@@ -152,7 +156,7 @@ class RemoteFiles:
             if (_file_identity(current) != _file_identity(before)
                     or current.st_ctime_ns != before.st_ctime_ns):
                 raise FileError('تغيّر مسار المصدر أثناء النسخ. لم أنشر النسخة.')
-            published_identity = _file_identity(temporary.stat()) if _capture_identity else None
+            published_identity = _file_identity(temporary.stat())
             # Windows rename refuses an existing destination and works on FAT
             # as well as NTFS. POSIX rename would replace it, so use an atomic
             # exclusive hard-link there instead.
@@ -163,8 +167,14 @@ class RemoteFiles:
                     os.link(temporary, target)
             except FileExistsError as exc:
                 raise FileError('ظهر ملف أو مجلد في الوجهة أثناء النسخ. بقيت الوجهة بلا تعديل.') from exc
+            try:
+                observed = target.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise UnverifiedFilePublication('تعذر فحص الوجهة بعد نشر النسخة. راجع الوجهة قبل إعادة المحاولة.') from exc
+            if not stat.S_ISREG(observed.st_mode) or _file_identity(observed) != published_identity:
+                raise UnverifiedFilePublication('تغيّرت الوجهة بعد نشر النسخة. راجعها قبل إعادة المحاولة.')
             result = {'ok': True, 'path': '/'.join(p for p in (folder.strip('/'), target.name) if p)}
-            if published_identity is not None:
+            if _capture_identity:
                 result['_published_identity'] = published_identity
             return result
         finally:

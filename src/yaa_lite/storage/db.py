@@ -28,6 +28,8 @@ class ChatDB:
     def _connect(self):
         con = sqlite3.connect(self.path, timeout=5)
         con.row_factory = sqlite3.Row
+        # SQLite clears deleted/overwritten record bytes in pages it rewrites.
+        con.execute("PRAGMA secure_delete=ON")
         return con
 
     @staticmethod
@@ -153,7 +155,15 @@ class ChatDB:
                 "CREATE TABLE IF NOT EXISTS owner_note_security ("
                 "id INTEGER PRIMARY KEY CHECK(id=1), key_check BLOB NOT NULL)"
             )
-            self._migrate_owner_note_encryption(con)
+            if self._migrate_owner_note_encryption(con):
+                con.commit()
+                # Old frames may contain plaintext from before the migration.
+                # Do not delay startup if another connection still needs them.
+                con.execute("PRAGMA busy_timeout=0")
+                try:
+                    con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                except sqlite3.OperationalError:
+                    pass
 
     # ---------------- Chat sessions ----------------
     def create_session(self, agent: str, title: str = "محادثة جديدة", category: str = "") -> int:
@@ -490,13 +500,13 @@ class ChatDB:
         except SecurityError:
             return True, False
 
-    def _migrate_owner_note_encryption(self, con):
+    def _migrate_owner_note_encryption(self, con) -> bool:
         security = self._memory_security
         if security is None or not security.unlocked:
-            return
+            return False
         marker = con.execute("SELECT 1 FROM owner_note_security WHERE id=1").fetchone()
         if marker is not None:
-            return
+            return False
         rows = con.execute("SELECT id,content,source_session_id FROM memory_items WHERE kind='owner_note'").fetchall()
         for row in rows:
             plaintext = row["content"]
@@ -510,6 +520,7 @@ class ChatDB:
             "INSERT INTO owner_note_security(id,key_check) VALUES(1,?)",
             (security.encrypt(SecurityManager.OWNER_NOTE_KEY_CHECK, SecurityManager.OWNER_NOTE_KEY_AAD),),
         )
+        return bool(rows)
 
     def _encrypt_owner_note(self, memory_id, source_session_id, content):
         return self._memory_security.encrypt(content.encode("utf-8"), self._owner_note_aad(memory_id, source_session_id))

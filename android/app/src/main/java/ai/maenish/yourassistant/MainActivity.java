@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
     private boolean ttsInitializing=false;
     private boolean voicePickerPending=false;
     private boolean callMode=false, waitingForReply=false, speaking=false;
+    private String activeVoiceReply;
     private long lastSpeechMs=0, listeningSinceMs=0;
     private final Runnable silenceDetector=new Runnable(){
         @Override public void run(){
@@ -1020,6 +1021,7 @@ public final class MainActivity extends Activity {
     private void initializeVoiceEngine(){
         if(ttsInitializing)return;
         ttsInitializing=true;
+        activeVoiceReply = null;
         if(voice!=null){voice.stop();voice.shutdown();voice=null;}
         voice=new TextToSpeech(this, result->main.post(()->{
             ttsInitializing=false;
@@ -1035,13 +1037,12 @@ public final class MainActivity extends Activity {
             activeTtsEngine=defaultEngine==null?"":defaultEngine;
             configureArabicVoice();
             voice.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-                @Override public void onStart(String id){main.post(()->speaking=true);}
-                @Override public void onDone(String id){main.post(()->{
-                    speaking=false;if(callMode&&!waitingForReply)startCallListening();
-                });}
-                @Override public void onError(String id){main.post(()->{
-                    speaking=false;if(callMode&&!waitingForReply)startCallListening();
-                });}
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { main.post(() -> finishVoiceReply(id)); }
+                @Override public void onError(String id) { main.post(() -> finishVoiceReply(id)); }
+                @Override public void onStop(String id, boolean interrupted) {
+                    main.post(() -> finishVoiceReply(id));
+                }
             });
             if(callMode) say("أهلاً، أنا جاهزة. احكي لي شو بدك أعمل على الكمبيوتر.");
             else if(voicePickerPending){voicePickerPending=false;showArabicVoices();}
@@ -1150,11 +1151,22 @@ public final class MainActivity extends Activity {
         String clean=message.replaceAll("https?://\\S+","رابط");
         if(clean.length()>1200)clean=clean.substring(0,1200);
         if(bundledVoice!=null && bundledVoice.ready()){
+            activeVoiceReply = null;
             bundledVoice.speak(clean);
             return;
         }
-        int result=voice.speak(clean,TextToSpeech.QUEUE_FLUSH,null,"reply-"+System.nanoTime());
-        if(result==TextToSpeech.ERROR){speaking=false;if(!waitingForReply)startCallListening();}
+        String id = "reply-" + System.nanoTime();
+        activeVoiceReply = id;
+        if (voice.speak(clean, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+            finishVoiceReply(id);
+        }
+    }
+
+    private void finishVoiceReply(String id) {
+        if (!callMode || activeVoiceReply == null || !activeVoiceReply.equals(id)) return;
+        activeVoiceReply = null;
+        speaking = false;
+        if (!waitingForReply) startCallListening();
     }
     private void startCallListening(){
         if(!callMode||!resumed||!connected||busy||speaking||waitingForReply||pendingDictationId!=null)return;
@@ -1168,6 +1180,7 @@ public final class MainActivity extends Activity {
         if(callMode)cancelPendingDictation();
         if(microphoneRequest==RecordingRequest.CALL)microphoneRequest=null;
         callMode=false;waitingForReply=false;speaking=false;
+        activeVoiceReply = null;
         main.removeCallbacks(voiceReplyTimeout);
         main.removeCallbacks(silenceDetector);
         if(bundledVoice!=null)bundledVoice.stop();

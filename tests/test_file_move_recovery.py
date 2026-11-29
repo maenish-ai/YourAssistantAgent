@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from yaa_lite.remote.desktop import AmbiguousDesktopAction
-from yaa_lite.remote.files import FileError, PartialFileMove, RemoteFiles
+from yaa_lite.remote.files import FileError, PartialFileMove, RemoteFiles, UnverifiedFilePublication
 
 
 @pytest.fixture
@@ -222,3 +222,34 @@ def test_destination_created_during_copy_remains_intact(files, monkeypatch):
         files.import_file(files.root / 'source.txt', 'target', target.name)
     assert target.read_bytes() == b'other writer'
     assert list(target.parent.iterdir()) == [target]
+
+
+@pytest.mark.parametrize('replacement', [None, b'changed!'])
+def test_copy_result_is_unverified_if_destination_changes_after_publication(files, monkeypatch, replacement):
+    import os
+
+    source = files.root / 'source.txt'
+    target = files.root / 'target' / 'copy.txt'
+    publication = 'rename' if os.name == 'nt' else 'link'
+    publish = getattr(os, publication)
+    other_file = files.root / 'alternate.txt'
+    if replacement is not None:
+        other_file.write_bytes(replacement)
+
+    def publish_then_change(temporary, destination):
+        publish(temporary, destination)
+        if destination != target:
+            return
+        if replacement is None:
+            target.unlink()
+        else:
+            other_file.replace(target)
+
+    monkeypatch.setattr(os, publication, publish_then_change)
+    with pytest.raises(UnverifiedFilePublication) as error:
+        files.copy_file('source.txt', 'target', target.name)
+    assert isinstance(error.value, AmbiguousDesktopAction)
+    assert source.read_bytes() == b'original'
+    assert list(target.parent.iterdir()) == ([] if replacement is None else [target])
+    if replacement is not None:
+        assert target.read_bytes() == replacement

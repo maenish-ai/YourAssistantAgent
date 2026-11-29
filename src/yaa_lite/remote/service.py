@@ -427,21 +427,38 @@ class RemoteAssistant:
                 self.publish(f'سجل الجرد {run_id}\n{result}')
 
     def _recheck_desktop_step(self, run_id: int, ordinal: int) -> None:
-        run = self.db.get_desktop_run(self.session_id, run_id)
+        with self._lock:
+            session_id = self.session_id
+            generation = self._reply_generation
+            run = self.db.get_desktop_run(session_id, run_id)
         step = next((step for step in run['steps'] if step['step'] == ordinal), None) if run else None
         if step is None:
             self._reply('الخطوة غير موجودة في سجل هذه المحادثة.')
             return
-        if step['tool'] != 'list_windows':
-            self._reply('إعادة الفحص متاحة لخطوة حصر النوافذ. راجع سطح المكتب للتحقق من هذه الخطوة.')
+        if step['tool'] not in {'list_windows', 'list_applications'}:
+            self._reply('إعادة الفحص متاحة لحصر النوافذ أو اختصارات البرامج. راجع سطح المكتب للتحقق من هذه الخطوة.')
             return
         try:
-            count = self._observed_window_count()
+            self.check_desktop()
+            if step['tool'] == 'list_windows':
+                count = self._observed_window_count()
+                observation = f'عدد النوافذ المرصودة الآن: {count}.'
+            else:
+                listing = self.desktop.list_applications()
+                rows = listing.get('applications')
+                if listing.get('ok') is False or not isinstance(rows, list):
+                    raise ValueError('Invalid application inventory')
+                observation = f'عدد اختصارات البرامج في صفحة الفحص الآن: {len(rows)}.'
+                if listing.get('truncated') or listing.get('next_offset') is not None:
+                    observation += ' الفحص جزئي.'
+            message = (f'حصر جديد للمهمة {run_id}، الخطوة {ordinal}. {observation} '
+                       'حالة التنفيذ الأصلية محفوظة كما ظهرت في السجل.')
         except Exception:
-            self._reply('تعذر حصر النوافذ حالياً. تحقق من اتصال الكمبيوتر وإعدادات التحكم.')
-            return
-        self._reply(f'حصر جديد للمهمة {run_id}، الخطوة {ordinal}. عدد النوافذ المرصودة الآن: {count}. '
-                    'حالة التنفيذ الأصلية محفوظة كما ظهرت في السجل.')
+            message = 'تعذر الحصر حاليًا. تحقق من اتصال الكمبيوتر وإعدادات التحكم.'
+        with self._lock:
+            if (self._reply_generation == generation and self.session_id == session_id
+                    and self.db.get_desktop_run(session_id, run_id) is not None):
+                self._reply(message, persist=False)
 
     def _inventory_remaining(self, session_id, run_id):
         from .desktop_intent import INVENTORY_LABELS, INVENTORY_MAX_STEPS
@@ -753,8 +770,8 @@ class RemoteAssistant:
                 lines = [f"المهمة {run['id']}: {states[run['state']]}"]
                 lines.extend(f"{step['step']}. {step['tool']} — {step_states[step['state']]}" for step in run['steps'][-8:])
                 lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
-                if any(step['tool'] == 'list_windows' for step in run['steps'][-8:]):
-                    lines.append(f'لحصر النوافذ من جديد، أرسل /recheck_task {run["id"]} ثم رقم الخطوة.')
+                if any(step['tool'] in {'list_windows', 'list_applications'} for step in run['steps'][-8:]):
+                    lines.append(f'لإعادة فحص خطوة حصر، أرسل /recheck_task {run["id"]} ثم رقم الخطوة.')
                 if run['continuation_id'] is not None:
                     lines.append(f'سجل المتابعة: {run["continuation_id"]}.')
                 if self._inventory_remaining(self.session_id, run['id']):

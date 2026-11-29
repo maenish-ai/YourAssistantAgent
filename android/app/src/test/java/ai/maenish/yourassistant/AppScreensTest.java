@@ -219,6 +219,33 @@ public class AppScreensTest {
             assertTrue(shadow.getLastSpokenText().contains("مساعدتك"));
         }
     }
+    @Test public void staleSystemSpeechCallbacksCannotFinishTheCurrentReply() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            assertTrue(text(activity, "🔊 تجربة واختيار صوت عربي").performClick());
+            ShadowTextToSpeech speech = Shadows.shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance());
+            speech.getOnInitListener().onInit(TextToSpeech.SUCCESS);
+            var main = Shadows.shadowOf(Looper.getMainLooper());
+            main.idle();
+            var progress = speech.getUtteranceProgressListener();
+
+            ReflectionHelpers.setField(activity, "callMode", true);
+            ReflectionHelpers.setField(activity, "speaking", true);
+            ReflectionHelpers.setField(activity, "activeVoiceReply", "new-reply");
+            progress.onDone("previous-reply");
+            progress.onError("voice-sample");
+            main.idle();
+            assertTrue((Boolean) ReflectionHelpers.getField(activity, "speaking"));
+            assertEquals("new-reply", ReflectionHelpers.getField(activity, "activeVoiceReply"));
+
+            progress.onDone("new-reply");
+            progress.onStart("previous-reply");
+            main.idle();
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "speaking"));
+            assertNull(ReflectionHelpers.getField(activity, "activeVoiceReply"));
+        }
+    }
+
     @Test public void unverifiedActionIsNotShownAsCompleted() throws Exception {
         try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity activity=controller.get();

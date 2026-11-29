@@ -1697,3 +1697,23 @@ def test_verify_move_discards_stale_result(conversation, monkeypatch, interrupt)
     assistant.text('/verify_move source.txt | destination.txt')
     assistant.callback('approve:' + assistant._approval.token)
     assert all('وجدت ملف الوجهة' not in event['text'] for event in conversation.events)
+
+
+def test_recheck_application_count_does_not_change_task_or_persist_names(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    session_id = assistant.session_id
+    run_id = conversation.db.start_desktop_run(session_id)
+    conversation.db.checkpoint_desktop_step(run_id, 1, 'list_applications', 'pending')
+    old_run = conversation.db.get_desktop_run(session_id, run_id)
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: {
+        'applications': [{'name': 'private shortcut'}], 'next_offset': 25,
+    })
+
+    assistant.text(f'/task_status {run_id}')
+    assert '/recheck_task' in conversation.events[-1]['text']
+    assistant.text(f'/recheck_task {run_id} 1')
+    assert 'الآن: 1' in conversation.events[-1]['text']
+    assert 'جزئي' in conversation.events[-1]['text']
+    assert 'private shortcut' not in repr(conversation.events)
+    assert conversation.db.get_desktop_run(session_id, run_id) == old_run

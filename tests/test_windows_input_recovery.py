@@ -54,6 +54,25 @@ def test_rejected_first_press_preserves_original_error(desktop, monkeypatch):
     assert error.value is rejection
 
 
+def test_shortcut_revocation_stops_new_presses_but_releases_modifier(desktop, monkeypatch):
+    control, _ = desktop
+    events = []
+
+    def check():
+        if control.cancel.is_set():
+            raise DesktopError('desktop access revoked')
+
+    def send(_user, *, key, flags=0):
+        events.append((key, flags))
+        control.close()
+
+    monkeypatch.setattr(control, '_check', check)
+    monkeypatch.setattr(control, '_send', send)
+    with pytest.raises(AmbiguousDesktopAction):
+        control.input({'action': 'keys', 'keys': ['CTRL', 'L']})
+    assert events == [(17, 0), (17, 2)]
+
+
 @pytest.mark.parametrize('action', ['double_click', 'drag'])
 def test_partial_pointer_operation_is_not_reported_as_success(desktop, monkeypatch, action):
     control, user = desktop
@@ -90,6 +109,31 @@ def test_browser_shortcut_checks_foreground_between_keys(desktop, monkeypatch):
     with pytest.raises(AmbiguousDesktopAction):
         control.browser_action('close_tab')
     assert events == [(17, 0), (17, 2)]
+
+
+def test_browser_navigation_stops_mid_address_if_foreground_changes(desktop, monkeypatch):
+    control, user = desktop
+    foreground = 42
+    events = []
+
+    def send(_user, *, key, flags=0):
+        nonlocal foreground
+        events.append((key, flags, foreground))
+        if key == ord('h') and flags == 6:
+            foreground = 77
+
+    monkeypatch.setattr(user, 'GetForegroundWindow', lambda: foreground, raising=False)
+    monkeypatch.setattr(control, 'list_windows', lambda: {'windows': [
+        {'id': 'browser', 'process': 'chrome.exe', 'active': True},
+    ]})
+    monkeypatch.setattr(control, '_browser_window', lambda *_: (SimpleNamespace(handle=42), 123))
+    monkeypatch.setattr(control, '_focus_window', lambda *_: None)
+    monkeypatch.setattr(control, '_send', send)
+
+    with pytest.raises(AmbiguousDesktopAction):
+        control.open_url('https://example.test')
+    assert events == [(17, 0, 42), (76, 0, 42), (76, 2, 42), (17, 2, 42),
+                      (ord('h'), 4, 42), (ord('h'), 6, 42)]
 
 
 def test_tab_close_rejects_focus_changed_by_selection(desktop, monkeypatch):

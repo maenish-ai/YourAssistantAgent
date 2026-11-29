@@ -312,7 +312,10 @@ def test_open_url_reuses_active_browser_and_current_tab(desktop, monkeypatch):
     monkeypatch.setattr(control,'list_windows',lambda:{'windows':[{'id':'browser','process':'chrome.exe','active':True}]})
     monkeypatch.setattr(control,'_browser_window',lambda identifier, user:(window,55))
     monkeypatch.setattr(control,'_focus_window',lambda window,user:None)
-    monkeypatch.setattr(control,'input',lambda data:events.append(data))
+    def record_input(data, *, expected_window):
+        assert expected_window == window.handle
+        events.append(data)
+    monkeypatch.setattr(control,'input',record_input)
     result=control.open_url('https://example.test/Case')
     assert result['ok'] and 'تبويب المتصفح الحالي' in result['result']
     assert events==[{'action':'keys','keys':['CTRL','L']},{'action':'text','text':'https://example.test/Case'},{'action':'keys','keys':['ENTER']}]

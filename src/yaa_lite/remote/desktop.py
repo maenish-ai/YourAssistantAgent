@@ -205,13 +205,15 @@ class WindowsDesktop(WindowControl, AppControl):
                         raise AmbiguousDesktopAction('بدأ إجراء الفأرة وقد يكون نُفّذ جزئياً. افحص الشاشة قبل إعادة المحاولة.') from exc
                     raise
             elif action == 'text':
-                checked_window = None
+                checked_window = expected_window
                 if data.get('guard_window') is True:
                     checked_frame = self._frames.get(str(data.get('frame_id', '')))
-                    if checked_frame and len(checked_frame) == 4:
-                        checked_window = checked_frame[3]
-                    if not checked_window or checked_window != user.GetForegroundWindow():
+                    observed_window = checked_frame[3] if checked_frame and len(checked_frame) == 4 else None
+                    if not observed_window or (checked_window is not None and checked_window != observed_window):
                         raise DesktopError('تغيّرت النافذة. حدّث الصورة، اختر الحقل، وأكّده من جديد.')
+                    checked_window = observed_window
+                if checked_window is not None and checked_window != user.GetForegroundWindow():
+                    raise DesktopError('تغيّرت النافذة. حدّث الصورة، اختر الحقل، وأكّده من جديد.')
                 text = data.get('text')
                 if not isinstance(text, str) or not text or len(text) > 4000 or '\x00' in text:
                     raise DesktopError('النص يجب أن يكون بين 1 و4000 حرف.')
@@ -220,7 +222,7 @@ class WindowsDesktop(WindowControl, AppControl):
                 try:
                     for i in range(0, len(encoded), 2):
                         self._check()
-                        if checked_window and checked_window != user.GetForegroundWindow():
+                        if checked_window is not None and checked_window != user.GetForegroundWindow():
                             raise DesktopError('تغيّرت النافذة أثناء الإدخال.')
                         code = int.from_bytes(encoded[i:i + 2], 'little')
                         self._send(user, key=code, flags=4)
@@ -244,6 +246,7 @@ class WindowsDesktop(WindowControl, AppControl):
                 failure = None
                 try:
                     for name in keys:
+                        self._check()
                         if expected_window is not None and user.GetForegroundWindow() != expected_window:
                             raise DesktopError('تغيّرت النافذة أثناء الاختصار. افحص النافذة المطلوبة.')
                         code = mapping[name.upper()]
@@ -286,15 +289,15 @@ class WindowsDesktop(WindowControl, AppControl):
                 window, _ = self._browser_window(selected['id'], user)
                 self._focus_window(window, user)
                 # Never send the address or Enter after focus switches away.
-                for event in ({'action':'keys', 'keys':['CTRL','L']},
-                              {'action':'text', 'text':str(url)},
-                              {'action':'keys', 'keys':['ENTER']}):
-                    if user.GetForegroundWindow() != window.handle:
-                        raise DesktopError('تغيّرت النافذة؛ توقفت قبل إرسال الإدخال إلى نافذة أخرى.')
+                for index, event in enumerate(({'action':'keys', 'keys':['CTRL','L']},
+                                               {'action':'text', 'text':str(url)},
+                                               {'action':'keys', 'keys':['ENTER']})):
                     try:
-                        self.input(event)
+                        self.input(event, expected_window=window.handle)
                     except Exception as exc:
-                        raise AmbiguousDesktopAction('قد يكون جزء من الرابط قد أُرسل؛ افحص المتصفح قبل إعادة المحاولة.') from exc
+                        if index or isinstance(exc, AmbiguousDesktopAction):
+                            raise AmbiguousDesktopAction('قد يكون جزء من الرابط قد أُرسل؛ افحص المتصفح قبل إعادة المحاولة.') from exc
+                        raise
                 return {'ok': True, 'url': str(url), 'result': 'أُرسل الرابط إلى تبويب المتصفح الحالي؛ افحص الصفحة للتأكد من تحميلها.'}
             if browsers:
                 raise DesktopError('هناك عدة نوافذ متصفح. اختر النافذة المطلوبة أولاً حتى أستخدم الجلسة الصحيحة.')

@@ -178,6 +178,33 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void unavailableTextReceiptsStayPendingUntilWindowsReportsAResult() throws Exception {
+        try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
+            DesktopActivity activity = controller.get();
+            String operation = java.util.UUID.randomUUID().toString();
+            PendingDesktopText pending = new PendingDesktopText(activity, "https://example.test", "A".repeat(43));
+            assertTrue(pending.reserve(operation));
+            ReflectionHelpers.setField(activity, "pendingText", pending);
+            ReflectionHelpers.setField(activity, "sentTextId", operation);
+            var update = DesktopActivity.class.getDeclaredMethod("updateTextDelivery", String.class, JSONObject.class);
+            update.setAccessible(true);
+
+            for (int i = 0; i < 10; i++) {
+                update.invoke(activity, operation, i % 2 == 0 ? null : new JSONObject().put("state", "unrecognized"));
+            }
+            assertNull(ShadowAlertDialog.getLatestAlertDialog());
+            assertEquals(operation, pending.pending());
+            assertNotNull(text(activity, "تعذر الوصول إلى نتيجة الكتابة. سيبقى طلب التحقق محفوظًا."));
+
+            JSONObject cancelled = new JSONObject().put("state", "cancelled");
+            update.invoke(activity, java.util.UUID.randomUUID().toString(), cancelled);
+            assertEquals(operation, pending.pending());
+            update.invoke(activity, operation, cancelled);
+            assertNull(pending.pending());
+            assertNotNull(text(activity, "أُلغي الطلب قبل الكتابة. أكّد الحقل إذا أردت إرسال المسودة من جديد."));
+        }
+    }
+
     @Test public void unchangedFrameUpdatesInputIdentifierOnlyWhenBitmapExists() {
         try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
             RemoteScreenView screen = org.robolectric.util.ReflectionHelpers.getField(controller.get(), "screen");

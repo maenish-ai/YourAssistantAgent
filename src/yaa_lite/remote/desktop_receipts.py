@@ -37,7 +37,7 @@ class DesktopTextReceipts:
         if state not in {'verified', 'injected', 'failed', 'unknown', 'cancelled'}:
             state = 'unknown'
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute('UPDATE desktop_text_receipts SET state=? WHERE scope=? AND operation_id=?',
+            db.execute("UPDATE desktop_text_receipts SET state=? WHERE scope=? AND operation_id=? AND state='unknown'",
                        (state, self.scope, operation_id))
 
     def lookup(self, operation_id):

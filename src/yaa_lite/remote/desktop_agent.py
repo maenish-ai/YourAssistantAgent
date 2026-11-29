@@ -430,6 +430,8 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     progress_ledger = []
     tool_manifest = tools()
     allowed_names = {tool['function']['name'] for tool in tool_manifest}
+    non_mutating = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
+                    'send_file_to_phone', 'list_windows', 'list_browser_tabs', 'list_applications'}
     for step in range(max_steps):
         if desktop.cancel.is_set() or time.monotonic() > deadline:
             return 'توقفت المهمة. افحص الشاشة لمعرفة آخر خطوة؛ الإجراءات التي نُفّذت لا يتم التراجع عنها تلقائياً.'
@@ -518,13 +520,22 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 operation=getattr(files,name)
                 result=operation(**args)
             else: raise ValueError('Unknown desktop tool')
-            if name not in {'observe_desktop','wait_for_ui','list_files','find_recent_uploads','send_file_to_phone','list_windows','list_browser_tabs','list_applications'}:
+            if not isinstance(result, dict):
+                if name not in non_mutating:
+                    raise AmbiguousDesktopAction('Unrecognized response after desktop action')
+                raise ValueError('رد أداة القراءة غير صالح.')
+            if name not in non_mutating and result.get('ok') is not False:
                 time.sleep(.35)
-                result['observation'] = _view(_observe(desktop))
+                try:
+                    result['observation'] = _view(_observe(desktop))
+                except Exception as exc:
+                    # Dispatch already returned. A broken projection cannot
+                    # establish rejection or justify a retry of the action.
+                    raise AmbiguousDesktopAction('Unable to read post-action evidence') from exc
         except AmbiguousDesktopAction:
             if checkpoint:
                 checkpoint(step + 1, recorded_tool, 'unknown')
-            return 'توقفت المهمة لأن نتيجة الإجراء غير مؤكدة وقد يكون نُفّذ. افحص الشاشة قبل إعادة الطلب لتجنب تكراره.'
+            return finish('unverified', 'توقفت المهمة لأن نتيجة الإجراء غير مؤكدة وقد يكون نُفّذ. افحص الشاشة قبل إعادة الطلب لتجنب تكراره.')
         except Exception as exc:
             result = {'ok': False, 'error': str(exc)}
         if checkpoint:
@@ -538,12 +549,11 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             publish(f'الخطوة {step + 1} تعذرت: '+str(result.get('error') or 'خطأ غير معروف')[:160])
         else:
             failure_streak_key, failure_streak_count = None, 0
-            if name not in {'observe_desktop','wait_for_ui','list_files','find_recent_uploads','list_windows','list_browser_tabs','list_applications'}:
+            if name not in non_mutating or name == 'send_file_to_phone':
                 publish(f'الخطوة {step + 1} أُرسلت للكمبيوتر؛ جاري فحص النتيجة')
-        read_only={'observe_desktop','wait_for_ui','list_files','find_recent_uploads','send_file_to_phone','list_windows','list_browser_tabs','list_applications'}
         if result.get('ok') is not False:
             successful_tools += 1
-        if name in read_only:
+        if name in non_mutating:
             if result.get('ok') is False:
                 unresolved_reads.add(action_key)
             else:

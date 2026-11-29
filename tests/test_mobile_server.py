@@ -374,3 +374,17 @@ def test_graceful_shutdown_marks_queued_desktop_write_cancelled_without_replay(t
         assert handler.calls.empty()
     finally:
         restarted.stop()
+
+
+def test_completed_text_receipt_survives_late_updates_after_reconnect(tmp_path):
+    from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
+
+    path = tmp_path / 'receipts.sqlite3'
+    first = DesktopTextReceipts(path, TOKEN)
+    assert first.reserve('operation', 'fingerprint') == 'new'
+    first.finish('operation', 'cancelled')
+    reopened = DesktopTextReceipts(path, TOKEN)
+    reopened.finish('operation', 'verified')
+    reopened.finish('operation', 'unknown')
+    assert reopened.lookup('operation') == {'state': 'cancelled'}
+    assert reopened.reserve('operation', 'fingerprint') == 'duplicate'

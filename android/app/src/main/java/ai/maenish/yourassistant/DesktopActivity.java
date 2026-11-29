@@ -34,7 +34,7 @@ public final class DesktopActivity extends Activity {
     private String sentTextId;
     private String sentText;
     private PendingDesktopText pendingText;
-    private int textChecks;
+    private int unknownTextChecks;
     private boolean textSending, textChecking, textAllowed;
     private final Runnable checkText = this::checkTextDelivery;
     private static final int DESKTOP_SPEECH = 301;
@@ -259,7 +259,7 @@ public final class DesktopActivity extends Activity {
         }
         sentTextId = identifier;
         sentText = value;
-        textChecks = 0;
+        unknownTextChecks = 0;
         textSending = true;
         textFrame = "";
         draftStatus.setText("جاري إرسال مسودة الكتابة…");
@@ -287,40 +287,67 @@ public final class DesktopActivity extends Activity {
             try {
                 result = api.desktopTextStatus(identifier);
             } catch (Exception e) {
-                result = new JSONObject();
+                result = null;
             }
             final JSONObject outcome = result;
             main.post(() -> {
                 textChecking = false;
-                if (destroyed || !identifier.equals(sentTextId)) return;
-                String state = outcome.optString("state");
-                if ("verified".equals(state) || "injected".equals(state)) {
-                    boolean clearMatchingDraft = "verified".equals(state) && computerText.getText().toString().equals(sentText);
-                    if (completeTextDelivery(identifier, "verified".equals(state)
-                            ? "تأكدت من وجود النص في خانة ChatGPT. الإرسال خطوة منفصلة."
-                            : "ويندوز نفّذ الإدخال. تأكد من ظهور النص في الحقل قبل الإرسال.") && clearMatchingDraft) {
-                        computerText.setText("");
-                    }
-                } else if ("cancelled".equals(state)) {
-                    completeTextDelivery(identifier, "أُلغي الطلب قبل الكتابة. أكّد الحقل إذا أردت إرسال المسودة من جديد.");
-                } else if ("failed".equals(state)) {
-                    completeTextDelivery(identifier, outcome.optString("message", "تعذر الإدخال. راجع المسودة والحقل قبل المحاولة."));
-                } else if ("queued".equals(state) || "working".equals(state) || ++textChecks < 8) {
-                    draftStatus.setText("queued".equals(state) ? "وصل النص للطابور؛ بانتظار الكتابة."
-                            : "working".equals(state) ? "الكمبيوتر ينفّذ الكتابة…" : "جاري التحقق من نتيجة الكتابة…");
+                updateTextDelivery(identifier, outcome);
+            });
+        });
+    }
+
+    private void updateTextDelivery(String identifier, JSONObject outcome) {
+        if (destroyed || !identifier.equals(sentTextId)) return;
+        String state = outcome == null ? "" : outcome.optString("state");
+        switch (state) {
+            case "verified":
+            case "injected":
+                boolean verified = "verified".equals(state);
+                boolean clearMatchingDraft = verified && computerText.getText().toString().equals(sentText);
+                if (completeTextDelivery(identifier, verified
+                        ? "تأكدت من وجود النص في خانة ChatGPT. الإرسال خطوة منفصلة."
+                        : "ويندوز نفّذ الإدخال. تأكد من ظهور النص في الحقل قبل الإرسال.") && clearMatchingDraft) {
+                    computerText.setText("");
+                }
+                break;
+            case "cancelled":
+                completeTextDelivery(identifier, "أُلغي الطلب قبل الكتابة. أكّد الحقل إذا أردت إرسال المسودة من جديد.");
+                break;
+            case "failed":
+                completeTextDelivery(identifier, outcome.optString("message", "تعذر الإدخال. راجع المسودة والحقل قبل المحاولة."));
+                break;
+            case "queued":
+            case "working":
+                unknownTextChecks = 0;
+                draftStatus.setText("queued".equals(state) ? "وصل النص للطابور؛ بانتظار الكتابة."
+                        : "الكمبيوتر ينفّذ الكتابة…");
+                if (resumed) main.postDelayed(checkText, 1200);
+                break;
+            case "unknown":
+                if (++unknownTextChecks < 8) {
+                    draftStatus.setText("جاري التحقق من نتيجة الكتابة…");
                     if (resumed) main.postDelayed(checkText, 1200);
-                } else {
-                    draftStatus.setText("نتيجة الكتابة غير مؤكدة. افحص الحقل قبل إعادة الكتابة.");
-                    if (resumed) new android.app.AlertDialog.Builder(this)
+                    return;
+                }
+                draftStatus.setText("نتيجة الكتابة غير مؤكدة. افحص الحقل قبل إعادة الكتابة.");
+                if (resumed) new android.app.AlertDialog.Builder(this)
                         .setMessage("افحص الحقل على شاشة الكمبيوتر قبل تسجيل النتيجة. تسجيلها لا يرسل النص.")
                         .setPositiveButton("النص موجود", (dialog, which) -> completeTextDelivery(identifier,
                                 "سجّلت أنك رأيت النص في الحقل. راجع الحقل قبل أي إرسال آخر."))
                         .setNeutralButton("النص غير موجود", (dialog, which) -> completeTextDelivery(identifier,
                                 "سجّلت أنك لم تر النص. أكّد الحقل من جديد إذا أردت إعادة الكتابة."))
-                        .setNegativeButton("تابع التحقق", (dialog, which) -> { textChecks = 0; checkTextDelivery(); }).show();
-                }
-            });
-        });
+                        .setNegativeButton("تابع التحقق", (dialog, which) -> {
+                            unknownTextChecks = 0;
+                            checkTextDelivery();
+                        }).show();
+                break;
+            default:
+                // A transport failure or unrecognized payload cannot tell us whether Windows wrote.
+                unknownTextChecks = 0;
+                draftStatus.setText("تعذر الوصول إلى نتيجة الكتابة. سيبقى طلب التحقق محفوظًا.");
+                if (resumed) main.postDelayed(checkText, 3000);
+        }
     }
 
     private boolean completeTextDelivery(String identifier, String message) {

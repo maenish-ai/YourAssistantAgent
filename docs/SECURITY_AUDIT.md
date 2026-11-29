@@ -16,3 +16,11 @@ No secrets are intentionally included in generated patches. This report does not
 - Model calls are checked against their advertised tool contract before dispatch. Unadvertised tools, duplicate IDs, missing required arguments and forbidden extra keys are rejected. Device approval remains a separate check.
 - The browser worker rejects empty targets, unsupported navigation schemes and embedded URL credentials. Its unused `probe_url` contract still merits a separate compatibility review. Physical Chrome was not exercised.
 - Memory writes recheck the source chat policy in SQLite. Conversation privacy changes or deletion remove sourced memory from the live views and database. New encrypted backups capture committed SQLite state and omit legacy memory without a public source. Older archives retain their historical snapshot. Full backups still include private chat transcripts under the existing full-backup policy. Live SQLite contents are not encrypted by this change.
+
+## متابعة جسر المتصفح
+
+يرفض الجسر نتائج الأوامر قبل تسليمها أو بعد انتهاء الصلاحية، ويقبل نتيجة واحدة لكل أمر. يتلقى تكرار النتيجة إقرارًا كي تتمكن الإضافة من تنظيف طابورها. الطلبات غير الصالحة لا تحدّث حالة الاتصال. تغطي الاختبارات الجسر المحلي والإضافة مع Chrome محاكى. يبقى اعتماد الجسر على هوية عميل مقترن واختباره مع Chrome فعلي بندين مفتوحين.
+
+## حماية محتوى ملاحظات المالك
+
+يُربط محتوى الملاحظة المشفر بمعرفها ومحادثة المصدر. يحتاج التطبيق مفتاحه المطابق للقراءة والتعديل، وتتحقق الاستعادة من تطابق مفتاح الأرشيف قبل الكتابة. وضع التطبيق بلا كلمة مرور يستخدم سر الجهاز المحفوظ في ملف الإعدادات، لذلك نسخ كامل مجلد الملف الشخصي يختلف عن الوصول إلى قاعدة البيانات وحدها. لا يشمل هذا التغيير بقية جداول SQLite أو رسائل المحادثات القديمة.

@@ -53,6 +53,23 @@ public class AppScreensTest {
             assertFalse(text(activity,"إرسال").isShown());
         }
     }
+    @Test public void wifiSettingsShortcutStartsOnlyTheLocalSystemAction() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            assertTrue(text(activity, "الإعدادات").performClick());
+            View shortcut = text(activity, "إعدادات Wi-Fi في الهاتف");
+            assertNotNull(shortcut);
+            assertTrue(shortcut.isShown());
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+            assertTrue(shortcut.performClick());
+            android.content.Intent launched = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(launched);
+            assertEquals(android.provider.Settings.ACTION_WIFI_SETTINGS, launched.getAction());
+            assertNull(launched.getData());
+            assertNull(launched.getExtras());
+        }
+    }
+
     @Test public void desktopLaunchesAndKeyboardCanBeExpandedWithoutAConnection(){
         try(ActivityController<DesktopActivity> controller=Robolectric.buildActivity(DesktopActivity.class).setup()){
             DesktopActivity activity=controller.get();assertNotNull(text(activity,"سطح المكتب"));

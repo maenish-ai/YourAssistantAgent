@@ -79,3 +79,28 @@ def test_invalid_region_never_launches_engine(monkeypatch, region):
     monkeypatch.setattr(local_ocr, "_engine", lambda: pytest.fail("launched OCR"))
     with pytest.raises(local_ocr.OCRError, match="selected region"):
         local_ocr.recognize_image(_png(), region=region)
+
+
+@pytest.mark.parametrize("mode", ["RGBA", "P"])
+def test_normalized_ocr_excludes_hidden_pixels_and_color_profile(monkeypatch, mode):
+    source = io.BytesIO()
+    with Image.new(mode, (2, 1)) as image:
+        options = {"icc_profile": b"private profile payload"}
+        if mode == "RGBA":
+            image.putdata([(0, 0, 0, 0), (15, 30, 45, 255)])
+        else:
+            image.putpalette([0, 0, 0, 15, 30, 45] + [0] * 762)
+            image.putdata([0, 1])
+            options["transparency"] = 0
+        image.save(source, format="PNG", **options)
+    monkeypatch.setattr(local_ocr, "_engine", lambda: Path("/trusted/tesseract"))
+
+    def run(args, **kwargs):
+        with Image.open(io.BytesIO(kwargs["input"])) as image:
+            assert image.mode == "RGB"
+            assert list(image.getdata()) == [(255, 255, 255), (15, 30, 45)]
+            assert "icc_profile" not in image.info
+        return subprocess.CompletedProcess(args, 0, stdout=b"visible")
+
+    monkeypatch.setattr(local_ocr.subprocess, "run", run)
+    assert local_ocr.recognize_image(source.getvalue()) == "visible"

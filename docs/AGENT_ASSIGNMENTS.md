@@ -21,3 +21,11 @@ Ownership is scoped to this integration batch. Shared contracts are reviewed bef
 
 - `/root/cognitive` و`/root/memory` و`/root/windows` و`/root/multimodal` و`/root/security` أكملوا العمل أو المراجعة المخصصة لهذه الجولة. أُخذت ملاحظة الأمان عن الإيقاف في تعديلات المنسّق.
 - `/root/android` أكمل زر حالة آخر مهمة. نجح 68 اختبارًا وفحص البناء.
+
+## جولة المتابعة من 683c817
+
+- عالج `/root/cognitive` اختيار مسار فتح الموقع باللهجة الأردنية.
+- نفّذ `/root/android` اختصار إعدادات Wi-Fi المحلي وتحقق من بناء Android.
+- عالج `/root/multimodal` قراءة PNG الشفاف، وعالج `/root/security` قبول نتائج جسر المتصفح.
+- حدّد `/root/windows` سيناريو التحقق المادي من إيصال الكتابة بعد إعادة فتح Android، مع توثيق عدم توفر الأجهزة.
+- يتولى `/root/memory` تشفير ملاحظات المالك وترحيلها، ويربط المنسّق التشفير بمسار فتح التطبيق ويختبره مع الخطط.

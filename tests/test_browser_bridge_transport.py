@@ -106,3 +106,35 @@ def test_oversized_post_is_rejected_before_reading_body(bridge):
     with pytest.raises(HTTPError) as denied:
         urlopen(request, timeout=2)
     assert denied.value.code == 413
+
+
+def test_result_is_accepted_only_after_dispatch_and_only_once(bridge):
+    command_id = bridge.queue_command("active_page")
+    first_result = {"ok": True, "title": "Original observation"}
+    different_result = {"ok": False, "error": "Duplicate observation"}
+    assert request(bridge, "/command-result", {"id": command_id, "result": first_result})["ignored"]
+    assert not bridge._results
+
+    assert next_command(bridge)["id"] == command_id
+    assert request(bridge, "/command-result", {"id": command_id, "result": first_result}) == {"ok": True}
+    assert request(bridge, "/command-result", {"id": command_id, "result": different_result})["ignored"]
+    assert bridge._results[command_id] == first_result
+
+
+def test_malformed_hello_does_not_mark_extension_connected(bridge):
+    seen = bridge.last_seen
+    for data in ({"tabs": "unknown"}, {"tabs": True}, {"tabs": -1}, {"browser": []}):
+        with pytest.raises(HTTPError) as denied:
+            request(bridge, "/hello", data)
+        assert denied.value.code == 400
+    assert bridge.last_seen == seen
+    assert bridge.tabs == 2
+    assert bridge.browser == "test browser"
+
+
+def test_route_prefix_mismatches_do_not_dispatch_commands(bridge):
+    command_id = bridge.queue_command("active_page")
+    with pytest.raises(HTTPError) as denied:
+        request(bridge, "/next-command-extra")
+    assert denied.value.code == 404
+    assert next_command(bridge)["id"] == command_id

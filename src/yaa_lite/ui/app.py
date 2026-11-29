@@ -183,7 +183,7 @@ class App(tk.Tk):
 
     def _start_services_and_ui(self) -> None:
         if self.db is None:
-            self.db = ChatDB()
+            self.db = ChatDB(memory_security=self.security)
         if self.runtime is None:
             self.runtime = LocalAIRuntime(
                 context_tokens=self.settings_obj.context_tokens,

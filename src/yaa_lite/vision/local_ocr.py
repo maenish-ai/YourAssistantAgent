@@ -46,7 +46,14 @@ def _normalize_image(image_bytes: bytes, region: tuple[int, int, int, int] | Non
                 if not (0 <= left < right <= image.width and 0 <= top < bottom <= image.height):
                     raise OCRError("The selected region must be inside the image and have a positive area.")
             selected = image if region is None else image.crop(region)
-            with selected.convert("RGB") as pixels, io.BytesIO() as normalized:
+            with Image.new("RGB", selected.size, "white") as pixels, io.BytesIO() as normalized:
+                # Composite visible pixels onto the OCR backdrop. Straight RGB
+                # conversion exposes values hidden under transparent pixels.
+                if "A" in selected.getbands() or "transparency" in selected.info:
+                    with selected.convert("RGBA") as visible, visible.getchannel("A") as alpha:
+                        pixels.paste(visible, mask=alpha)
+                else:
+                    pixels.paste(selected)
                 pixels.save(normalized, format="PNG")
                 return normalized.getvalue()
     except (OSError, ValueError, Image.DecompressionBombError) as error:

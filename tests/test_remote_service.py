@@ -1500,3 +1500,105 @@ def test_saved_inventory_skill_requires_separate_approval_and_records_only_verif
     assert evidence['successful_runs'] == int(first_step_ok)
     assert evidence['last_window_count'] is None
     assert 'private inventory sample' not in repr(conversation.db.recent_messages('hammer', session_id=session))
+
+
+def test_explicit_read_plan_recovers_the_entire_unfinished_suffix(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    windows = 'list_windows'
+    apps = 'list_applications'
+    calls = []
+    monkeypatch.setattr(assistant.desktop, windows, lambda: calls.append(windows) or {'windows': []})
+    monkeypatch.setattr(assistant.desktop, apps, lambda: calls.append(apps) or {'applications': []})
+
+    assistant.text('/read_plan windows delete apps')
+    assert assistant._approval is None
+    assistant.text('/read_plan windows apps windows')
+    token = assistant._approval.token
+    assert not calls
+    assistant.callback('approve:' + token)
+    assert calls == [windows, apps, windows]
+    assert conversation.db.latest_desktop_run(assistant.session_id)['state'] == 'done'
+
+    run_id = conversation.db.start_desktop_run(assistant.session_id, inventory=(windows, apps, windows))
+    conversation.db.checkpoint_desktop_step(run_id, 1, windows, 'returned')
+    conversation.db.checkpoint_desktop_step(run_id, 2, apps, 'pending')
+    assistant.db = ChatDB(conversation.db.path)
+    calls.clear()
+    assistant.text(f'/resume_inventory {run_id}')
+    token = assistant._approval.token
+    assert not calls
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == [apps, windows]
+    continuation = assistant.db.latest_desktop_run(assistant.session_id)
+    assert continuation['source_run_id'] == run_id
+    assert [step['state'] for step in continuation['steps']] == ['returned', 'returned']
+
+
+def test_memory_views_do_not_copy_note_into_chat_history(conversation):
+    assistant = conversation.assistant
+    conversation.settings.learning_enabled = True
+    note = 'private-blue-memo-357'
+    assistant.text(f'/remember {note}')
+    assistant.text('/memory')
+    assert note in conversation.events[-1]['text']
+    assistant.text('/memory private')
+    assert note in conversation.events[-1]['text']
+    with conversation.db._connect() as db:
+        assert db.execute('SELECT count(*) FROM messages WHERE content LIKE ?', (f'%{note}%',)).fetchone()[0] == 0
+
+
+def test_inventory_skill_evidence_requires_a_completed_in_session_run(conversation):
+    db = conversation.db
+    session_id = conversation.assistant.session_id
+    db.save_reviewed_skill(session_id, 'inventory', 1)
+    run = db.start_desktop_run(session_id, inventory=('list_windows', 'list_applications'))
+    db.checkpoint_desktop_step(run, 1, 'list_windows', 'returned')
+    db.finish_desktop_run(run, 'done')
+    db.record_reviewed_skill_success(session_id, 'inventory', 1, completed_run_id=run)
+    assert db.reviewed_skills(session_id)[0]['successful_runs'] == 0
+
+
+def test_versioned_read_skill_reviews_exact_arguments_and_records_verified_completion(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: calls.append('windows') or {'windows': []})
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: calls.append('apps') or {'applications': []})
+
+    assistant.text('/save_skill read_plan')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert not calls
+    assistant.text('/run_skill read_plan apps windows apps')
+    assert 'اختصارات' in conversation.events[-1]['text']
+    assert not calls
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == ['apps', 'windows', 'apps']
+
+    row = conversation.db.reviewed_skills(assistant.session_id)[0]
+    assert row['name'] == 'read_plan' and row['version'] == 1 and row['successful_runs'] == 1
+    assistant.text('/skills')
+    assert row['last_verified_at'] in conversation.events[-1]['text']
+
+
+def test_explicit_read_plan_stops_remaining_reads_when_consent_is_revoked(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+
+    def read_windows():
+        conversation.settings.remote_desktop_enabled = False
+        return {'windows': []}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', read_windows)
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: pytest.fail('read after revocation'))
+    assistant.text('/read_plan windows apps')
+    assistant.callback('approve:' + assistant._approval.token)
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'stopped'
+    assert [step['state'] for step in run['steps']] == ['returned', 'skipped']

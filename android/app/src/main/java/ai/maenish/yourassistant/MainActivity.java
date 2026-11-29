@@ -220,6 +220,7 @@ public final class MainActivity extends Activity {
         LinearLayout pairing=AppUi.card(this);
         pairing.addView(label("ربط هاتفك بكمبيوتر البيت",16));
         pairing.addView(button("مسح QR وإقران الكمبيوتر",this::scanPairing));
+        pairing.addView(AppUi.button(this, "إعدادات Wi-Fi في الهاتف", this::openPhoneWifiSettings, false));
         LinearLayout pairingActions=row();
         pairingActions.addView(button("اتصال",()->{
             if(serverField.getText().toString().isEmpty())showPairingHelp();else connect();
@@ -247,6 +248,14 @@ public final class MainActivity extends Activity {
         navigation.addView(chatTab,weighted());navigation.addView(computerTab,weighted());navigation.addView(settingsTab,weighted());
         root.addView(navigation);
         showPage(0);
+    }
+
+    private void openPhoneWifiSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+        } catch (android.content.ActivityNotFoundException | SecurityException error) {
+            status.setText("تعذر فتح إعدادات Wi-Fi. افتحها من إعدادات الهاتف.");
+        }
     }
 
     private void showPage(int page){

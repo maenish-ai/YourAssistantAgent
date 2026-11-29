@@ -19,7 +19,7 @@ _SITES = {
     'gmail': 'https://mail.google.com/', 'جيميل': 'https://mail.google.com/',
 }
 _BROWSER = r'(?:المتصفح|متصفح|البراوزر|براوزر|browser|browser window|edge|ايدج|ايج|chrome|كروم|جوجل كروم|google chrome|microsoft edge)'
-_COMPOUND = r'\b(?:ثم|وبعدين|بعدين|وانشر|انشر|شير|شارك|احذف|اضغط|ارفع|حمل|نز[ّل]+|وانقل|انقل|انسخ|واستخرج|استخرج|فك|انشي|انشئ|غير اسم|and|then|publish|share|upload|download|delete|copy|move|rename|extract|click)\b'
+_COMPOUND = r'\b(?:ثم|وبعدين|وبعدها|بعدين|وانشر|انشر|شير|شارك|احذف|اضغط|ارفع|حمل|نز[ّل]+|وانقل|انقل|انسخ|واستخرج|استخرج|فك|انشي|انشئ|غير اسم|and|then|publish|share|upload|download|delete|copy|move|rename|extract|click)\b'
 
 _DESKTOP_UNZIP = re.compile(
     r'(?:(?:افرد(?: ?لي|ي)?|فك(?: ?لي|ي)?(?: ضغط)?|استخرج(?:لي|ي)?|unzip|extract) (.+?) |'
@@ -159,6 +159,7 @@ def _command_words(text):
     command = str(text).strip()
     command = re.sub(r'^(?:من فضلك|لو سمحت|إذا سمحت|اذا سمحت|ممكن|please)[ ،,]+', '', command, flags=re.I)
     command = re.sub(r'[ ،,]+(?:لو سمحت|من فضلك|إذا سمحت|اذا سمحت|please)[.!؟?]*$', '', command, flags=re.I)
+    command = re.sub(r'^(?:ودّ?يني|وصّ?لني) (?:على|ع)(?=\s)', 'افتح', command)
     verbs = {'تفتح': 'افتح', 'تقرا': 'اقرا', 'تقرأ': 'اقرأ', 'تبحث': 'ابحث', 'تشغل': 'شغل', 'تفك': 'فك'}
     return re.sub(r'^(تفتح|تقرا|تقرأ|تبحث|تشغل|تفك)(?=\s|لي\s)', lambda match: verbs[match[0]], command)
 

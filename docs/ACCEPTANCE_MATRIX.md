@@ -10,7 +10,7 @@
 | Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Android audio cancellation and editable transcript lifecycle covered by simulated regressions. WASAPI endpoint selection and two-tone capture detection pass with a simulated backend. Direct HTTPS preview tested with simulated WASAPI. Local OCR recognized synthetic Arabic and English images. Physical cable routing, browser audio, latency, relay streaming and application OCR remain open. |
 | Learning | Versioned procedure, verified outcome and owner review | Built-in window inventory count uses per-chat version review, fresh run approval and verified-use evidence. Parameterized and multi-step procedures pending. |
 | Security | Adversarial input, authorization, replay and leakage regressions | Provider tool contracts, browser target validation, source-chat privacy and partial Windows input regressions pass. Broader adversarial evaluation remains open. |
-| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | GitHub built Windows and Android from `840087a` on the development branch. The Windows job verified packaged startup and uploaded the installer. The Android job uploaded the debug and unsigned release builds. |
+| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | GitHub built Windows and Android from `683c817` on the development branch. The Windows job verified packaged startup and uploaded the installer. The Android job uploaded the debug and unsigned release builds. |
 
 ## آخر نتائج القبول بالعربي
 
@@ -21,6 +21,12 @@
 | Windows | محاكاة تغيّر التركيز أثناء اختصارات المتصفح | تثبيت وتشغيل النسخة والتحقق من المتصفح على Windows |
 | فهم الصور | قراءة منطقة مختارة من صورة اصطناعية باستخدام Tesseract فعلي على Linux | التحقق داخل تطبيقات Windows وAndroid |
 | الربط | اختبار محلي للربط والاسترجاع، وزر حالة المهمة عبر Android | الهاتف والكمبيوتر الفعليان عبر شبكتين، واختبار الصوت في المتصفح |
-
 | سحب إذن الصوت | معاينة الصوت في اتصال HTTPS مباشر أو عبر وسيط محلي تتوقف عند تعطيل تحكم الكمبيوتر أثناء التشغيل، مع مخرج صوت محاكى | تجربة الصوت على هاتف ولابتوب فعليين عبر Render |
 | خادم Render | استجاب مسار الصحة العام `/health` بـ HTTP 200 وأعلن إصدار البروتوكول 1 | اختبار اقتران وتحكم وصوت من شبكة خارجية |
+| خطة قراءة متعددة الخطوات | `/read_plan` يقبل 2 إلى 8 خطوات جرد. `/resume_inventory` يعرض الجزء المتبقي ويحتاج موافقة بعد إعادة فتح السجل | التخطيط الهرمي العام واسترجاع خطوات الكتابة |
+| Android المحلي | زر فتح إعدادات Wi-Fi يطلق إجراء نظام ثابتًا بعد نقرة. 77 اختبارًا وlint وبناء | القدرات المحلية الأوسع، وتشغيل الزر على هاتف فعلي |
+| OCR والشفافية | تجربة Tesseract الفعلية على صورة اصطناعية استخرجت النص المرئي فقط | تشغيل OCR داخل Windows الفعلي |
+| اختيار أداة فتح موقع | صيغ أردنية إضافية تحافظ على الرابط وتستخدم معاينة موجودة | اختبار متصفح فعلي وتوسيع تقييم النموذج |
+| نتائج جسر المتصفح | اختبارات محلية تؤكد قبول نتيجة واحدة بعد التسليم وقبل انتهاء الصلاحية | اقتران الجسر ببيانات اعتماد واختبار Chrome فعلي |
+| إجراء قراءة قابل لإعادة الاستخدام | حفظ الإصدار، معاينة الخطوات الدقيقة عند كل تشغيل، وعدّ التنفيذ الكامل فقط بالرجوع إلى السجل | تعلّم إجراءات عامة من النتائج ومراجعتها |
+| تشفير ملاحظات المالك | تشفير AES-GCM للمحتوى تحت مفتاح التطبيق وترحيل الصفوف، مع استعادة محمولة وفحص المفتاح قبل الكتابة | تشفير SQLite بالكامل ومحو آثار النص القديم وحماية ردود النموذج التي تكرر الملاحظات |

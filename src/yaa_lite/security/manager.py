@@ -74,6 +74,8 @@ class SecurityManager:
 
     STATE_FILE = "security.json"
     SESSION_FILE = "unlock-session.json"
+    OWNER_NOTE_KEY_AAD = b"yaa-owner-note-key:v1"
+    OWNER_NOTE_KEY_CHECK = b"owner notes"
 
     def __init__(self, root: Path | None = None):
         self.root = root or config_dir()
@@ -323,9 +325,12 @@ class SecurityManager:
         return b"YAA2" + nonce + AESGCM(key).encrypt(nonce, data, aad)
 
     def decrypt(self, blob: bytes, aad: bytes = b"yaa-data") -> bytes:
-        if not blob.startswith(b"YAA2") or len(blob) < 17:
+        return self.decrypt_with_key(self.master_key(), blob, aad)
+
+    @staticmethod
+    def decrypt_with_key(key: bytes, blob: bytes, aad: bytes) -> bytes:
+        if not isinstance(blob, bytes) or not blob.startswith(b"YAA2") or len(blob) < 17:
             raise SecurityError("Unknown encrypted data format")
-        key = self.master_key()
         nonce, ct = blob[4:16], blob[16:]
         try:
             return AESGCM(key).decrypt(nonce, ct, aad)

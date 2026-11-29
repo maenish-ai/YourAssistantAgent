@@ -15,7 +15,7 @@ from pathlib import Path, PureWindowsPath
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from ..config import config_dir, data_dir
-from ..security.manager import SecurityManager
+from ..security.manager import SecurityError, SecurityManager
 
 MAGIC = b"YAA3"
 LEGACY_MAGIC = b"YAA2"
@@ -26,7 +26,7 @@ def generate_recovery_key() -> str:
     return base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
 
 
-def _assistant_database_snapshot(path: Path) -> bytes:
+def _assistant_database_snapshot(path: Path, key: bytes | None = None) -> bytes:
     """Capture a fresh SQLite backup and exclude legacy memory without a public source."""
     uri = path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as source, closing(sqlite3.connect(":memory:")) as snapshot:
@@ -44,10 +44,40 @@ def _assistant_database_snapshot(path: Path) -> bytes:
                     )
         snapshot.execute("PRAGMA temp_store=MEMORY")
         snapshot.execute("VACUUM")
+        _verify_owner_note_database_key(snapshot, key)
         return snapshot.serialize()
 
 
-def _zip_payload(include_attachments: bool = True, include_facebook_credentials: bool = False) -> bytes:
+def _verify_owner_note_database_key(database: sqlite3.Connection, key: bytes | None) -> None:
+    has_marker = database.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_note_security'"
+    ).fetchone()
+    if not has_marker:
+        return
+    marker = database.execute("SELECT key_check FROM owner_note_security WHERE id=1").fetchone()
+    if marker is None:
+        return
+    if key is not None:
+        try:
+            check = SecurityManager.decrypt_with_key(key, marker[0], SecurityManager.OWNER_NOTE_KEY_AAD)
+            if check == SecurityManager.OWNER_NOTE_KEY_CHECK:
+                return
+        except SecurityError:
+            pass
+    raise ValueError("Backup key does not match protected owner notes")
+
+
+def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> None:
+    # Legacy backups copied a standalone database image with a WAL header.
+    # The archived image has no WAL to recover, so read those pages in rollback mode.
+    if snapshot.startswith(b"SQLite format 3\0") and snapshot[18:20] == b"\x02\x02":
+        snapshot = snapshot[:18] + b"\x01\x01" + snapshot[20:]
+    with closing(sqlite3.connect(":memory:")) as database:
+        database.deserialize(snapshot)
+        _verify_owner_note_database_key(database, key)
+
+
+def _zip_payload(include_attachments: bool = True, include_facebook_credentials: bool = False, *, key: bytes | None = None) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
         manifest = {
@@ -56,29 +86,35 @@ def _zip_payload(include_attachments: bool = True, include_facebook_credentials:
             "include_attachments": bool(include_attachments),
         }
         z.writestr("backup_manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        for base, arc in [(data_dir(), "data"), (config_dir(), "config")]:
+        data, config = data_dir(), config_dir()
+        shared_root = data.resolve() == config.resolve()
+        for base, arc in [(data, "data"), (config, "config")]:
+            contains_data = arc == "data" or shared_root
             if not base.exists():
                 continue
             for p in base.rglob("*"):
                 if not p.is_file() or p.name.endswith(("-wal", "-shm")):
                     continue
                 rel = p.relative_to(base)
-                if arc == "data" and rel.parts and rel.parts[0] == "backups":
+                if contains_data and rel.parts and rel.parts[0] == "backups":
                     continue
-                if arc == "data" and rel.parts[:2] in {("mobile", "inbox"), ("mobile", "relay")}:
+                if contains_data and rel.parts[:2] in {("mobile", "inbox"), ("mobile", "relay")}:
                     # Partial uploads and replay-cache records are transient,
                     # not user documents to include in backup/sync payloads.
                     continue
-                if not include_facebook_credentials and arc == "data" and rel.parts and rel.parts[0] == "facebook_profile":
+                if not include_facebook_credentials and contains_data and rel.parts and rel.parts[0] == "facebook_profile":
                     continue
                 if not include_attachments and "attachments" in rel.parts:
                     continue
                 if p.name == "unlock-session.json":
                     continue
-                if arc == "data" and rel == Path("assistant.sqlite3"):
-                    z.writestr("data/assistant.sqlite3", _assistant_database_snapshot(p))
-                else:
-                    z.write(p, Path(arc) / rel)
+                if rel == Path("assistant.sqlite3"):
+                    if arc == "data":
+                        z.writestr("data/assistant.sqlite3", _assistant_database_snapshot(p, key))
+                    # Windows profiles can share both roots. A second raw copy
+                    # would defeat the consistent, sanitized data snapshot.
+                    continue
+                z.write(p, Path(arc) / rel)
     return buf.getvalue()
 
 
@@ -117,7 +153,7 @@ def backup_header(source: Path) -> dict:
 
 
 def create_backup_with_key(destination: Path, key: bytes, include_attachments: bool = True, envelope: dict | None = None, include_facebook_credentials: bool = False) -> Path:
-    return _write_container(destination, key, _zip_payload(include_attachments=include_attachments, include_facebook_credentials=include_facebook_credentials), envelope=envelope)
+    return _write_container(destination, key, _zip_payload(include_attachments=include_attachments, include_facebook_credentials=include_facebook_credentials, key=key), envelope=envelope)
 
 
 def create_backup_with_security(destination: Path, security: SecurityManager, include_attachments: bool = True, include_facebook_credentials: bool = False) -> Path:
@@ -134,11 +170,25 @@ def _decrypt_plain(source: Path, key: bytes) -> bytes:
     return AESGCM(key).decrypt(nonce, encrypted, aad)
 
 
-def _restore_plain(plain: bytes) -> None:
+def _same_archive_content(archive: zipfile.ZipFile, first: zipfile.ZipInfo, second: zipfile.ZipInfo) -> bool:
+    if first.file_size != second.file_size or first.CRC != second.CRC:
+        return False
+    with archive.open(first) as left, archive.open(second) as right:
+        while True:
+            block = left.read(64 * 1024)
+            if block != right.read(64 * 1024):
+                return False
+            if not block:
+                return True
+
+
+def _restore_plain(plain: bytes, key: bytes) -> None:
     roots = {"data": data_dir().resolve(), "config": config_dir().resolve()}
     with zipfile.ZipFile(io.BytesIO(plain)) as archive:
         files = {"data": [], "config": []}
-        seen = set()
+        seen = {}
+        canonical_database = "data/assistant.sqlite3"
+        has_canonical_database = canonical_database in archive.namelist()
         for entry in archive.infolist():
             parts = entry.filename.removesuffix("/").split("/")
             if ("\\" in entry.filename or "\x00" in entry.orig_filename
@@ -154,10 +204,17 @@ def _restore_plain(plain: bytes) -> None:
             destination = root.joinpath(*parts[1:]).resolve()
             if root not in destination.parents:
                 raise ValueError("Unsafe path in backup")
-            key = os.path.normcase(str(destination))
-            if key in seen:
-                raise ValueError("Duplicate path in backup")
-            seen.add(key)
+            if has_canonical_database and entry.filename == "config/assistant.sqlite3":
+                # A legacy alias can carry an old raw copy under config.
+                continue
+            destination_key = os.path.normcase(str(destination))
+            previous = seen.get(destination_key)
+            if previous is not None:
+                previous_entry, previous_root = previous
+                if previous_root == parts[0] or not _same_archive_content(archive, previous_entry, entry):
+                    raise ValueError("Duplicate path in backup")
+                continue
+            seen[destination_key] = (entry, parts[0])
             files[parts[0]].append((entry, destination))
 
         for entries in files.values():
@@ -171,6 +228,8 @@ def _restore_plain(plain: bytes) -> None:
         bad_entry = archive.testzip()
         if bad_entry is not None:
             raise ValueError("Damaged file in backup")
+        if has_canonical_database:
+            _validate_owner_note_backup(archive.read(canonical_database), key)
         for entries in files.values():
             for entry, destination in entries:
                 destination.parent.mkdir(parents=True, exist_ok=True)
@@ -179,7 +238,7 @@ def _restore_plain(plain: bytes) -> None:
 
 
 def restore_backup_with_key(source: Path, key: bytes) -> None:
-    _restore_plain(_decrypt_plain(source, key))
+    _restore_plain(_decrypt_plain(source, key), key)
 
 
 def restore_backup_with_secret(source: Path, secret: str, use_recovery: bool = False) -> None:
@@ -188,7 +247,7 @@ def restore_backup_with_secret(source: Path, secret: str, use_recovery: bool = F
     if not isinstance(envelope, dict) or not envelope:
         raise ValueError("This backup does not contain portable recovery metadata")
     key = SecurityManager.master_from_portable_envelope(envelope, secret, use_recovery=use_recovery)
-    _restore_plain(_decrypt_plain(source, key))
+    _restore_plain(_decrypt_plain(source, key), key)
 
 
 # Backward-compatible helpers for callers passing a raw 32-byte base64 key.

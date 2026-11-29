@@ -92,14 +92,15 @@ class RemoteAssistant:
         temporary.replace(path)
         return identifier
 
-    def _reply(self, text: str, *, token=None, expires_at=None, session_id=None, clear_approval=False) -> None:
+    def _reply(self, text: str, *, token=None, expires_at=None, session_id=None, clear_approval=False, persist=True) -> None:
         with self._lock:
             if self._closed:
                 return
             text = str(text or '').strip()
             if not text:
                 return
-            self.db.add_message('assistant', text, 'hammer', session_id or self.session_id)
+            if persist:
+                self.db.add_message('assistant', text, 'hammer', session_id or self.session_id)
             # Events carry the complete preview, including every target. Native
             # Android renders it with a scroll view; nothing is truncated here.
             chunks = [text[i:i + 30000] for i in range(0, len(text), 30000)]
@@ -204,7 +205,7 @@ class RemoteAssistant:
         if text.strip().lower() in {'/memory', 'اعرض الذاكرة', 'اعرض الذاكره'}:
             rows = self._memory_rows()
             self._reply('الذاكرة المحفوظة:\n' + '\n'.join(f"{r['id']}: {r['content']}" for r in rows)
-                        if rows else 'لا توجد ملاحظات متاحة في الذاكرة، أو أن التعلم معطل.')
+                        if rows else 'لا توجد ملاحظات متاحة في الذاكرة، أو أن التعلم معطل.', persist=False)
             return True
         search = re.fullmatch(r'/memory\s+(.+)', text.strip(), re.I)
         if search:
@@ -221,7 +222,7 @@ class RemoteAssistant:
             ranked.sort(key=lambda item: item[:2], reverse=True)
             matches = [row for _, _, row in ranked]
             self._reply('الملاحظات المطابقة:\n' + '\n'.join(f"{row['id']}: {row['content']}" for row in matches)
-                        if matches else 'لا توجد ملاحظات مطابقة متاحة.')
+                        if matches else 'لا توجد ملاحظات مطابقة متاحة.', persist=False)
             return True
         forget = re.fullmatch(r'/(?:forget)\s+(\d+)', text.strip(), re.I)
         if forget:
@@ -262,7 +263,7 @@ class RemoteAssistant:
         if identifier is None:
             self._reply('تعذر حفظ الملاحظة. تحقق من إعدادات الذاكرة لهذه المحادثة، أو حرّر مساحة باستخدام /memory ثم /forget.')
         elif created:
-            self._reply(f'حفظت الملاحظة رقم {identifier}: {note}\nلعرض الذاكرة أرسل /memory ولحذفها أرسل /forget {identifier}.')
+            self._reply(f'حفظت الملاحظة رقم {identifier}.\nلعرض الذاكرة أرسل /memory ولحذفها أرسل /forget {identifier}.')
         else:
             self._reply(f'الملاحظة محفوظة مسبقاً برقم {identifier}.')
         return True
@@ -277,10 +278,12 @@ class RemoteAssistant:
     _SKILL_NAME = 'count_windows'
     _SKILL_VERSION = 2
     _INVENTORY_SKILL = 'inventory'
+    _READ_PLAN_SKILL = 'read_plan'
+    _READ_PLAN_TOOLS = {'windows': 'list_windows', 'apps': 'list_applications'}
     _INVENTORY_STEPS = ('list_windows', 'list_applications')
 
     def _skill_versions(self):
-        return {self._SKILL_NAME: self._SKILL_VERSION, self._INVENTORY_SKILL: 1}
+        return {self._SKILL_NAME: self._SKILL_VERSION, self._INVENTORY_SKILL: 1, self._READ_PLAN_SKILL: 1}
 
     def _skills_enabled(self, session_id):
         session = self.db.get_session(session_id)
@@ -296,6 +299,13 @@ class RemoteAssistant:
         session_id = self.session_id
         versions = self._skill_versions()
         name = parts[1] if len(parts) == 2 else None
+        steps = ()
+        if action == '/run_skill' and parts[1:2] == [self._READ_PLAN_SKILL]:
+            steps = self._read_plan_steps(parts[2:])
+            if not steps:
+                self._reply('أرسل /run_skill read_plan ثم 2 إلى 8 خطوات من windows وapps.')
+                return True
+            name = self._READ_PLAN_SKILL
         if action == '/forget_skill' and name in versions:
             self._invalidate()
             deleted = self.db.delete_reviewed_skill(session_id, name)
@@ -311,18 +321,31 @@ class RemoteAssistant:
                 line = f"{row['name']} v{row['version']} • مرات التحقق: {row['successful_runs']}"
                 if row['last_window_count'] is not None:
                     line += f"\nآخر رصد محفوظ: {row['last_window_count']} نافذة • {row['last_verified_at']} UTC"
+                elif row['last_verified_at'] is not None:
+                    line += f"\nآخر تنفيذ متحقق: {row['last_verified_at']} UTC"
                 lines.append(line)
             self._reply('\n'.join(lines) or 'لا توجد إجراءات محفوظة. للحفظ أرسل /save_skill count_windows أو /save_skill inventory.')
             return True
         if name not in versions or action not in {'/save_skill', '/run_skill'}:
             self._reply('أرسل /skills، أو /save_skill NAME أو /run_skill NAME أو /forget_skill NAME. '
-                        'الأسماء المتاحة: count_windows وinventory.')
+                        'الأسماء المتاحة: count_windows وinventory وread_plan.')
             return True
         if action == '/run_skill' and not self._current_skill_saved(session_id, name):
             self._reply(f'احفظ الإصدار الحالي أولاً باستخدام /save_skill {name}.')
             return True
         kind = 'save_skill' if action == '/save_skill' else 'run_skill'
-        if name == self._INVENTORY_SKILL:
+        payload = (session_id, name, versions[name])
+        if name == self._READ_PLAN_SKILL:
+            from .desktop_intent import INVENTORY_LABELS
+
+            if steps:
+                order = '، ثم '.join(INVENTORY_LABELS[tool] for tool in steps)
+                description = f'ترتيب القراءة: {order}. هل توافق؟'
+                payload += (steps,)
+            else:
+                description = ('يتيح ترتيب 2 إلى 8 قراءات للنوافذ أو اختصارات البرامج. '
+                               'يُعرض ترتيب كل تشغيل للموافقة قبل القراءة. هل توافق؟')
+        elif name == self._INVENTORY_SKILL:
             description = ('1. قراءة النوافذ المفتوحة.\n2. قراءة اختصارات قائمة ابدأ بعد نجاح الخطوة الأولى.\n'
                            'يعرض النتيجة ويحتفظ بحالة الخطوات في السجل. هل توافق؟')
         else:
@@ -331,7 +354,7 @@ class RemoteAssistant:
             if kind == 'run_skill':
                 self.desktop.cancel.clear()
             verb = 'حفظ' if kind == 'save_skill' else 'تشغيل'
-            self._offer(kind, (session_id, name, versions[name]), name,
+            self._offer(kind, payload, name,
                         f'{verb} الإجراء {name} v{versions[name]}.\n' + description)
         return True
 
@@ -347,7 +370,7 @@ class RemoteAssistant:
         return len(result['windows'])
 
     def _approved_skill(self, approval):
-        session_id, name, version = approval.payload
+        session_id, name, version, *parameters = approval.payload
         if (self.session_id != session_id or version != self._skill_versions().get(name)
                 or not self._skills_enabled(session_id)):
             self._reply('تغيّرت المحادثة أو إعدادات الذاكرة. أعد طلب الإجراء.')
@@ -357,13 +380,17 @@ class RemoteAssistant:
             if not self._current_skill_saved(session_id, name):
                 self._reply('تعذر حفظ الإجراء لهذه المحادثة.')
                 return
-            self._reply(f'الإجراء محفوظ. لتشغيله أرسل /run_skill {name} وراجع المعاينة.')
+            example = f'/run_skill {name}'
+            if name == self._READ_PLAN_SKILL:
+                example += ' windows apps'
+            self._reply(f'الإجراء محفوظ. لتشغيله أرسل {example} وراجع المعاينة.')
             return
         if not self._current_skill_saved(session_id, name):
             self._reply('الإجراء غير محفوظ أو يحتاج مراجعة الإصدار.')
             return
-        if name == self._INVENTORY_SKILL:
-            self._run_inventory_skill(session_id, name, version)
+        if name in {self._INVENTORY_SKILL, self._READ_PLAN_SKILL}:
+            steps = parameters[0] if parameters else self._INVENTORY_STEPS
+            self._run_inventory_skill(session_id, name, version, steps)
             return
         try:
             count = self._observed_window_count()
@@ -373,7 +400,7 @@ class RemoteAssistant:
         self.db.record_reviewed_skill_success(session_id, name, version, window_count=count)
         self._reply(f'عدد نوافذ Windows المرصودة الآن: {count}.', session_id=session_id)
 
-    def _run_inventory_skill(self, session_id, name, version):
+    def _run_inventory_skill(self, session_id, name, version, steps):
         with self._lock:
             if self._closed or self.session_id != session_id or not self._skills_enabled(session_id):
                 return
@@ -385,14 +412,14 @@ class RemoteAssistant:
             if self.desktop.cancel.is_set():
                 self._reply('أُوقف الإجراء قبل القراءة.', session_id=session_id)
                 return
-            run_id = self.db.start_desktop_run(session_id, inventory=self._INVENTORY_STEPS)
+            run_id = self.db.start_desktop_run(session_id, inventory=steps)
             if run_id is None:
                 self._reply('تعذر إنشاء سجل الإجراء لهذه المحادثة.', session_id=session_id)
                 return
             self._active_inventory_runs.add(run_id)
-        state, result = self._execute_logged_inventory(run_id, self._INVENTORY_STEPS)
+        state, result = self._execute_logged_inventory(session_id, run_id, steps)
         if state == 'done' and self._skills_enabled(session_id):
-            self.db.record_reviewed_skill_success(session_id, name, version)
+            self.db.record_reviewed_skill_success(session_id, name, version, completed_run_id=run_id)
         with self._lock:
             if not self._closed and self.session_id == session_id and self._skills_enabled(session_id):
                 self.publish(f'سجل الجرد {run_id}\n{result}')
@@ -424,15 +451,17 @@ class RemoteAssistant:
                 or run['state'] not in {'running', 'stopped'}):
             return ()
         steps = run['steps']
-        if (run['source_run_id'] is not None and len(steps) == 1
-                and steps[0]['tool'] in INVENTORY_LABELS
-                and steps[0]['state'] in {'planned', 'pending', 'skipped'}):
-            return (steps[0]['tool'],)
-        if (len(steps) == 2 and steps[0]['state'] == 'returned'
-                and steps[1]['state'] in {'planned', 'pending', 'skipped'}
-                and {step['tool'] for step in steps} == set(INVENTORY_LABELS)):
-            return (steps[1]['tool'],)
-        return ()
+        if not 1 <= len(steps) <= 8:
+            return ()
+        if any(step['step'] != ordinal or step['tool'] not in INVENTORY_LABELS
+               for ordinal, step in enumerate(steps, 1)):
+            return ()
+        first_unfinished = next((index for index, step in enumerate(steps)
+                                 if step['state'] != 'returned'), len(steps))
+        remaining = steps[first_unfinished:]
+        if any(step['state'] not in {'planned', 'pending', 'skipped'} for step in remaining):
+            return ()
+        return tuple(step['tool'] for step in remaining)
 
     def _offer_inventory_resume(self, run_id):
         from .desktop_intent import INVENTORY_LABELS
@@ -445,8 +474,51 @@ class RemoteAssistant:
                 return
             self.desktop.cancel.clear()
             self._offer('resume_inventory', (session_id, run_id, remaining), str(run_id),
-                        f'استئناف المهمة {run_id} بقراءة {INVENTORY_LABELS[remaining[0]]}. '
+                        f'استئناف المهمة {run_id} بالترتيب التالي: '
+                        + '، ثم '.join(INVENTORY_LABELS[tool] for tool in remaining) + '. '
                         'تبقى الخطوات السابقة في السجل. هل توافق؟')
+
+    def _read_plan_steps(self, names):
+        if not 2 <= len(names) <= 8 or any(name not in self._READ_PLAN_TOOLS for name in names):
+            return ()
+        return tuple(self._READ_PLAN_TOOLS[name] for name in names)
+
+    def _offer_read_plan(self, text):
+        from .desktop_intent import INVENTORY_LABELS
+
+        parts = text.split()
+        if not parts or parts[0].casefold() != '/read_plan':
+            return False
+        steps = self._read_plan_steps(parts[1:])
+        if not steps:
+            self._reply('أرسل /read_plan ثم 2 إلى 8 خطوات من windows وapps.')
+            return True
+        with self._lock:
+            self.desktop.cancel.clear()
+            order = '، ثم '.join(INVENTORY_LABELS[tool] for tool in steps)
+            self._offer('run_read_plan', (self.session_id, steps), '/read_plan',
+                        'خطة قراءة مرتبة: ' + order + '. هل توافق؟')
+        return True
+
+    def _run_read_plan(self, approval):
+        session_id, steps = approval.payload
+        with self._lock:
+            if (self.session_id != session_id or self.desktop.cancel.is_set()
+                    or not getattr(self.settings, 'remote_ai_enabled', False)):
+                self._reply('توقفت الخطة. راجع حالة المحادثة وإعدادات التحكم.')
+                return
+            try:
+                self.check_desktop()
+            except Exception:
+                self._reply('تعذرت قراءة الخطة. تحقق من إعدادات التحكم على Windows.')
+                return
+            run_id = self.db.start_desktop_run(session_id, inventory=steps)
+            if run_id is None:
+                self._reply('تعذر إنشاء سجل الخطة لهذه المحادثة.')
+                return
+            self._active_inventory_runs.add(run_id)
+        _, result = self._execute_logged_inventory(session_id, run_id, steps)
+        self._publish_read_plan_result(session_id, f'سجل الخطة {run_id}\n{result}')
 
     def _resume_inventory(self, approval):
         session_id, source_id, expected = approval.payload
@@ -468,17 +540,32 @@ class RemoteAssistant:
                 self._reply('توجد متابعة محفوظة لهذه المهمة أو أصبحت المحادثة خاصة.')
                 return
             self._active_inventory_runs.add(run_id)
-        _, result = self._execute_logged_inventory(run_id, expected)
-        self._reply(f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}', session_id=session_id)
+        _, result = self._execute_logged_inventory(session_id, run_id, expected)
+        self._publish_read_plan_result(session_id, f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}')
 
-    def _execute_logged_inventory(self, run_id, steps):
+    def _publish_read_plan_result(self, session_id, message):
+        with self._lock:
+            session = self.db.get_session(session_id)
+            if self.session_id == session_id and session and not session['is_private']:
+                self._reply(message, persist=False)
+
+    def _execute_logged_inventory(self, session_id, run_id, steps):
         from .desktop_agent import run_inventory_plan
+
+        def permitted():
+            with self._lock:
+                session = self.db.get_session(session_id)
+                if (self._closed or self.session_id != session_id or not session
+                        or session['is_private'] or not getattr(self.settings, 'remote_desktop_enabled', False)):
+                    return False
+                return True
 
         state = None
         try:
             state, result = run_inventory_plan(
                 self.desktop, steps, self.publish,
                 lambda step, tool, status: self.db.checkpoint_desktop_step(run_id, step, tool, status),
+                permitted=permitted,
             )
         except Exception:
             state, result = 'unverified', 'توقفت متابعة القراءة. افحص سجل المهمة.'
@@ -614,7 +701,7 @@ class RemoteAssistant:
         if len(text) > 5000:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
-        if self._offer_move_reconciliation(text) or self._offer_image_read(text):
+        if self._offer_read_plan(text) or self._offer_move_reconciliation(text) or self._offer_image_read(text):
             return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
@@ -978,6 +1065,8 @@ class RemoteAssistant:
             self._run_reviewed_file_action(approval, approval_session)
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
+        elif approval.kind == 'run_read_plan':
+            self._run_read_plan(approval)
         elif approval.kind == 'resume_inventory':
             self._resume_inventory(approval)
         elif approval.kind == 'desktop_ai':

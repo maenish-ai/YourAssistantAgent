@@ -261,11 +261,11 @@ def _inventory_result(desktop, name):
     return '\n'.join(lines)
 
 
-def run_inventory_plan(desktop, steps, publish, checkpoint):
+def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None):
     state = 'done'
     results = []
     for number, name in enumerate(steps, 1):
-        if state != 'done' or desktop.cancel.is_set():
+        if state != 'done' or desktop.cancel.is_set() or (permitted is not None and not permitted()):
             if checkpoint:
                 checkpoint(number, name, 'skipped')
             if state == 'done':
@@ -275,7 +275,7 @@ def run_inventory_plan(desktop, steps, publish, checkpoint):
         publish(f'خطوة {number}: {_progress_label(name)}')
         if checkpoint:
             checkpoint(number, name, 'pending')
-        if desktop.cancel.is_set():
+        if desktop.cancel.is_set() or (permitted is not None and not permitted()):
             if checkpoint:
                 checkpoint(number, name, 'skipped')
             results.append('توقفت المهمة قبل قراءة القائمة التالية.')

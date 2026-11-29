@@ -424,14 +424,7 @@ public final class MainActivity extends Activity {
                     serverField.setText(client.origin());
                     connected = true;
                     reconnectAttempts=0;
-                    desktopAllowed=permissions.optBoolean("desktop");filesAllowed=permissions.optBoolean("files");aiAllowed=permissions.optBoolean("computer_ai");
-                    taskStatusAllowed = permissions.optBoolean("task_status");
-                    dictationAllowed=permissions.optBoolean("dictation");
-                    desktopTextAllowed=permissions.optBoolean("desktop_text",desktopAllowed);
-                    windowControlAllowed=permissions.optBoolean("window_control",desktopAllowed);
-                    relayAudioPreview=client.origin().startsWith("relay+https://");
-                    liveAudioAllowed=permissions.optBoolean("live_audio_preview")
-                            && (relayAudioPreview || client.origin().startsWith("home+"));
+                    applyCapabilities(client.origin(), permissions);
                     busy = false;
                     connectionFields.setVisibility(View.GONE);
                     applyConnectedEvents(response,preserveConversation);
@@ -459,6 +452,25 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void applyCapabilities(String origin, JSONObject permissions) {
+        boolean hadDictation = dictationAllowed;
+        desktopAllowed = permissions.optBoolean("desktop");
+        filesAllowed = permissions.optBoolean("files");
+        aiAllowed = permissions.optBoolean("computer_ai");
+        taskStatusAllowed = permissions.optBoolean("task_status");
+        dictationAllowed = permissions.optBoolean("dictation");
+        desktopTextAllowed = permissions.optBoolean("desktop_text", desktopAllowed);
+        windowControlAllowed = permissions.optBoolean("window_control", desktopAllowed);
+        relayAudioPreview = origin.startsWith("relay+https://");
+        liveAudioAllowed = permissions.optBoolean("live_audio_preview")
+                && (relayAudioPreview || origin.startsWith("home+"));
+        if (hadDictation && !dictationAllowed) {
+            microphoneRequest = null;
+            endCall();
+            cancelPendingDictation();
+        }
     }
 
     private void scheduleReconnect(){
@@ -544,7 +556,7 @@ public final class MainActivity extends Activity {
                     if (!current(requestGeneration)) return;
                     polling = false;
                     if (permissions != null) {
-                        taskStatusAllowed = permissions.optBoolean("task_status");
+                        applyCapabilities(client.origin(), permissions);
                         updateButtons();
                     }
                     CharSequence before=status.getText();applyEvents(response);

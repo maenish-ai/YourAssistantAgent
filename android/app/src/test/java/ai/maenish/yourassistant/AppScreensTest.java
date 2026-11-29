@@ -70,6 +70,38 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void refreshedCapabilitiesReplacePreviousConnectionPermissions() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            ReflectionHelpers.setField(activity, "connected", true);
+            var apply = MainActivity.class.getDeclaredMethod("applyCapabilities", String.class, JSONObject.class);
+            var refresh = MainActivity.class.getDeclaredMethod("updateButtons");
+            apply.setAccessible(true);
+            refresh.setAccessible(true);
+            String origin = "relay+https://relay.example";
+            JSONObject enabled = new JSONObject().put("desktop", true).put("files", true)
+                    .put("computer_ai", true).put("task_status", true).put("dictation", true)
+                    .put("live_audio_preview", true);
+            apply.invoke(activity, origin, enabled);
+            refresh.invoke(activity);
+            assertTrue(text(activity, "سطح المكتب").isEnabled());
+            assertTrue(text(activity, "الملفات").isEnabled());
+            assertTrue(text(activity, "حالة آخر مهمة").isEnabled());
+            assertTrue((Boolean) ReflectionHelpers.getField(activity, "liveAudioAllowed"));
+
+            ReflectionHelpers.setField(activity, "callMode", true);
+            apply.invoke(activity, origin, new JSONObject());
+            refresh.invoke(activity);
+            assertFalse(text(activity, "سطح المكتب").isEnabled());
+            assertFalse(text(activity, "الملفات").isEnabled());
+            assertFalse(text(activity, "حالة آخر مهمة").isEnabled());
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "desktopTextAllowed"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "windowControlAllowed"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "liveAudioAllowed"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "callMode"));
+        }
+    }
+
     @Test public void desktopLaunchesAndKeyboardCanBeExpandedWithoutAConnection(){
         try(ActivityController<DesktopActivity> controller=Robolectric.buildActivity(DesktopActivity.class).setup()){
             DesktopActivity activity=controller.get();assertNotNull(text(activity,"سطح المكتب"));

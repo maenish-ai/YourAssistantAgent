@@ -442,7 +442,7 @@ class RemoteAssistant:
                     'حالة التنفيذ الأصلية محفوظة كما ظهرت في السجل.')
 
     def _inventory_remaining(self, session_id, run_id):
-        from .desktop_intent import INVENTORY_LABELS
+        from .desktop_intent import INVENTORY_LABELS, INVENTORY_MAX_STEPS
 
         if run_id in self._active_inventory_runs:
             return ()
@@ -451,7 +451,7 @@ class RemoteAssistant:
                 or run['state'] not in {'running', 'stopped'}):
             return ()
         steps = run['steps']
-        if not 1 <= len(steps) <= 8:
+        if not 1 <= len(steps) <= INVENTORY_MAX_STEPS:
             return ()
         if any(step['step'] != ordinal or step['tool'] not in INVENTORY_LABELS
                for ordinal, step in enumerate(steps, 1)):
@@ -479,7 +479,9 @@ class RemoteAssistant:
                         'تبقى الخطوات السابقة في السجل. هل توافق؟')
 
     def _read_plan_steps(self, names):
-        if not 2 <= len(names) <= 8 or any(name not in self._READ_PLAN_TOOLS for name in names):
+        from .desktop_intent import INVENTORY_MAX_STEPS
+
+        if not 2 <= len(names) <= INVENTORY_MAX_STEPS or any(name not in self._READ_PLAN_TOOLS for name in names):
             return ()
         return tuple(self._READ_PLAN_TOOLS[name] for name in names)
 
@@ -517,8 +519,9 @@ class RemoteAssistant:
                 self._reply('تعذر إنشاء سجل الخطة لهذه المحادثة.')
                 return
             self._active_inventory_runs.add(run_id)
-        _, result = self._execute_logged_inventory(session_id, run_id, steps)
-        self._publish_read_plan_result(session_id, f'سجل الخطة {run_id}\n{result}')
+        self.publish('بدأ تنفيذ خطة القراءة', progress={'state': 'started', 'step': 0})
+        state, result = self._execute_logged_inventory(session_id, run_id, steps)
+        self._publish_read_plan_result(session_id, f'سجل الخطة {run_id}\n{result}', state=state)
 
     def _resume_inventory(self, approval):
         session_id, source_id, expected = approval.payload
@@ -543,10 +546,12 @@ class RemoteAssistant:
         _, result = self._execute_logged_inventory(session_id, run_id, expected)
         self._publish_read_plan_result(session_id, f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}')
 
-    def _publish_read_plan_result(self, session_id, message):
+    def _publish_read_plan_result(self, session_id, message, *, state=None):
         with self._lock:
             session = self.db.get_session(session_id)
-            if self.session_id == session_id and session and not session['is_private']:
+            if not self._closed and self.session_id == session_id and session and not session['is_private']:
+                if state:
+                    self.publish('حالة خطة القراءة', progress={'state': state, 'step': 0})
                 self._reply(message, persist=False)
 
     def _execute_logged_inventory(self, session_id, run_id, steps):
@@ -560,10 +565,17 @@ class RemoteAssistant:
                     return False
                 return True
 
+        def publish_step(message):
+            match = re.match(r'^خطوة (\d+):', message)
+            if match:
+                self.publish(message, progress={'state': 'working', 'step': int(match[1])})
+            else:
+                self.publish(message)
+
         state = None
         try:
             state, result = run_inventory_plan(
-                self.desktop, steps, self.publish,
+                self.desktop, steps, publish_step,
                 lambda step, tool, status: self.db.checkpoint_desktop_step(run_id, step, tool, status),
                 permitted=permitted,
             )
@@ -897,7 +909,7 @@ class RemoteAssistant:
             plan = inventory_plan(instruction)
             if plan:
                 listing = '\n'.join(f'{index}. {INVENTORY_LABELS[name]}' for index, name in enumerate(plan, 1))
-                self._offer('desktop_ai', instruction, instruction,
+                self._offer('run_read_plan', (self.session_id, plan), instruction,
                             'قراءة القوائم على Windows وعرض الأسماء هنا:\n' + listing
                             + '\nإذا تعذرت خطوة، تتوقف القراءة عندها. هل توافق؟')
                 return
@@ -1083,12 +1095,8 @@ class RemoteAssistant:
                         self.publish(str(message), progress={'state':'working','step':int(match.group(1))})
                     else:
                         self.publish(str(message), progress={'state':'working','step':0})
-                from .desktop_intent import inventory_plan
-                inventory = inventory_plan(approval.payload)
                 with self._lock:
-                    run_id = self.db.start_desktop_run(self.session_id, inventory=inventory)
-                    if inventory and run_id is not None:
-                        self._active_inventory_runs.add(run_id)
+                    run_id = self.db.start_desktop_run(approval_session)
                 verified_state = None
 
                 def record_outcome(state):
@@ -1138,9 +1146,6 @@ class RemoteAssistant:
                     self._reply('توقفت مهمة الكمبيوتر. ' + failure_message(self._last_failure))
                 else:
                     self._reply('توقفت مهمة الكمبيوتر: ' + str(exc))
-            finally:
-                with self._lock:
-                    self._active_inventory_runs.discard(run_id)
         else:
             try:
                 result = execute_reviewed_action(self.controller, self.session_id, approval.signature)

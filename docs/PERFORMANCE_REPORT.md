@@ -24,3 +24,7 @@ One run in the shared Linux development environment used x86-64, Python 3.12.14 
 | Find one session by a marker in its messages | 30 | 0.360 ms | 0.801 ms |
 
 SQLite initialization took 7.984 ms and reopening took 2.888 ms. Percentiles use nearest rank. The five-sample startup tail is the slowest run. The launcher times cover process startup, imports and packaged-startup self-test checks, with no GUI window or network request. SQLite times include connection and transaction handling. The result characterizes this bounded workload on this filesystem. It gives no estimate for concurrent writes, large archives, or target-device latency.
+
+## قياس جولة d2083ca
+
+في Linux مع Python 3.12 وSQLite 3.53، كان وسيط تشغيل فحص المشغّل 464 مللي ثانية من خمس محاولات. بلغ وسيط قراءة آخر 30 رسالة 0.178 مللي ثانية، ووسيط البحث في 1000 رسالة 0.348 مللي ثانية. هذه عينات اصطناعية محلية، وقياس زمن الصوت والربط يحتاج الأجهزة المستهدفة.

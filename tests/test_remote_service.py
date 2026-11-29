@@ -1602,3 +1602,24 @@ def test_explicit_read_plan_stops_remaining_reads_when_consent_is_revoked(conver
     run = conversation.db.latest_desktop_run(assistant.session_id)
     assert run['state'] == 'stopped'
     assert [step['state'] for step in run['steps']] == ['returned', 'skipped']
+
+
+def test_spoken_inventory_uses_the_reviewed_read_executor(conversation, monkeypatch):
+    assistant = conversation.assistant
+    session_id = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    title = 'private window title'
+    def read_windows():
+        conversation.settings.remote_desktop_enabled = False
+        return {'windows': [{'title': title}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', read_windows)
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: pytest.fail('read after consent was revoked'))
+    assistant.text('اعرض النوافذ، ثم اعرض البرامج المثبتة')
+    assert assistant._approval.kind == 'run_read_plan'
+    assistant.callback('approve:' + assistant._approval.token)
+    run = conversation.db.latest_desktop_run(session_id)
+    assert run['state'] == 'stopped'
+    assert [step['state'] for step in run['steps']] == ['returned', 'skipped']
+    assert title not in repr(conversation.db.recent_messages('hammer', session_id=session_id))

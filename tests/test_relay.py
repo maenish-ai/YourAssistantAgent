@@ -343,3 +343,33 @@ def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeyp
     newer, _ = relay.rpc('audio_begin', {'length': 4})
     assert relay.rpc('audio_stop', {'stream': newer['stream']})[0]['state'] == 'stopped'
     assert not relay.rpc('audio_append', {**packet, 'stream': newer['stream']})[0]['ok']
+
+
+def test_relay_audio_revocation_aborts_before_the_next_write(relay, monkeypatch):
+    import sys
+
+    writes = []
+    aborted = []
+
+    def write(block):
+        writes.append(block)
+        relay.handler.enabled = False
+
+    @contextmanager
+    def output_stream(**settings):
+        yield SimpleNamespace(write=write, abort=lambda: aborted.append(True))
+
+    monkeypatch.setitem(sys.modules, 'sounddevice', SimpleNamespace(
+        query_devices=lambda: [{'name': 'explicit output', 'max_output_channels': 1}],
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0]}],
+        RawOutputStream=output_stream,
+    ))
+    relay.bridge._audio_output = 'explicit output'
+    clip = bytes(3840)
+    start, _ = relay.rpc('audio_begin', {'length': len(clip)})
+    target = {'stream': start['stream']}
+    assert relay.rpc('audio_append', {**target, 'offset': 0, 'body': b64(clip)})[0]['ok']
+    assert relay.rpc('audio_finish', target)[0]['ok']
+    wait_for(lambda: relay.rpc('audio_status', target)[0]['state'] == 'stopped')
+    assert writes == [bytes(1920)]
+    assert aborted == [True]

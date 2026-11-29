@@ -572,14 +572,14 @@ class ChatDB:
             if con.execute(self._MEMORY_SOURCE_WRITABLE, (source_session_id,)).fetchone() is None:
                 return None, False
             notes = con.execute(
-                "SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1 AND "
-                + self._MEMORY_SOURCE_VISIBLE
+                "SELECT id,content,enabled FROM memory_items WHERE kind='owner_note' AND "
+                + self._MEMORY_SOURCE_VISIBLE + " ORDER BY enabled DESC,id"
             ).fetchall()
             normalized = normalized_command(content)
             for note in notes:
                 if normalized_command(note["content"]) == normalized:
                     return int(note["id"]), False
-            if len(notes) >= 20:
+            if sum(bool(note["enabled"]) for note in notes) >= 20:
                 return None, False
             row = con.execute(
                 "INSERT INTO memory_items(kind,content,source_session_id) VALUES('owner_note',?,?)",
@@ -598,10 +598,10 @@ class ChatDB:
             if con.execute(self._MEMORY_SOURCE_WRITABLE, (source_session_id,)).fetchone() is None:
                 return 'blocked'
             rows = con.execute(
-                "SELECT id,content FROM memory_items WHERE kind='owner_note' AND enabled=1 AND "
+                "SELECT id,content,enabled FROM memory_items WHERE kind='owner_note' AND "
                 + self._MEMORY_SOURCE_VISIBLE
             ).fetchall()
-            if not any(row['id'] == memory_id for row in rows):
+            if not any(row['id'] == memory_id and row['enabled'] for row in rows):
                 return 'missing'
             normalized = normalized_command(content)
             if any(row['id'] != memory_id and normalized_command(row['content']) == normalized for row in rows):

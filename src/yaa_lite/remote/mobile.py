@@ -76,6 +76,16 @@ class MobileServer:
         self._audio_worker=None
         self._last_seen = 0.0
 
+    def audio_playback_allowed(self):
+        """Recheck desktop consent during playback, including the final write."""
+        if self._stopping.is_set():
+            return False
+        try:
+            self.handler.check_desktop()
+        except Exception:
+            return False
+        return True
+
     def publish(self, text: str, approval_token: str | None = None, expires_at: float | None = None,
                 clear_approval: bool = False, download_path=None, download_name=None,
                 dictation_id=None,dictation_text=None,dictation_error=None, progress=None) -> dict:
@@ -438,7 +448,7 @@ class MobileServer:
 
                     self.connection.settimeout(1.5)
                     played = play_pcm(sounddevice, companion._live_audio_output, self.rfile.read1, length,
-                                      lambda: companion._stopping.is_set() or cancelled.is_set())
+                                      lambda: cancelled.is_set() or not companion.audio_playback_allowed())
                     return self._send(200, {'received_bytes': played})
                 except (InterruptedError, EOFError, TimeoutError):
                     return self._send(409, {'error': 'live_audio_interrupted'})

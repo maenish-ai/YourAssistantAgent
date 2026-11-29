@@ -64,7 +64,7 @@ class RelayPCMPlayback:
                 self._closed = True
                 self._buffer.close()
 
-    def run(self) -> int:
+    def run(self, *, playback_allowed) -> int:
         """Play through the explicitly configured WASAPI output once."""
         with self._lock:
             if self._closed:
@@ -75,4 +75,5 @@ class RelayPCMPlayback:
             buffer = self._buffer
             buffer.seek(0)
         with buffer:
-            return play_pcm(self._audio, self._output_name, buffer.read, self._length, self._cancelled.is_set)
+            return play_pcm(self._audio, self._output_name, buffer.read, self._length,
+                            lambda: self._cancelled.is_set() or not playback_allowed())

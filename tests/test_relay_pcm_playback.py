@@ -37,11 +37,11 @@ def test_identical_retries_do_not_replay_or_change_pcm(output):
         stream.push(0, b"zz")
     assert stream.push(2, b"cd")
     assert stream.complete and not events
-    assert stream.run() == 4
+    assert stream.run(playback_allowed=lambda: True) == 4
     assert events == ["opened", b"abcd"]
     assert not stream.push(2, b"cd")
     with pytest.raises(InterruptedError):
-        stream.run()
+        stream.run(playback_allowed=lambda: True)
 
 
 def test_relay_clip_limit_rejects_overflow_without_starting_audio(output):
@@ -53,7 +53,7 @@ def test_relay_clip_limit_rejects_overflow_without_starting_audio(output):
     with pytest.raises(ValueError, match="declared length"):
         stream.push(MAX_CHUNK_BYTES, bytes(4))
     with pytest.raises(ValueError, match="incomplete"):
-        stream.run()
+        stream.run(playback_allowed=lambda: True)
     assert not events
     assert stream.push(MAX_CHUNK_BYTES, bytes(2))
     assert stream.complete
@@ -69,7 +69,7 @@ def test_tiny_chunks_have_bounded_metadata(output):
     stream.cancel()
     stream.cancel()
     with pytest.raises(InterruptedError):
-        stream.run()
+        stream.run(playback_allowed=lambda: True)
     assert not events
 
 
@@ -89,7 +89,7 @@ def test_cancel_during_playback_aborts_buffered_output(output):
 
     audio.RawOutputStream = cancel_after_write
     with pytest.raises(InterruptedError):
-        stream.run()
+        stream.run(playback_allowed=lambda: True)
     assert events == ["opened", b"abcd", "aborted"]
 
 
@@ -115,11 +115,11 @@ def test_concurrent_cancel_and_finish_do_not_repeat_playback(output):
 
     audio.RawOutputStream = blocking_write
     with ThreadPoolExecutor(max_workers=1) as execute:
-        playing = execute.submit(stream.run)
+        playing = execute.submit(stream.run, playback_allowed=lambda: True)
         try:
             assert entered_write.wait(timeout=3)
             with pytest.raises(InterruptedError):
-                stream.run()
+                stream.run(playback_allowed=lambda: True)
             stream.cancel()
         finally:
             allow_return.set()

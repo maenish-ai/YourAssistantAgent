@@ -36,6 +36,11 @@ _SHOPPING_SEARCH = re.compile(
     r'check prices for|compare prices for|find deals for|resale price for) (.+)',
     re.I,
 )
+_COLLOQUIAL_WEB_SEARCH = re.compile(
+    r'(?:دور|فتش)(?:لي| لي|ي)? (?:عال|ع ال|على ال|بال|في ال)(?:نت|[اأإآ]نترني?ت|ويب)'
+    r'(?: عن| على| ع)? (.+)',
+    re.I,
+)
 _SHOPPING_FOLLOW_ON = re.compile(
     r'\b(?:وبعدها|(?:و)?(?:اشتري|اشتر|اشتريلي|اطلب|اطلبلي|ادفع|احجز|بيع)(?:ه|ها|هم)?|'
     r'checkout|buy|order|pay|reserve|sell)\b'
@@ -170,7 +175,8 @@ def is_desktop_request(text):
         return False
     value = normalized_command(command)
     standalone = value.strip(' .،!؟?')
-    if _inventory_steps(standalone) or _SHOPPING_SEARCH.fullmatch(standalone) or _READ_PAGE.fullmatch(standalone):
+    if (_inventory_steps(standalone) or _SHOPPING_SEARCH.fullmatch(standalone)
+            or _READ_PAGE.fullmatch(standalone) or _COLLOQUIAL_WEB_SEARCH.fullmatch(standalone)):
         return True
     if value.startswith('/computer ') or re.fullmatch(_FOCUS_WINDOW, value) or _DESKTOP_UNZIP.fullmatch(value.strip(' .،!؟?')):
         return True
@@ -237,9 +243,13 @@ def direct_task(text):
         return ('open_url', {'url': url.group(0)})
     # A requested search is general, not a table of supported site names. Keep
     # the owner's query intact; further executable clauses stay with planning.
-    search = re.fullmatch(r'(?:ابحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|اعمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', value)
-    if search and not re.search(r'\b(?:ثم|وبعدين|بعدين|and then|then|و(?:افتح|افتحي|ارفع|ارفعي|انشر|انشري|احذف|احذفي|انسخ|انسخي|انقل|انقلي|اضغط|اضغطي|حمل|حملي|نزّل|نزل|فك|فكي|استخرج|استخرجي)\w*)\b', search[1]):
-        original_search = re.fullmatch(r'(?:[اأإآ]بحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|[اأإآ]عمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', raw, re.I)
+    colloquial_search = _COLLOQUIAL_WEB_SEARCH.fullmatch(value)
+    search = colloquial_search or re.fullmatch(r'(?:ابحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|اعمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', value)
+    if search and not re.search(r'\b(?:ثم|وبعدين|وبعدها|بعدين|and then|then|و(?:افتح|افتحي|ارفع|ارفعي|انشر|انشري|احذف|احذفي|انسخ|انسخي|انقل|انقلي|اضغط|اضغطي|حمل|حملي|نزّل|نزل|فك|فكي|استخرج|استخرجي|اشتري|ادفع)\w*)\b', search[1]):
+        if colloquial_search:
+            original_search = _COLLOQUIAL_WEB_SEARCH.fullmatch(raw.strip(' .،!؟?'))
+        else:
+            original_search = re.fullmatch(r'(?:[اأإآ]بحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|[اأإآ]عمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', raw, re.I)
         query = original_search[1] if original_search else search[1]
         return ('open_url', {'url': 'https://www.google.com/search?q=' + quote(query), 'search': True})
     target = re.fullmatch(opening + r'\s+(.+)', value)

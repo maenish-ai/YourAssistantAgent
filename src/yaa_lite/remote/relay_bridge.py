@@ -154,8 +154,7 @@ class RelayBridge:
             current['state'] = 'playing'
         state = 'failed'
         try:
-            self.server.handler.check_desktop()
-            current['consumer'].run()
+            current['consumer'].run(playback_allowed=self.server.audio_playback_allowed)
             state = 'done'
         except InterruptedError:
             state = 'stopped'

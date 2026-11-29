@@ -183,16 +183,30 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
 
     token = secrets.token_urlsafe(32)
     context, _ = tls_context(security)
-    handler = SimpleNamespace(capabilities=lambda: {'desktop': True}, check_desktop=lambda: None)
+    enabled = True
+
+    def check_desktop():
+        if not enabled:
+            raise PermissionError("Desktop access revoked")
+
+    handler = SimpleNamespace(capabilities=lambda: {'desktop': True}, check_desktop=check_desktop)
     server = MobileServer(token, handler, tmp_path / 'inbox', port=0, tls_context=context)
     assert not server._live_audio_output
     server._live_audio_output = 'Virtual cable'
     written = []
+    aborted = []
+    revoke_on_write = False
+
+    def write(block):
+        nonlocal enabled
+        written.append(block)
+        if revoke_on_write:
+            enabled = False
 
     @contextmanager
     def output_stream(**options):
         assert options == {'device': 0, 'samplerate': 48000, 'channels': 2, 'dtype': 'int16'}
-        yield SimpleNamespace(write=written.append, abort=lambda: None)
+        yield SimpleNamespace(write=write, abort=lambda: aborted.append(True))
 
     audio = SimpleNamespace(
         query_devices=lambda: [{'name': 'Virtual cable', 'max_output_channels': 2}],
@@ -224,6 +238,11 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
         assert response.status_code == 200
         assert response.json()['received_bytes'] == 4
         assert b''.join(written) == b'\x01\x02\x01\x02\x03\x04\x03\x04'
+        revoke_on_write = True
+        response = requests.post(path, data=b'\x01\x02', headers=headers, **options)
+        assert response.status_code == 409
+        assert response.json()['error'] == 'live_audio_interrupted'
+        assert aborted == [True]
         assert not list(server.inbox.iterdir())
     finally:
         server.stop()

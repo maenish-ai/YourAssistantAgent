@@ -98,6 +98,20 @@ def test_reconciliation_rejects_outside_scope_and_directories(files):
         files.reconcile_move('source.txt', 'target')
 
 
+@pytest.mark.parametrize('name', ['CONIN$', 'conout$.txt', 'COM¹.txt', 'lpt² .log'])
+def test_reconciliation_rejects_windows_device_names_before_resolving(files, monkeypatch, name):
+    assert RemoteFiles.name('notes ' + name) == 'notes ' + name
+    with pytest.raises(FileError, match='محجوز في Windows'):
+        RemoteFiles.name(name)
+
+    def no_lookup(*_args, **_kwargs):
+        pytest.fail('Windows device path reached filesystem lookup')
+
+    monkeypatch.setattr(files, 'resolve', no_lookup)
+    with pytest.raises(FileError, match='محجوز في Windows'):
+        files.reconcile_move(f'target/{name}/source.txt', 'target/copy.txt')
+
+
 def test_reconciliation_distinguishes_same_path_from_identical_copies(files, monkeypatch):
     monkeypatch.setattr(files, '_reconcile_digest', lambda *_: pytest.fail('read the same file twice'))
     assert files.reconcile_move('source.txt', './source.txt') == {'state': 'same_file'}

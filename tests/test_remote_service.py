@@ -1717,3 +1717,27 @@ def test_recheck_application_count_does_not_change_task_or_persist_names(convers
     assert 'جزئي' in conversation.events[-1]['text']
     assert 'private shortcut' not in repr(conversation.events)
     assert conversation.db.get_desktop_run(session_id, run_id) == old_run
+
+
+def test_stop_after_file_checkpoint_prevents_approved_move(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    source = tmp_path / 'report.txt'
+    source.write_text('sample')
+    assistant.files = RemoteFiles(tmp_path)
+    checkpoint = conversation.db.checkpoint_desktop_step
+
+    def stop_at_checkpoint(run_id, step, tool, state):
+        checkpoint(run_id, step, tool, state)
+        if state == 'pending':
+            assistant.stop_desktop_task()
+
+    monkeypatch.setattr(conversation.db, 'checkpoint_desktop_step', stop_at_checkpoint)
+    assistant.text('/trash report.txt')
+    assistant.callback('approve:' + assistant._approval.token)
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'stopped'
+    assert run['steps'][0]['state'] == 'skipped'
+    assert source.read_text() == 'sample'

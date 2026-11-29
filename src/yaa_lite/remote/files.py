@@ -17,6 +17,10 @@ MAX_TRANSFER = 256 * 1024 * 1024
 MAX_ZIP_ENTRIES = 2000
 MAX_ZIP_UNPACKED = 300 * 1024 * 1024
 MAX_ZIP_MEMBER = 100 * 1024 * 1024
+_WINDOWS_DEVICE_NAMES = frozenset({
+    'CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$',
+    *(prefix + digit for prefix in ('COM', 'LPT') for digit in '123456789¹²³'),
+})
 
 
 class FileError(ValueError):
@@ -33,6 +37,10 @@ class UnverifiedFilePublication(AmbiguousDesktopAction):
 
 def _file_identity(metadata):
     return (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns)
+
+
+def _is_windows_device_name(component):
+    return component.split('.', 1)[0].rstrip(' ').upper() in _WINDOWS_DEVICE_NAMES
 
 
 class RemoteFiles:
@@ -117,7 +125,7 @@ class RemoteFiles:
     def name(value):
         if not isinstance(value, str) or not 1 <= len(value) <= 180 or value in {'.', '..'} or re.search(r'[\\/:*?"<>|\x00-\x1f]', value) or value.endswith((' ', '.')):
             raise FileError('اسم الملف غير صالح.')
-        if value.split('.')[0].rstrip(' ').upper() in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}:
+        if _is_windows_device_name(value):
             raise FileError('اسم الملف محجوز في Windows.')
         return value
 
@@ -184,7 +192,10 @@ class RemoteFiles:
     def _mutation_path(self, relative, *, file=False):
         """Require an actual observed path, without following shortcut links."""
         root, inner, _ = self._area(relative)
-        lexical = root.joinpath(*inner.split('/'))
+        components = inner.split('/')
+        if any(_is_windows_device_name(component) for component in components):
+            raise FileError('اسم الملف محجوز في Windows.')
+        lexical = root.joinpath(*components)
         current = lexical
         while current != root:
             if current.is_symlink():

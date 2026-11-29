@@ -1035,7 +1035,7 @@ class RemoteAssistant:
             self.activity('remote_zip_error', type(exc).__name__)
             self._reply('تعذر فحص الملف. أرسل أرشيف ZIP صالحاً.')
 
-    def _run_reviewed_file_action(self, approval, session_id):
+    def _run_reviewed_file_action(self, approval, session_id, generation):
         from .files import FileError, PartialFileMove
 
         actions = {
@@ -1052,6 +1052,15 @@ class RemoteAssistant:
         run_id = self.db.start_desktop_run(session_id)
         if run_id is not None:
             self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending')
+        with self._lock:
+            permitted = (not self._closed and self.session_id == session_id
+                         and self._reply_generation == generation
+                         and getattr(self.settings, 'remote_desktop_enabled', False))
+            if not permitted:
+                if run_id is not None:
+                    self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'skipped')
+                    self.db.finish_desktop_run(run_id, 'stopped')
+                return
         try:
             result = operation(approval.payload)
             message = result['result']
@@ -1085,6 +1094,7 @@ class RemoteAssistant:
                 return
             self._approval = None  # consume before touching any external service
             approval_session = self.session_id
+            approval_generation = self._reply_generation
         if time.time() > approval.expires_at:
             if approval.kind == 'github':
                 Path(approval.payload.archive).unlink(missing_ok=True)
@@ -1112,7 +1122,7 @@ class RemoteAssistant:
         elif approval.kind == 'verify_move':
             self._verify_move(approval, approval_session)
         elif approval.kind in {'recycle_file', 'restore_file'}:
-            self._run_reviewed_file_action(approval, approval_session)
+            self._run_reviewed_file_action(approval, approval_session, approval_generation)
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
         elif approval.kind == 'run_read_plan':

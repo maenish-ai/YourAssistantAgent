@@ -624,12 +624,18 @@ class ChatDB:
             return run_id
 
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> None:
+        if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
+            return
         with self._lock, self._connect() as con:
             con.execute(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) "
                 "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' "
-                "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state",
-                (step, tool, state, run_id),
+                "AND (kind='general' OR EXISTS (SELECT 1 FROM desktop_run_steps "
+                "WHERE run_id=desktop_runs.id AND step=? AND tool=?)) "
+                "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state "
+                "WHERE desktop_run_steps.tool=excluded.tool "
+                "AND desktop_run_steps.state IN ('planned','pending')",
+                (step, tool, state, run_id, step, tool),
             )
 
     def finish_desktop_run(self, run_id: int, state: str) -> None:

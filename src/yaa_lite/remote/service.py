@@ -417,7 +417,9 @@ class RemoteAssistant:
                 self._reply('تعذر إنشاء سجل الإجراء لهذه المحادثة.', session_id=session_id)
                 return
             self._active_inventory_runs.add(run_id)
-        state, result = self._execute_logged_inventory(session_id, run_id, steps)
+        state, result = self._execute_logged_inventory(
+            session_id, run_id, steps, allowed=lambda: self._skills_enabled(session_id),
+        )
         if state == 'done' and self._skills_enabled(session_id):
             self.db.record_reviewed_skill_success(session_id, name, version, completed_run_id=run_id)
         with self._lock:
@@ -520,7 +522,9 @@ class RemoteAssistant:
                 return
             self._active_inventory_runs.add(run_id)
         self.publish('بدأ تنفيذ خطة القراءة', progress={'state': 'started', 'step': 0})
-        state, result = self._execute_logged_inventory(session_id, run_id, steps)
+        state, result = self._execute_logged_inventory(
+            session_id, run_id, steps, allowed=lambda: getattr(self.settings, 'remote_ai_enabled', False),
+        )
         self._publish_read_plan_result(session_id, f'سجل الخطة {run_id}\n{result}', state=state)
 
     def _resume_inventory(self, approval):
@@ -543,7 +547,9 @@ class RemoteAssistant:
                 self._reply('توجد متابعة محفوظة لهذه المهمة أو أصبحت المحادثة خاصة.')
                 return
             self._active_inventory_runs.add(run_id)
-        _, result = self._execute_logged_inventory(session_id, run_id, expected)
+        _, result = self._execute_logged_inventory(
+            session_id, run_id, expected, allowed=lambda: getattr(self.settings, 'remote_ai_enabled', False),
+        )
         self._publish_read_plan_result(session_id, f'متابعة المهمة {source_id} • سجل جديد {run_id}\n{result}')
 
     def _publish_read_plan_result(self, session_id, message, *, state=None):
@@ -554,7 +560,7 @@ class RemoteAssistant:
                     self.publish('حالة خطة القراءة', progress={'state': state, 'step': 0})
                 self._reply(message, persist=False)
 
-    def _execute_logged_inventory(self, session_id, run_id, steps):
+    def _execute_logged_inventory(self, session_id, run_id, steps, *, allowed):
         from .desktop_agent import run_inventory_plan
 
         def permitted():
@@ -563,7 +569,7 @@ class RemoteAssistant:
                 if (self._closed or self.session_id != session_id or not session
                         or session['is_private'] or not getattr(self.settings, 'remote_desktop_enabled', False)):
                     return False
-                return True
+                return allowed()
 
         def publish_step(message):
             match = re.match(r'^خطوة (\d+):', message)
@@ -620,6 +626,7 @@ class RemoteAssistant:
             self._reply('تعذر فحص الملفين. تأكد من أن المسارين داخل مجلد المشاركة.', session_id=session_id)
             return
         messages = {
+            'same_file': 'المساران يشيران إلى الملف نفسه وقت الفحص.',
             'identical': 'الملفان موجودان ومحتواهما متطابق وقت الفحص.',
             'different': 'الملفان موجودان ومحتواهما مختلف.',
             'source_only': 'وجدت ملف المصدر فقط.',

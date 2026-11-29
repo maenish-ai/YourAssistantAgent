@@ -1401,7 +1401,8 @@ def test_reviewed_file_operation_records_uncertain_outcome_without_replaying(con
     assert (root / 'moved.txt').exists() and not source.exists()
 
 
-def test_verify_move_waits_for_review_and_leaves_files_unchanged(conversation, tmp_path, monkeypatch):
+@pytest.mark.parametrize('same_file', [False, True])
+def test_verify_move_waits_for_review_and_leaves_files_unchanged(conversation, tmp_path, monkeypatch, same_file):
     from yaa_lite.remote.files import RemoteFiles
 
     root = tmp_path / 'shared'
@@ -1420,13 +1421,15 @@ def test_verify_move_waits_for_review_and_leaves_files_unchanged(conversation, t
         return inspect(*paths, **options)
 
     monkeypatch.setattr(assistant.files, 'reconcile_move', inspect_after_approval)
-    assistant.text('/verify_move file one.txt | file two.txt')
+    target_name = source.name if same_file else target.name
+    assistant.text(f'/verify_move {source.name} | {target_name}')
     assert assistant._approval and not executed
     approval = assistant._approval.token
     assistant.callback('approve:' + approval)
     assistant.callback('approve:' + approval)
-    assert executed == [('file one.txt', 'file two.txt')]
-    assert 'محتواهما متطابق' in conversation.events[-1]['text']
+    assert executed == [(source.name, target_name)]
+    expected = 'الملف نفسه' if same_file else 'محتواهما متطابق'
+    assert expected in conversation.events[-1]['text']
     assert source.read_bytes() == target.read_bytes() == b'same bytes'
 
 
@@ -1642,3 +1645,32 @@ def test_caught_desktop_interruption_finalizes_uncertain_run(conversation, monke
     assert run['state'] == 'unverified'
     assert run['steps'] == [{'step': 1, 'tool': 'type_text', 'state': 'pending'}]
     assert any(event.get('progress', {}).get('state') == 'unverified' for event in conversation.events)
+
+
+@pytest.mark.parametrize('saved_skill', [False, True])
+def test_inventory_checks_originating_permission_before_next_step(conversation, monkeypatch, saved_skill):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    conversation.settings.learning_enabled = True
+
+    def read_windows():
+        if saved_skill:
+            conversation.settings.learning_enabled = False
+        else:
+            conversation.settings.remote_ai_enabled = False
+        return {'windows': []}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', read_windows)
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: pytest.fail('read after permission revocation'))
+    if saved_skill:
+        assistant.text('/save_skill read_plan')
+        assistant.callback('approve:' + assistant._approval.token)
+        assistant.text('/run_skill read_plan windows apps')
+    else:
+        assistant.text('/read_plan windows apps')
+    assistant.callback('approve:' + assistant._approval.token)
+
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'stopped'
+    assert [step['state'] for step in run['steps']] == ['returned', 'skipped']

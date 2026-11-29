@@ -98,6 +98,23 @@ def test_reconciliation_rejects_outside_scope_and_directories(files):
         files.reconcile_move('source.txt', 'target')
 
 
+def test_reconciliation_distinguishes_same_path_from_identical_copies(files, monkeypatch):
+    monkeypatch.setattr(files, '_reconcile_digest', lambda *_: pytest.fail('read the same file twice'))
+    assert files.reconcile_move('source.txt', './source.txt') == {'state': 'same_file'}
+
+
+def test_reconciliation_distinguishes_hard_links_from_identical_copies(files, monkeypatch):
+    source = files.root / 'source.txt'
+    link = files.root / 'target' / 'copy.txt'
+    try:
+        link.hardlink_to(source)
+    except OSError as exc:
+        pytest.skip(f'Hard links unavailable: {exc}')
+    monkeypatch.setattr(files, '_reconcile_digest', lambda *_: pytest.fail('read a hard-linked file twice'))
+    assert files.reconcile_move('source.txt', 'target/copy.txt') == {'state': 'same_file'}
+    assert source.is_file() and link.is_file()
+
+
 def test_reconciliation_detects_changes_after_reading(files, monkeypatch):
     destination = files.root / 'target' / 'copy.txt'
     destination.write_bytes(b'original')

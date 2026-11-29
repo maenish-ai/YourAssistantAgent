@@ -65,10 +65,15 @@ _INVENTORY_WHERE_WHEN = (
 )
 _INVENTORY_SHOW = r'(?:اعرض|ت?ورجيني|ت?فرجيني|شوفلي|احكيلي)'
 _INVENTORY_QUESTION = r'(?:شو|ايش)'
+_INVENTORY_LIST_REQUEST = (
+    r'(?:(?:بتقدر(?:ي)?|فيك) )?'
+    r'(?:تعطيني|اعطيني|تطلعلي|طلعلي|تورجيني|ورجيني) (?:قائمة|قائمه|ليستة|ليسته) (?:ب ?ال|ل ال|لل|ال)'
+)
 _OPEN_WINDOWS = r'(?:فاتحه|فاتحة|مفتوحه|مفتوحة)'
 _INSTALLED_APPS = r'(?:مثبته|مثبتة|منزله|منزلة|مسطبه|مسطبة|منصبه|منصبة)'
 _WINDOW_INVENTORY = re.compile(
     rf'{_INVENTORY_SHOW} (?:النوافذ|البرامج {_OPEN_WINDOWS}){_INVENTORY_WHERE_WHEN}'
+    rf'|{_INVENTORY_LIST_REQUEST}نوافذ (?:اللي )?{_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
     rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} النوافذ (?:اللي )?{_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
     rf'|{_INVENTORY_SHOW} النوافذ اللي {_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
     rf'|{_INVENTORY_QUESTION} (?:فاتح|مفتوح) (?:{_INVENTORY_TIME} {_INVENTORY_LOCATION}|{_INVENTORY_LOCATION}(?: {_INVENTORY_TIME})?)'
@@ -78,6 +83,7 @@ _APPLICATION_INVENTORY = re.compile(
     rf'(?:{_INVENTORY_SHOW}(?: {_INVENTORY_QUESTION})?|{_INVENTORY_QUESTION}) البرامج ال{_INSTALLED_APPS}'
     rf'(?: {_INVENTORY_LOCATION})?'
     rf'(?:[،,]? حتى لو (?:مش {_OPEN_WINDOWS}))?'
+    rf'|{_INVENTORY_LIST_REQUEST}برامج (?:ال|اللي ){_INSTALLED_APPS}{_INVENTORY_WHERE_WHEN}'
     rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} البرامج اللي {_INSTALLED_APPS}{_INVENTORY_WHERE_WHEN}'
     rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} (?:في|عندي) برامج {_INSTALLED_APPS}'
     rf'(?: {_INVENTORY_LOCATION})?'

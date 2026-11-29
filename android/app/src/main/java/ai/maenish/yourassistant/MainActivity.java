@@ -154,7 +154,7 @@ public final class MainActivity extends Activity {
         updateButtons();
         crashDiagnostics.stage("startup_complete");
         main.postDelayed(() -> { if (!destroyed && resumed) crashDiagnostics.healthy(); }, 15000);
-        // Do not auto-connect on activity recreation; the user can connect manually.
+        // onResume schedules reconnection only for a saved automatic pairing.
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -391,19 +391,38 @@ public final class MainActivity extends Activity {
     private void connect(boolean resume) {
         crashDiagnostics.stage("connecting");
         final ApiClient client;
-        final String url = serverField.getText().toString().trim();
-        final String token = tokenField.getText().toString().trim();
-        try { client = new ApiClient(url, token); }
-        catch (ApiClient.ApiException e) { status.setText(e.getMessage()); return; }
-        boolean samePair=false;
-        if(resume){
-            try{samePair=samePairing(url,token,credentials.url(),credentials.token());}
-            catch(Exception ignored){samePair=false;}
+        final String url;
+        final String token;
+        if (resume) {
+            url = credentials.url();
+            try {
+                token = credentials.token();
+            } catch (Exception e) {
+                showPairingRejected();
+                return;
+            }
+            if (!ApiClient.automaticOrigin(url) || token.isEmpty()) {
+                showPairingRejected();
+                return;
+            }
+        } else {
+            url = serverField.getText().toString().trim();
+            token = tokenField.getText().toString().trim();
         }
-        final boolean preserveConversation=resume&&samePair;
-        if(!preserveConversation)cancelPendingDictation();
-        allowReconnect=ApiClient.automaticOrigin(url);
-        if(!resume)reconnectAttempts=0;
+        try {
+            client = new ApiClient(url, token);
+        } catch (ApiClient.ApiException e) {
+            if (resume) showPairingRejected();
+            else status.setText(e.getMessage());
+            return;
+        }
+        final boolean preserveConversation = resume;
+        if (!resume) {
+            cancelPendingDictation();
+            // A draft is authorized only by this click/scan until verified and saved.
+            allowReconnect = false;
+            reconnectAttempts = 0;
+        }
         final long after=preserveConversation?cursor:0;
         final String epoch=preserveConversation?eventEpoch:"";
         disconnect(false,preserveConversation);
@@ -418,15 +437,30 @@ public final class MainActivity extends Activity {
                 JSONObject permissions=client.capabilities();
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
-                    try { credentials.save(client.origin(),token); credentials.autoConnect(allowReconnect); }
-                    catch(Exception e){busy=false;connected=false;client.close();api=null;status.setText("تعذر حفظ الاقتران بأمان. أعد المحاولة.");updateButtons();return;}
+                    if (!resume) {
+                        try {
+                            credentials.save(client.origin(), token);
+                            allowReconnect = ApiClient.automaticOrigin(client.origin());
+                            credentials.autoConnect(allowReconnect);
+                        } catch (Exception e) {
+                            busy = false;
+                            connected = false;
+                            client.close();
+                            api = null;
+                            status.setText("تعذر حفظ الاقتران بأمان. أعد المحاولة.");
+                            updateButtons();
+                            return;
+                        }
+                        serverField.setText(client.origin());
+                    }
+                    if (!resume || (url.contentEquals(serverField.getText()) && token.contentEquals(tokenField.getText()))) {
+                        connectionFields.setVisibility(View.GONE);
+                    }
                     crashDiagnostics.stage("connected");
-                    serverField.setText(client.origin());
                     connected = true;
                     reconnectAttempts=0;
                     applyCapabilities(client.origin(), permissions);
                     busy = false;
-                    connectionFields.setVisibility(View.GONE);
                     applyConnectedEvents(response,preserveConversation);
                     status.setText(desktopAllowed?"● متصل بـ "+permissions.optString("computer_name","الكمبيوتر")+" • Windows "+permissions.optString("version","")+(dictationAllowed?" • الإملاء متاح":" • إملاء المحادثة غير متاح على الاتصال الحالي"):
                         "● متصل • اضغط تفعيل التحكم الكامل وعرض QR في برنامج Windows لإتاحة الشاشة والملفات والمساعد");
@@ -479,10 +513,6 @@ public final class MainActivity extends Activity {
             long delay=reconnectDelayMs(reconnectAttempts++,0.8+Math.random()*0.4);
             main.postDelayed(reconnect,delay);
         }
-    }
-
-    static boolean samePairing(String currentUrl,String currentToken,String savedUrl,String savedToken){
-        return currentUrl!=null && currentToken!=null && currentUrl.equals(savedUrl) && currentToken.equals(savedToken);
     }
 
     static boolean pairingNeedsAttention(ApiClient.ApiException error, int retries) {

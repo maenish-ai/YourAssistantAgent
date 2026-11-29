@@ -43,6 +43,8 @@ public class AppScreensTest {
             assertFalse(text(activity,"سطح المكتب").isEnabled());assertFalse(text(activity,"الملفات").isEnabled());
             assertFalse(text(activity,"إرسال").isEnabled());
             assertTrue(text(activity,"الإعدادات").performClick());
+            View fields = ReflectionHelpers.getField(activity, "connectionFields");
+            assertEquals(View.GONE, fields.getVisibility());
             assertTrue(text(activity,"إعدادات الربط").performClick());
             assertNotNull(text(activity,"تشخيص الاتصال"));assertFalse(text(activity,"تشخيص الاتصال").isEnabled());
             assertNotEquals(0,activity.getApplicationInfo().icon);
@@ -429,11 +431,26 @@ public class AppScreensTest {
         assertEquals(12000,MainActivity.reconnectDelayMs(2,1));
         assertEquals(30000,MainActivity.reconnectDelayMs(100,1.2));
     }
-    @Test public void oldConversationIsResumedOnlyForSamePairing(){
-        assertTrue(MainActivity.samePairing("home+same","token","home+same","token"));
-        assertFalse(MainActivity.samePairing("home+new","token","home+same","token"));
-        assertFalse(MainActivity.samePairing("home+same","new-token","home+same","token"));
-        assertFalse(MainActivity.samePairing(null,"token",null,"token"));
+    @Test public void automaticReconnectNeverUsesAnUnsavedPairingDraft() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            android.widget.EditText server = ReflectionHelpers.getField(activity, "serverField");
+            android.widget.EditText token = ReflectionHelpers.getField(activity, "tokenField");
+            server.setText("relay+https://draft.example");
+            token.setText("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+            ReflectionHelpers.setField(activity, "allowReconnect", true);
+
+            var connect = MainActivity.class.getDeclaredMethod("connect", boolean.class);
+            connect.setAccessible(true);
+            connect.invoke(activity, true);
+
+            assertNull(ReflectionHelpers.getField(activity, "api"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "allowReconnect"));
+            View fields = ReflectionHelpers.getField(activity, "connectionFields");
+            assertEquals(View.VISIBLE, fields.getVisibility());
+            assertEquals("relay+https://draft.example", server.getText().toString());
+            assertEquals("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", token.getText().toString());
+        }
     }
     @Test public void reconnectsOnTransientNetworkFailuresWithoutRetryingEveryHttpError(){
         assertTrue(MainActivity.reconnectAfterPollFailure(new ApiClient.ApiException("offline"), true));

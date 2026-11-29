@@ -352,9 +352,17 @@ class RemoteFiles:
                 elif target is None:
                     state = 'source_only'
                 else:
-                    source_size = original[1]
-                    target_size = target[1]
-                    if source_size != target_size:
+                    original_path, source_size, source_identity = original
+                    target_path, target_size, target_identity = target
+                    source_device, source_inode, *_ = source_identity
+                    target_device, target_inode, *_ = target_identity
+                    same_identity = (
+                        source_inode != 0 and source_inode == target_inode
+                        and source_device == target_device
+                    )
+                    if str(original_path) == str(target_path) or same_identity:
+                        state = 'same_file'
+                    elif source_size != target_size:
                         state = 'different'
                     elif source_size > MAX_TRANSFER:
                         state = 'unverified'

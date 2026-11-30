@@ -15,13 +15,14 @@ from . import theme
 class SettingsView(ttk.Frame):
     """ChatGPT-style Settings: category rail on the left, one-language content on the right."""
 
-    def __init__(self, master, settings: Settings, on_save, security: SecurityManager | None = None, remote_status=None, remote_ready=None):
+    def __init__(self, master, settings: Settings, on_save, security: SecurityManager | None = None, remote_status=None, remote_ready=None, remote_revoke=None):
         super().__init__(master, padding=0)
         self.settings = settings
         self.on_save = on_save
         self.security = security
         self.remote_status = remote_status
         self.remote_ready = remote_ready
+        self.remote_revoke = remote_revoke
         self.language = settings.interface_language
         self.vars: dict[str, tk.Variable] = {}
         self.entries: dict[str, ttk.Entry] = {}
@@ -487,13 +488,18 @@ class SettingsView(ttk.Frame):
                     "سيُلغى اتصال الهواتف المقترنة بالمفتاح القديم. هل تريد إنشاء مفتاح جديد؟",
                     "Phones paired with the old token will lose access. Generate a new token?"),parent=self):
                 return
+            if exists and getattr(self.settings,'remote_connection_mode','') == 'relay':
+                if not callable(self.remote_revoke):
+                    raise SecurityError(self.t('تعذر إلغاء الاقتران من خادم الربط؛ لم يتم تغيير المفتاح.',
+                                               'Could not revoke the relay pairing; the token was not changed.'))
+                self.remote_revoke()
             generate_remote_token(self.security)
             # Restart immediately so an old token cannot authorize new requests.
             self.on_save(self.settings)
             self._refresh_remote_status()
             if self.current=="pairing":self._show_pairing_qr()
             else:self._show_pairing_token()
-        except (OSError,SecurityError) as exc:
+        except (OSError,SecurityError,ValueError) as exc:
             self.status.configure(text=str(exc))
 
     def _page_facebook(self):

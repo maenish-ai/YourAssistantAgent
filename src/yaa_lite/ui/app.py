@@ -421,7 +421,7 @@ class App(tk.Tk):
         elif view == "backup":
             widget = BackupView(self.content, self.settings_obj, self.backup)
         elif view == "settings":
-            widget = SettingsView(self.content, self.settings_obj, self._settings_saved, self.security, remote_status=self.remote_status_text,remote_ready=self.remote_connection_ready)
+            widget = SettingsView(self.content, self.settings_obj, self._settings_saved, self.security, remote_status=self.remote_status_text,remote_ready=self.remote_connection_ready,remote_revoke=self.revoke_remote_pairing)
         else:
             return
         self._view_widget = widget
@@ -578,6 +578,17 @@ class App(tk.Tk):
             self.chat_window.apply_settings(settings)
         self._backup_after_change()
         self._refresh_visible_view()
+
+    def revoke_remote_pairing(self):
+        if not self.security or not self.security.unlocked:
+            raise ValueError('افتح قفل البرنامج أولاً.')
+        from ..remote.settings import load_relay_enrollment, load_remote_token
+        from ..remote.relay_bridge import revoke_relay_channel
+        return revoke_relay_channel(
+            self.settings_obj.remote_relay_url,
+            load_relay_enrollment(self.security),
+            load_remote_token(self.security),
+        )
 
     def _stop_remote_worker(self):
         worker = getattr(self, "remote_worker", None)

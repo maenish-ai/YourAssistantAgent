@@ -29,6 +29,30 @@ def _retry_delay(failures, *, jitter=None):
     return min(30.0, max(.1, base * factor))
 
 
+def revoke_relay_channel(url,enrollment,token):
+    """Revoke one QR-derived channel using the private server enrollment credential."""
+    from .relay_protocol import RelayKeys
+    url=origin(url)
+    if not isinstance(enrollment,str) or not 32<=len(enrollment)<=256:
+        raise ValueError('مفتاح تسجيل الخادم غير متاح؛ لم يتم تغيير مفتاح الهاتف.')
+    keys=RelayKeys(token)
+    session=requests.Session();session.trust_env=False
+    try:
+        response=session.post(url+'/relay/v1/revoke',
+            headers={'Authorization':'Bearer '+enrollment},
+            json={'channel':keys.channel},timeout=(5,12),allow_redirects=False)
+        if response.status_code==200:return True
+        if response.status_code==403:
+            raise ValueError('رفض خادم الربط مفتاح التسجيل؛ لم يتم تغيير مفتاح الهاتف.')
+        if response.status_code==404:
+            raise ValueError('حدّث خادم الربط أولاً لدعم إلغاء الاقتران؛ لم يتم تغيير المفتاح.')
+        raise ValueError('تعذر إلغاء الاقتران من الخادم؛ لم يتم تغيير المفتاح.')
+    except requests.RequestException as exc:
+        raise ValueError('تعذر الوصول إلى خادم الربط؛ لم يتم تغيير المفتاح.') from exc
+    finally:
+        session.close()
+
+
 class RelayBridge:
     def __init__(self,url,enrollment,token,server,root,*,local_test=False):
         self.url=origin(url,local_test=local_test)

@@ -1315,6 +1315,14 @@ class RemoteAssistant:
                         self.publish(str(message), progress={'state':'working','step':int(match.group(1))})
                     else:
                         self.publish(str(message), progress={'state':'working','step':0})
+                unresolved_mutation = self.db.unresolved_desktop_mutation(approval_session)
+                allow_mutations = unresolved_mutation is None
+                mutation_block_reason = (
+                    f"يوجد إجراء سابق غير محسوم (سجل {unresolved_mutation['run_id']}، "
+                    f"الخطوة {unresolved_mutation['step']}، الأداة {unresolved_mutation['tool']}). "
+                    "يجب فحص نتيجته وتسويتها قبل أي تغيير جديد."
+                    if unresolved_mutation else ""
+                )
                 with self._lock:
                     run_id = self.db.start_desktop_run(approval_session)
                 verified_state = None
@@ -1329,6 +1337,8 @@ class RemoteAssistant:
                     phone_uploads=list(self._phone_uploads),
                     browser_bridge=getattr(self.facebook, 'browser_bridge', None),
                     report_outcome=record_outcome,
+                    allow_mutations=allow_mutations,
+                    mutation_block_reason=mutation_block_reason,
                     checkpoint=(lambda step, tool, state: self.db.checkpoint_desktop_step(run_id, step, tool, state))
                     if run_id is not None else None,
                     offer_download=lambda path,name:self.publish('ملف جاهز للتنزيل: '+name,download_path=path,download_name=name))

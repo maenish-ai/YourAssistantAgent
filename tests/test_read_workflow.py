@@ -138,4 +138,4 @@ def test_dependencies_are_topologically_ordered_when_prerequisite_is_listed_late
     ]}
     ok, _ = execute_read_workflow(
         steps, lambda name, args: calls.append(name) or ToolExecution(True, "ok"))
-    assert ok and calls == ["independent" if False else "backup_status", "app_status", "list_tasks"]
+    assert ok and calls == ["backup_status", "app_status", "list_tasks"]

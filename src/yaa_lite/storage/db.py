@@ -726,7 +726,7 @@ class ChatDB:
                 "WHERE run_id=desktop_runs.id AND step=? AND tool=?)) "
                 "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state "
                 "WHERE desktop_run_steps.tool=excluded.tool "
-                "AND desktop_run_steps.state IN ('planned','pending')",
+                "AND (desktop_run_steps.state IN ('planned','pending') OR (desktop_run_steps.state IN ('rejected','skipped') AND EXISTS (SELECT 1 FROM desktop_runs AS retry WHERE retry.id=excluded.run_id AND retry.kind='app_read_workflow')))",
                 (step, tool, state, run_id, step, tool),
             )
 

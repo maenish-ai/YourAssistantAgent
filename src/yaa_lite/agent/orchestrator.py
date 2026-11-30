@@ -103,7 +103,7 @@ class SmartAgentController:
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
             is_read_workflow = pending.get("tool_name") == "run_read_workflow"
             if is_read_workflow:
-                from .read_workflow import execute_read_workflow
+                from .read_workflow import execute_read_workflow, validate_read_workflow
                 run_id = None
                 try:
                     plan = pending.get("arguments") or {}
@@ -111,7 +111,8 @@ class SmartAgentController:
                     if run_id is None:
                         raise ValueError("An incompatible app read workflow is already running")
                     run = self.db.get_desktop_run(session_id, run_id)
-                    completed = {step["id"] for step, stored in zip(plan["steps"], run["steps"]) if stored["state"] == "returned"}
+                    ordered_steps = validate_read_workflow(plan)
+                    completed = {step["id"] for step, stored in zip(ordered_steps, run["steps"]) if stored["state"] == "returned"}
                     ok, detail = execute_read_workflow(
                         plan, self.tools.execute, completed_steps=completed,
                         checkpoint=lambda ordinal, tool, state: self.db.checkpoint_desktop_step(run_id, ordinal, tool, state),

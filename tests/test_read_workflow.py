@@ -88,3 +88,32 @@ def test_app_read_workflow_refuses_conflicting_live_plan(tmp_path):
     session = db.create_session("hammer")
     assert db.start_app_read_workflow_run(session, [step("app", "app_status")]) is not None
     assert db.start_app_read_workflow_run(session, [step("tasks", "list_tasks")]) is None
+
+
+def test_workflow_dependencies_are_topologically_ordered_and_gate_dependents():
+    steps = [
+        step("report", "list_tasks"),
+        {"id": "groups", "tool": "count_facebook_groups", "arguments": {"keyword": "amman"}, "depends_on": ["status"]},
+        step("status", "app_status"),
+    ]
+    ordered = validate_read_workflow({"steps": steps})
+    assert [item["id"] for item in ordered] == ["report", "status", "groups"]
+    calls = []
+    ok, result = execute_read_workflow(
+        {"steps": steps},
+        lambda name, args: calls.append(name) or ToolExecution(name != "app_status", "read"),
+    )
+    assert not ok
+    assert calls == ["list_tasks", "app_status"]
+    assert "groups" in result and "التخطي" in result
+
+
+@pytest.mark.parametrize("steps", [
+    [dict(step("a", "app_status"), depends_on=["missing"])],
+    [dict(step("a", "app_status"), depends_on=["b"]), dict(step("b", "list_tasks"), depends_on=["a"])],
+    [dict(step("a", "app_status"), depends_on=["a"])],
+    [dict(step("a", "app_status"), depends_on=["b", "b"]), step("b", "list_tasks")],
+])
+def test_invalid_workflow_dependencies_are_rejected(steps):
+    with pytest.raises(ValueError):
+        validate_read_workflow({"steps": steps})

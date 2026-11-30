@@ -22,9 +22,10 @@ def validate_read_workflow(arguments):
         raise ValueError("A workflow needs 1 to 5 read steps")
     steps, seen = [], set()
     for raw in raw_steps:
-        if not isinstance(raw, dict) or set(raw) != {"id", "tool", "arguments"}:
+        if not isinstance(raw, dict) or set(raw) - {"id", "tool", "arguments", "depends_on"} or not {"id", "tool", "arguments"} <= set(raw):
             raise ValueError("Invalid read step")
         key, tool, args = raw["id"], raw["tool"], raw["arguments"]
+        dependencies = raw.get("depends_on", [])
         if not isinstance(key, str) or not _ID.fullmatch(key) or key in seen:
             raise ValueError("Invalid or duplicate step id")
         if tool not in READ_TOOL_LABELS or not isinstance(args, dict):
@@ -34,9 +35,23 @@ def validate_read_workflow(arguments):
                 raise ValueError("Invalid group count query")
         elif args:
             raise ValueError("This read tool accepts no arguments")
+        if not isinstance(dependencies, list) or len(dependencies) > 4 or not all(isinstance(dep, str) and _ID.fullmatch(dep) for dep in dependencies):
+            raise ValueError("Invalid dependencies")
+        if len(set(dependencies)) != len(dependencies):
+            raise ValueError("Duplicate dependencies")
         seen.add(key)
-        steps.append({"id": key, "tool": tool, "arguments": dict(args)})
-    return tuple(steps)
+        steps.append({"id": key, "tool": tool, "arguments": dict(args), "depends_on": list(dependencies)})
+    by_id = {step["id"]: step for step in steps}
+    if any(dep not in by_id or dep == step["id"] for step in steps for dep in step["depends_on"]):
+        raise ValueError("Unknown or self dependency")
+    ordered, completed = [], set()
+    while len(ordered) < len(steps):
+        ready = next((step for step in steps if step["id"] not in completed and all(dep in completed for dep in step["depends_on"])), None)
+        if ready is None:
+            raise ValueError("Cyclic workflow dependencies")
+        ordered.append(ready)
+        completed.add(ready["id"])
+    return tuple(ordered)
 
 
 def encode_read_workflow(steps):
@@ -45,13 +60,19 @@ def encode_read_workflow(steps):
 
 
 def execute_read_workflow(arguments, execute, *, completed_steps=(), checkpoint=None):
-    """Execute bounded reads with durable per-step checkpoints; only returned reads are skipped."""
+    """Execute bounded read steps in dependency order; failed prerequisites block dependents."""
     steps = validate_read_workflow(arguments)
-    completed = set(completed_steps)
+    successful = set(completed_steps)
     results, all_ok = [], True
     remaining = 4000
     for ordinal, step in enumerate(steps, 1):
-        if step["id"] in completed:
+        if step["id"] in successful:
+            continue
+        if any(dependency not in successful for dependency in step["depends_on"]):
+            if checkpoint:
+                checkpoint(ordinal, step["tool"], "skipped")
+            all_ok = False
+            results.append(f"{step['id']} — تم التخطي لعدم نجاح خطوة تعتمد عليها.")
             continue
         if checkpoint:
             checkpoint(ordinal, step["tool"], "pending")
@@ -63,6 +84,8 @@ def execute_read_workflow(arguments, execute, *, completed_steps=(), checkpoint=
             ok, detail = False, f"{type(exc).__name__}: read failed"
         if checkpoint:
             checkpoint(ordinal, step["tool"], "returned" if ok else "rejected")
+        if ok:
+            successful.add(step["id"])
         all_ok = all_ok and ok
         line = f"{step['id']} — {READ_TOOL_LABELS[step['tool']]} — {'نجح' if ok else 'تعذرت القراءة'}: "
         line += detail[:min(700, remaining)]
@@ -70,6 +93,6 @@ def execute_read_workflow(arguments, execute, *, completed_steps=(), checkpoint=
         remaining -= len(line)
         if remaining <= 0:
             break
-    if not results and completed:
+    if not results and successful:
         results.append("تم استكمال جميع خطوات القراءة المسجلة سابقاً.")
     return all_ok, "\n".join(results)

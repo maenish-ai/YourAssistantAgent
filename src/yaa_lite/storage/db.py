@@ -750,6 +750,29 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'", (state, run_id))
 
+    def unresolved_desktop_mutation(self, session_id: int) -> dict | None:
+        """Return the newest dispatched desktop mutation without a definitive outcome.
+
+        Read-only observations do not block later work. A pending/unknown mutation
+        does, because replaying it may duplicate an external or filesystem action.
+        """
+        read_only = (
+            "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
+            "list_windows", "list_browser_tabs", "list_applications",
+        )
+        placeholders = ",".join("?" for _ in read_only)
+        with self._lock, self._connect() as con:
+            row = con.execute(
+                "SELECT r.id AS run_id,s.step,s.tool,s.state FROM desktop_runs r "
+                "JOIN desktop_run_steps s ON s.run_id=r.id "
+                "JOIN sessions ON sessions.id=r.session_id "
+                f"WHERE r.session_id=? AND sessions.is_private=0 AND s.state IN ('pending','unknown') "
+                f"AND s.tool NOT IN ({placeholders}) "
+                "ORDER BY r.id DESC,s.step DESC LIMIT 1",
+                (int(session_id), *read_only),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
     def recent_desktop_episodes(self, session_id: int, *, limit: int = 10) -> list[dict]:
         """A bounded, consent-gated view of existing task evidence, not task content."""
         if type(limit) is not int or not 1 <= limit <= 20:

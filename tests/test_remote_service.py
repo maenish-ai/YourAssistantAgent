@@ -2032,3 +2032,71 @@ def test_uncertain_read_observation_cannot_be_manually_reconciled_as_a_write(con
     assert assistant._approval is None
     assert "لم أجد خطوة كتابة" in conversation.events[-1]["text"]
     assert conversation.db.get_desktop_run(session, run_id)["steps"][0]["state"] == "unknown"
+
+
+def test_natural_language_read_graph_is_previewed_and_runs_only_after_approval(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    calls = []
+
+    class PlannerRuntime:
+        using_local_model = True
+
+        def native_turn(self, profile, messages, **kwargs):
+            assert profile is not None
+            assert len(kwargs["tools"]) == 1
+            schema = kwargs["tools"][0]["function"]
+            assert schema["name"] == "prepare_read_graph"
+            return {"tool_calls": [{
+                "name": "prepare_read_graph",
+                "arguments": {"nodes": [
+                    {"key": "windows", "tool": "windows"},
+                    {"key": "tabs", "tool": "tabs", "depends_on": ["windows"]},
+                    {"key": "files", "tool": "files"},
+                ]},
+            }]}
+
+    assistant.runtime = PlannerRuntime()
+    monkeypatch.setattr(assistant.desktop, "list_windows",
+                        lambda: calls.append("windows") or {"windows": [{"title": "نافذة الاختبار"}]})
+    monkeypatch.setattr(assistant.desktop, "list_browser_tabs",
+                        lambda: calls.append("tabs") or {"tabs": [{"title": "تبويب الاختبار", "url": "https://private.invalid"}]})
+    monkeypatch.setattr(assistant.files, "listing",
+                        lambda relative: calls.append("files") or {"entries": [
+                            {"name": "report.txt", "path": "private/report.txt", "directory": False, "size": 10}
+                        ]})
+
+    assistant.text("ورجيني النوافذ المفتوحة والتبويبات والملفات")
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_read_graph"
+    assert not calls
+    assert "خطة قراءة مقترحة" in conversation.events[-1]["text"]
+    assert "قد تنتقل نافذة المتصفح" in conversation.events[-1]["text"]
+
+    assistant.callback("approve:" + approval.token)
+    assert calls == ["windows", "tabs", "files"]
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["kind"] == "read_graph" and run["state"] == "done"
+    result = conversation.events[-1]["text"]
+    assert "نافذة الاختبار" in result and "تبويب الاختبار" in result and "report.txt" in result
+    assert "private.invalid" not in result and "private/report.txt" not in result
+
+
+def test_natural_language_read_graph_rejects_model_write_tool_and_falls_back_to_reviewed_desktop_task(conversation):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+
+    class PlannerRuntime:
+        def native_turn(self, profile, messages, **kwargs):
+            return {"tool_calls": [{
+                "name": "prepare_read_graph",
+                "arguments": {"nodes": [{"key": "write", "tool": "copy_file"}]},
+            }]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text("اعرض الملفات ثم انسخ ملفاً إلى مجلد آخر")
+    assert assistant._approval is not None
+    assert assistant._approval.kind == "desktop_ai"
+    assert assistant._approval.kind != "run_read_graph"

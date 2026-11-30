@@ -72,3 +72,68 @@ def test_graph_resume_does_not_repeat_completed_independent_branch(tmp_path):
     assert reopened.start_read_graph_run(session, remaining, source_run_id=run) is None
     assert reopened.get_desktop_run(session, child)["source_run_id"] == run
     assert reopened.get_desktop_run(session, run)["steps"] == old["steps"]
+
+
+def test_model_graph_is_strictly_validated_and_topologically_ordered():
+    from yaa_lite.remote.read_graph import parse_model_graph
+
+    nodes = parse_model_graph({
+        "nodes": [
+            {"key": "tabs", "tool": "tabs"},
+            {"key": "files", "tool": "files", "depends_on": ["tabs"]},
+            {"key": "windows", "tool": "windows"},
+        ]
+    })
+    assert [node.key for node in nodes] == ["tabs", "files", "windows"]
+    assert [node.tool for node in nodes] == [
+        "list_browser_tabs", "list_files", "list_windows"
+    ]
+
+
+@pytest.mark.parametrize("arguments", [
+    None,
+    {},
+    {"nodes": []},
+    {"nodes": [{"key": "a", "tool": "shell"}]},
+    {"nodes": [{"key": "a", "tool": "files", "arguments": {"path": "../"}}]},
+    {"nodes": [{"key": "a", "tool": "tabs"}, {"key": "a", "tool": "files"}]},
+    {"nodes": [{"key": "a", "tool": "tabs", "depends_on": ["b"]},
+               {"key": "b", "tool": "files", "depends_on": ["a"]}]},
+])
+def test_model_graph_rejects_unknown_tools_extra_arguments_and_invalid_dependencies(arguments):
+    from yaa_lite.remote.read_graph import parse_model_graph
+
+    with pytest.raises(ValueError):
+        parse_model_graph(arguments)
+
+
+def test_read_inventory_exposes_tab_titles_and_shared_file_metadata_only():
+    from yaa_lite.remote.desktop_agent import _inventory_result
+
+    class Desktop:
+        def list_browser_tabs(self):
+            return {"tabs": [{"title": "Mail tab", "url": "https://private.invalid"}]}
+
+    class Files:
+        def listing(self, relative):
+            assert relative == ""
+            return {"entries": [
+                {"name": "report.txt", "path": "private/path/report.txt", "directory": False, "size": 12},
+                {"name": "archive", "path": "private/path/archive", "directory": True, "size": 0},
+            ]}
+
+    tabs = _inventory_result(Desktop(), "list_browser_tabs")
+    listing = _inventory_result(Desktop(), "list_files", Files())
+    assert "Mail tab" in tabs and "private.invalid" not in tabs
+    assert "report.txt" in listing and "archive — مجلد" in listing
+    assert "private/path" not in listing
+
+
+def test_graph_output_is_bounded_even_when_read_tools_return_large_text():
+    nodes = parse_graph("a:windows b:apps c:active")
+    state, result = execute_graph(
+        nodes, lambda _tool: "x" * 4000, lambda *_: None, lambda *_: None,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert len(result) <= 6000

@@ -93,6 +93,8 @@ INVENTORY_LABELS = {
     'list_windows': 'النوافذ المفتوحة',
     'list_applications': 'اختصارات البرامج من قائمة ابدأ',
     'observe_desktop': 'عدد عناصر الواجهة الظاهرة في النافذة النشطة (دون عرض الأسماء)',
+    'list_browser_tabs': 'عناوين تبويبات المتصفح الحالية',
+    'list_files': 'أسماء الملفات والمجلدات في جذر مجلد المشاركة',
 }
 INVENTORY_MAX_STEPS = 8
 _INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|وبعدها|ومن بعدين|ومن بعدها|and then)\s+')

@@ -9,8 +9,13 @@ import json
 import re
 from dataclasses import dataclass
 
-READ_TOOLS = {"windows": "list_windows", "apps": "list_applications",
-              "active": "observe_desktop"}
+READ_TOOLS = {
+    "windows": "list_windows",
+    "apps": "list_applications",
+    "active": "observe_desktop",
+    "tabs": "list_browser_tabs",
+    "files": "list_files",
+}
 _ID = re.compile(r"[a-z][a-z0-9_]{0,15}")
 
 
@@ -60,6 +65,69 @@ def parse_graph(spec):
         dependencies = tuple(fields[2].split(",")) if len(fields) == 3 else ()
         nodes.append(ReadNode(fields[0], READ_TOOLS[fields[1]], dependencies))
     return validate_graph(nodes)
+
+
+def parse_model_graph(arguments):
+    """Validate a model-proposed graph against the fixed read-only tool allowlist."""
+    if not isinstance(arguments, dict) or set(arguments) != {"nodes"}:
+        raise ValueError("Invalid model graph envelope")
+    raw_nodes = arguments["nodes"]
+    if not isinstance(raw_nodes, list) or not 1 <= len(raw_nodes) <= 8:
+        raise ValueError("A model read graph needs 1 to 8 nodes")
+    nodes = []
+    for raw in raw_nodes:
+        if (not isinstance(raw, dict) or set(raw) - {"key", "tool", "depends_on"}
+                or not {"key", "tool"} <= set(raw)):
+            raise ValueError("Invalid model graph node")
+        alias = raw["tool"]
+        dependencies = raw.get("depends_on", [])
+        if not isinstance(alias, str) or alias not in READ_TOOLS:
+            raise ValueError("Tool is not in the read-only graph allowlist")
+        if not isinstance(dependencies, list) or not all(isinstance(dep, str) for dep in dependencies):
+            raise ValueError("Invalid model graph dependencies")
+        nodes.append(ReadNode(raw["key"], READ_TOOLS[alias], tuple(dependencies)))
+    return validate_graph(nodes)
+
+
+def planner_tool_schema():
+    """A narrow tool schema: no paths, free text, or action arguments can be proposed."""
+    return {
+        "type": "function",
+        "function": {
+            "name": "prepare_read_graph",
+            "description": (
+                "Propose a bounded dependency graph for read-only Windows inventory. "
+                "Allowed aliases: windows, apps, active, tabs, files. "
+                "Do not propose clicks, typing, navigation, file changes, or any write action."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "nodes": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
+                                "tool": {"type": "string", "enum": list(READ_TOOLS)},
+                                "depends_on": {
+                                    "type": "array",
+                                    "maxItems": 7,
+                                    "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
+                                },
+                            },
+                            "required": ["key", "tool"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["nodes"],
+                "additionalProperties": False,
+            },
+        },
+    }
 
 
 def encode_graph(nodes):
@@ -138,4 +206,7 @@ def execute_graph(nodes, read, publish, checkpoint, *, permitted, cancelled):
         output.append(f"{node.key}: {result}")
     if stopped or cancelled() or not permitted():
         return "stopped", "توقفت الخطة. راجع سجل المهمة قبل الاستئناف."
-    return ("failed" if failed else "done"), "\n\n".join(output)
+    result = "\n\n".join(output)
+    if len(result) > 6000:
+        result = result[:5960].rstrip() + "\n\n... تم اختصار بقية النتيجة."
+    return ("failed" if failed else "done"), result

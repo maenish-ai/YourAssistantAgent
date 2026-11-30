@@ -298,27 +298,69 @@ def _active_window_observation_count(desktop):
     return len(result['elements'])
 
 
-def _inventory_result(desktop, name):
+def _inventory_result(desktop, name, files=None):
     if name == 'observe_desktop':
         count = _active_window_observation_count(desktop)
         return f'عدد عناصر الواجهة المرصودة في النافذة النشطة: {count}. الرصد محدود ولا يمثل بالضرورة جميع العناصر.'
     if name == 'list_windows':
         result = desktop.list_windows()
-        if result.get('ok') is False:
+        if not isinstance(result, dict) or result.get('ok') is False or not isinstance(result.get('windows'), list):
             raise ValueError('Window inventory rejected the request')
-        return '\n'.join(row['title'] for row in result['windows']) or 'لا توجد نوافذ مستخدم ظاهرة.'
-    if name != 'list_applications':
-        raise ValueError('Unsupported read-plan tool')
-    result = desktop.list_applications()
-    if result.get('ok') is False:
-        raise ValueError('Application inventory rejected the request')
-    labels = [row['name'] for row in result['applications']]
-    lines = ['البرامج المرصودة من قائمة ابدأ في Windows.'] + labels
-    if not labels:
-        lines.append('لم أجد اختصارات في القائمة المرصودة.')
-    if result.get('truncated') or result.get('next_offset') is not None:
-        lines.append('النتيجة تعرض جزءاً من الاختصارات المتاحة.')
-    return '\n'.join(lines)
+        rows = [str(row.get('title') or '')[:140] for row in result['windows'] if isinstance(row, dict)]
+        lines = rows[:20]
+        if not lines:
+            lines.append('لا توجد نوافذ مستخدم ظاهرة.')
+        if len(rows) > 20:
+            lines.append('النتيجة تعرض أول 20 نافذة فقط.')
+        return '\n'.join(lines)
+    if name == 'list_applications':
+        result = desktop.list_applications()
+        if not isinstance(result, dict) or result.get('ok') is False or not isinstance(result.get('applications'), list):
+            raise ValueError('Application inventory rejected the request')
+        labels = [str(row.get('name') or '')[:140] for row in result['applications'] if isinstance(row, dict)]
+        lines = ['البرامج المرصودة من قائمة ابدأ في Windows.'] + labels[:20]
+        if not labels:
+            lines.append('لم أجد اختصارات في القائمة المرصودة.')
+        if len(labels) > 20 or result.get('truncated') or result.get('next_offset') is not None:
+            lines.append('النتيجة تعرض جزءاً من الاختصارات المتاحة.')
+        return '\n'.join(lines)
+    if name == 'list_browser_tabs':
+        result = desktop.list_browser_tabs()
+        if (not isinstance(result, dict) or result.get('ok') is False
+                or not isinstance(result.get('tabs'), list)):
+            raise ValueError('Browser tab inventory rejected the request')
+        tabs = result['tabs']
+        titles = [str(row.get('title') or '').strip()[:140] for row in tabs[:20] if isinstance(row, dict)]
+        lines = ['عناوين تبويبات المتصفح الحالية فقط:'] + titles
+        if not titles:
+            lines.append('لم أجد تبويبات مرئية في نافذة متصفح متاحة.')
+        if len(tabs) > 20:
+            lines.append('النتيجة تعرض أول 20 تبويباً فقط.')
+        return '\n'.join(lines)
+    if name == 'list_files':
+        if files is None:
+            raise ValueError('Shared file inventory is unavailable')
+        listing = files.listing('')
+        entries = listing.get('entries') if isinstance(listing, dict) else None
+        if not isinstance(entries, list):
+            raise ValueError('Shared file inventory returned an invalid result')
+        lines = ['أسماء العناصر والبيانات الوصفية في جذر مجلد المشاركة فقط:']
+        for entry in entries[:20]:
+            if not isinstance(entry, dict) or not isinstance(entry.get('name'), str):
+                continue
+            name = entry['name'][:140]
+            if entry.get('directory'):
+                description = 'مجلد'
+            else:
+                size = entry.get('size')
+                description = f'ملف، {size} بايت' if type(size) is int and size >= 0 else 'ملف'
+            lines.append(f"{name} — {description}")
+        if not entries:
+            lines.append('لا توجد عناصر ظاهرة في جذر مجلد المشاركة.')
+        if len(entries) > 20:
+            lines.append('النتيجة تعرض أول 20 عنصراً فقط.')
+        return '\n'.join(lines)
+    raise ValueError('Unsupported read-plan tool')
 
 
 def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None):

@@ -270,3 +270,40 @@ def test_file_action_run_ledger_is_private_and_blocks_unresolved_writes(tmp_path
     assert db.unresolved_desktop_mutation(session_id) is None
     db.finish_desktop_run(run_id, "stopped")
 
+
+def test_execute_graph_moves_file_to_existing_destination_without_overwrite(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("move me", encoding="utf-8")
+    (files.root / "archive").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "move", "tool": "move_file", "source": "report.txt", "destination_folder": "archive"}
+    ]})
+    state, result = execute_graph(
+        nodes, files, lambda *_: None, lambda *args: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert not (files.root / "report.txt").exists()
+    assert (files.root / "archive" / "report.txt").read_text(encoding="utf-8") == "move me"
+    assert "archive/report.txt" in result
+
+
+def test_execute_graph_extracts_zip_into_a_new_folder(tmp_path):
+    import zipfile
+
+    files = _files(tmp_path)
+    archive = files.root / "bundle.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("inside.txt", "zip content")
+    nodes = parse_model_graph({"nodes": [
+        {"key": "extract", "tool": "extract_zip", "path": "bundle.zip",
+         "destination_folder": "", "new_name": "unpacked"}
+    ]})
+    state, result = execute_graph(
+        nodes, files, lambda *_: None, lambda *args: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "unpacked" / "inside.txt").read_text(encoding="utf-8") == "zip content"
+    assert "unpacked" in result
+

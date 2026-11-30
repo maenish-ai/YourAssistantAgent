@@ -2118,3 +2118,6 @@ def test_read_graph_candidate_requires_clear_current_state_intent():
     assert not _read_graph_candidate("شو يعني نافذة الكمبيوتر")
     assert not _read_graph_candidate("what is a desktop window")
     assert not _read_graph_candidate("which file format is best")
+    assert not _read_graph_candidate("show tabs but not files")
+    assert not _read_graph_candidate("show tabs except private tabs")
+    assert not _read_graph_candidate("اعرض التبويبات بس مش الملفات")

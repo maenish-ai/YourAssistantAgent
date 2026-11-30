@@ -4,7 +4,6 @@ import subprocess
 import sys
 
 from yaa_lite.storage.db import ChatDB
-from yaa_lite.agent.tools import ToolExecution
 from yaa_lite.text_first_v300 import chat_context
 from yaa_lite.personal_assistant_v220 import _save_selection, _selection_context
 

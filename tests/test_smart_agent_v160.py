@@ -2,7 +2,7 @@ from pathlib import Path
 
 from yaa_lite.agent.facebook_service import FacebookService
 from yaa_lite.agent.orchestrator import SmartAgentController
-from yaa_lite.agent.tools import ToolRegistry
+from yaa_lite.agent.tools import ToolExecution, ToolRegistry
 from yaa_lite.ai.engine import ChatEngine
 from yaa_lite.ai.profiles import HAMMER
 from yaa_lite.config import Settings
@@ -76,3 +76,53 @@ def test_tool_registry_is_allowlisted_and_smolagents_contract_is_kept(tmp_path):
     assert "huggingface/smolagents" in contract
     assert (root/"licenses"/"Apache-2.0-smolagents.txt").exists()
     facebook.shutdown()
+
+
+def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_read_error(tmp_path, monkeypatch):
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "app", "tool": "app_status", "arguments": {}},
+        {"id": "groups", "tool": "count_facebook_groups", "arguments": {"keyword": "خلدة"}},
+        {"id": "tasks", "tool": "list_tasks", "arguments": {}},
+    ]}}
+    db, controller, facebook, runtime = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    def execute(name, arguments):
+        calls.append((name, arguments))
+        if name == "count_facebook_groups":
+            return ToolExecution(False, "simulated unavailable")
+        return ToolExecution(True, name + " result")
+    monkeypatch.setattr(controller.tools, "execute", execute)
+    try:
+        preview = controller.handle(HAMMER, [], "افحص حالة التطبيق والمجموعات والمهام", session, 128, 10)
+        pending = db.get_pending_action(session)
+        assert preview.used_tools and "خطة القراءة" in preview.text
+        assert pending["tool_name"] == "run_read_workflow"
+        assert "\\n".join(["app", "groups", "tasks"]) not in preview.text
+        assert not calls
+        approved = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        assert [name for name, _ in calls] == ["app_status", "count_facebook_groups", "list_tasks"]
+        assert calls[1][1] == {"keyword": "خلدة"}
+        assert db.get_pending_action(session) is None
+        assert approved.used_tools and "تعذرت القراءة" in approved.detail
+        assert "simulated unavailable" in approved.detail
+        assert all("simulated unavailable" not in row.get("detail", "") for row in db.recent_activity())
+    finally:
+        facebook.shutdown()
+
+
+def test_read_workflow_can_be_cancelled_without_running_any_tool(tmp_path, monkeypatch):
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "backup", "tool": "backup_status", "arguments": {}},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    monkeypatch.setattr(controller.tools, "execute", lambda *args: calls.append(args))
+    try:
+        controller.handle(HAMMER, [], "افحص النسخ الاحتياطي", session, 128, 10)
+        cancelled = controller.handle(HAMMER, [], "لا", session, 128, 10)
+        assert not calls and db.get_pending_action(session) is None
+        assert "إلغاء" in cancelled.text
+    finally:
+        facebook.shutdown()

@@ -94,7 +94,7 @@ class SmartAgentController:
         pending = self.db.get_pending_action(session_id)
         if pending and _CANCEL_RE.match(" ".join(text.split())):
             self.db.clear_pending_action(session_id)
-            self._activity("agent_action_cancelled", pending.get("summary", ""), status,
+            self._activity("agent_action_cancelled", pending.get("tool_name", "unknown"), status,
                            self.t("تم إلغاء العملية", "Action cancelled"))
             return AgentResponse(self.t("تمام، ألغيت العملية المعلّقة.", "Cancelled the pending action."), used_tools=True)
 
@@ -131,7 +131,7 @@ class SmartAgentController:
                 self._activity("agent_read_workflow_finished",
                                f"steps={len((pending.get('arguments') or {}).get('steps', []))}; all_succeeded={result.ok}")
             else:
-                self._activity("agent_action_executed" if result.ok else "agent_action_error", result.text)
+                self._activity("agent_action_executed" if result.ok else "agent_action_error", f"tool={pending.get('tool_name', 'unknown')}; ok={result.ok}; result_chars={len(result.text)}")
             # Safety gate is deterministic; Hammer then phrases the final result naturally.
             try:
                 natural = self._hammer_plain_reply(
@@ -158,10 +158,10 @@ class SmartAgentController:
                 ),
             })
 
-        self._activity("hammer_analyzing", text[:500], status,
+        self._activity("hammer_analyzing", f"input_chars={len(text)}", status,
                        self.t("Hammer يحلل الطلب", "Hammer is analyzing"))
         decision = self.hammer.decide(hammer_history, text, max_tokens=max_tokens, timeout=timeout, status=status)
-        self._activity("hammer_decision", f"tool={decision.name}; args={decision.arguments}")
+        self._activity("hammer_decision", f"tool={decision.name}; argument_keys={','.join(sorted(str(key) for key in decision.arguments))}")
 
         name, args = decision.name, decision.arguments or {}
         if name == "prepare_read_workflow":
@@ -198,7 +198,7 @@ class SmartAgentController:
 
         if name in {"app_status", "facebook_status", "count_facebook_groups", "list_tasks", "backup_status"}:
             result = self.tools.execute(name, args)
-            self._activity("hammer_tool_result", f"{name}: {result.text}", status,
+            self._activity("hammer_tool_result", f"tool={name}; ok={result.ok}; result_chars={len(result.text)}", status,
                            self.t("تمت قراءة الحالة", "Status read"))
             try:
                 natural = self._hammer_plain_reply(

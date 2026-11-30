@@ -123,6 +123,6 @@ def test_read_workflow_can_be_cancelled_without_running_any_tool(tmp_path, monke
         controller.handle(HAMMER, [], "افحص النسخ الاحتياطي", session, 128, 10)
         cancelled = controller.handle(HAMMER, [], "لا", session, 128, 10)
         assert not calls and db.get_pending_action(session) is None
-        assert "إلغاء" in cancelled.text
+        assert "ألغيت" in cancelled.text
     finally:
         facebook.shutdown()

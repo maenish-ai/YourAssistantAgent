@@ -7,7 +7,9 @@ from yaa_lite.remote.file_action_graph import (
     is_file_action_candidate,
     parse_model_graph,
     preview_graph,
+    requested_tools,
     validate_file_plan,
+    validate_graph_for_request,
 )
 from yaa_lite.remote.files import PartialFileMove, RemoteFiles
 
@@ -57,6 +59,7 @@ def test_execute_graph_creates_folder_then_copies_only_after_dispatch(tmp_path):
 
     def checkpoint(ordinal, tool, state):
         checkpoints.append((ordinal, tool, state))
+        return True
 
     state, result = execute_graph(
         nodes, files,
@@ -146,7 +149,7 @@ def test_uncertain_move_stops_graph_and_leaves_later_actions_unstarted(tmp_path)
     checkpoints = []
 
     state, result = execute_graph(
-        nodes, files, lambda *_: None, lambda *args: checkpoints.append(args),
+        nodes, files, lambda *_: None, lambda *args: checkpoints.append(args) or True,
         permitted=lambda: True, cancelled=lambda: False,
     )
     assert state == "unverified"
@@ -163,7 +166,7 @@ def test_permission_revocation_after_first_write_prevents_dependent_write(tmp_pa
     checkpoints = []
 
     state, _ = execute_graph(
-        nodes, files, lambda *_: None, lambda *args: checkpoints.append(args),
+        nodes, files, lambda *_: None, lambda *args: checkpoints.append(args) or True,
         permitted=lambda: next(permission), cancelled=lambda: False,
     )
     assert state == "stopped"
@@ -192,3 +195,79 @@ def test_file_action_candidate_accepts_supported_explicit_requests(text):
 ])
 def test_file_action_candidate_rejects_discussion_negation_or_unsupported_work(text):
     assert not is_file_action_candidate(text)
+
+def test_requested_operations_are_exact_and_new_folder_is_typed():
+    assert requested_tools("copy file report.txt to new folder archive") == ("create_folder", "copy_file")
+    assert requested_tools("create a folder and extract zip archive into it") == ("create_folder", "extract_zip")
+    assert requested_tools("copy file and upload to GitHub") == ()
+    assert requested_tools("don't move the file") == ()
+
+
+def test_graph_cannot_add_or_omit_requested_mutation_types():
+    move = parse_model_graph({"nodes": [
+        {"key": "move", "tool": "move_file", "source": "report.txt", "destination_folder": "archive"}
+    ]})
+    with pytest.raises(ValueError):
+        validate_graph_for_request("copy file report.txt to folder archive", move)
+
+    copy_only = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": "archive"}
+    ]})
+    with pytest.raises(ValueError):
+        validate_graph_for_request("create folder archive and copy file report.txt into it", copy_only)
+
+
+def test_checkpoint_failure_prevents_first_file_mutation(tmp_path):
+    files = _files(tmp_path)
+    nodes = parse_model_graph({"nodes": [
+        {"key": "folder", "tool": "create_folder", "parent": "", "name": "archive"}
+    ]})
+    state, result = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: False,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "failed"
+    assert "لم أرسل أي تغيير" in result
+    assert not (files.root / "archive").exists()
+
+
+def test_return_checkpoint_failure_stops_dependents_and_leaves_result_unverified(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("safe report", encoding="utf-8")
+    nodes = _copy_into_created_folder()
+    states = []
+
+    def checkpoint(ordinal, tool, state):
+        states.append((ordinal, tool, state))
+        return state == "pending"
+
+    result_state, _ = execute_graph(
+        nodes, files, lambda *_: None, checkpoint,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert result_state == "unverified"
+    assert (files.root / "archive").is_dir()
+    assert not (files.root / "archive" / "report.txt").exists()
+    assert states == [(1, "create_folder", "pending"), (1, "create_folder", "returned")]
+
+
+def test_file_action_run_ledger_is_private_and_blocks_unresolved_writes(tmp_path):
+    from yaa_lite.storage.db import ChatDB
+
+    db = ChatDB(tmp_path / "chat.sqlite")
+    session_id = db.create_session("hammer")
+    nodes = _copy_into_created_folder()
+    run_id = db.start_file_action_graph_run(session_id, nodes)
+    assert run_id is not None
+    run = db.get_desktop_run(session_id, run_id)
+    assert run["kind"] == "file_action_graph"
+    assert "report.txt" not in run["graph_json"]
+    assert '"tool":"copy_file"' in run["graph_json"]
+    assert db.checkpoint_desktop_step(run_id, 1, "create_folder", "pending") is True
+    unresolved = db.unresolved_desktop_mutation(session_id)
+    assert unresolved["tool"] == "create_folder"
+    assert db.start_file_action_graph_run(session_id, nodes) is None
+    assert db.resolve_desktop_step(session_id, run_id, 1, "not_done") is True
+    assert db.unresolved_desktop_mutation(session_id) is None
+    db.finish_desktop_run(run_id, "stopped")
+

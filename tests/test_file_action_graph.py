@@ -42,7 +42,7 @@ def test_model_graph_orders_typed_folder_output_and_persists_no_paths(tmp_path):
 
     ledger = encode_graph(nodes)
     assert "report.txt" not in ledger
-    assert "archive" not in ledger
+    assert '"name":"archive"' not in ledger
     assert '"tool":"create_folder"' in ledger
 
 

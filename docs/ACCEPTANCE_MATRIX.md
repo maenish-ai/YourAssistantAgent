@@ -115,3 +115,14 @@
 | Physical browser acceptance | Chrome/Edge/Firefox origin and preflight behavior, extension reload and token rotation | BLOCKED — physical browsers required |
 | Same-user threat boundary | Token storage reduces drive-by and unrelated-extension access, not malware with same OS-user access | RESIDUAL RISK — documented |
 
+
+## Robolectric mirror and latest PR CI — `e65200f2` — 2026-11-30
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Robolectric runtime SDK download | Runtime repository changed to Google's Maven Central mirror after the previous run failed in `MavenArtifactFetcher`; no definitive HTTP status was logged | VERIFIED by next Android CI run |
+| Android PR unit tests and lint | `:app:testDebugUnitTest`, `:app:lintDebug` and `:app:assembleDebug` completed successfully | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600) |
+| Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 `f64668990d6382667a28fe7832c8a4c741bb7a9df21d8fdcc31ae59e9aa6a8bb` | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600/artifacts/15426362675) |
+| Windows regression and installer | 983 passed, 3 skipped; packaged EXE startup, Inno Setup, SHA-256 and upload succeeded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580) |
+| Windows Setup artifact | v6.0.0 uploaded; ZIP SHA-256 `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714` | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009) |
+| Production signing and physical acceptance | Authenticode signing, production Android signing, real device pairing, external network and browser acceptance | BLOCKED — credentials and physical devices required |

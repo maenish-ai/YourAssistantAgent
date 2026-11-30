@@ -38,3 +38,16 @@ def test_workflow_does_not_call_unlisted_tool_even_if_callback_would_allow_it():
     with pytest.raises(ValueError):
         execute_read_workflow(steps, lambda *args: calls.append(args))
     assert not calls
+
+
+def test_five_read_steps_are_all_executed_with_bounded_output():
+    calls = []
+    steps = {"steps": [
+        step("a", "app_status"), step("b", "facebook_status"),
+        step("c", "list_tasks"), step("d", "backup_status"),
+        step("e", "count_facebook_groups", {"keyword": ""}),
+    ]}
+    ok, result = execute_read_workflow(
+        steps, lambda name, args: calls.append(name) or ToolExecution(True, "x" * 2000))
+    assert ok and calls == ["app_status", "facebook_status", "list_tasks", "backup_status", "count_facebook_groups"]
+    assert len(result) <= 4000

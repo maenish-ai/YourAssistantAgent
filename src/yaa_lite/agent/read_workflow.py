@@ -42,7 +42,7 @@ def execute_read_workflow(arguments, execute):
     """Run independent allowlisted reads; a failed read never blocks later reads."""
     steps = validate_read_workflow(arguments)
     results, all_ok = [], True
-    remaining = 3600
+    remaining = 4000
     for step in steps:
         try:
             result = execute(step["tool"], step["arguments"])
@@ -52,7 +52,7 @@ def execute_read_workflow(arguments, execute):
             ok, detail = False, f"{type(exc).__name__}: read failed"
         all_ok = all_ok and ok
         line = f"{step['id']} — {READ_TOOL_LABELS[step['tool']]} — {'نجح' if ok else 'تعذرت القراءة'}: "
-        line += detail[:min(900, remaining)]
+        line += detail[:min(700, remaining)]
         results.append(line)
         remaining -= len(line)
         if remaining <= 0:

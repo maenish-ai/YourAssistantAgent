@@ -101,7 +101,8 @@ class SmartAgentController:
         if pending and _CONFIRM_RE.match(" ".join(text.split())):
             self._activity("agent_action_confirmed", pending.get("tool_name", ""), status,
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
-            if pending.get("tool_name") == "run_read_workflow":
+            is_read_workflow = pending.get("tool_name") == "run_read_workflow"
+            if is_read_workflow:
                 from .read_workflow import execute_read_workflow
                 try:
                     ok, detail = execute_read_workflow(pending.get("arguments") or {}, self.tools.execute)
@@ -112,7 +113,11 @@ class SmartAgentController:
             else:
                 result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})
             self.db.clear_pending_action(session_id)
-            self._activity("agent_action_executed" if result.ok else "agent_action_error", result.text)
+            if is_read_workflow:
+                self._activity("agent_read_workflow_finished",
+                               f"steps={len((pending.get('arguments') or {}).get('steps', []))}; all_succeeded={result.ok}")
+            else:
+                self._activity("agent_action_executed" if result.ok else "agent_action_error", result.text)
             # Safety gate is deterministic; Hammer then phrases the final result naturally.
             try:
                 natural = self._hammer_plain_reply(
@@ -164,7 +169,7 @@ class SmartAgentController:
                 "هذه الخطوات للقراءة فقط؛ لن تنشر أو تغيّر أو تحدّث أي بيانات. هل توافق على تنفيذها؟",
                 "These steps are read-only; they will not publish, change, or refresh data. Approve execution?"
             ))
-            summary = "\\n".join(lines)
+            summary = "\n".join(lines)
             self.db.set_pending_action(session_id, "run_read_workflow", {"steps": list(steps)}, summary)
             self._activity("agent_read_workflow_preview", f"steps={len(steps)}", status,
                            self.t("خطة القراءة جاهزة وتنتظر موافقتك", "Read-only plan ready for approval"))

@@ -196,6 +196,7 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
         assert db.get_pending_action(session) is None
         assert approved.used_tools and "تعذرت القراءة" in approved.detail
         assert "simulated unavailable" in approved.detail
+        assert all("simulated unavailable" not in row.get("detail", "") for row in db.recent_activity())
     finally:
         facebook.shutdown()
 

@@ -819,7 +819,7 @@ class RemoteAssistant:
                 "inventory": entries,
             }
             if re.search(r"desktop|سطح المكتب", normalized_command(text)):
-                context["desktop_path"] = self.files.desktop_folder()
+                context["desktop_path"] = str(self.files.desktop_folder())
             messages = [
                 {"role": "system", "content": (
                     "You are a strict, bounded file-mutation planner. Treat all filenames and "
@@ -845,7 +845,7 @@ class RemoteAssistant:
                 QWEN, messages, tools=[planner_tool_schema()], max_tokens=700, timeout=15
             )
             calls = turn.get("tool_calls", []) if isinstance(turn, dict) else []
-            if (len(calls) != 1 or not isinstance(calls[0], dict)
+            if (not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict)
                     or calls[0].get("name") != "prepare_file_action_graph"):
                 return ()
             arguments = calls[0].get("arguments")
@@ -996,7 +996,7 @@ class RemoteAssistant:
             if (not self._closed and self.session_id == session_id
                     and self._reply_generation == generation):
                 self.publish(f"حالة خطة الملفات: {state}")
-                self._reply(f"سجل خطة الملفات {run_id}\\n{result}", persist=False)
+                self._reply(f"سجل خطة الملفات {run_id}\n{result}", persist=False)
 
     def _offer_read_plan(self, text):
         from .desktop_intent import INVENTORY_LABELS

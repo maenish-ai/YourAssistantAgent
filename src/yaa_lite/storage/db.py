@@ -750,6 +750,26 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'", (state, run_id))
 
+    def resolve_desktop_step(self, session_id: int, run_id: int, step: int, outcome: str) -> bool:
+        """Record an owner-reviewed outcome for one pending/unknown desktop mutation.
+
+        This changes only the ledger. It never retries or dispatches the desktop action.
+        """
+        if outcome not in {"completed", "not_done"} or type(step) is not int or step < 1:
+            return False
+        state = "returned" if outcome == "completed" else "rejected"
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            cursor = con.execute(
+                "UPDATE desktop_run_steps SET state=? WHERE run_id=? AND step=? "
+                "AND state IN ('pending','unknown') AND EXISTS ("
+                "SELECT 1 FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
+                "WHERE r.id=desktop_run_steps.run_id AND r.session_id=? "
+                "AND sessions.is_private=0 AND r.state IN ('running','failed','stopped','unverified'))",
+                (state, int(run_id), step, int(session_id)),
+            )
+            return bool(cursor.rowcount)
+
     def unresolved_desktop_mutation(self, session_id: int) -> dict | None:
         """Return the newest dispatched desktop mutation without a definitive outcome.
 

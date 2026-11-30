@@ -128,3 +128,14 @@ def test_invalid_or_mismatched_workflow_ledger_is_rejected():
         remaining_read_workflow(steps, [{"step": 2, "tool": "app_status", "state": "planned"}])
     with pytest.raises(ValueError):
         remaining_read_workflow(steps, [{"step": 1, "tool": "list_tasks", "state": "planned"}])
+
+def test_dependencies_are_topologically_ordered_when_prerequisite_is_listed_later():
+    calls = []
+    steps = {"steps": [
+        step("dependent", "list_tasks", depends_on=["status"]),
+        step("independent", "backup_status"),
+        step("status", "app_status"),
+    ]}
+    ok, _ = execute_read_workflow(
+        steps, lambda name, args: calls.append(name) or ToolExecution(True, "ok"))
+    assert ok and calls == ["independent" if False else "backup_status", "app_status", "list_tasks"]

@@ -176,8 +176,8 @@ class SmartAgentController:
             lines = [self.t("خطة القراءة المقترحة:", "Proposed read-only workflow:")]
             for step in steps:
                 label = READ_TOOL_LABELS[step["tool"]]
-                if step["tool"] == "count_facebook_groups":
-                    label += f" — {step['arguments']['keyword'] or 'كل المجموعات'}"
+                if step["depends_on"]:
+                    label += " بعد نجاح: " + "، ".join(step["depends_on"])
                 lines.append(f"{step['id']}: {label}")
             lines.append(self.t(
                 "هذه الخطوات للقراءة فقط؛ لن تنشر أو تغيّر أو تحدّث أي بيانات. هل توافق على تنفيذها؟",

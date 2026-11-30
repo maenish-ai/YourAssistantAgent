@@ -55,3 +55,44 @@ def test_inventory_privacy_purges_source_and_continuation_without_touching_anoth
     assert db.get_desktop_run(private_session, source) is None
     assert db.get_desktop_run(private_session, continuation) is None
     assert db.start_desktop_run(private_session, inventory=("list_applications",), source_run_id=source) is None
+
+
+def test_completed_inventory_evidence_is_counted_once_across_connections(tmp_path):
+    path = tmp_path / "assistant.sqlite3"
+    db = ChatDB(path)
+    session = db.create_session("hammer")
+    db.save_reviewed_skill(session, "inventory", 1)
+    run = db.start_desktop_run(session, inventory=("list_windows", "list_applications"))
+    db.checkpoint_desktop_step(run, 1, "list_windows", "returned")
+    db.checkpoint_desktop_step(run, 2, "list_applications", "returned")
+    db.finish_desktop_run(run, "done")
+    contenders = [ChatDB(path), ChatDB(path)]
+    start = Barrier(len(contenders))
+
+    def claim(connection):
+        start.wait(timeout=5)
+        connection.record_reviewed_skill_success(session, "inventory", 1, completed_run_id=run)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        list(executor.map(claim, contenders))
+    assert db.reviewed_skills(session)[0]["successful_runs"] == 1
+    db.record_reviewed_skill_success(session, "inventory", 1, completed_run_id=run)
+    assert db.reviewed_skills(session)[0]["successful_runs"] == 1
+    db.update_session(session, is_private=True)
+    with closing(sqlite3.connect(path)) as con:
+        assert con.execute("SELECT count(*) FROM reviewed_skill_run_evidence").fetchone()[0] == 0
+
+
+def test_inventory_success_requires_completed_run_evidence(tmp_path):
+    db = ChatDB(tmp_path / "assistant.sqlite3")
+    session = db.create_session("hammer")
+    db.save_reviewed_skill(session, "inventory", 1)
+    db.record_reviewed_skill_success(session, "inventory", 1)
+    db.record_reviewed_skill_success(session, "inventory", 1, window_count=0)
+    assert db.reviewed_skills(session)[0]["successful_runs"] == 0
+    db.save_reviewed_skill(session, "count_windows", 2)
+    for invalid in (None, True, -1):
+        db.record_reviewed_skill_success(session, "count_windows", 2, window_count=invalid)
+    assert db.reviewed_skills(session)[0]["successful_runs"] == 0
+    db.record_reviewed_skill_success(session, "count_windows", 2, window_count=0)
+    assert db.reviewed_skills(session)[0]["successful_runs"] == 1

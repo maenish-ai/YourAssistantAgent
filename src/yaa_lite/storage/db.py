@@ -140,6 +140,12 @@ class ChatDB:
             )
             if "last_window_count" not in self._columns(con, "reviewed_skills"):
                 con.execute("ALTER TABLE reviewed_skills ADD COLUMN last_window_count INTEGER")
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS reviewed_skill_run_evidence ("
+                "run_id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, "
+                "name TEXT NOT NULL, version INTEGER NOT NULL)"
+            )
+            con.execute("CREATE INDEX IF NOT EXISTS idx_skill_evidence_session ON reviewed_skill_run_evidence(session_id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_desktop_runs_session ON desktop_runs(session_id,id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_rules_due ON smart_rules(enabled, next_run_at)")
@@ -227,6 +233,7 @@ class ChatDB:
 
     @staticmethod
     def _delete_desktop_runs(con, session_id):
+        con.execute("DELETE FROM reviewed_skill_run_evidence WHERE session_id=?", (session_id,))
         con.execute("DELETE FROM desktop_run_steps WHERE run_id IN "
                     "(SELECT id FROM desktop_runs WHERE session_id=?)", (session_id,))
         con.execute("DELETE FROM desktop_runs WHERE session_id=?", (session_id,))
@@ -589,15 +596,31 @@ class ChatDB:
     def record_reviewed_skill_success(self, session_id: int, name: str, version: int, *, window_count: int | None = None,
                                       completed_run_id: int | None = None) -> None:
         with self._lock, self._connect() as con:
+            # The evidence claim and counter update form one transaction.
+            # A completed inventory run can certify at most one skill execution.
+            con.execute("BEGIN IMMEDIATE")
+            if completed_run_id is not None:
+                claimed = con.execute(
+                    "INSERT OR IGNORE INTO reviewed_skill_run_evidence(run_id,session_id,name,version) "
+                    "SELECT desktop_runs.id,desktop_runs.session_id,?,? FROM desktop_runs "
+                    "JOIN sessions ON sessions.id=desktop_runs.session_id "
+                    "JOIN reviewed_skills ON reviewed_skills.session_id=sessions.id "
+                    "WHERE desktop_runs.id=? AND sessions.id=? AND desktop_runs.kind='inventory' "
+                    "AND desktop_runs.state='done' AND sessions.is_private=0 AND sessions.memory_enabled=1 "
+                    "AND reviewed_skills.name=? AND reviewed_skills.version=? "
+                    "AND EXISTS (SELECT 1 FROM desktop_run_steps WHERE run_id=desktop_runs.id) "
+                    "AND NOT EXISTS (SELECT 1 FROM desktop_run_steps WHERE run_id=desktop_runs.id AND state<>'returned')",
+                    (name, version, completed_run_id, session_id, name, version),
+                )
+                if not claimed.rowcount:
+                    return
+            elif name != "count_windows" or type(window_count) is not int or window_count < 0:
+                return
             con.execute(
                 "UPDATE reviewed_skills SET successful_runs=successful_runs+1, last_verified_at=CURRENT_TIMESTAMP, "
                 "last_window_count=? WHERE session_id=? AND name=? AND version=? AND EXISTS "
-                "(SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1) "
-                "AND (? IS NULL OR EXISTS (SELECT 1 FROM desktop_runs "
-                "WHERE id=? AND session_id=? AND kind='inventory' AND state='done' "
-                "AND EXISTS (SELECT 1 FROM desktop_run_steps WHERE run_id=desktop_runs.id) "
-                "AND NOT EXISTS (SELECT 1 FROM desktop_run_steps WHERE run_id=desktop_runs.id AND state<>'returned')))",
-                (window_count, session_id, name, version, session_id, completed_run_id, completed_run_id, session_id),
+                "(SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1)",
+                (window_count, session_id, name, version, session_id),
             )
 
     def delete_reviewed_skill(self, session_id: int, name: str) -> bool:

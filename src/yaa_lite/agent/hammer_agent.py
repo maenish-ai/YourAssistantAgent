@@ -122,6 +122,31 @@ class HammerAgentRouter:
                     },
                 },
             },
+            {
+                "type": "function",
+                "function": {
+                    "name": "prepare_read_workflow",
+                    "description": "Prepare a short sequence of independent read-only application checks. Allowed tools: app_status, facebook_status, count_facebook_groups, list_tasks, backup_status. No publishing, refresh, scheduling, or data changes. The app previews every step and requires owner approval.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "steps": {
+                                "type": "array", "minItems": 1, "maxItems": 5,
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {"type": "string"},
+                                        "tool": {"type": "string", "enum": ["app_status", "facebook_status", "count_facebook_groups", "list_tasks", "backup_status"]},
+                                        "arguments": {"type": "object", "properties": {"keyword": {"type": "string"}}, "additionalProperties": False}
+                                    },
+                                    "required": ["id", "tool", "arguments"], "additionalProperties": False
+                                }
+                            }
+                        },
+                        "required": ["steps"], "additionalProperties": False
+                    },
+                },
+            },
         ]
 
     def decide(self, history: list[dict], user_text: str, max_tokens: int, timeout: int, status=None) -> HammerDecision:

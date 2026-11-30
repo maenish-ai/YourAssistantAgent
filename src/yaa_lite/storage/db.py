@@ -758,15 +758,21 @@ class ChatDB:
         if outcome not in {"completed", "not_done"} or type(step) is not int or step < 1:
             return False
         state = "returned" if outcome == "completed" else "rejected"
+        read_only = (
+            "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
+            "list_windows", "list_browser_tabs", "list_applications",
+        )
+        placeholders = ",".join("?" for _ in read_only)
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             cursor = con.execute(
                 "UPDATE desktop_run_steps SET state=? WHERE run_id=? AND step=? "
-                "AND state IN ('pending','unknown') AND EXISTS ("
+                "AND state IN ('pending','unknown') "
+                f"AND tool NOT IN ({placeholders}) AND EXISTS ("
                 "SELECT 1 FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.id=desktop_run_steps.run_id AND r.session_id=? "
                 "AND sessions.is_private=0 AND r.state IN ('running','failed','stopped','unverified'))",
-                (state, int(run_id), step, int(session_id)),
+                (state, int(run_id), step, *read_only, int(session_id)),
             )
             return bool(cursor.rowcount)
 

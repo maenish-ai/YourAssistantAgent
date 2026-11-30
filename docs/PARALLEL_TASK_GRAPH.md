@@ -158,3 +158,13 @@ Next ready work includes validating advertised argument values and final provide
 | Android CI | Android | VERIFIED — unit tests وlint وDebug وUnsigned Release builds ورفع artifacts ناجحة |
 | القبول على أجهزة فعلية والتوقيع | المنسّق | BLOCKED — يتطلب Windows وهاتف Android فعليين ومفاتيح توقيع معتمدة |
 | التخطيط العام لإجراءات الكتابة والاسترداد الآمن | المنسّق | OPEN — المخطط الحالي للقراءة فقط |
+
+
+## CI verification — `e65200f2` — 2026-11-30
+
+| Task | Owner | Status |
+| --- | --- | --- |
+| Stabilize Robolectric runtime SDK downloads | Android / Orchestrator | VERIFIED — Google Maven Central mirror; Android unit tests, lint and Debug build passed |
+| Verify Windows package after intent-guard changes | Orchestrator | VERIFIED — 983 passed, 3 skipped; EXE startup and Setup artifact passed |
+| Sign production artifacts and test physical devices | Orchestrator | BLOCKED — signing credentials and physical Windows/Android/browser environments required |
+| General hierarchical write plans, safe write recovery and typed output-to-input dataflow | Cognitive / Orchestrator | READY — not implemented; keep owner preview and durable checkpoints as hard requirements |

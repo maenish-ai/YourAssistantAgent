@@ -27,6 +27,7 @@ def test_rejects_old_pending_and_unknown_sensitive_type():
     assert not pending_is_fresh(old)
     assert not pending_is_fresh(_pending(tool_name='save_facebook_share_rule'))
     assert pending_is_fresh(_pending())
+    assert pending_is_fresh(_pending(tool_name='run_read_workflow', arguments={'steps': []}))
     assert not pending_is_fresh(_pending(created_at='corrupt'))
 
 

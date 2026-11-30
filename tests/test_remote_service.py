@@ -1999,3 +1999,51 @@ def test_graph_command_requires_review_and_recovers_only_unfinished_nodes(conver
     assistant.callback("approve:" + assistant._approval.token)
     assert calls == ["windows", "active", "windows", "apps"]
     assert conversation.db.latest_desktop_run(assistant.session_id)["state"] == "done"
+
+def test_app_read_workflow_resume_uses_real_mobile_approval_and_never_repeats_completed_reads(tmp_path, monkeypatch):
+    from yaa_lite.agent.facebook_service import FacebookService
+    from yaa_lite.agent.orchestrator import SmartAgentController
+    from yaa_lite.ai.engine import ChatEngine
+    from yaa_lite.agent.tools import ToolExecution
+    class Runtime:
+        def tool_call(self, *args, **kwargs):
+            raise AssertionError("resume must not call the model")
+        def chat(self, *args, **kwargs):
+            return "done"
+    db = ChatDB(tmp_path / "resume.sqlite3")
+    settings = Settings(smart_agent_enabled=True, confirm_external_actions=True)
+    facebook = FacebookService(db, settings)
+    controller = SmartAgentController(db, settings, ChatEngine(Runtime()), facebook)
+    events, calls = [], []
+    monkeypatch.setattr(controller.tools, "execute",
+                        lambda name, args: calls.append(name) or ToolExecution(True, name + " result"))
+    assistant = remote.RemoteAssistant(
+        db, settings, None, facebook,
+        lambda text, **kwargs: events.append({"text": text, **kwargs}),
+        tmp_path / "remote", controller=controller,
+    )
+    try:
+        session = assistant.session_id
+        from yaa_lite.agent.read_workflow import validate_read_workflow
+        steps = validate_read_workflow({"steps": [
+            {"id": "app", "tool": "app_status", "arguments": {}},
+            {"id": "tasks", "tool": "list_tasks", "arguments": {}},
+        ]})
+        run_id = db.start_app_read_workflow_run(session, steps)
+        db.checkpoint_desktop_step(run_id, 1, "app_status", "pending")
+        db.checkpoint_desktop_step(run_id, 1, "app_status", "returned")
+        db.checkpoint_desktop_step(run_id, 2, "list_tasks", "pending")
+        db.finish_desktop_run(run_id, "unverified")
+        assistant.text(f"/resume_read_workflow {run_id}")
+        approval = assistant._approval
+        assert approval and "استئناف خطة القراءة" in events[-1]["text"]
+        assert not calls
+        assistant.callback("approve:" + approval.token)
+        assert calls == ["list_tasks"]
+        source = db.get_desktop_run(session, run_id)
+        assert source["continuation_id"] is not None
+        assert db.get_desktop_run(session, source["continuation_id"])["state"] == "done"
+        assert "سجل خطة القراءة" in events[-1]["text"]
+    finally:
+        assistant.close()
+        facebook.shutdown()

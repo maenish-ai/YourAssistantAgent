@@ -81,8 +81,8 @@ def remaining_read_workflow(steps, ledger):
         raise ValueError("Workflow ledger does not match its definition")
     completed = set()
     for ordinal, (step, row) in enumerate(zip(steps, ledger), 1):
-        if (type(row.get("step")) is not int or row["step"] != ordinal
-                or row.get("tool") != step["tool"] or row.get("state") not in _STATES):
+        if (type(row["step"]) is not int or row["step"] != ordinal
+                or row["tool"] != step["tool"] or row["state"] not in _STATES):
             raise ValueError("Invalid workflow ledger row")
         if row["state"] == "returned":
             if not all(dep in completed for dep in step["depends_on"]):

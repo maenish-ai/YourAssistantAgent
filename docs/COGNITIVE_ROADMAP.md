@@ -21,7 +21,7 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
 | 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform evaluation remain. |
 | 2 — Memory | PARTIAL | Consent-gated encrypted owner notes, provenance, correction/deletion, episodic task summaries and lexical BM25 retrieval exist. Semantic embeddings, whole-database encryption and broader cross-session controls remain. |
-| 3 — Planning and recovery | PARTIAL | Windows read graphs and reviewed app read-only workflows exist. General multi-action plans, durable app-workflow checkpoints and safe write recovery remain. |
+| 3 — Planning and recovery | PARTIAL | Windows read graphs and reviewed app read-only workflows exist. General write-action plans and safe write recovery remain; bounded app read workflows now have durable checkpoints and reviewed continuation. |
 | 4 — Cross-device state | PARTIAL | Android companion builds in CI and mirrors task state; real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed read plans and execution evidence exist; general procedures are not enabled. |

@@ -360,7 +360,7 @@ def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None):
     return state, '\n\n'.join(results)
 
 
-def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None, report_outcome=None, checkpoint=None):
+def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None, report_outcome=None, checkpoint=None, allow_mutations=True, mutation_block_reason='An earlier desktop action has an unresolved outcome. Inspect and reconcile it before another change.'):
     def finish(state, message):
         if report_outcome is not None:
             report_outcome(state)
@@ -377,6 +377,8 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     direct=direct_task(instruction)
     if direct:
         name,args=direct
+        if not allow_mutations and name != 'read_web_page':
+            return finish('failed', mutation_block_reason + ' لم أرسل أي إجراء جديد.')
         try:
             publish('بدأت المهمة: '+_progress_label(name))
             if name=='active_window':
@@ -480,6 +482,11 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     successful_actions = 0
     progress_ledger = []
     tool_manifest = tools()
+    read_only_tools = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
+                       'list_windows', 'list_browser_tabs', 'list_applications'}
+    if not allow_mutations:
+        tool_manifest = [tool for tool in tool_manifest
+                         if tool['function']['name'] in read_only_tools]
     allowed_names = {tool['function']['name'] for tool in tool_manifest}
     non_mutating = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
                     'send_file_to_phone', 'list_windows', 'list_browser_tabs', 'list_applications'}
@@ -514,6 +521,8 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             return finish('unverified', answer or 'انتهت الخطوات. راجع الشاشة للتأكد من النتيجة.')
         call = calls[0]
         name, args = call.get('name'), call.get('arguments') or {}
+        if not allow_mutations and name not in read_only_tools:
+            return finish('failed', mutation_block_reason + ' لم أرسل أي إجراء جديد.')
         try:
             action_key = (name, json.dumps(args, ensure_ascii=False, sort_keys=True))
         except (TypeError, ValueError):

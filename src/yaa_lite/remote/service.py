@@ -66,9 +66,15 @@ def _read_graph_candidate(text):
         r"(?:\\b(?:don't|do not|never)\\s+(?:show|list|inspect|check|display)\\b)",
         value, re.I
     )
+    exclusion_intent = re.search(
+        r"(?:\\b(?:but not|and not|except|excluding)\\b)|"
+        r"(?:\\b(?:بس|لكن|ما عدا|باستثناء)\\s+(?:لا|مش|غير|بدون)?\\s*)",
+        value, re.I
+    )
     asks_for_state = bool(explicit_read or (question_read and current_state))
     return bool(asks_for_state and target and not write_intent
-                and not english_open_action and not negative_intent)
+                and not english_open_action and not negative_intent
+                and not exclusion_intent)
 
 @dataclass
 class Approval:

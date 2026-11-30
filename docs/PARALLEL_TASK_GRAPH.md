@@ -137,3 +137,4 @@ Next ready work includes validating advertised argument values and final provide
 | التخطيط العام والكتابة المسترجعة والتكامل الصوتي | المنسق | READY — not completed |
 | القبول عبر أجهزة فعلية | المنسق | BLOCKED — physical devices unavailable |
 | ذاكرة عرضية من سجل المهام | الذكاء والذاكرة | IMPLEMENTED — CI pending |
+| خطط قراءة مترابطة قابلة للاستئناف | الذكاء والمنسق | IMPLEMENTED — CI pending |

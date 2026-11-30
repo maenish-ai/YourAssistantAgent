@@ -557,6 +557,115 @@ class RemoteAssistant:
             return ()
         return tuple(self._READ_PLAN_TOOLS[name] for name in names)
 
+    def _remaining_read_graph(self, session_id, run_id):
+        from .read_graph import decode_graph, remaining_graph
+
+        if run_id in self._active_inventory_runs:
+            return ()
+        run = self.db.get_desktop_run(session_id, run_id)
+        if (not run or run['kind'] != 'read_graph' or run['continuation_id'] is not None
+                or run['state'] not in {'running', 'stopped', 'failed'}):
+            return ()
+        try:
+            return remaining_graph(decode_graph(run['graph_json']), run['steps'])
+        except (ValueError, TypeError):
+            return ()
+
+    def _offer_read_graph(self, text):
+        from .read_graph import parse_graph
+        from .desktop_intent import INVENTORY_LABELS
+
+        command, _, arguments = text.partition(' ')
+        if command.casefold() not in {'/read_graph', '/resume_graph'}:
+            return False
+        with self._lock:
+            source = None
+            if command.casefold() == '/resume_graph':
+                if not re.fullmatch(r'[0-9]{1,18}', arguments.strip()):
+                    self._reply('أرسل /resume_graph ثم رقم المهمة.')
+                    return True
+                source = int(arguments.strip())
+                nodes = self._remaining_read_graph(self.session_id, source)
+                if not nodes:
+                    self._reply('لا توجد خطوات قراءة مترابطة قابلة للاستئناف في هذه المهمة.')
+                    return True
+            else:
+                try:
+                    nodes = parse_graph(arguments)
+                except ValueError:
+                    self._reply('مثال: /read_graph a:windows b:apps c:active:a,b — من 1 إلى 8 قراءات بلا أوامر كتابة.')
+                    return True
+            if not (getattr(self.settings, 'remote_ai_enabled', False)
+                    and getattr(self.settings, 'remote_desktop_enabled', False)):
+                self._reply('فعّل التحكم ومساعد الكمبيوتر قبل طلب خطة القراءة.')
+                return True
+            session = self.db.get_session(self.session_id)
+            if not session or session['is_private']:
+                self._reply('سجل خطة القراءة المترابطة غير متاح للمحادثة الخاصة.')
+                return True
+            self.desktop.cancel.clear()
+            lines = ['خطة قراءة مترابطة:' if source is None else f'استئناف خطة القراءة {source}:']
+            for node in nodes:
+                line = f'{node.key}: {INVENTORY_LABELS[node.tool]}'
+                if node.dependencies:
+                    line += ' بعد ' + '، '.join(node.dependencies)
+                lines.append(line)
+            lines.append('يمكن متابعة القراءات المستقلة عند فشل قراءة أخرى. لا تتضمن الخطة كتابة أو نقرًا. هل توافق؟')
+            self._offer('run_read_graph', (self.session_id, nodes, source), command, '\n'.join(lines))
+        return True
+
+    def _run_read_graph(self, approval, generation):
+        from .desktop_agent import _inventory_result
+        from .read_graph import execute_graph
+
+        session_id, nodes, source = approval.payload
+
+        def permitted():
+            with self._lock:
+                session = self.db.get_session(session_id)
+                return bool(not self._closed and self.session_id == session_id
+                            and self._reply_generation == generation and session and not session['is_private']
+                            and getattr(self.settings, 'remote_ai_enabled', False)
+                            and getattr(self.settings, 'remote_desktop_enabled', False))
+
+        with self._lock:
+            if not permitted() or self.desktop.cancel.is_set():
+                return
+            if source is not None and self._remaining_read_graph(session_id, source) != nodes:
+                self._reply('تغيّر سجل المهمة. اطلب معاينة استئناف جديدة.')
+                return
+            run_id = self.db.start_read_graph_run(session_id, nodes, source_run_id=source)
+            if run_id is None:
+                self._reply('تعذر تسجيل خطة القراءة أو توجد متابعة سابقة.')
+                return
+            self._active_inventory_runs.add(run_id)
+
+        def publish_step(ordinal, node):
+            from .desktop_intent import INVENTORY_LABELS
+            with self._lock:
+                if permitted() and not self.desktop.cancel.is_set():
+                    self.publish(f'خطوة {ordinal}: {INVENTORY_LABELS[node.tool]}',
+                                 progress={'state': 'working', 'step': ordinal})
+
+        try:
+            state, result = execute_graph(
+                nodes, lambda tool: _inventory_result(self.desktop, tool), publish_step,
+                lambda ordinal, tool, status: self.db.checkpoint_desktop_step(run_id, ordinal, tool, status),
+                permitted=permitted, cancelled=self.desktop.cancel.is_set,
+            )
+        except Exception:
+            state, result = 'unverified', 'تعذر اعتماد الخطة. راجع سجل المهمة.'
+        finally:
+            try:
+                self.db.finish_desktop_run(run_id, state)
+            finally:
+                with self._lock:
+                    self._active_inventory_runs.discard(run_id)
+        with self._lock:
+            if permitted() and not self.desktop.cancel.is_set():
+                self.publish('حالة خطة القراءة المترابطة', progress={'state': state, 'step': 0})
+                self._reply(f'سجل الخطة {run_id}\n{result}', persist=False)
+
     def _offer_read_plan(self, text):
         from .desktop_intent import INVENTORY_LABELS
 
@@ -808,7 +917,8 @@ class RemoteAssistant:
         if len(text) > 5000:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
-        if self._offer_read_plan(text) or self._offer_move_reconciliation(text) or self._offer_image_read(text):
+        if (self._offer_read_graph(text) or self._offer_read_plan(text)
+                or self._offer_move_reconciliation(text) or self._offer_image_read(text)):
             return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
@@ -833,6 +943,8 @@ class RemoteAssistant:
                     lines.append(f'سجل المتابعة: {run["continuation_id"]}.')
                 if self._inventory_remaining(self.session_id, run['id']):
                     lines.append(f'لطلب معاينة استئناف القراءة أرسل /resume_inventory {run["id"]}.')
+                if self._remaining_read_graph(self.session_id, run['id']):
+                    lines.append(f'لطلب معاينة استئناف الخطة المترابطة أرسل /resume_graph {run["id"]}.')
                 self._reply('\n'.join(lines))
             return
         resume = re.fullmatch(r'/resume_inventory\s+([0-9]{1,18})', text, re.I)
@@ -1192,6 +1304,8 @@ class RemoteAssistant:
             self._run_reviewed_file_action(approval, approval_session, approval_generation)
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
+        elif approval.kind == 'run_read_graph':
+            self._run_read_graph(approval, approval_generation)
         elif approval.kind == 'run_read_plan':
             self._run_read_plan(approval)
         elif approval.kind == 'resume_inventory':

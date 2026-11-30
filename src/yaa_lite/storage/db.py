@@ -131,6 +131,8 @@ class ChatDB:
                 con.execute("ALTER TABLE desktop_runs ADD COLUMN started_at TEXT")
             if "finished_at" not in run_columns:
                 con.execute("ALTER TABLE desktop_runs ADD COLUMN finished_at TEXT")
+            if "graph_json" not in run_columns:
+                con.execute("ALTER TABLE desktop_runs ADD COLUMN graph_json TEXT")
             con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_desktop_run_source ON desktop_runs(source_run_id)")
             con.execute(
                 "CREATE TABLE IF NOT EXISTS desktop_run_steps ("
@@ -648,6 +650,41 @@ class ChatDB:
             con.executemany(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
                 ((run_id, ordinal, name) for ordinal, name in enumerate(inventory, 1)),
+            )
+            return run_id
+
+    def start_read_graph_run(self, session_id: int, nodes, *, source_run_id=None) -> int | None:
+        from ..remote.read_graph import decode_graph, encode_graph, remaining_graph, validate_graph
+
+        nodes = validate_graph(nodes)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if source_run_id is not None:
+                source = con.execute(
+                    "SELECT graph_json,state FROM desktop_runs WHERE id=? AND session_id=? AND kind='read_graph'",
+                    (source_run_id, session_id),
+                ).fetchone()
+                if source is None or source["state"] not in {"running", "stopped", "failed"}:
+                    return None
+                steps = con.execute("SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                                    (source_run_id,)).fetchall()
+                try:
+                    expected = remaining_graph(decode_graph(source["graph_json"]), steps)
+                except (ValueError, TypeError):
+                    return None
+                if expected != nodes:
+                    return None
+            row = con.execute(
+                "INSERT OR IGNORE INTO desktop_runs(session_id,kind,source_run_id,started_at,graph_json) "
+                "SELECT id,'read_graph',?,CURRENT_TIMESTAMP,? FROM sessions WHERE id=? AND is_private=0",
+                (source_run_id, encode_graph(nodes), session_id),
+            )
+            if not row.rowcount:
+                return None
+            run_id = int(row.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((run_id, ordinal, node.tool) for ordinal, node in enumerate(nodes, 1)),
             )
             return run_id
 

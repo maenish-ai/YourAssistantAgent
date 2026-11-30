@@ -68,7 +68,7 @@ def _read_graph_candidate(text):
     )
     exclusion_intent = re.search(
         r"(?:\b(?:but not|and not|except|excluding)\b)|"
-        r"(?:\b(?:بس|لكن|ما عدا|باستثناء)\s+(?:لا|مش|غير|بدون)?\s*)",
+        r"(?:\b(?:بس|لكن)\s+(?:مش|غير|بدون)\b|\b(?:ما عدا|باستثناء)\b)",
         value, re.I
     )
     asks_for_state = bool(explicit_read or (question_read and current_state))

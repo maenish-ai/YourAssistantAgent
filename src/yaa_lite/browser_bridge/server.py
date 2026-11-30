@@ -121,8 +121,9 @@ class BrowserBridge:
                 if not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
                     return False
                 supplied = self.headers.get('X-YAA-Token', '')
-                expected = bridge._auth_token
-                return bool(expected and supplied and hmac.compare_digest(supplied, expected))
+                with bridge._lock:
+                    expected = bridge._auth_token
+                    return bool(expected and supplied and hmac.compare_digest(supplied, expected))
 
             def _cors(self):
                 origin = self.headers.get('Origin', '')
@@ -153,9 +154,15 @@ class BrowserBridge:
                 if not self._allowed():
                     return self._send(403, {'ok': False})
                 if self.path == "/ping":
-                    return self._send(200, {"ok": True, "app": "Your Assistant Agent", "connected": bridge.connected})
+                    with bridge._lock:
+                        if not self._allowed():
+                            return self._send(403, {'ok': False})
+                        connected = bridge.connected
+                    return self._send(200, {"ok": True, "app": "Your Assistant Agent", "connected": connected})
                 if self.path == "/next-command":
                     with bridge._lock:
+                        if not self._allowed():
+                            return self._send(403, {'ok': False})
                         # Drop commands that have become too old before the extension sees them.
                         now = time.time()
                         bridge._commands = [c for c in bridge._commands
@@ -193,8 +200,10 @@ class BrowserBridge:
                     tabs = body.get("tabs", 0)
                     if not isinstance(browser, str) or type(tabs) is not int or tabs < 0:
                         return self._send(400, {"ok": False})
-                    was_connected = bridge.connected
                     with bridge._lock:
+                        if not self._allowed():
+                            return self._send(403, {'ok': False})
+                        was_connected = bridge.connected
                         bridge.last_seen = time.time()
                         bridge.browser = browser[:80]
                         bridge.tabs = tabs
@@ -206,6 +215,8 @@ class BrowserBridge:
                 if not isinstance(cid, str) or not cid or not isinstance(result, dict):
                     return self._send(400, {"ok": False})
                 with bridge._lock:
+                    if not self._allowed():
+                        return self._send(403, {'ok': False})
                     event = bridge._result_events.get(cid)
                     deadline = bridge._delivered_until.get(cid)
                     accepted = event is not None and deadline is not None and time.time() < deadline

@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [ main ]
   push:
-    branches: [ main, codex/cognitive-development ]
+    branches: [ main, codex/cognitive-development, codex/durable-app-workflows, codex/browser-bridge-origin, codex/relay-revocation ]
 
 concurrency:
   group: your-assistant-agent-android-${{ github.ref }}

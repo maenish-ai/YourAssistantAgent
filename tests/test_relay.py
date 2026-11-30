@@ -373,3 +373,49 @@ def test_relay_audio_revocation_aborts_before_the_next_write(relay, monkeypatch)
     wait_for(lambda: relay.rpc('audio_status', target)[0]['state'] == 'stopped')
     assert writes == [bytes(1920)]
     assert aborted == [True]
+
+def test_broker_revocation_persists_across_restart_and_blocks_only_revoked_channel(tmp_path):
+    enrollment=secrets.token_urlsafe(48)
+    channel=RelayKeys(secrets.token_urlsafe(32)).channel
+    replacement=RelayKeys(secrets.token_urlsafe(32)).channel
+    registration={'channel':channel,'desktop_auth':secrets.token_urlsafe(32),
+                  'phone_auth':secrets.token_urlsafe(32)}
+    state=tmp_path/'relay-state.sqlite3'
+    broker=Broker(enrollment,state_path=state)
+    assert broker.register(enrollment,registration)[0]==200
+    assert broker.revoke('wrong-enrollment-key',{'channel':channel})[0]==403
+    assert broker.revoke(enrollment,{'channel':channel})[0]==200
+    assert channel not in broker.channels
+    assert broker.register(enrollment,registration)[0]==410
+    restarted=Broker(enrollment,state_path=state)
+    assert restarted.register(enrollment,registration)[0]==410
+    other={**registration,'channel':replacement}
+    assert restarted.register(enrollment,other)[0]==200
+
+
+def test_relay_revoke_endpoint_is_enrollment_only_and_invalidates_existing_channel(relay):
+    bridge=relay.bridge
+    bridge.stop()
+    if bridge.thread:bridge.thread.join(timeout=2)
+    headers={'Authorization':'Bearer '+bridge.enrollment}
+    bad=relay.client.post(relay.address+'/relay/v1/revoke',
+                          headers={'Authorization':'Bearer '+'x'*48},
+                          json={'channel':bridge.keys.channel},timeout=3)
+    assert bad.status_code==403
+    good=relay.client.post(relay.address+'/relay/v1/revoke',headers=headers,
+                           json={'channel':bridge.keys.channel},timeout=3)
+    assert good.status_code==200 and good.json()=={'ok':True}
+    assert relay.broker.register(bridge.enrollment,{
+        'channel':bridge.keys.channel,'desktop_auth':bridge.keys.desktop_auth,
+        'phone_auth':bridge.keys.phone_auth,
+    })[0]==410
+
+
+def test_revoke_relay_channel_helper_fails_closed_before_token_rotation(relay):
+    from yaa_lite.remote.relay_bridge import revoke_relay_channel
+    bridge=relay.bridge
+    bridge.stop()
+    if bridge.thread:bridge.thread.join(timeout=2)
+    assert revoke_relay_channel(relay.address,bridge.enrollment,bridge.token,local_test=True)
+    with pytest.raises(ValueError,match='مفتاح تسجيل'):
+        revoke_relay_channel(relay.address,'short',bridge.token,local_test=True)

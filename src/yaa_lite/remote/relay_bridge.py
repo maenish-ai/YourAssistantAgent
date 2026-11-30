@@ -29,10 +29,10 @@ def _retry_delay(failures, *, jitter=None):
     return min(30.0, max(.1, base * factor))
 
 
-def revoke_relay_channel(url,enrollment,token):
+def revoke_relay_channel(url,enrollment,token,*,local_test=False):
     """Revoke one QR-derived channel using the private server enrollment credential."""
     from .relay_protocol import RelayKeys
-    url=origin(url)
+    url=origin(url,local_test=local_test)
     if not isinstance(enrollment,str) or not 32<=len(enrollment)<=256:
         raise ValueError('مفتاح تسجيل الخادم غير متاح؛ لم يتم تغيير مفتاح الهاتف.')
     keys=RelayKeys(token)

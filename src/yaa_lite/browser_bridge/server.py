@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import threading
@@ -17,9 +18,10 @@ class BrowserBridge:
     returned by an opaque command id.
     """
 
-    def __init__(self, port: int = 8765, activity: Callable[[str, str], None] | None = None):
+    def __init__(self, port: int = 8765, activity: Callable[[str, str], None] | None = None, auth_token: str = ""):
         self.port = port
         self.activity = activity or (lambda *_: None)
+        self._auth_token = self._validate_auth_token(auth_token) if auth_token else ""
         self.server: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
         self.last_seen = 0.0
@@ -30,6 +32,27 @@ class BrowserBridge:
         self._results: dict[str, dict] = {}
         self._result_events: dict[str, threading.Event] = {}
         self._delivered_until: dict[str, float] = {}
+
+    @staticmethod
+    def _validate_auth_token(token: str) -> str:
+        value = str(token or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", value):
+            raise ValueError("Invalid browser bridge token")
+        return value
+
+    def set_auth_token(self, token: str) -> None:
+        """Rotate the extension credential and invalidate the old browser session."""
+        value = self._validate_auth_token(token)
+        with self._lock:
+            self._auth_token = value
+            self.last_seen = 0.0
+            self.browser = ""
+            self.tabs = 0
+            self._commands.clear()
+            self._delivered_until.clear()
+            for command_id, event in list(self._result_events.items()):
+                self._results[command_id] = {"ok": False, "error": "Browser bridge token rotated"}
+                event.set()
 
     @property
     def connected(self) -> bool:
@@ -91,13 +114,15 @@ class BrowserBridge:
                 super().setup()
                 self.connection.settimeout(10)
 
-            # The marker cannot be sent by an ordinary web page without a
-            # successful CORS preflight. It is not a local-client credential.
+            # Require both an extension origin and the random per-install bearer token.
+            # Origin alone is not authentication; local processes can forge it.
             def _allowed(self):
                 origin = self.headers.get('Origin', '')
-                if origin and not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
+                if not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
                     return False
-                return self.headers.get('X-YAA-Bridge') == '1'
+                supplied = self.headers.get('X-YAA-Token', '')
+                expected = bridge._auth_token
+                return bool(expected and supplied and hmac.compare_digest(supplied, expected))
 
             def _cors(self):
                 origin = self.headers.get('Origin', '')
@@ -120,7 +145,7 @@ class BrowserBridge:
                     return self._send(403, {'ok': False})
                 self.send_response(204)
                 self._cors()
-                self.send_header("Access-Control-Allow-Headers", "content-type,x-yaa-bridge")
+                self.send_header("Access-Control-Allow-Headers", "content-type,x-yaa-token")
                 self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
                 self.end_headers()
 

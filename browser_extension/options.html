@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your Assistant Agent — Browser Bridge</title>
+  <style>
+    :root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+    body { max-width: 620px; margin: 40px auto; padding: 0 22px; }
+    h1 { font-size: 1.45rem; }
+    p { line-height: 1.55; }
+    label { display: block; margin: 22px 0 8px; font-weight: 600; }
+    input { box-sizing: border-box; width: 100%; padding: 12px; font: inherit; }
+    button { margin: 14px 8px 0 0; padding: 9px 16px; font: inherit; cursor: pointer; }
+    #status { min-height: 1.5em; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Your Assistant Agent — Browser Bridge</h1>
+  <p>Copy the private Browser Bridge token from the desktop app's Facebook settings and paste it below. The token is stored in this extension's local storage and sent only to the local assistant bridge.</p>
+  <label for="token">Private bridge token</label>
+  <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token from the desktop app">
+  <button id="save" type="button">Save token</button>
+  <button id="clear" type="button">Clear token</button>
+  <p id="status" role="status" aria-live="polite"></p>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -10,17 +10,22 @@ import pytest
 
 from yaa_lite.browser_bridge.server import BrowserBridge
 
+TEST_TOKEN = "A" * 43
 
-def request(bridge, path, data=None):
+
+def request(bridge, path, data=None, *, origin="chrome-extension://test-extension", token=TEST_TOKEN):
     raw = json.dumps(data).encode() if data is not None else None
+    headers = {"Content-Type": "application/json", "Origin": origin}
+    if token is not None:
+        headers["X-YAA-Token"] = token
     with urlopen(Request(f"http://127.0.0.1:{bridge.port}{path}", data=raw,
-                         headers={"Content-Type": "application/json", "X-YAA-Bridge": "1"}), timeout=2) as response:
+                         headers=headers), timeout=2) as response:
         return json.load(response)
 
 
 @pytest.fixture
 def bridge():
-    instance = BrowserBridge(port=0)
+    instance = BrowserBridge(port=0, auth_token=TEST_TOKEN)
     assert instance.start()
     request(instance, "/hello", {"browser": "test browser", "tabs": 2})
     yield instance
@@ -79,12 +84,12 @@ def test_non_allowlisted_command_is_rejected(bridge):
 def test_web_origin_cannot_drain_commands_or_spoof_extension(bridge):
     url = f'http://127.0.0.1:{bridge.port}/next-command'
     bridge.queue_command('open_url', url='https://example.com')
-    with pytest.raises(HTTPError) as denied:
-        urlopen(Request(url, headers={'Origin':'https://attacker.example', 'X-YAA-Bridge':'1'}), timeout=2)
-    assert denied.value.code == 403
-    with pytest.raises(HTTPError) as denied_no_marker:
-        urlopen(Request(url), timeout=2)
-    assert denied_no_marker.value.code == 403
+    with pytest.raises(HTTPError) as denied_origin:
+        urlopen(Request(url, headers={'Origin':'https://attacker.example', 'X-YAA-Token':TEST_TOKEN}), timeout=2)
+    assert denied_origin.value.code == 403
+    with pytest.raises(HTTPError) as denied_token:
+        urlopen(Request(url, headers={'Origin':'chrome-extension://test-extension'}), timeout=2)
+    assert denied_token.value.code == 403
     assert request(bridge, '/next-command')['command']['action'] == 'open_url'
 
 
@@ -96,6 +101,7 @@ def test_extension_preflight_is_scoped_and_untrusted_origin_is_denied(bridge):
     with urlopen(Request(url, method='OPTIONS', headers={'Origin':'chrome-extension://abc123'}), timeout=2) as response:
         assert response.status == 204
         assert response.headers['Access-Control-Allow-Origin'] == 'chrome-extension://abc123'
+        assert 'x-yaa-token' in response.headers['Access-Control-Allow-Headers'].lower()
 
 
 def test_oversized_post_is_rejected_before_reading_body(bridge):
@@ -138,3 +144,34 @@ def test_route_prefix_mismatches_do_not_dispatch_commands(bridge):
         request(bridge, "/next-command-extra")
     assert denied.value.code == 404
     assert next_command(bridge)["id"] == command_id
+
+
+def test_token_rotation_invalidates_old_extension_session_and_queued_commands(bridge):
+    bridge.queue_command('active_page')
+    new_token = "B" * 43
+    bridge.set_auth_token(new_token)
+    assert not bridge.connected
+    url = f'http://127.0.0.1:{bridge.port}/ping'
+    with pytest.raises(HTTPError) as denied:
+        urlopen(Request(url, headers={
+            'Origin': 'chrome-extension://test-extension',
+            'X-YAA-Token': TEST_TOKEN,
+        }), timeout=2)
+    assert denied.value.code == 403
+    assert request(bridge, '/hello', {'browser': 'new token browser', 'tabs': 1}, token=new_token) == {'ok': True}
+    assert request(bridge, '/next-command', token=new_token)['command'] is None
+
+
+def test_bridge_without_encrypted_token_fails_closed():
+    instance = BrowserBridge(port=0)
+    assert instance.start()
+    try:
+        url = f'http://127.0.0.1:{instance.port}/ping'
+        with pytest.raises(HTTPError) as denied:
+            urlopen(Request(url, headers={
+                'Origin': 'chrome-extension://test-extension',
+                'X-YAA-Token': TEST_TOKEN,
+            }), timeout=2)
+        assert denied.value.code == 403
+    finally:
+        instance.stop()

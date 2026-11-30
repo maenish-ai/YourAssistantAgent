@@ -1,7 +1,15 @@
 const base = "http://127.0.0.1:8765";
 
+async function bridgeHeaders(json = false) {
+  const stored = await chrome.storage.local.get("bridgeToken");
+  const token = typeof stored.bridgeToken === "string" ? stored.bridgeToken.trim() : "";
+  const headers = json ? {"Content-Type": "application/json"} : {};
+  if (token) headers["X-YAA-Token"] = token;
+  return headers;
+}
+
 async function post(path, data) {
-  return fetch(base + path, {method: "POST", headers: {"Content-Type": "application/json", "X-YAA-Bridge": "1"}, body: JSON.stringify(data)});
+  return fetch(base + path, {method: "POST", headers: await bridgeHeaders(true), body: JSON.stringify(data)});
 }
 
 async function hello() {
@@ -307,7 +315,7 @@ async function poll() {
       if (!ack.ok) return;
       pendingResult = null;
     }
-    const r = await fetch(base + "/next-command", {headers: {"X-YAA-Bridge": "1"}});
+    const r = await fetch(base + "/next-command", {headers: await bridgeHeaders()});
     if (!r.ok) return;
     const data = await r.json();
     if (data.command) {

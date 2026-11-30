@@ -52,6 +52,50 @@ def load_remote_token(security: SecurityManager) -> str:
     except Exception as exc:
         raise SecurityError('Could not unlock the pairing token. Generate a new token in Android & GitHub settings.') from exc
 
+BROWSER_BRIDGE_TOKEN_FILE = 'browser-bridge-token.enc'
+BROWSER_BRIDGE_TOKEN_AAD = b'yaa-browser-bridge-token'
+
+
+def validate_browser_bridge_token(token: str) -> str:
+    value = str(token or '').strip()
+    if not _TOKEN.fullmatch(value):
+        raise ValueError('Invalid browser bridge token. Generate a new token in Facebook settings.')
+    return value
+
+
+def save_browser_bridge_token(security: SecurityManager, token: str) -> None:
+    value = validate_browser_bridge_token(token)
+    destination = Path(security.root) / BROWSER_BRIDGE_TOKEN_FILE
+    encrypted = security.encrypt(value.encode('utf-8'), aad=BROWSER_BRIDGE_TOKEN_AAD)
+    temporary = destination.with_suffix('.tmp')
+    try:
+        temporary.write_bytes(encrypted)
+        try:
+            os.chmod(temporary, 0o600)
+        except OSError:
+            pass
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def generate_browser_bridge_token(security: SecurityManager) -> str:
+    value = secrets.token_urlsafe(32)
+    save_browser_bridge_token(security, value)
+    return value
+
+
+def load_browser_bridge_token(security: SecurityManager) -> str:
+    source = Path(security.root) / BROWSER_BRIDGE_TOKEN_FILE
+    if not source.exists():
+        return ''
+    try:
+        value = security.decrypt(source.read_bytes(), aad=BROWSER_BRIDGE_TOKEN_AAD).decode('utf-8')
+        return validate_browser_bridge_token(value)
+    except Exception as exc:
+        raise SecurityError('Could not unlock the browser bridge token. Rotate it in Facebook settings.') from exc
+
+
 RELAY_CREDENTIAL_FILE='relay-enrollment.enc'
 RELAY_CREDENTIAL_AAD=b'yaa-relay-enrollment'
 

@@ -32,6 +32,13 @@ function makeWorker(overrides={}) {
     location: {href: 'https://www.facebook.com/'},
     document: {querySelector: () => null},
     chrome: {
+      storage: {
+        local: {
+          get: async key => ({bridgeToken: 'A'.repeat(43)}),
+          set: async () => {},
+          remove: async () => {},
+        },
+      },
       tabs: {
         query: async () => [{id:1}],
         create: async ({url}) => ({id:5, url}),
@@ -68,6 +75,9 @@ def run_worker(script):
 def test_alarm_resumes_polling_after_worker_timers_are_gone():
     manifest = json.loads((WORKER.parent / "manifest.json").read_text())
     assert "alarms" in manifest["permissions"]
+    assert "storage" in manifest["permissions"]
+    assert manifest["options_page"] == "options.html"
+    assert (WORKER.parent / manifest["options_page"]).is_file()
     run_worker(r"""
 const worker = makeWorker();
 await flush();
@@ -81,6 +91,10 @@ worker.handlers.alarm({name:'yaa-browser-bridge'});
 await flush();
 assert.ok(worker.requests.some(r => r.url.endsWith('/hello')));
 assert.ok(worker.requests.some(r => r.url.endsWith('/next-command')));
+for (const request of worker.requests) {
+  assert.equal(request.options.headers['X-YAA-Token'], 'A'.repeat(43));
+  assert.equal(request.options.headers['X-YAA-Bridge'], undefined);
+}
 """)
 
 

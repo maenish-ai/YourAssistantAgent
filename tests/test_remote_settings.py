@@ -8,6 +8,8 @@ import pytest
 from yaa_lite.config import Settings
 from yaa_lite.remote.settings import (
     TOKEN_FILE, generate_remote_token, load_remote_token, save_remote_token,
+    BROWSER_BRIDGE_TOKEN_FILE, generate_browser_bridge_token,
+    load_browser_bridge_token, save_browser_bridge_token,
 )
 from yaa_lite.security.manager import SecurityManager, SecurityError
 from yaa_lite.ui.app import App
@@ -168,3 +170,28 @@ def test_config_rejects_non_boolean_remote_opt_in_and_invalid_port(tmp_path, mon
     loaded = Settings.load()
     assert not loaded.remote_enabled
     assert loaded.remote_port == 8766
+
+
+def test_browser_bridge_token_is_encrypted_and_survives_unlock(security):
+    token = generate_browser_bridge_token(security)
+    encrypted = (security.root / BROWSER_BRIDGE_TOKEN_FILE).read_bytes()
+    assert token.encode() not in encrypted
+    assert encrypted.startswith(b'YAA2')
+    assert load_browser_bridge_token(security) == token
+    fresh = SecurityManager(security.root)
+    with pytest.raises(SecurityError):
+        load_browser_bridge_token(fresh)
+    fresh.unlock_without_password()
+    assert load_browser_bridge_token(fresh) == token
+    assert generate_browser_bridge_token(fresh) != token
+
+
+def test_invalid_or_corrupt_browser_bridge_token_never_echoes_secret(security):
+    malicious = 'not-a-valid-browser-bridge-token'
+    with pytest.raises(ValueError) as caught:
+        save_browser_bridge_token(security, malicious)
+    assert malicious not in str(caught.value)
+    (security.root / BROWSER_BRIDGE_TOKEN_FILE).write_bytes(malicious.encode())
+    with pytest.raises(SecurityError) as caught:
+        load_browser_bridge_token(security)
+    assert malicious not in str(caught.value)

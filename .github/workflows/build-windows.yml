@@ -57,6 +57,7 @@ jobs:
         shell: pwsh
         run: |
           node --check browser_extension/background.js
+          node --check browser_extension/options.js
           python -m py_compile src/yaa_lite/fast_live_v250.py src/yaa_lite/lightweight_v290.py src/yaa_lite/config.py src/yaa_lite/fast_stream_v250.py src/yaa_lite/stability_v260.py src/yaa_lite/lightweight_v290.py src/yaa_lite/review_voice_v270.py src/yaa_lite/voice/cloud_service.py src/yaa_lite/voice/provider_v270.py src/yaa_lite/text_first_v300.py src/yaa_lite/main.py
 
       - name: Run current tests

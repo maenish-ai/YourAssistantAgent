@@ -55,7 +55,7 @@ def _read_graph_candidate(text):
     english_open_action = re.search(r'(?:^|(?:then|and|please)\s+)open\b', value, re.I)
     negative_intent = re.search(
         r"^(?:لا|ما|مش|don't|do not|never)\b|"
-        r"(?:\b(?:لا|ما|مش)\s+(?:تعرض|ورجيني|فرجيني|افحص|شيك|تحقق)\b)|"
+        r"(?:\b(?:و)?(?:لا|ما|مش)\s+(?:تعرض|ورجيني|فرجيني|افحص|شيك|تحقق)\b)|"
         r"(?:\b(?:don't|do not|never)\s+(?:show|list|inspect|check|display)\b)",
         value, re.I
     )

@@ -361,12 +361,12 @@ def is_file_action_candidate(text):
     value = normalized_command(raw).strip()
     if re.match(r"^(?:كيف|شو يعني|ما هو|ما هي|what is|how to|can you explain)\\b", value):
         return False
-    if re.search(r"\\b(?:don't|do not|never|not|delete|remove|upload|download|publish|share|send|email|open|click|type|press|rename|install)\\b|(?:لا|مش|بدون|احذف|احذفي|امسح|ارفع|انشر|شارك|ابعث|ابعت|افتح|اضغط|اكتب|غير اسم|اعد تسمية)", value):
+    if re.search(r"\b(?:don't|do not|never|not|delete|remove|upload|download|publish|share|send|email|open|click|type|press|rename|install)\\b|(?:لا|مش|بدون|احذف|احذفي|امسح|ارفع|انشر|شارك|ابعث|ابعت|افتح|اضغط|اكتب|غير اسم|اعد تسمية)", value):
         return False
-    create = bool(re.search(r"\\b(?:create|make)\\b|(?:انشئ|انشي|اعمل|سوي|جهز)", value))
-    copy_move = bool(re.search(r"\\b(?:copy|move)\\b|(?:انسخ|انسخي|انقل|انقلي)", value))
-    extract = bool(re.search(r"\\b(?:extract|unzip)\\b|(?:فك|فكي|استخرج|استخرجي)", value))
-    folder = bool(re.search(r"\\b(?:folder|directory)\\b|(?:مجلد|فولدر)", value))
-    file = bool(re.search(r"\\bfile\\b|ملف", value))
-    archive = bool(re.search(r"\\b(?:zip|archive)\\b|(?:زيب|ضغط)", value))
+    create = bool(re.search(r"\b(?:create|make)\\b|(?:انشئ|انشي|اعمل|سوي|جهز)", value))
+    copy_move = bool(re.search(r"\b(?:copy|move)\\b|(?:انسخ|انسخي|انقل|انقلي)", value))
+    extract = bool(re.search(r"\b(?:extract|unzip)\\b|(?:فك|فكي|استخرج|استخرجي)", value))
+    folder = bool(re.search(r"\b(?:folder|directory)\\b|(?:مجلد|فولدر)", value))
+    file = bool(re.search(r"\bfile\\b|ملف", value))
+    archive = bool(re.search(r"\b(?:zip|archive)\\b|(?:زيب|ضغط)", value))
     return (create and folder) or (copy_move and file) or (extract and (file or archive))

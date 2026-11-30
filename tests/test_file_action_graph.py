@@ -1,7 +1,6 @@
 import pytest
 
 from yaa_lite.remote.file_action_graph import (
-    FileActionNode,
     encode_graph,
     execute_graph,
     is_file_action_candidate,

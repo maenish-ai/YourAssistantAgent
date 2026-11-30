@@ -400,3 +400,13 @@
 - روابط Windows وAndroid وملفات الإصدار موثقة في جدول القبول وتقرير الاختبارات.
 - القبول الفعلي على Chrome/Edge/Firefox ما زال مطلوباً. الرمز لا يحمي من برمجية خبيثة تعمل بحساب Windows نفسه؛ هذه حدود موثقة وليست ادعاء أمان مطلق.
 
+
+## استقرار تنزيل Robolectric والتحقق من CI — `e65200f2` — 2026-11-30
+
+- كشف تشغيل Android السابق على `a4648f7` فشل اختبارات Robolectric عند جلب ملفات Android SDK المحاكية من `MavenArtifactFetcher` وقت التشغيل. لم يظهر في السجل فشل assertion خاصاً بمنطق التطبيق؛ كانت نقطة الفشل في تنزيل ملفات المحاكاة.
+- غيّرت مصدر تنزيل Robolectric إلى Google Maven Central mirror. لم أغيّر إصدار Robolectric أو منطق التطبيق.
+- **Android PR CI:** نجحت `:app:testDebugUnitTest` و`:app:lintDebug` و`:app:assembleDebug`، وانتهى Gradle بـ `BUILD SUCCESSFUL`. رُفع Debug APK فقط في تشغيل PR هذا.
+- **Android artifact:** [YourAssistantAgent-Android-Debug-v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600/artifacts/15426362675). SHA-256 لملف ZIP المرفوع: `f64668990d6382667a28fe7832c8a4c741bb7a9df21d8fdcc31ae59e9aa6a8bb`.
+- **Windows PR CI:** `983 passed, 3 skipped` خلال `167.79s`. نجح فحص المصدر، صياغة إضافة المتصفح، الحمولة السحابية، PyInstaller، بدء EXE المعبأ، Inno Setup، SHA-256 ورفع artifact.
+- **Windows artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009). SHA-256 لملف ZIP المرفوع: `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714`.
+- هذا التحقق على runners فقط. Windows Setup غير موقع بـ Authenticode، وتشغيل Android هذا لم ينتج Release APK؛ القبول على Windows وهاتف Android ومتصفحات حقيقية ما زال مطلوباً.

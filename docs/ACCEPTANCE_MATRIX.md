@@ -89,3 +89,16 @@
 | Data minimization | Tab URLs, file paths and file contents are not returned by these inventory readers. Each list is capped at 20 entries and graph output at 6000 characters. | VERIFIED by regression tests |
 | Cross-device and physical acceptance | Windows and Android builds pass in CI. Browser foreground behavior, real file-area scope, Android task display, relay and voice still need physical-device checks. | BLOCKED on actual devices |
 | General write planning | This graph cannot click, type, publish, delete, move or write. General write-action planning and safe write recovery remain separate open work. | OPEN |
+
+## Mixed-action negative intent guard — `13cca7ec` — 2026-11-30
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Ordinary Arabic colloquial read request | `ورجيني الملفات بس` remains eligible for read planning | VERIFIED |
+| Arabic exclusion | `اعرض التبويبات بس مش الملفات` is rejected by the read-only planner | VERIFIED |
+| English conjunction with exclusion | `but not`, `except`, `but don't`, `and don't`, `but do not`, and `but never` are rejected | VERIFIED by regression tests |
+| Windows CI | 980 passed, 2 skipped; source self-test, packaged EXE startup, installer build, SHA-256 and artifact upload succeeded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128) |
+| Android CI | Gradle unit tests, lint, Debug and unsigned Release build succeeded; both artifacts uploaded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155) |
+| Real Windows / Android behavior | Browser foreground behavior, physical pairing, file-area scope, voice routing and network switching | BLOCKED — physical-device acceptance required |
+| Production signing | Authenticode and Android production signing | BLOCKED — approved signing certificates and credentials are not configured |
+

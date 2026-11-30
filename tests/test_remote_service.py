@@ -1999,3 +1999,36 @@ def test_graph_command_requires_review_and_recovers_only_unfinished_nodes(conver
     assistant.callback("approve:" + assistant._approval.token)
     assert calls == ["windows", "active", "windows", "apps"]
     assert conversation.db.latest_desktop_run(assistant.session_id)["state"] == "done"
+
+
+def test_uncertain_desktop_mutation_requires_explicit_owner_reconciliation(conversation):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    session = assistant.session_id
+    run_id = conversation.db.start_desktop_run(session)
+    conversation.db.checkpoint_desktop_step(run_id, 1, "copy_file", "unknown")
+
+    assistant.text(f"/resolve_action {run_id} 1 completed")
+    approval = assistant._approval
+    assert approval is not None
+    assert approval.kind == "resolve_desktop_action"
+    assert "لن ينفّذ هذا التأكيد أي إجراء" in conversation.events[-1]["text"]
+    assert conversation.db.unresolved_desktop_mutation(session)["run_id"] == run_id
+
+    assistant.callback("approve:" + approval.token)
+    stored = conversation.db.get_desktop_run(session, run_id)
+    assert stored["steps"][0]["state"] == "returned"
+    assert conversation.db.unresolved_desktop_mutation(session) is None
+    assert "لم أعد تنفيذ الإجراء" in conversation.events[-1]["text"]
+
+
+def test_uncertain_read_observation_cannot_be_manually_reconciled_as_a_write(conversation):
+    assistant = conversation.assistant
+    session = assistant.session_id
+    run_id = conversation.db.start_desktop_run(session)
+    conversation.db.checkpoint_desktop_step(run_id, 1, "list_windows", "unknown")
+
+    assistant.text(f"/resolve_action {run_id} 1 completed")
+    assert assistant._approval is None
+    assert "لم أجد خطوة كتابة" in conversation.events[-1]["text"]
+    assert conversation.db.get_desktop_run(session, run_id)["steps"][0]["state"] == "unknown"

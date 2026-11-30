@@ -89,3 +89,31 @@ def test_unresolved_mutation_query_ignores_other_sessions(tmp_path):
     run = db.start_desktop_run(first)
     db.checkpoint_desktop_step(run, 1, "move_file", "unknown")
     assert db.unresolved_desktop_mutation(second) is None
+
+
+def test_owner_reconciliation_resolves_only_pending_mutations_and_never_replays_them(tmp_path):
+    db = ChatDB(tmp_path / "assistant.sqlite3")
+    session = db.create_session("hammer")
+
+    run = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(run, 1, "move_file", "pending")
+    assert db.resolve_desktop_step(session, run, 1, "completed") is True
+    assert db.unresolved_desktop_mutation(session) is None
+    assert db.get_desktop_run(session, run)["steps"][0]["state"] == "returned"
+    assert db.resolve_desktop_step(session, run, 1, "not_done") is False
+
+    read_run = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(read_run, 1, "list_windows", "unknown")
+    assert db.resolve_desktop_step(session, read_run, 1, "completed") is False
+
+
+def test_owner_can_reconcile_unknown_mutation_as_not_done_without_executing_it(tmp_path):
+    db = ChatDB(tmp_path / "assistant.sqlite3")
+    session = db.create_session("hammer")
+    run = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(run, 1, "create_folder", "unknown")
+
+    assert db.resolve_desktop_step(session, run, 1, "not_done") is True
+    stored = db.get_desktop_run(session, run)
+    assert stored["steps"][0]["state"] == "rejected"
+    assert db.unresolved_desktop_mutation(session) is None

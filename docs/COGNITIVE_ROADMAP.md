@@ -13,3 +13,19 @@
 | 8 | Unsigned or test-signed release candidates, migrations, reports and remaining limitations |
 
 See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and dependencies, and the [acceptance matrix](ACCEPTANCE_MATRIX.md) for verified evidence and physical-device gaps.
+
+## Status snapshot — 2026-11-30
+
+| Phase | Status | Evidence / remaining boundary |
+| --- | --- | --- |
+| 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
+| 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform evaluation remain. |
+| 2 — Memory | PARTIAL | Consent-gated encrypted owner notes, provenance, correction/deletion, episodic task summaries and lexical BM25 retrieval exist. Semantic embeddings, whole-database encryption and broader cross-session controls remain. |
+| 3 — Planning and recovery | PARTIAL | Windows read graphs and reviewed app read-only workflows exist. General multi-action plans, durable app-workflow checkpoints and safe write recovery remain. |
+| 4 — Cross-device state | PARTIAL | Android companion builds in CI and mirrors task state; real multi-network/device acceptance remains. |
+| 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
+| 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed read plans and execution evidence exist; general procedures are not enabled. |
+| 7 — Security and performance | IN PROGRESS | Targeted regression tests and preliminary audit exist; independent review, penetration tests and performance measurements remain. |
+| 8 — Release candidate | NOT COMPLETE | CI builds are unsigned unless release credentials are configured; release, migration and rollback validation remain. |
+
+A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.

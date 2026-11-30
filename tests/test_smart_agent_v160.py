@@ -193,3 +193,45 @@ def test_activity_log_never_persists_raw_prompts_arguments_or_tool_results(tmp_p
             assert secret not in activity_text
     finally:
         facebook.shutdown()
+
+
+def test_failed_read_workflow_retry_reuses_checkpointed_run_after_fresh_approval(tmp_path, monkeypatch):
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "app", "tool": "app_status", "arguments": {}},
+        {"id": "facebook", "tool": "facebook_status", "arguments": {}},
+        {"id": "tasks", "tool": "list_tasks", "arguments": {}, "depends_on": ["facebook"]},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision, decision])
+    session = db.create_session("hammer")
+    calls = []
+    facebook_attempts = {"count": 0}
+
+    def execute(name, arguments):
+        calls.append(name)
+        if name == "facebook_status":
+            facebook_attempts["count"] += 1
+            if facebook_attempts["count"] == 1:
+                return ToolExecution(False, "temporary read failure")
+        return ToolExecution(True, name + " result")
+
+    monkeypatch.setattr(controller.tools, "execute", execute)
+    try:
+        controller.handle(HAMMER, [], "افحص حالة التطبيق وFacebook والمهام", session, 128, 10)
+        first = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        failed_run = db.latest_desktop_run(session)
+        assert first.used_tools and not first.detail == ""
+        assert failed_run["state"] == "failed"
+        assert [row["state"] for row in failed_run["steps"]] == ["returned", "rejected", "skipped"]
+
+        # The second proposal is reviewed and approved again; only the failed
+        # read and its dependent step should execute.
+        controller.handle(HAMMER, [], "أعد فحص حالة التطبيق وFacebook والمهام", session, 128, 10)
+        second = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        resumed_run = db.latest_desktop_run(session)
+        assert second.used_tools and "temporary read failure" not in second.detail
+        assert calls == ["app_status", "facebook_status", "facebook_status", "list_tasks"]
+        assert resumed_run["id"] == failed_run["id"]
+        assert resumed_run["state"] == "done"
+        assert [row["state"] for row in resumed_run["steps"]] == ["returned", "returned", "returned"]
+    finally:
+        facebook.shutdown()

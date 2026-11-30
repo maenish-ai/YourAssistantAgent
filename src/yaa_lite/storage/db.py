@@ -731,11 +731,50 @@ class ChatDB:
             )
             return run_id
 
-    def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> None:
-        if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
-            return
+    def start_file_action_graph_run(self, session_id: int, nodes) -> int | None:
+        """Persist graph structure and step ledger, never file paths or arguments."""
+        from ..remote.file_action_graph import encode_graph, validate_graph
+
+        nodes = validate_graph(nodes)
+        graph_json = encode_graph(nodes)
+        read_only = (
+            "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
+            "list_windows", "list_browser_tabs", "list_applications",
+        )
+        placeholders = ",".join("?" for _ in read_only)
         with self._lock, self._connect() as con:
-            con.execute(
+            con.execute("BEGIN IMMEDIATE")
+            session = con.execute(
+                "SELECT is_private FROM sessions WHERE id=?", (session_id,)
+            ).fetchone()
+            if not session or session["is_private"]:
+                return None
+            unresolved = con.execute(
+                "SELECT s.tool FROM desktop_runs r "
+                "JOIN desktop_run_steps s ON s.run_id=r.id "
+                f"WHERE r.session_id=? AND s.state IN ('pending','unknown') "
+                f"AND s.tool NOT IN ({placeholders}) LIMIT 1",
+                (session_id, *read_only),
+            ).fetchone()
+            if unresolved:
+                return None
+            cursor = con.execute(
+                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
+                "VALUES(?,'file_action_graph',CURRENT_TIMESTAMP,?)",
+                (session_id, graph_json),
+            )
+            run_id = int(cursor.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((ordinal, node.tool) for ordinal, node in enumerate(nodes, 1)),
+            )
+            return run_id
+
+    def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> bool:
+        if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
+            return False
+        with self._lock, self._connect() as con:
+            cursor = con.execute(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) "
                 "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' "
                 "AND (kind='general' OR EXISTS (SELECT 1 FROM desktop_run_steps "
@@ -745,6 +784,7 @@ class ChatDB:
                 "AND (desktop_run_steps.state IN ('planned','pending') OR (desktop_run_steps.state IN ('rejected','skipped') AND EXISTS (SELECT 1 FROM desktop_runs AS retry WHERE retry.id=excluded.run_id AND retry.kind='app_read_workflow')))",
                 (step, tool, state, run_id, step, tool),
             )
+            return bool(cursor.rowcount)
 
     def finish_desktop_run(self, run_id: int, state: str) -> None:
         with self._lock, self._connect() as con:

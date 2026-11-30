@@ -39,3 +39,8 @@ The mixed-action negation guard is corrected and covered by regression tests. Wi
 ## Latest verified security checkpoint — `b4ed2f7d` — 2026-11-30
 
 Browser Bridge bearer authentication is implemented and covered by Windows and Android CI. Windows passed 982 tests (4 skipped) and produced the v6.0.0 Setup artifact; Android unit tests, lint, Debug and unsigned Release builds passed. The old static bridge marker is removed. The remaining boundary is physical browser/device acceptance and resistance to malware running as the same OS user. General write-plan recovery, semantic embeddings, whole-database encryption, independent security review and production signing remain open.
+
+
+## Latest verified CI checkpoint — `e65200f2` — 2026-11-30
+
+The Android runtime SDK download now uses Google's Maven Central mirror. The Android PR run passed unit tests, lint and Debug packaging. Windows PR CI passed 983 tests with 3 skipped and produced the v6.0.0 Setup artifact. The Android artifact from this PR run is Debug only; no claim is made that this run built an unsigned Release APK. Windows Setup remains unsigned. Physical-device/browser acceptance, general write planning and recovery, semantic embeddings, whole-database encryption and independent security review remain open.

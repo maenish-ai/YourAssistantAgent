@@ -785,6 +785,50 @@ class RemoteAssistant:
                         'سأقرأهما محليًا عند توفرهما وأعرض حالة المقارنة فقط. هل توافق؟')
         return True
 
+    def _offer_action_reconciliation(self, text):
+        match = re.fullmatch(r'/resolve_action\s+([0-9]{1,18})\s+([1-9][0-9]{0,3})\s+(completed|not_done)', text, re.I)
+        if not match:
+            return False
+        run_id, step_number = int(match.group(1)), int(match.group(2))
+        outcome = match.group(3).lower()
+        run = self.db.get_desktop_run(self.session_id, run_id)
+        step = next((item for item in (run or {}).get('steps', [])
+                     if item.get('step') == step_number), None)
+        read_only = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
+                     'list_windows', 'list_browser_tabs', 'list_applications'}
+        if not step or step.get('state') not in {'pending', 'unknown'} or step.get('tool') in read_only:
+            self._reply('لم أجد خطوة كتابة معلّقة أو غير مؤكدة بهذا الرقم. افحص /task_status أولاً.')
+            return True
+        label = 'اكتمل' if outcome == 'completed' else 'لم يكتمل'
+        summary = (
+            f"تسوية سجل إجراء غير مؤكد — سجل {run_id}، الخطوة {step_number}، الأداة {step['tool']}.\n"
+            f"بناءً على فحصك اليدوي، ستؤكد أن الإجراء {label}.\n"
+            "لن ينفّذ هذا التأكيد أي إجراء على الكمبيوتر؛ سيحدّث سجل النتيجة فقط. هل توافق؟"
+        )
+        with self._lock:
+            self._offer('resolve_desktop_action',
+                        (self.session_id, run_id, step_number, outcome),
+                        f"resolve:{run_id}:{step_number}:{outcome}", summary)
+        return True
+
+    def _resolve_desktop_action(self, approval, session_id):
+        requested_session, run_id, step_number, outcome = approval.payload
+        with self._lock:
+            if self._closed or self.session_id != requested_session or session_id != requested_session:
+                return
+            resolved = self.db.resolve_desktop_step(requested_session, run_id, step_number, outcome)
+        if not resolved:
+            self._reply('تغيّر سجل المهمة أو لم تعد الخطوة معلّقة؛ لم أعدّل السجل.')
+            return
+        self.activity('remote_desktop_action_reconciled',
+                      f'run={run_id}; step={step_number}; outcome={outcome}')
+        self._reply(
+            f'تم تحديث سجل المهمة {run_id}، الخطوة {step_number}: '
+            + ('اعتُبرت مكتملة بناءً على تأكيدك اليدوي.' if outcome == 'completed'
+               else 'سُجّلت على أنها لم تكتمل بناءً على تأكيدك اليدوي.')
+            + ' لم أعد تنفيذ الإجراء.'
+        )
+
     def _verify_move(self, approval, session_id):
         requested_session, paths = approval.payload
         with self._lock:
@@ -909,7 +953,8 @@ class RemoteAssistant:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
         if (self._offer_read_graph(text) or self._offer_read_plan(text)
-                or self._offer_move_reconciliation(text) or self._offer_image_read(text)):
+                or self._offer_move_reconciliation(text) or self._offer_action_reconciliation(text)
+                or self._offer_image_read(text)):
             return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
@@ -1291,6 +1336,8 @@ class RemoteAssistant:
             self._read_reviewed_image(approval, approval_session)
         elif approval.kind == 'verify_move':
             self._verify_move(approval, approval_session)
+        elif approval.kind == 'resolve_desktop_action':
+            self._resolve_desktop_action(approval, approval_session)
         elif approval.kind in {'recycle_file', 'restore_file'}:
             self._run_reviewed_file_action(approval, approval_session, approval_generation)
         elif approval.kind in {'save_skill', 'run_skill'}:

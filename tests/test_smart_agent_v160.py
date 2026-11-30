@@ -126,3 +126,47 @@ def test_read_workflow_can_be_cancelled_without_running_any_tool(tmp_path, monke
         assert "ألغيت" in cancelled.text
     finally:
         facebook.shutdown()
+
+
+def test_interrupted_read_workflow_reapproval_skips_completed_step_and_retries_pending(tmp_path, monkeypatch):
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "app", "tool": "app_status", "arguments": {}},
+        {"id": "tasks", "tool": "list_tasks", "arguments": {}},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    interrupted = {"done": False}
+
+    def execute(name, arguments):
+        calls.append(name)
+        if name == "list_tasks" and not interrupted["done"]:
+            interrupted["done"] = True
+            raise KeyboardInterrupt()
+        return ToolExecution(True, name + " result")
+
+    monkeypatch.setattr(controller.tools, "execute", execute)
+    try:
+        preview = controller.handle(HAMMER, [], "افحص حالة التطبيق والمهام", session, 128, 10)
+        assert preview.used_tools
+        try:
+            controller.handle(HAMMER, [], "نعم", session, 128, 10)
+            assert False, "simulated interruption should escape the request"
+        except KeyboardInterrupt:
+            pass
+
+        interrupted_run = db.latest_desktop_run(session)
+        assert interrupted_run["kind"] == "app_read_workflow"
+        assert interrupted_run["state"] == "running"
+        assert [row["state"] for row in interrupted_run["steps"]] == ["returned", "pending"]
+        assert db.get_pending_action(session) is not None
+
+        resumed = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        assert resumed.used_tools
+        assert calls == ["app_status", "list_tasks", "list_tasks"]
+        finished = db.latest_desktop_run(session)
+        assert finished["state"] == "done"
+        assert [row["state"] for row in finished["steps"]] == ["returned", "returned"]
+        assert db.get_pending_action(session) is None
+    finally:
+        facebook.shutdown()

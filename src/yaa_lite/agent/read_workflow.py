@@ -7,7 +7,6 @@ import re
 READ_TOOL_LABELS = {
     "app_status": "حالة التطبيق",
     "facebook_status": "حالة اتصال Facebook",
-    "count_facebook_groups": "عدد مجموعات Facebook المطابقة",
     "list_tasks": "قائمة المهام المجدولة",
     "backup_status": "حالة النسخ الاحتياطي",
 }
@@ -30,11 +29,8 @@ def validate_read_workflow(arguments):
             raise ValueError("Invalid or duplicate step id")
         if tool not in READ_TOOL_LABELS or not isinstance(args, dict):
             raise ValueError("Tool is not in the read-only allowlist")
-        if tool == "count_facebook_groups":
-            if set(args) != {"keyword"} or not isinstance(args["keyword"], str) or len(args["keyword"]) > 100:
-                raise ValueError("Invalid group count query")
-        elif args:
-            raise ValueError("This read tool accepts no arguments")
+        if args:
+            raise ValueError("Persistent read workflows accept no free-text arguments")
         if not isinstance(dependencies, list) or len(dependencies) > 4 or not all(isinstance(dep, str) and _ID.fullmatch(dep) for dep in dependencies):
             raise ValueError("Invalid dependencies")
         if len(set(dependencies)) != len(dependencies):

@@ -25,10 +25,10 @@ def test_invalid_read_workflows_are_rejected(arguments):
 
 def test_workflow_executes_bounded_reads_and_preserves_order():
     calls = []
-    steps = {"steps": [step("a", "app_status"), step("b", "count_facebook_groups", {"keyword": "north"})]}
+    steps = {"steps": [step("a", "app_status"), step("b", "list_tasks")]}
     ok, result = execute_read_workflow(steps, lambda name, args: calls.append((name, args)) or ToolExecution(True, "ok"))
-    assert ok and [name for name, _ in calls] == ["app_status", "count_facebook_groups"]
-    assert calls[1][1] == {"keyword": "north"}
+    assert ok and [name for name, _ in calls] == ["app_status", "list_tasks"]
+    assert calls[1][1] == {}
     assert "a —" in result and "b —" in result
 
 
@@ -45,11 +45,11 @@ def test_five_read_steps_are_all_executed_with_bounded_output():
     steps = {"steps": [
         step("a", "app_status"), step("b", "facebook_status"),
         step("c", "list_tasks"), step("d", "backup_status"),
-        step("e", "count_facebook_groups", {"keyword": ""}),
+        step("e", "app_status"),
     ]}
     ok, result = execute_read_workflow(
         steps, lambda name, args: calls.append(name) or ToolExecution(True, "x" * 2000))
-    assert ok and calls == ["app_status", "facebook_status", "list_tasks", "backup_status", "count_facebook_groups"]
+    assert ok and calls == ["app_status", "facebook_status", "list_tasks", "backup_status", "app_status"]
     assert len(result) <= 4000
 
 

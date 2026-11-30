@@ -81,7 +81,7 @@ def test_tool_registry_is_allowlisted_and_smolagents_contract_is_kept(tmp_path):
 def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_read_error(tmp_path, monkeypatch):
     decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
         {"id": "app", "tool": "app_status", "arguments": {}},
-        {"id": "groups", "tool": "count_facebook_groups", "arguments": {"keyword": "خلدة"}},
+        {"id": "facebook", "tool": "facebook_status", "arguments": {}},
         {"id": "tasks", "tool": "list_tasks", "arguments": {}},
     ]}}
     db, controller, facebook, runtime = make_controller(tmp_path, [decision])
@@ -89,20 +89,20 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
     calls = []
     def execute(name, arguments):
         calls.append((name, arguments))
-        if name == "count_facebook_groups":
+        if name == "facebook_status":
             return ToolExecution(False, "simulated unavailable")
         return ToolExecution(True, name + " result")
     monkeypatch.setattr(controller.tools, "execute", execute)
     try:
-        preview = controller.handle(HAMMER, [], "افحص حالة التطبيق والمجموعات والمهام", session, 128, 10)
+        preview = controller.handle(HAMMER, [], "افحص حالة التطبيق وFacebook والمهام", session, 128, 10)
         pending = db.get_pending_action(session)
         assert preview.used_tools and "خطة القراءة" in preview.text
         assert pending["tool_name"] == "run_read_workflow"
         assert "\\n".join(["app", "groups", "tasks"]) not in preview.text
         assert not calls
         approved = controller.handle(HAMMER, [], "نعم", session, 128, 10)
-        assert [name for name, _ in calls] == ["app_status", "count_facebook_groups", "list_tasks"]
-        assert calls[1][1] == {"keyword": "خلدة"}
+        assert [name for name, _ in calls] == ["app_status", "facebook_status", "list_tasks"]
+        assert calls[1][1] == {}
         assert db.get_pending_action(session) is None
         assert approved.used_tools and "تعذرت القراءة" in approved.detail
         assert "simulated unavailable" in approved.detail

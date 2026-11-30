@@ -28,3 +28,7 @@ No secrets are intentionally included in generated patches. This report does not
 ## متابعة تركيز النافذة والإذن
 
 تتحقق كتابة الرابط من مقبض النافذة قبل إرسال وحدات النص. بعد تغيّر التركيز، تُعامل نتيجة الإدخال الجزئي على أنها غير مؤكدة. تتحقق الاختصارات من الإذن قبل ضغط مفتاح جديد، وتحرّر المفاتيح المضغوطة عند الانقطاع. المسار مختبر بالمحاكاة، والتوقيت بين فحص التركيز وحدث Windows الفعلي يحتاج تجربة على النظام.
+
+## App read workflow plan data
+
+Persistent app read workflows store a compact JSON plan in the desktop run ledger. The workflow allowlist is intentionally restricted to no-argument read tools. Tools requiring user-supplied free-text queries (for example, group counting with a keyword) are excluded from persistent workflows and remain available as direct, non-persisted tool calls. This avoids writing free-text queries into the plaintext `graph_json` field. Tool result bodies are not stored in the run ledger or activity log by this workflow.

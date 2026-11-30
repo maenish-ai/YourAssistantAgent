@@ -562,6 +562,49 @@ class RemoteAssistant:
         except (ValueError, TypeError):
             return ()
 
+    def _remaining_app_read_workflow(self, session_id, run_id):
+        from ..agent.read_workflow import decode_read_workflow, remaining_read_workflow
+        run = self.db.get_desktop_run(session_id, run_id)
+        if (not run or run['kind'] != 'app_read_workflow' or run['continuation_id'] is not None
+                or run['state'] not in {'running', 'stopped', 'failed', 'unverified'}):
+            return ()
+        try:
+            return remaining_read_workflow(decode_read_workflow(run['graph_json']), run['steps'])
+        except (ValueError, TypeError, KeyError):
+            return ()
+
+    def _offer_app_read_workflow_resume(self, text):
+        match = re.fullmatch(r'/resume_read_workflow\s+([0-9]{1,18})', text, re.I)
+        if not match:
+            return False
+        from ..agent.read_workflow import READ_TOOL_LABELS
+        from ..review_voice_v270 import pending_signature
+        run_id = int(match.group(1))
+        session_id = self.session_id
+        session = self.db.get_session(session_id)
+        if not session or session.get('is_private'):
+            self._reply('استئناف خطة القراءة غير متاح لهذه المحادثة.')
+            return True
+        steps = self._remaining_app_read_workflow(session_id, run_id)
+        if not steps:
+            self._reply('لا توجد خطوات قراءة غير مكتملة قابلة للاستئناف في هذه المهمة.')
+            return True
+        lines = [f'استئناف خطة القراءة {run_id}:']
+        for step in steps:
+            label = READ_TOOL_LABELS[step['tool']]
+            if step['tool'] == 'count_facebook_groups':
+                label += f" — {step['arguments']['keyword'] or 'كل المجموعات'}"
+            if step['depends_on']:
+                label += ' بعد ' + '، '.join(step['depends_on'])
+            lines.append(f"{step['id']}: {label}")
+        lines.append('ستُعاد فقط القراءات التي لم تسجل نتيجة ناجحة. لن تُعاد الخطوات المكتملة، ولن تتغير أي بيانات. هل توافق؟')
+        summary = '\n'.join(lines)
+        self.db.set_pending_action(session_id, 'run_read_workflow',
+                                   {'steps': list(steps), 'source_run_id': run_id}, summary)
+        pending = self.db.get_pending_action(session_id)
+        self._offer('facebook', None, pending_signature(pending), summary)
+        return True
+
     def _offer_read_graph(self, text):
         from .read_graph import parse_graph
         from .desktop_intent import INVENTORY_LABELS
@@ -911,6 +954,8 @@ class RemoteAssistant:
         if (self._offer_read_graph(text) or self._offer_read_plan(text)
                 or self._offer_move_reconciliation(text) or self._offer_image_read(text)):
             return
+        if self._offer_app_read_workflow_resume(text):
+            return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
             return
@@ -936,6 +981,8 @@ class RemoteAssistant:
                     lines.append(f'لطلب معاينة استئناف القراءة أرسل /resume_inventory {run["id"]}.')
                 if self._remaining_read_graph(self.session_id, run['id']):
                     lines.append(f'لطلب معاينة استئناف الخطة المترابطة أرسل /resume_graph {run["id"]}.')
+                if self._remaining_app_read_workflow(self.session_id, run['id']):
+                    lines.append(f'لطلب معاينة استئناف خطة التطبيق أرسل /resume_read_workflow {run["id"]}.')
                 self._reply('\n'.join(lines))
             return
         resume = re.fullmatch(r'/resume_inventory\s+([0-9]{1,18})', text, re.I)
@@ -946,7 +993,7 @@ class RemoteAssistant:
         if recheck:
             self._recheck_desktop_step(int(recheck.group(1)), int(recheck.group(2)))
             return
-        if text.split(maxsplit=1)[0].casefold() in {'/task_status', '/recheck_task', '/resume_inventory'}:
+        if text.split(maxsplit=1)[0].casefold() in {'/task_status', '/recheck_task', '/resume_inventory', '/resume_read_workflow'}:
             self._reply('للاطلاع أرسل /task_status أو /task_status ID. لإعادة الحصر أرسل /recheck_task ID STEP. للاستئناف أرسل /resume_inventory ID.')
             return
         # Any unrelated new message invalidates a pending choice, including

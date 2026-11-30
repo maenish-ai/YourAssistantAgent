@@ -137,7 +137,8 @@ class HammerAgentRouter:
                                     "properties": {
                                         "id": {"type": "string"},
                                         "tool": {"type": "string", "enum": ["app_status", "facebook_status", "count_facebook_groups", "list_tasks", "backup_status"]},
-                                        "arguments": {"type": "object", "properties": {"keyword": {"type": "string"}}, "additionalProperties": False}
+                                        "arguments": {"type": "object", "properties": {"keyword": {"type": "string"}}, "additionalProperties": False},
+                                        "depends_on": {"type": "array", "items": {"type": "string"}, "maxItems": 4}
                                     },
                                     "required": ["id", "tool", "arguments"], "additionalProperties": False
                                 }

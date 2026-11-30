@@ -21,7 +21,7 @@ from .voice.provider_v270 import (
 )
 
 _ALLOWED_MUTATIONS = frozenset({
-    'approve_facebook_campaign', 'run_facebook_rule_now',
+    'approve_facebook_campaign', 'run_facebook_rule_now', 'run_read_workflow',
 })
 _READ_ONLY_TOOLS = frozenset({
     'app_status', 'facebook_status', 'verify_facebook_connection', 'open_facebook_login', 'open_facebook_publishing_login',
@@ -99,6 +99,12 @@ def execute_reviewed_action(controller, session_id: int, signature: str):
         'deadline': time.monotonic() + _CLICK_TTL_SECONDS,
     }
     try:
+        if pending['tool_name'] == 'run_read_workflow':
+            runner = getattr(controller, 'execute_approved_read_workflow', None)
+            if not callable(runner):
+                from .agent.tools import ToolExecution
+                return ToolExecution(False, 'منفّذ خطة القراءة غير متاح؛ لم تُنفّذ أي خطوة.')
+            return runner(session_id, pending.get('arguments') or {})
         return controller.tools.execute(pending['tool_name'], pending.get('arguments') or {})
     finally:
         _LOCAL_APPROVAL.details = None

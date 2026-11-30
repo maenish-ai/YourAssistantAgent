@@ -103,12 +103,7 @@ class SmartAgentController:
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
             is_read_workflow = pending.get("tool_name") == "run_read_workflow"
             if is_read_workflow:
-                from .read_workflow import execute_read_workflow
-                try:
-                    ok, detail = execute_read_workflow(pending.get("arguments") or {}, self.tools.execute)
-                    result = ToolExecution(ok, detail)
-                except (TypeError, ValueError):
-                    result = ToolExecution(False, "تعذر التحقق من خطة القراءة المحفوظة؛ لم تُنفّذ أي خطوة.")
+                result = self.execute_approved_read_workflow(session_id, pending.get("arguments") or {})
                 self._activity("agent_read_workflow", f"steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
             else:
                 result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})
@@ -153,7 +148,9 @@ class SmartAgentController:
         if name == "prepare_read_workflow":
             from .read_workflow import READ_TOOL_LABELS, validate_read_workflow
             try:
-                steps = validate_read_workflow(args)
+                if "source_run_id" in args:
+                    raise ValueError("The model cannot choose a resume source")
+                steps = validate_read_workflow({"steps": args["steps"]})
             except (TypeError, ValueError):
                 return AgentResponse(self.t(
                     "لم أستطع إعداد خطة قراءة صالحة. لم أنفّذ أي إجراء؛ يمكنني فحص حالة التطبيق أو المهام أو النسخ الاحتياطي بخطوات محددة.",
@@ -260,6 +257,41 @@ class SmartAgentController:
             ), max_tokens, timeout, status,
         )
         return AgentResponse(fallback, used_model=True)
+
+    def execute_approved_read_workflow(self, session_id: int, arguments: dict) -> ToolExecution:
+        """Execute an owner-approved read workflow and persist only its step ledger."""
+        from .read_workflow import execute_read_workflow, validate_read_workflow
+        try:
+            steps = validate_read_workflow(arguments)
+        except (TypeError, ValueError):
+            return ToolExecution(False, "تعذر التحقق من خطة القراءة المحفوظة؛ لم تُنفّذ أي خطوة.")
+        session = self.db.get_session(session_id)
+        if not session or session.get("is_private"):
+            return ToolExecution(False, "المحادثة خاصة أو غير متاحة؛ لم تُنفّذ أي خطوة.")
+        run_id = self.db.start_app_read_workflow_run(
+            session_id, steps, source_run_id=arguments.get("source_run_id"),
+        )
+        if run_id is None:
+            return ToolExecution(False, "تعذر تسجيل خطة القراءة أو تغيّر سجل الاستئناف؛ لم تُنفّذ أي خطوة.")
+        state = {"value": "unverified"}
+
+        def permitted():
+            current = self.db.get_session(session_id)
+            return bool(current and not current.get("is_private"))
+
+        try:
+            ok, detail = execute_read_workflow(
+                {"steps": list(steps)}, self.tools.execute,
+                checkpoint=lambda ordinal, tool, value: self.db.checkpoint_desktop_step(run_id, ordinal, tool, value),
+                permitted=permitted,
+                state_callback=lambda value: state.__setitem__("value", value),
+            )
+        except Exception:
+            self.db.finish_desktop_run(run_id, "unverified")
+            return ToolExecution(False, f"سجل خطة القراءة {run_id}: تعذر اعتماد النتيجة. راجع حالة المهمة قبل الاستئناف.")
+        self.db.finish_desktop_run(run_id, state["value"])
+        return ToolExecution(ok, f"سجل خطة القراءة {run_id}\n{detail}",
+                             {"run_id": run_id, "state": state["value"]})
 
     def _preview_plan(self, plan: SmartPlan, session_id: int, edited: bool = False, status=None) -> AgentResponse:
         keyword = plan.group_keyword or ""

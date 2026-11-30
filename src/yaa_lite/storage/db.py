@@ -688,6 +688,51 @@ class ChatDB:
             )
             return run_id
 
+    def start_app_read_workflow_run(self, session_id: int, steps, *, source_run_id=None) -> int | None:
+        """Create a durable read-only app workflow or its exact unfinished continuation."""
+        from ..agent.read_workflow import (
+            decode_read_workflow, encode_read_workflow, remaining_read_workflow,
+            validate_read_workflow,
+        )
+        steps = validate_read_workflow({"steps": list(steps)})
+        graph_json = encode_read_workflow(steps)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if source_run_id is not None:
+                source = con.execute(
+                    "SELECT graph_json,state FROM desktop_runs "
+                    "WHERE id=? AND session_id=? AND kind='app_read_workflow'",
+                    (source_run_id, session_id),
+                ).fetchone()
+                if source is None or source["state"] not in {"running", "stopped", "failed", "unverified"}:
+                    return None
+                if con.execute("SELECT 1 FROM desktop_runs WHERE source_run_id=?", (source_run_id,)).fetchone():
+                    return None
+                ledger = con.execute(
+                    "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                    (source_run_id,),
+                ).fetchall()
+                try:
+                    expected = remaining_read_workflow(decode_read_workflow(source["graph_json"]), ledger)
+                except (ValueError, TypeError, KeyError):
+                    return None
+                if expected != steps:
+                    return None
+            row = con.execute(
+                "INSERT OR IGNORE INTO desktop_runs(session_id,kind,source_run_id,started_at,graph_json) "
+                "SELECT id,'app_read_workflow',?,CURRENT_TIMESTAMP,? FROM sessions "
+                "WHERE id=? AND is_private=0",
+                (source_run_id, graph_json, session_id),
+            )
+            if not row.rowcount:
+                return None
+            run_id = int(row.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((run_id, ordinal, step["tool"]) for ordinal, step in enumerate(steps, 1)),
+            )
+            return run_id
+
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> None:
         if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
             return

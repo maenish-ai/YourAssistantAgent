@@ -2100,3 +2100,14 @@ def test_natural_language_read_graph_rejects_model_write_tool_and_falls_back_to_
     assert assistant._approval is not None
     assert assistant._approval.kind == "desktop_ai"
     assert assistant._approval.kind != "run_read_graph"
+
+
+def test_read_graph_candidate_rejects_negation_and_action_clauses():
+    from yaa_lite.remote.service import _read_graph_candidate
+
+    assert _read_graph_candidate("show me the open tabs")
+    assert _read_graph_candidate("ورجيني النوافذ المفتوحة")
+    assert not _read_graph_candidate("don't show me the files")
+    assert not _read_graph_candidate("ورجيني النوافذ ولا تعرض الملفات")
+    assert not _read_graph_candidate("show tabs and open a browser")
+    assert not _read_graph_candidate("افتح المتصفح واعرض التبويبات")

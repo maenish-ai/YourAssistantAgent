@@ -49,10 +49,18 @@ def _read_graph_candidate(text):
     write_intent = re.search(
         r'(?:افتح|افتحي|فتح|اغلق|اغلاق|اقفل|سكر|احذف|امسح|انقل|انسخ|'
         r'اكتب|اضغط|شغل|نفذ|انشر|ارفع|حمل|فك|استخرج|ارسل|ابعث|'
-        r'open|close|delete|move|copy|write|click|launch|execute|publish|upload|download|extract|unzip|send|pay|buy)\b',
+        r'close|delete|move|copy|write|click|launch|execute|publish|upload|download|extract|unzip|send|pay|buy)\b',
         value, re.I
     )
-    return bool(read_signal and target and not write_intent)
+    english_open_action = re.search(r'(?:^|(?:then|and|please)\s+)open\b', value, re.I)
+    negative_intent = re.search(
+        r"^(?:لا|ما|مش|don't|do not|never)\b|"
+        r"(?:\b(?:لا|ما|مش)\s+(?:تعرض|ورجيني|فرجيني|افحص|شيك|تحقق)\b)|"
+        r"(?:\b(?:don't|do not|never)\s+(?:show|list|inspect|check|display)\b)",
+        value, re.I
+    )
+    return bool(read_signal and target and not write_intent
+                and not english_open_action and not negative_intent)
 
 
 @dataclass

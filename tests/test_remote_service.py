@@ -2107,6 +2107,7 @@ def test_read_graph_candidate_requires_clear_current_state_intent():
 
     assert _read_graph_candidate("show me the open tabs")
     assert _read_graph_candidate("ورجيني النوافذ المفتوحة")
+    assert _read_graph_candidate("ورجيني الملفات بس")
     assert _read_graph_candidate("شو النوافذ المفتوحة عندي")
     assert _read_graph_candidate("what tabs are currently open")
     assert not _read_graph_candidate("don't show me the files")

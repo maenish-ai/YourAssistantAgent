@@ -592,8 +592,6 @@ class RemoteAssistant:
         lines = [f'استئناف خطة القراءة {run_id}:']
         for step in steps:
             label = READ_TOOL_LABELS[step['tool']]
-            if step['tool'] == 'count_facebook_groups':
-                label += f" — {step['arguments']['keyword'] or 'كل المجموعات'}"
             if step['depends_on']:
                 label += ' بعد ' + '، '.join(step['depends_on'])
             lines.append(f"{step['id']}: {label}")

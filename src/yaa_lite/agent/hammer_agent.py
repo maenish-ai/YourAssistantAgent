@@ -126,7 +126,7 @@ class HammerAgentRouter:
                 "type": "function",
                 "function": {
                     "name": "prepare_read_workflow",
-                    "description": "Prepare a bounded read-only application workflow with optional dependencies. Allowed tools: app_status, facebook_status, count_facebook_groups, list_tasks, backup_status. No publishing, refresh, scheduling, or data changes. The app previews every step and requires owner approval.",
+                    "description": "Prepare a bounded read-only application workflow with optional dependencies. Allowed tools: app_status, facebook_status, list_tasks, backup_status. Steps take no free-text arguments. No publishing, refresh, scheduling, or data changes. The app previews every step and requires owner approval.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -136,8 +136,8 @@ class HammerAgentRouter:
                                     "type": "object",
                                     "properties": {
                                         "id": {"type": "string"},
-                                        "tool": {"type": "string", "enum": ["app_status", "facebook_status", "count_facebook_groups", "list_tasks", "backup_status"]},
-                                        "arguments": {"type": "object", "properties": {"keyword": {"type": "string"}}, "additionalProperties": False},
+                                        "tool": {"type": "string", "enum": ["app_status", "facebook_status", "list_tasks", "backup_status"]},
+                                        "arguments": {"type": "object", "properties": {}, "additionalProperties": False},
                                         "depends_on": {"type": "array", "items": {"type": "string"}, "maxItems": 4}
                                     },
                                     "required": ["id", "tool", "arguments"], "additionalProperties": False

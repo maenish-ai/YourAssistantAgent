@@ -1,4 +1,4 @@
-"""Validated, bounded, owner-reviewed read-only application workflows."""
+"""Validated, bounded, owner-reviewed read-only workflows with no persisted free-text arguments."""
 from __future__ import annotations
 import json
 import re
@@ -6,7 +6,6 @@ import re
 READ_TOOL_LABELS = {
     "app_status": "حالة التطبيق",
     "facebook_status": "حالة اتصال Facebook",
-    "count_facebook_groups": "عدد مجموعات Facebook المطابقة",
     "list_tasks": "قائمة المهام المجدولة",
     "backup_status": "حالة النسخ الاحتياطي",
 }
@@ -39,11 +38,8 @@ def validate_read_workflow(arguments):
                 or not all(isinstance(dep, str) and _ID.fullmatch(dep) for dep in dependencies)
                 or len(set(dependencies)) != len(dependencies) or key in dependencies):
             raise ValueError("Invalid read dependencies")
-        if tool == "count_facebook_groups":
-            if set(args) != {"keyword"} or not isinstance(args["keyword"], str) or len(args["keyword"]) > 100:
-                raise ValueError("Invalid group count query")
-        elif args:
-            raise ValueError("This read tool accepts no arguments")
+        if args:
+            raise ValueError("Persistent read workflows accept no free-text arguments")
         seen.add(key)
         steps.append({"id": key, "tool": tool, "arguments": dict(args), "depends_on": list(dependencies)})
     by_key = {step["id"]: step for step in steps}

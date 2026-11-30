@@ -81,7 +81,7 @@ def test_tool_registry_is_allowlisted_and_smolagents_contract_is_kept(tmp_path):
 def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_read_error(tmp_path, monkeypatch):
     decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
         {"id": "app", "tool": "app_status", "arguments": {}},
-        {"id": "groups", "tool": "count_facebook_groups", "arguments": {"keyword": "خلدة"}},
+        {"id": "groups", "tool": "facebook_status", "arguments": {}},
         {"id": "tasks", "tool": "list_tasks", "arguments": {}},
     ]}}
     db, controller, facebook, runtime = make_controller(tmp_path, [decision])
@@ -89,7 +89,7 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
     calls = []
     def execute(name, arguments):
         calls.append((name, arguments))
-        if name == "count_facebook_groups":
+        if name == "facebook_status":
             return ToolExecution(False, "simulated unavailable")
         return ToolExecution(True, name + " result")
     monkeypatch.setattr(controller.tools, "execute", execute)
@@ -101,8 +101,8 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
         assert "\\n".join(["app", "groups", "tasks"]) not in preview.text
         assert not calls
         approved = controller.handle(HAMMER, [], "نعم", session, 128, 10)
-        assert [name for name, _ in calls] == ["app_status", "count_facebook_groups", "list_tasks"]
-        assert calls[1][1] == {"keyword": "خلدة"}
+        assert [name for name, _ in calls] == ["app_status", "facebook_status", "list_tasks"]
+        assert calls[1][1] == {}
         assert db.get_pending_action(session) is None
         assert approved.used_tools and "تعذرت القراءة" in approved.detail
         assert "simulated unavailable" in approved.detail
@@ -133,15 +133,15 @@ def test_app_read_workflow_run_persists_only_step_states_and_allows_exact_single
     from yaa_lite.agent.read_workflow import validate_read_workflow, remaining_read_workflow, decode_read_workflow
     steps = validate_read_workflow({"steps": [
         {"id": "a", "tool": "app_status", "arguments": {}},
-        {"id": "b", "tool": "count_facebook_groups", "arguments": {"keyword": "خلدة"}},
+        {"id": "b", "tool": "facebook_status", "arguments": {}},
         {"id": "c", "tool": "list_tasks", "arguments": {}, "depends_on": ["b"]},
     ]})
     run_id = db.start_app_read_workflow_run(session, steps)
     assert run_id is not None
     db.checkpoint_desktop_step(run_id, 1, "app_status", "pending")
     db.checkpoint_desktop_step(run_id, 1, "app_status", "returned")
-    db.checkpoint_desktop_step(run_id, 2, "count_facebook_groups", "pending")
-    db.checkpoint_desktop_step(run_id, 2, "count_facebook_groups", "rejected")
+    db.checkpoint_desktop_step(run_id, 2, "facebook_status", "pending")
+    db.checkpoint_desktop_step(run_id, 2, "facebook_status", "rejected")
     db.finish_desktop_run(run_id, "failed")
     run = db.get_desktop_run(session, run_id)
     assert run["kind"] == "app_read_workflow" and run["state"] == "failed"
@@ -202,46 +202,6 @@ def test_approved_read_workflow_persists_failure_and_resumes_only_unfinished_ste
         assert "temporary read failure" in approved.text and resumed.ok
     finally:
         facebook.shutdown()
-
-def test_app_read_workflow_run_persists_only_step_states_and_allows_exact_single_continuation(tmp_path):
-    db = ChatDB(tmp_path / "assistant.sqlite3")
-    session = db.create_session("hammer")
-    from yaa_lite.agent.read_workflow import validate_read_workflow, remaining_read_workflow, decode_read_workflow
-    steps = validate_read_workflow({"steps": [
-        {"id": "a", "tool": "app_status", "arguments": {}},
-        {"id": "b", "tool": "count_facebook_groups", "arguments": {"keyword": "خلدة"}},
-        {"id": "c", "tool": "list_tasks", "arguments": {}, "depends_on": ["b"]},
-    ]})
-    run_id = db.start_app_read_workflow_run(session, steps)
-    assert run_id is not None
-    db.checkpoint_desktop_step(run_id, 1, "app_status", "pending")
-    db.checkpoint_desktop_step(run_id, 1, "app_status", "returned")
-    db.checkpoint_desktop_step(run_id, 2, "count_facebook_groups", "pending")
-    db.checkpoint_desktop_step(run_id, 2, "count_facebook_groups", "rejected")
-    db.finish_desktop_run(run_id, "failed")
-    run = db.get_desktop_run(session, run_id)
-    assert run["kind"] == "app_read_workflow" and run["state"] == "failed"
-    assert all("content" not in row for row in run["steps"])
-    remaining = remaining_read_workflow(decode_read_workflow(run["graph_json"]), run["steps"])
-    assert [row["id"] for row in remaining] == ["b", "c"]
-    continuation = db.start_app_read_workflow_run(session, remaining, source_run_id=run_id)
-    assert continuation is not None
-    assert db.get_desktop_run(session, continuation)["source_run_id"] == run_id
-    assert db.get_desktop_run(session, run_id)["continuation_id"] == continuation
-    assert db.start_app_read_workflow_run(session, remaining, source_run_id=run_id) is None
-
-
-def test_app_read_workflow_continuation_rejects_changed_plan_private_session_and_completed_run(tmp_path):
-    db = ChatDB(tmp_path / "assistant.sqlite3")
-    session = db.create_session("hammer")
-    from yaa_lite.agent.read_workflow import validate_read_workflow
-    steps = validate_read_workflow({"steps": [{"id": "a", "tool": "app_status", "arguments": {}}]})
-    run_id = db.start_app_read_workflow_run(session, steps)
-    db.finish_desktop_run(run_id, "done")
-    assert db.start_app_read_workflow_run(session, steps, source_run_id=run_id) is None
-    private = db.create_session("hammer")
-    db.update_session(private, is_private=True)
-    assert db.start_app_read_workflow_run(private, steps) is None
 
 def test_interrupted_read_workflow_reapproval_skips_completed_step_and_retries_pending(tmp_path, monkeypatch):
     decision = {"name": "prepare_read_workflow", "arguments": {"steps": [

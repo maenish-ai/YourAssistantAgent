@@ -238,18 +238,9 @@ class RemoteAssistant:
             return True
         search = re.fullmatch(r'/memory\s+(.+)', text.strip(), re.I)
         if search:
-            from ..agent.intent import normalized_command
+            from ..agent.memory_retrieval import rank_owner_notes
 
-            query = normalized_command(search[1])
-            keywords = set(re.findall(r'\w+', query))
-            ranked = []
-            for row in self._memory_rows():
-                content = normalized_command(row['content'])
-                overlap = len(keywords.intersection(re.findall(r'\w+', content)))
-                if overlap:
-                    ranked.append((query in content, overlap, row))
-            ranked.sort(key=lambda item: item[:2], reverse=True)
-            matches = [row for _, _, row in ranked]
+            matches = rank_owner_notes(search[1], self._memory_rows(), limit=20)
             self._reply('الملاحظات المطابقة:\n' + '\n'.join(f"{row['id']}: {row['content']}" for row in matches)
                         if matches else 'لا توجد ملاحظات مطابقة متاحة.', persist=False)
             return True

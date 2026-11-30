@@ -139,3 +139,4 @@ Next ready work includes validating advertised argument values and final provide
 | ذاكرة عرضية من سجل المهام | الذكاء والذاكرة | IMPLEMENTED — CI pending |
 | خطط قراءة مترابطة قابلة للاستئناف | الذكاء والمنسق | IMPLEMENTED — CI pending |
 | تخطيط قراءات عام لأدوات التطبيق | Cognitive | IMPLEMENTED — CI pending |
+| ترتيب استرجاع الملاحظات المحفوظة | Memory | IMPLEMENTED — CI pending |

@@ -1,0 +1,42 @@
+import pytest
+
+from yaa_lite.agent.memory_retrieval import rank_owner_notes
+
+
+def test_exact_arabic_phrase_ranks_above_partial_overlap():
+    notes = [
+        {"id": 1, "content": "المدرسة تفتح يوم الأحد"},
+        {"id": 2, "content": "تقارير المدرسة الشهرية"},
+    ]
+    ranked = rank_owner_notes("تقارير المدرسة", notes)
+    assert [row["id"] for row in ranked] == [2, 1]
+
+
+def test_arabic_hamza_and_diacritics_match_without_persisted_index():
+    notes = [{"id": 7, "content": "أُفضّل اللون الأزرق"}]
+    assert rank_owner_notes("الازرق", notes)[0]["id"] == 7
+
+
+def test_disabled_or_unreadable_notes_are_not_returned():
+    notes = [
+        {"id": 1, "content": "اللون الأزرق", "enabled": 0},
+        {"id": 2, "content": None, "enabled": 1},
+        {"id": 3, "content": "اللون الأزرق", "enabled": 1},
+    ]
+    assert [row["id"] for row in rank_owner_notes("الأزرق", notes)] == [3]
+
+
+def test_empty_queries_and_invalid_limits_are_bounded():
+    assert rank_owner_notes("   ", [{"id": 1, "content": "hello"}]) == []
+    assert rank_owner_notes("x", [{"id": 1, "content": "x"}]) == []
+    with pytest.raises(ValueError):
+        rank_owner_notes("hello", [], limit=0)
+    with pytest.raises(ValueError):
+        rank_owner_notes("hello", [], limit=True)
+
+
+def test_results_are_stable_and_limited():
+    notes = [{"id": index, "content": "تفضيل اللون الأزرق", "updated_at": f"2026-01-{index:02d}"}
+             for index in range(1, 10)]
+    ranked = rank_owner_notes("اللون الأزرق", notes, limit=3)
+    assert [row["id"] for row in ranked] == [9, 8, 7]

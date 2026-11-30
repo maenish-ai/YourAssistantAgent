@@ -277,7 +277,10 @@ def test_interrupted_read_workflow_reapproval_skips_completed_step_and_retries_p
         assert calls == ["app_status", "list_tasks", "list_tasks"]
         finished = db.latest_desktop_run(session)
         assert finished["state"] == "done"
-        assert [row["state"] for row in finished["steps"]] == ["returned", "returned"]
+        assert [row["state"] for row in finished["steps"]] == ["returned"]
+        source = db.get_desktop_run(session, interrupted_run["id"])
+        assert source["continuation_id"] == finished["id"]
+        assert [row["state"] for row in source["steps"]] == ["returned", "pending"]
         assert db.get_pending_action(session) is None
     finally:
         facebook.shutdown()

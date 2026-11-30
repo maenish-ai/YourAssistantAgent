@@ -1258,6 +1258,18 @@ class RemoteAssistant:
                 if current() and getattr(self.settings, 'remote_desktop_enabled', False):
                     self._reply(message, session_id=session_id)
 
+        unresolved = self.db.unresolved_desktop_mutation(session_id)
+        if unresolved:
+            with self._lock:
+                if current():
+                    self._reply(
+                        f'لم أبدأ {label}: يوجد إجراء سابق غير محسوم في السجل {unresolved["run_id"]} '
+                        f'والخطوة {unresolved["step"]} ({unresolved["tool"]}). '
+                        f'افحص الشاشة وسجل المهمة، ثم استخدم /resolve_action {unresolved["run_id"]} '
+                        f'{unresolved["step"]} completed أو not_done بعد التأكد.',
+                        session_id=session_id,
+                    )
+            return
         try:
             self.check_desktop()
         except Exception as exc:

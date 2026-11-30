@@ -51,3 +51,40 @@ def test_five_read_steps_are_all_executed_with_bounded_output():
         steps, lambda name, args: calls.append(name) or ToolExecution(True, "x" * 2000))
     assert ok and calls == ["app_status", "facebook_status", "list_tasks", "backup_status", "count_facebook_groups"]
     assert len(result) <= 4000
+
+
+def test_app_read_workflow_checkpoint_survives_database_reopen_and_skips_returned_steps(tmp_path):
+    from yaa_lite.storage.db import ChatDB
+    path = tmp_path / "workflow.sqlite"
+    db = ChatDB(path)
+    session = db.create_session("hammer")
+    steps = [step("app", "app_status"), step("tasks", "list_tasks")]
+    run_id = db.start_app_read_workflow_run(session, steps)
+    assert run_id is not None
+    db.checkpoint_desktop_step(run_id, 1, "app_status", "pending")
+    db.checkpoint_desktop_step(run_id, 1, "app_status", "returned")
+    db.checkpoint_desktop_step(run_id, 2, "list_tasks", "pending")
+    reopened = ChatDB(path)
+    assert reopened.start_app_read_workflow_run(session, steps) == run_id
+    stored = reopened.get_desktop_run(session, run_id)
+    assert stored["kind"] == "app_read_workflow"
+    assert [item["state"] for item in stored["steps"]] == ["returned", "pending"]
+    calls = []
+    ok, _ = execute_read_workflow(
+        {"steps": steps}, lambda name, args: calls.append(name) or ToolExecution(True, "fresh"),
+        completed_steps={"app"},
+        checkpoint=lambda ordinal, tool, state: reopened.checkpoint_desktop_step(run_id, ordinal, tool, state),
+    )
+    assert ok and calls == ["list_tasks"]
+    reopened.finish_desktop_run(run_id, "done")
+    final = reopened.get_desktop_run(session, run_id)
+    assert final["state"] == "done"
+    assert [item["state"] for item in final["steps"]] == ["returned", "returned"]
+
+
+def test_app_read_workflow_refuses_conflicting_live_plan(tmp_path):
+    from yaa_lite.storage.db import ChatDB
+    db = ChatDB(tmp_path / "workflow.sqlite")
+    session = db.create_session("hammer")
+    assert db.start_app_read_workflow_run(session, [step("app", "app_status")]) is not None
+    assert db.start_app_read_workflow_run(session, [step("tasks", "list_tasks")]) is None

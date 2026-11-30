@@ -1,6 +1,7 @@
 """Validated, owner-reviewed multi-step workflows for read-only app tools."""
 from __future__ import annotations
 
+import json
 import re
 
 READ_TOOL_LABELS = {
@@ -38,18 +39,30 @@ def validate_read_workflow(arguments):
     return tuple(steps)
 
 
-def execute_read_workflow(arguments, execute):
-    """Run independent allowlisted reads; a failed read never blocks later reads."""
+def encode_read_workflow(steps):
+    steps = validate_read_workflow({"steps": list(steps)})
+    return json.dumps(list(steps), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def execute_read_workflow(arguments, execute, *, completed_steps=(), checkpoint=None):
+    """Execute bounded reads with durable per-step checkpoints; only returned reads are skipped."""
     steps = validate_read_workflow(arguments)
+    completed = set(completed_steps)
     results, all_ok = [], True
     remaining = 4000
-    for step in steps:
+    for ordinal, step in enumerate(steps, 1):
+        if step["id"] in completed:
+            continue
+        if checkpoint:
+            checkpoint(ordinal, step["tool"], "pending")
         try:
             result = execute(step["tool"], step["arguments"])
             ok = bool(getattr(result, "ok", False))
             detail = str(getattr(result, "text", "The tool returned no result"))
         except Exception as exc:
             ok, detail = False, f"{type(exc).__name__}: read failed"
+        if checkpoint:
+            checkpoint(ordinal, step["tool"], "returned" if ok else "rejected")
         all_ok = all_ok and ok
         line = f"{step['id']} — {READ_TOOL_LABELS[step['tool']]} — {'نجح' if ok else 'تعذرت القراءة'}: "
         line += detail[:min(700, remaining)]
@@ -57,4 +70,6 @@ def execute_read_workflow(arguments, execute):
         remaining -= len(line)
         if remaining <= 0:
             break
+    if not results and completed:
+        results.append("تم استكمال جميع خطوات القراءة المسجلة سابقاً.")
     return all_ok, "\n".join(results)

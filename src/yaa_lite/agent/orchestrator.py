@@ -104,12 +104,25 @@ class SmartAgentController:
             is_read_workflow = pending.get("tool_name") == "run_read_workflow"
             if is_read_workflow:
                 from .read_workflow import execute_read_workflow
+                run_id = None
                 try:
-                    ok, detail = execute_read_workflow(pending.get("arguments") or {}, self.tools.execute)
+                    plan = pending.get("arguments") or {}
+                    run_id = self.db.start_app_read_workflow_run(session_id, plan.get("steps", []))
+                    if run_id is None:
+                        raise ValueError("An incompatible app read workflow is already running")
+                    run = self.db.get_desktop_run(session_id, run_id)
+                    completed = {step["id"] for step, stored in zip(plan["steps"], run["steps"]) if stored["state"] == "returned"}
+                    ok, detail = execute_read_workflow(
+                        plan, self.tools.execute, completed_steps=completed,
+                        checkpoint=lambda ordinal, tool, state: self.db.checkpoint_desktop_step(run_id, ordinal, tool, state),
+                    )
+                    self.db.finish_desktop_run(run_id, "done" if ok else "failed")
                     result = ToolExecution(ok, detail)
                 except (TypeError, ValueError):
+                    if run_id is not None:
+                        self.db.finish_desktop_run(run_id, "failed")
                     result = ToolExecution(False, "تعذر التحقق من خطة القراءة المحفوظة؛ لم تُنفّذ أي خطوة.")
-                self._activity("agent_read_workflow", f"steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
+                self._activity("agent_read_workflow", f"run_id={run_id}; steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
             else:
                 result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})
             self.db.clear_pending_action(session_id)

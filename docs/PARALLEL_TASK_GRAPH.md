@@ -141,3 +141,4 @@ Next ready work includes validating advertised argument values and final provide
 | تخطيط قراءات عام لأدوات التطبيق | Cognitive | VERIFIED — CI 2026-11-30 |
 | ترتيب استرجاع الملاحظات المحفوظة | Memory | VERIFIED — CI 2026-11-30 |
 | تحقق بناء Windows وAndroid | المنسّق | VERIFIED — 948 passed, 3 skipped; Android lint/build passed. Signing and physical devices remain blocked. |
+| استئناف سير القراءة العام للتطبيق | Cognitive / Storage | IMPLEMENTED — CI pending |

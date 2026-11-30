@@ -653,6 +653,33 @@ class ChatDB:
             )
             return run_id
 
+    def start_app_read_workflow_run(self, session_id: int, steps) -> int | None:
+        """Persist an allowlisted app read plan and reuse an interrupted identical run."""
+        from ..agent.read_workflow import encode_read_workflow, validate_read_workflow
+        steps = validate_read_workflow({"steps": list(steps)})
+        encoded = encode_read_workflow(steps)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            existing = con.execute(
+                "SELECT id,graph_json FROM desktop_runs WHERE session_id=? AND kind='app_read_workflow' "
+                "AND state='running' ORDER BY id DESC LIMIT 1", (int(session_id),)
+            ).fetchone()
+            if existing is not None:
+                return int(existing["id"]) if existing["graph_json"] == encoded else None
+            row = con.execute(
+                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
+                "SELECT id,'app_read_workflow',CURRENT_TIMESTAMP,? FROM sessions WHERE id=? AND is_private=0",
+                (encoded, int(session_id)),
+            )
+            if not row.rowcount:
+                return None
+            run_id = int(row.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((run_id, ordinal, step["tool"]) for ordinal, step in enumerate(steps, 1)),
+            )
+            return run_id
+
     def start_read_graph_run(self, session_id: int, nodes, *, source_run_id=None) -> int | None:
         from ..remote.read_graph import decode_graph, encode_graph, remaining_graph, validate_graph
 

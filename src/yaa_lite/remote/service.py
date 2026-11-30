@@ -974,10 +974,7 @@ class RemoteAssistant:
 
         def publish_step(ordinal, node):
             if permitted() and not self.desktop.cancel.is_set():
-                self.publish(
-                    f"خطوة {ordinal}: {labels[node.tool]}",
-                    progress={"state": "working", "step": ordinal},
-                )
+                self.publish(f"خطوة {ordinal}: {labels[node.tool]}")
 
         state, result = "unverified", "تعذر التحقق من حالة خطة الملفات. راجع /task_status."
         try:
@@ -998,7 +995,7 @@ class RemoteAssistant:
         with self._lock:
             if (not self._closed and self.session_id == session_id
                     and self._reply_generation == generation):
-                self.publish("حالة خطة الملفات", progress={"state": state, "step": 0})
+                self.publish(f"حالة خطة الملفات: {state}")
                 self._reply(f"سجل خطة الملفات {run_id}\\n{result}", persist=False)
 
     def _offer_read_plan(self, text):

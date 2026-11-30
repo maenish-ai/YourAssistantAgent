@@ -25,3 +25,16 @@ The project reports simulated tests and physical observations separately. [Accep
 ## Local settings shortcuts
 
 On a physical phone, open Settings in the companion and tap Wi-Fi, Bluetooth and battery settings separately. Confirm that each opens only the named system screen without pairing, changing a system setting automatically, or requesting additional permission. Return to the companion and verify that its connection state is unchanged. These are not remote Android automation capabilities.
+
+
+## Natural-language read graph — phone acceptance
+
+| Check | Expected result |
+| --- | --- |
+| Send an Arabic request for windows, tabs and files | The companion displays the proposed steps and their dependency order |
+| Before owner approval | The companion shows a preview only; no Windows inventory action has run |
+| Approve, then stop or cancel | The companion shows the task state; stop prevents subsequent steps |
+| Reconnect after interruption | The original task remains addressable and any continuation requires a fresh approval |
+| Review returned information | The phone shows tab titles and file names/basic metadata only, not URLs, paths or file contents |
+
+Perform these checks on a physical phone paired to a physical Windows host. CI builds and simulated protocol tests do not establish real device acceptance.

@@ -37,3 +37,12 @@ Persistent app read workflows store a compact JSON plan in the desktop run ledge
 ## Activity log minimization — 2026-11-30
 
 The conversational agent activity events now retain metadata rather than raw user prompts, model argument values, model reply text, or tool-result bodies. The log records input/result character counts, tool names, argument key names, and success state where applicable. This reduces accidental exposure through the plaintext activity table. It does **not** encrypt SQLite, remove conversation history or pending-action payloads, or change the separate retention policy for those records. Regression coverage checks that sentinel prompt, argument, model-reply and tool-result strings do not appear in recent activity records. CI for this follow-up commit is pending.
+
+
+## Model-proposed read-only desktop graphs — 2026-11-30
+
+The model can propose only a bounded graph over a fixed allowlist: visible window titles, Start Menu shortcut names, an active-UI element count without element names, browser-tab titles, and names/basic metadata from the configured file-area root. The parser independently validates node IDs, tool names, dependency references and acyclic ordering. Extra arguments, paths and arbitrary tool names are rejected.
+
+The graph is previewed and requires owner approval before execution. Private sessions skip this planner path. The tab reader may bring a browser window to the foreground; this side effect is disclosed in the preview. Inventory output omits tab URLs, file paths and file contents, caps each list at 20 entries, and caps graph output at 6000 characters. The run ledger stores tool/dependency state rather than result bodies.
+
+This is a read-only capability. It does not provide a model-controlled write plan, general action replay or safe recovery of uncertain writes. Live model intent quality, physical Windows focus behavior and cross-device acceptance remain open.

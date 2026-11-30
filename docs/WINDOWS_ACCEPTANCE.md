@@ -56,3 +56,17 @@ Expect Authenticode status `NotSigned` for this local candidate. Test the instal
 | Voice and screen evidence | On a direct HTTPS pairing, select the intended WASAPI output, open the matching virtual microphone in a test browser page, and verify the ten-second preview is received there. Stop the preview early and verify input ceases. Separately verify a Jordanian Arabic dictation remains editable and compare timestamps for capture, receipt and playback. Repeat the screen and input checks after network recovery. |
 
 The Windows installer and these physical checks remain unverified in the Linux development environment. Record the Windows and Android versions, candidate checksum, network mode, and what was actually observed before updating acceptance status. [Acceptance matrix](ACCEPTANCE_MATRIX.md) · [Test report](TEST_REPORT.md) · [WASAPI setup](ARCHITECTURE_DECISIONS.md#run-the-direct-https-microphone-preview)
+
+
+## Natural-language read graph — physical acceptance
+
+| Check | Expected result |
+| --- | --- |
+| Send an Arabic request to inspect open windows, browser tabs and files | The phone receives a proposed plan with the exact read-only steps and dependency order |
+| Before approval | No inventory tool runs and no browser window is focused |
+| Approve the plan | Windows and application inventory are displayed; browser may briefly come to the foreground for tab-title inspection, as disclosed in the preview |
+| Inspect privacy boundary | Tab titles only; no tab URLs. File names and basic sizes only; no file paths or contents |
+| Interrupt or revoke desktop permission mid-plan | No later step starts and no unapproved result is published; task status remains inspectable |
+| Restart Windows service and resume | Only unfinished read-only steps are eligible for a continuation after a fresh approval; completed steps are not repeated |
+
+These checks are not satisfied by CI alone. Record the actual Windows version, browser, file-area configuration and observed foreground behavior.

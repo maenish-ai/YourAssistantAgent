@@ -78,3 +78,14 @@
 | خصوصية مدخلات سير القراءة الدائم | رفض المعاملات النصية الحرة في الخطط المخزنة؛ السماح فقط بأدوات قراءة بلا معاملات | نتائج CI؛ استدعاءات البحث النصية تبقى خارج الخطة الدائمة |
 
 | استئناف سير قراءة فشل جزئيًا | إعادة استخدام سجل مطابق بحالة failed/stopped، وتجاوز الخطوات الناجحة وإعادة المحاولة للخطوات المرفوضة/المتخطاة بعد معاينة وموافقة جديدتين | CI على الالتزام `3cf84d4` قيد التشغيل؛ قراءة فقط، لا يشمل استئناف الكتابة |
+
+
+## Natural-language read-only desktop graph — 2026-11-30
+
+| Capability | Evidence | Current status |
+| --- | --- | --- |
+| Model-assisted read planning | Natural-language requests are converted into a maximum-eight-node DAG. The parser accepts only windows, apps, active UI count, browser-tab titles, and permitted file-area metadata; it rejects unknown tools, extra arguments, duplicate IDs and cycles. | VERIFIED by Windows CI on `2e871f1`; live model quality still needs physical acceptance |
+| Approval and execution | The proposed graph is previewed before execution. No graph read runs before owner approval. Private sessions do not use this persistent graph path. | VERIFIED by service regression tests |
+| Data minimization | Tab URLs, file paths and file contents are not returned by these inventory readers. Each list is capped at 20 entries and graph output at 6000 characters. | VERIFIED by regression tests |
+| Cross-device and physical acceptance | Windows and Android builds pass in CI. Browser foreground behavior, real file-area scope, Android task display, relay and voice still need physical-device checks. | BLOCKED on actual devices |
+| General write planning | This graph cannot click, type, publish, delete, move or write. General write-action planning and safe write recovery remain separate open work. | OPEN |

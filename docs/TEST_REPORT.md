@@ -268,3 +268,12 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - **Windows artifact:** `YourAssistantAgent-Windows-Setup-v6.0.0` — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46395688263). Authenticode signing was skipped; the installer is unsigned.
 - **Android GitHub Actions:** companion tests, lint, build and artifact upload succeeded. **Artifact:** `YourAssistantAgent-Android-Debug-v1.8.10` — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46395688394). Release signing was skipped; this is a debug artifact.
 - These results validate CI runners, not real-world device acceptance. Windows/Android physical-device pairing, multi-network relay, microphone/voice interruption and browser-extension compatibility remain to be tested on actual devices. Independent security review and whole-database encryption also remain open.
+
+
+## مخطط القراءة الطبيعي — `2e871f1` — 2026-11-30
+
+- **Windows GitHub Actions:** 980 passed, 2 skipped in 160.46 seconds. Source self-test, dependency checks, browser-extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 creation and artifact upload all succeeded.
+- **Windows artifact:** `YourAssistantAgent-Windows-Setup-v6.0.0` — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498552836). SHA-256: `b08789bb6903bcdaa1c0cf8bc46f4c19fc00b4a2864131c190c86968fed26da2`. Authenticode signing was skipped; installer remains unsigned.
+- **Android GitHub Actions:** `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` and `:app:assembleRelease` succeeded — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498553027).
+- **Android artifacts:** `YourAssistantAgent-Android-Debug-v1.8.10` and `YourAssistantAgent-Android-Unsigned-v1.8.10`. Release signing was skipped; the release artifact is unsigned.
+- The new natural-language read-only graph path is covered by Windows regression tests, including 980 passing tests. Model quality, browser foreground behavior and file-area scope still require physical Windows acceptance. Android display, pairing across networks, voice interruption and microphone routing still require a physical phone and Windows host.

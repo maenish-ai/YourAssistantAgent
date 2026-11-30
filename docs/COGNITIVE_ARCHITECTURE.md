@@ -24,3 +24,8 @@ Input → intent and bounded context → proposed step → permission check → 
 ## Active development interfaces
 
 The provider boundary validates proposed calls against the current tool definitions. SQLite owns source-chat memory policy and captures a committed snapshot for encrypted backup. The paired event API reports the companion process epoch, allowing Android to recognize a replacement event stream even when numeric cursors overlap. [Architecture decisions](ARCHITECTURE_DECISIONS.md)
+
+
+## Natural-language read graph planning — 2026-11-30
+
+Remote desktop requests that clearly ask for current-state inventory can enter a schema-constrained planner. The model proposes a dependency DAG, the application validates it against the read-only allowlist, and the owner reviews the plan before execution. The graph executor uses the existing durable step ledger and permission/cancellation checks. Supported observations are windows, Start Menu applications, active UI element count, browser-tab titles and permitted file-area metadata. This does not replace the separate model-driven write-task loop or make write actions resumable.

@@ -144,3 +144,17 @@ Next ready work includes validating advertised argument values and final provide
 | استئناف سير القراءة العام للتطبيق | Cognitive / Storage | IMPLEMENTED — CI pending |
 
 | استئناف سير القراءة بعد فشل جزئي | Orchestrator / Storage | IMPLEMENTED — CI pending; identical plan only, fresh approval, retries rejected/skipped reads and skips returned reads |
+
+
+## متابعة مخطط القراءة الطبيعي — `2e871f1` — 2026-11-30
+
+| المهمة | المسؤول | الحالة |
+| --- | --- | --- |
+| تحويل طلب القراءة باللغة الطبيعية إلى DAG محدود | المنسّق / Cognitive | VERIFIED — مخطط النموذج محصور في قائمة أدوات قراءة ثابتة، والتحقق يرفض الأداة المجهولة والمعاملات الإضافية والدورات |
+| قراءة عناوين تبويبات المتصفح | Windows | VERIFIED بالاختبارات — قد تنتقل نافذة المتصفح للمقدمة مؤقتاً، ويُذكر ذلك قبل الموافقة |
+| قراءة أسماء الملفات والبيانات الوصفية المحدودة | Windows | VERIFIED بالاختبارات — الأسماء والأحجام فقط من جذر منطقة الملفات المسموح بها، دون المسارات أو المحتوى |
+| الموافقة والسجل والاستئناف | المنسّق / Storage | VERIFIED — لا تنفيذ قبل موافقة المالك؛ سجل الخطوات دائم ومحدود؛ خرج الخطة لا يتجاوز 6000 محرف |
+| Windows CI | المنسّق | VERIFIED — 980 passed, 2 skipped؛ بناء EXE وSetup وSHA-256 ورفع artifact ناجحة |
+| Android CI | Android | VERIFIED — unit tests وlint وDebug وUnsigned Release builds ورفع artifacts ناجحة |
+| القبول على أجهزة فعلية والتوقيع | المنسّق | BLOCKED — يتطلب Windows وهاتف Android فعليين ومفاتيح توقيع معتمدة |
+| التخطيط العام لإجراءات الكتابة والاسترداد الآمن | المنسّق | OPEN — المخطط الحالي للقراءة فقط |

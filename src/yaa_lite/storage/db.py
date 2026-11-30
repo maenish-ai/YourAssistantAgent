@@ -666,6 +666,22 @@ class ChatDB:
             ).fetchone()
             if existing is not None:
                 return int(existing["id"]) if existing["graph_json"] == encoded else None
+
+            # A failed read workflow may contain successful reads plus rejected or
+            # dependency-skipped steps. Reuse only an identical plan; the caller
+            # creates a fresh approval before this method is reached again.
+            retry = con.execute(
+                "SELECT id FROM desktop_runs WHERE session_id=? AND kind='app_read_workflow' "
+                "AND graph_json=? AND state IN ('failed','stopped') ORDER BY id DESC LIMIT 1",
+                (int(session_id), encoded),
+            ).fetchone()
+            if retry is not None:
+                run_id = int(retry["id"])
+                con.execute(
+                    "UPDATE desktop_runs SET state='running',finished_at=NULL WHERE id=? "
+                    "AND state IN ('failed','stopped')", (run_id,)
+                )
+                return run_id
             row = con.execute(
                 "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
                 "SELECT id,'app_read_workflow',CURRENT_TIMESTAMP,? FROM sessions WHERE id=? AND is_private=0",

@@ -1973,3 +1973,29 @@ def test_episode_migration_does_not_invent_historical_timestamps(conversation):
     reopened.finish_desktop_run(fresh, 'done')
     row = reopened.recent_desktop_episodes(session)[0]
     assert row['id'] == fresh and row['started_at'] and row['finished_at']
+
+
+def test_graph_command_requires_review_and_recovers_only_unfinished_nodes(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    calls = []
+    def windows():
+        calls.append("windows")
+        return {"ok": False}
+    monkeypatch.setattr(assistant.desktop, "list_windows", windows)
+    monkeypatch.setattr(assistant.desktop, "list_applications", lambda: calls.append("apps") or {"applications": []})
+    monkeypatch.setattr(assistant.desktop, "observe", lambda: calls.append("active") or {"elements": []})
+    assistant.text("/read_graph a:windows b:apps:a c:active")
+    assert not calls and assistant._approval.kind == "run_read_graph"
+    assistant.callback("approve:" + assistant._approval.token)
+    assert calls == ["windows", "active"]
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["state"] == "failed"
+    assert [step["state"] for step in run["steps"]] == ["rejected", "skipped", "returned"]
+    monkeypatch.setattr(assistant.desktop, "list_windows", lambda: calls.append("windows") or {"windows": []})
+    assistant.text("/resume_graph " + str(run["id"]))
+    assert calls == ["windows", "active"]
+    assistant.callback("approve:" + assistant._approval.token)
+    assert calls == ["windows", "active", "windows", "apps"]
+    assert conversation.db.latest_desktop_run(assistant.session_id)["state"] == "done"

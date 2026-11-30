@@ -56,3 +56,36 @@ def test_general_ledger_rejects_mismatched_tool_on_a_pending_ordinal(tmp_path):
     assert db.get_desktop_run(session, run)["steps"] == [
         {"step": 1, "tool": "recycle_file", "state": "unknown"},
     ]
+
+
+def test_unresolved_mutating_step_blocks_later_writes_but_not_read_observations(tmp_path):
+    db = ChatDB(tmp_path / "assistant.sqlite3")
+    session = db.create_session("hammer")
+
+    read_run = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(read_run, 1, "list_windows", "pending")
+    assert db.unresolved_desktop_mutation(session) is None
+    db.checkpoint_desktop_step(read_run, 1, "list_windows", "returned")
+    db.finish_desktop_run(read_run, "done")
+
+    write_run = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(write_run, 1, "copy_file", "pending")
+    assert db.unresolved_desktop_mutation(session) == {
+        "run_id": write_run, "step": 1, "tool": "copy_file", "state": "pending",
+    }
+
+    reopened = ChatDB(tmp_path / "assistant.sqlite3")
+    reopened.checkpoint_desktop_step(write_run, 1, "copy_file", "unknown")
+    assert reopened.unresolved_desktop_mutation(session)["state"] == "unknown"
+
+    reopened.checkpoint_desktop_step(write_run, 1, "copy_file", "returned")
+    assert reopened.unresolved_desktop_mutation(session) is None
+
+
+def test_unresolved_mutation_query_ignores_other_sessions(tmp_path):
+    db = ChatDB(tmp_path / "assistant.sqlite3")
+    first = db.create_session("hammer")
+    second = db.create_session("hammer")
+    run = db.start_desktop_run(first)
+    db.checkpoint_desktop_step(run, 1, "move_file", "unknown")
+    assert db.unresolved_desktop_mutation(second) is None

@@ -277,3 +277,15 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - **Android GitHub Actions:** `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` and `:app:assembleRelease` succeeded — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498553027).
 - **Android artifacts:** `YourAssistantAgent-Android-Debug-v1.8.10` and `YourAssistantAgent-Android-Unsigned-v1.8.10`. Release signing was skipped; the release artifact is unsigned.
 - The new natural-language read-only graph path is covered by Windows regression tests, including 980 passing tests. Model quality, browser foreground behavior and file-area scope still require physical Windows acceptance. Android display, pairing across networks, voice interruption and microphone routing still require a physical phone and Windows host.
+
+## Mixed-action intent guard and fresh CI — `13cca7ec` — 2026-11-30
+
+- A Windows regression on `1a69d39` exposed that `show tabs but don't open a browser` was incorrectly classified as a read-only inventory request.
+- The exclusion guard now recognizes English conjunctions followed by `don't`, `do not`, `never`, or `not`. Arabic colloquial positive wording such as `ورجيني الملفات بس` remains eligible.
+- Regression tests cover the reported failure plus `and don't`, `but do not`, and `but never`.
+- **Windows push CI:** [run 46503941128](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128) — **980 passed, 2 skipped** in 158.58 seconds. Startup self-test, extension syntax, cloud-only payload checks, PyInstaller packaging, packaged EXE startup, Inno Setup, SHA-256 and artifact upload succeeded.
+- **Windows artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128/artifacts/15419924170). Uploaded ZIP SHA-256: `331f0213790f4eda0a16c98d28a22f78b4775663fad7132027f3756ce1da1e1f`.
+- **Android push CI:** [run 46503941155](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155) — unit tests, lint, Debug build and unsigned Release build succeeded.
+- **Android artifacts:** [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418578368) and [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418788290).
+- These are CI results only. The Windows installer is not Authenticode-signed; the Android release APK is unsigned. Neither build is a physical-device acceptance result.
+

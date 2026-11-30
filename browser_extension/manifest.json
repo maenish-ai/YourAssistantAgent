@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Your Assistant Agent Browser Bridge",
-  "version": "2.0.3",
+  "version": "2.0.4",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvMYAHl447ZZixEDo0Riamn2TVCV2TcyFkppESUATauxLZxcWaXQmckxeIAfN4FUABPjCHN9boNw1wbFn3M9FlOyS+vFwyCpb7VoSTvDQZHEjSJj+l2BVZmmvUQhQZJ63Ptf8ztYKpswClWj2841CPkVBxecWEwrDvpVrCkh+cAo2vESOi/kOa/5UsXaMRxXlUIsUsRbUkHMxONcOMO6RBqfTu3d0K7W3/iBDeFEoGVWxtkYAdF21XXSdywh4dzjRl5greqaz6UujLr4/b7N0zwp3zD7Wz9SNPSzYW3PFGanr9g8Uw4KlbW3FBxXP1qCfjTxz5RgnrDj5OZmJNQqizQIDAQAB",
   "description": "Connects the normal open browser to Your Assistant Agent on this computer.",
   "permissions": [
     "tabs",

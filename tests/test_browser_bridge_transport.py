@@ -8,13 +8,13 @@ from urllib.error import HTTPError
 
 import pytest
 
-from yaa_lite.browser_bridge.server import BrowserBridge
+from yaa_lite.browser_bridge.server import BrowserBridge, CHROME_EXTENSION_ORIGIN
 
 
 def request(bridge, path, data=None):
     raw = json.dumps(data).encode() if data is not None else None
     with urlopen(Request(f"http://127.0.0.1:{bridge.port}{path}", data=raw,
-                         headers={"Content-Type": "application/json", "X-YAA-Bridge": "1"}), timeout=2) as response:
+                         headers={"Content-Type": "application/json", "X-YAA-Bridge": "1", "Origin": CHROME_EXTENSION_ORIGIN}), timeout=2) as response:
         return json.load(response)
 
 
@@ -93,9 +93,12 @@ def test_extension_preflight_is_scoped_and_untrusted_origin_is_denied(bridge):
     with pytest.raises(HTTPError) as denied:
         urlopen(Request(url, method='OPTIONS', headers={'Origin':'https://attacker.example'}), timeout=2)
     assert denied.value.code == 403
-    with urlopen(Request(url, method='OPTIONS', headers={'Origin':'chrome-extension://abc123'}), timeout=2) as response:
+    with pytest.raises(HTTPError) as denied_other_extension:
+        urlopen(Request(url, method='OPTIONS', headers={'Origin':'chrome-extension://abc123'}), timeout=2)
+    assert denied_other_extension.value.code == 403
+    with urlopen(Request(url, method='OPTIONS', headers={'Origin':CHROME_EXTENSION_ORIGIN}), timeout=2) as response:
         assert response.status == 204
-        assert response.headers['Access-Control-Allow-Origin'] == 'chrome-extension://abc123'
+        assert response.headers['Access-Control-Allow-Origin'] == CHROME_EXTENSION_ORIGIN
 
 
 def test_oversized_post_is_rejected_before_reading_body(bridge):
@@ -138,3 +141,28 @@ def test_route_prefix_mismatches_do_not_dispatch_commands(bridge):
         request(bridge, "/next-command-extra")
     assert denied.value.code == 404
     assert next_command(bridge)["id"] == command_id
+
+
+def test_other_extension_cannot_poll_or_submit_a_fabricated_result(bridge):
+    url = f'http://127.0.0.1:{bridge.port}'
+    command_id = bridge.queue_command("active_page")
+    with pytest.raises(HTTPError) as denied_poll:
+        urlopen(Request(url + "/next-command", headers={
+            "Origin": "chrome-extension://untrustedextension",
+            "X-YAA-Bridge": "1",
+        }), timeout=2)
+    assert denied_poll.value.code == 403
+    with pytest.raises(HTTPError) as denied_result:
+        urlopen(Request(url + "/command-result",
+                        data=json.dumps({"id": command_id, "result": {"ok": True}}).encode(),
+                        headers={"Origin": "chrome-extension://untrustedextension",
+                                 "X-YAA-Bridge": "1", "Content-Type": "application/json"}), timeout=2)
+    assert denied_result.value.code == 403
+    assert request(bridge, "/next-command")["command"]["id"] == command_id
+
+
+def test_requests_without_browser_origin_are_rejected(bridge):
+    url = f'http://127.0.0.1:{bridge.port}/next-command'
+    with pytest.raises(HTTPError) as denied:
+        urlopen(Request(url, headers={"X-YAA-Bridge": "1"}), timeout=2)
+    assert denied.value.code == 403

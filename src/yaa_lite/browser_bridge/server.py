@@ -9,6 +9,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 
 
+CHROME_EXTENSION_ID = "biebaieahillbflpbfompalcfgjaokad"
+CHROME_EXTENSION_ORIGIN = f"chrome-extension://{CHROME_EXTENSION_ID}"
+
+
 class BrowserBridge:
     """Local command bridge for the optional normal-browser extension.
 
@@ -94,15 +98,14 @@ class BrowserBridge:
             # The marker cannot be sent by an ordinary web page without a
             # successful CORS preflight. It is not a local-client credential.
             def _allowed(self):
-                origin = self.headers.get('Origin', '')
-                if origin and not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
-                    return False
-                return self.headers.get('X-YAA-Bridge') == '1'
+                # Browser-controlled Origin identifies the one bundled Chromium extension.
+                # This is not authentication against another process on the same machine.
+                return (self.headers.get('Origin') == CHROME_EXTENSION_ORIGIN
+                        and self.headers.get('X-YAA-Bridge') == '1')
 
             def _cors(self):
-                origin = self.headers.get('Origin', '')
-                if re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
-                    self.send_header('Access-Control-Allow-Origin', origin)
+                if self.headers.get('Origin') == CHROME_EXTENSION_ORIGIN:
+                    self.send_header('Access-Control-Allow-Origin', CHROME_EXTENSION_ORIGIN)
                     self.send_header('Vary', 'Origin')
 
             def _send(self, code: int, payload: dict):
@@ -116,7 +119,7 @@ class BrowserBridge:
 
             def do_OPTIONS(self):  # noqa: N802
                 origin = self.headers.get('Origin', '')
-                if not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
+                if origin != CHROME_EXTENSION_ORIGIN:
                     return self._send(403, {'ok': False})
                 self.send_response(204)
                 self._cors()

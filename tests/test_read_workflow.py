@@ -93,7 +93,7 @@ def test_app_read_workflow_refuses_conflicting_live_plan(tmp_path):
 def test_workflow_dependencies_are_topologically_ordered_and_gate_dependents():
     steps = [
         step("report", "list_tasks"),
-        {"id": "groups", "tool": "count_facebook_groups", "arguments": {"keyword": "amman"}, "depends_on": ["status"]},
+        {"id": "groups", "tool": "facebook_status", "arguments": {}, "depends_on": ["status"]},
         step("status", "app_status"),
     ]
     ordered = validate_read_workflow({"steps": steps})

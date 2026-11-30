@@ -389,3 +389,14 @@
 - **Android artifacts:** [Debug v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418578368) و[Unsigned v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418788290). SHA-256 لحزمتي ZIP المرفوعتين: `2bbac704d629382a35448c06c77101c80f2bb981ca90c635e1f481583c3cf74d` و`461f2184774cf9323f11c57dfdec12bc9d3ac34b9aa2586bcea1030dad7bfcea` على الترتيب.
 - هذه نتائج CI على runners وليست قبولاً مادياً. Windows Setup غير موقع بـ Authenticode، وAndroid Release غير موقع بمفتاح إنتاج؛ اختبار Windows وهاتف Android الفعليين ما زال مطلوباً.
 
+## تأمين Browser Bridge — `b4ed2f7d` — 2026-11-30
+
+- أزلت الاعتماد على العلامة الثابتة X-YAA-Bridge؛ أصبح كل طلب GET/POST يتطلب رمزاً عشوائياً مستقلاً ومصدراً من إضافة Chrome/Firefox.
+- يُحفظ الرمز مشفراً باستخدام SecurityManager ووسم AAD مستقل عن رمز Android. يولّد التطبيق الرمز تلقائياً عند أول تشغيل بعد فتح القفل.
+- أضفت صفحة خيارات للإضافة لحفظ الرمز في storage.local، وأزرار عرض/نسخ وتدوير في إعدادات Facebook داخل التطبيق.
+- تدوير الرمز يبطل الجلسة السابقة والأوامر المعلّقة. اختبارات التحقق تغطي المصدر، الرمز، التدوير، التشفير وطلبات الإضافة.
+- **Windows CI:** 982 passed, 4 skipped خلال 162.98 ثانية؛ نجح بناء EXE وSetup ورفع artifact.
+- **Android CI:** نجحت اختبارات الوحدة وLint وبناء Debug وUnsigned Release ورفع الملفين.
+- روابط Windows وAndroid وملفات الإصدار موثقة في جدول القبول وتقرير الاختبارات.
+- القبول الفعلي على Chrome/Edge/Firefox ما زال مطلوباً. الرمز لا يحمي من برمجية خبيثة تعمل بحساب Windows نفسه؛ هذه حدود موثقة وليست ادعاء أمان مطلق.
+

@@ -102,3 +102,16 @@
 | Real Windows / Android behavior | Browser foreground behavior, physical pairing, file-area scope, voice routing and network switching | BLOCKED — physical-device acceptance required |
 | Production signing | Authenticode and Android production signing | BLOCKED — approved signing certificates and credentials are not configured |
 
+## Browser Bridge bearer authentication — verified on 2026-11-30
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Encrypted token at rest | Separate SecurityManager AAD and encrypted file; tests cover ciphertext, unlock persistence and corrupt-token handling | VERIFIED |
+| Extension-origin and token gate | Every GET/POST requires an extension origin plus constant-time bearer-token match; empty token fails closed | VERIFIED |
+| Rotation | Rotating the encrypted token invalidates the previous session and queued commands | VERIFIED |
+| Extension setup | Options page saves token in extension storage; service worker attaches it to every bridge request | VERIFIED by Node worker tests and syntax check |
+| Windows CI | 982 passed, 4 skipped; packaged EXE startup, Inno Setup, SHA-256 and artifact upload succeeded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772023) |
+| Android CI | Unit tests, lint, Debug and unsigned Release builds succeeded; both artifacts uploaded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016) |
+| Physical browser acceptance | Chrome/Edge/Firefox origin and preflight behavior, extension reload and token rotation | BLOCKED — physical browsers required |
+| Same-user threat boundary | Token storage reduces drive-by and unrelated-extension access, not malware with same OS-user access | RESIDUAL RISK — documented |
+

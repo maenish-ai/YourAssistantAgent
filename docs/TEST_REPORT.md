@@ -289,3 +289,15 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - **Android artifacts:** [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418578368) and [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418788290).
 - These are CI results only. The Windows installer is not Authenticode-signed; the Android release APK is unsigned. Neither build is a physical-device acceptance result.
 
+## Browser Bridge bearer authentication — verified checkpoint
+
+- The loopback bridge requires a random per-install token on every GET and POST, in addition to a Chrome/Firefox extension origin. Missing or invalid tokens fail closed.
+- The app encrypts the token at rest with a distinct SecurityManager associated-data label. The Facebook settings page can show/copy it and rotate it. Rotation invalidates the previous session and queued commands.
+- The extension stores the token in chrome.storage.local, exposes a dedicated options page, and sends the token on /hello, /next-command and /command-result.
+- Regression coverage includes encrypted persistence, invalid/corrupt token handling, origin/token rejection, rotation and extension request headers.
+- **Windows push CI on b4ed2f7:** 982 passed, 4 skipped in 162.98 seconds. Source self-test, extension syntax, cloud-only payload, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload succeeded.
+- **Windows Setup artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772023/artifacts/15422400852). Uploaded ZIP SHA-256: 46a2f2e8b2ba0672127669eaf7b79718202c1e615a2c464f6b3328cc070efeb6.
+- **Android push CI:** [run 46507772016](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016) — Gradle unit tests, lint, Debug and unsigned Release builds succeeded.
+- **Android artifacts:** [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016/artifacts/15420764203) and [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016/artifacts/15421916269).
+- These are CI results only. Windows Setup is not Authenticode-signed and Android Release is unsigned. Physical browser and device acceptance remains open.
+

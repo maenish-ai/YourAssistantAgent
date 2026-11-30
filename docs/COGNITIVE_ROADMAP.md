@@ -36,3 +36,6 @@ A phase is not complete merely because a code path or mocked test exists. Physic
 
 The mixed-action negation guard is corrected and covered by regression tests. Windows push CI passed 980 tests (2 skipped) and produced the v6.0.0 Setup artifact; Android push CI passed tests, lint, Debug and unsigned Release builds and produced both artifacts. These results verify CI builds only. Physical Windows/Android acceptance, independent security review, whole-database encryption, general write-plan recovery and production signing remain open.
 
+## Latest verified security checkpoint — `b4ed2f7d` — 2026-11-30
+
+Browser Bridge bearer authentication is implemented and covered by Windows and Android CI. Windows passed 982 tests (4 skipped) and produced the v6.0.0 Setup artifact; Android unit tests, lint, Debug and unsigned Release builds passed. The old static bridge marker is removed. The remaining boundary is physical browser/device acceptance and resistance to malware running as the same OS user. General write-plan recovery, semantic embeddings, whole-database encryption, independent security review and production signing remain open.

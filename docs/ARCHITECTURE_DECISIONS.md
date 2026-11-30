@@ -122,3 +122,8 @@ This command applies to the two distinct inventory steps with no stored argument
 ## تنفيذ واحد لخطط الجرد المعتمدة
 
 يفكك التوجيه العربية إلى قائمة أدوات قراءة محدودة ويضع القائمة نفسها في المعاينة. يعيد منفّذ الجرد فحص جلسة المحادثة وإذن التحكم قبل كل قراءة. يسجل معرّفات الأدوات وحالاتها. تعرض الأحداث أسماء النوافذ دون حفظها في سجل المحادثة.
+
+## Authenticate the normal-browser extension
+
+The loopback Browser Bridge uses a separate random bearer token. The desktop app stores the token encrypted with the local SecurityManager. In Settings > Facebook, choose **Show / copy extension token**, open the Browser Bridge extension options page, paste the token and save. The extension stores it in its own local storage and sends it with every bridge request. Do not share the token. Rotating it in the app revokes the previous extension session and queued commands; paste the new token into extension options. The Android pairing token is separate. CORS preflight is restricted to extension origins and does not authorize commands by itself.
+

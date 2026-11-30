@@ -301,3 +301,13 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - **Android artifacts:** [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016/artifacts/15420764203) and [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016/artifacts/15421916269).
 - These are CI results only. Windows Setup is not Authenticode-signed and Android Release is unsigned. Physical browser and device acceptance remains open.
 
+
+## Robolectric mirror and latest PR CI — `e65200f2` — 2026-11-30
+
+- The preceding Android run failed inside Robolectric's runtime SDK artifact fetcher (`MavenArtifactFetcher`), not in an application assertion. The log did not expose a definitive HTTP status, so the exact network cause is not claimed.
+- Changed only `robolectric.dependency.repo.url` to Google's Maven Central mirror. No application code or Robolectric version changed.
+- **Android PR run:** `:app:testDebugUnitTest`, `:app:lintDebug` and `:app:assembleDebug` passed; Gradle reported `BUILD SUCCESSFUL`. This PR-triggered run uploaded the Debug APK only; it did not execute the unsigned Release branch path.
+- **Android Debug artifact:** [run 46517834600 / artifact 15426362675](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600/artifacts/15426362675). Uploaded ZIP SHA-256: `f64668990d6382667a28fe7832c8a4c741bb7a9df21d8fdcc31ae59e9aa6a8bb`.
+- **Windows PR run:** [46517834580](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580) — **983 passed, 3 skipped** in 167.79 seconds. Source self-test, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all succeeded.
+- **Windows Setup artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009). Uploaded ZIP SHA-256: `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714`.
+- Windows Setup is unsigned. No physical Windows/Android/browser acceptance was performed by these CI runs.

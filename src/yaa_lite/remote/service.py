@@ -392,13 +392,28 @@ class RemoteAssistant:
             steps = parameters[0] if parameters else self._INVENTORY_STEPS
             self._run_inventory_skill(session_id, name, version, steps)
             return
+        with self._lock:
+            generation = self._reply_generation
+            if (self._closed or self.session_id != session_id or self.desktop.cancel.is_set()
+                    or not self._skills_enabled(session_id)
+                    or not getattr(self.settings, 'remote_desktop_enabled', False)):
+                return
         try:
             count = self._observed_window_count()
         except Exception:
-            self._reply('تعذر حصر النوافذ. تحقق من اتصال Windows وإعدادات التحكم.')
+            with self._lock:
+                if (not self._closed and self.session_id == session_id
+                        and self._reply_generation == generation and self._skills_enabled(session_id)):
+                    self._reply('تعذر حصر النوافذ. تحقق من اتصال Windows وإعدادات التحكم.')
             return
-        self.db.record_reviewed_skill_success(session_id, name, version, window_count=count)
-        self._reply(f'عدد نوافذ Windows المرصودة الآن: {count}.', session_id=session_id)
+        with self._lock:
+            if (self._closed or self.session_id != session_id or self._reply_generation != generation
+                    or self.desktop.cancel.is_set() or not self._skills_enabled(session_id)
+                    or not getattr(self.settings, 'remote_desktop_enabled', False)
+                    or not self._current_skill_saved(session_id, name)):
+                return
+            self.db.record_reviewed_skill_success(session_id, name, version, window_count=count)
+            self._reply(f'عدد نوافذ Windows المرصودة الآن: {count}.', session_id=session_id)
 
     def _run_inventory_skill(self, session_id, name, version, steps):
         with self._lock:
@@ -420,11 +435,13 @@ class RemoteAssistant:
         state, result = self._execute_logged_inventory(
             session_id, run_id, steps, allowed=lambda: self._skills_enabled(session_id),
         )
-        if state == 'done' and self._skills_enabled(session_id):
-            self.db.record_reviewed_skill_success(session_id, name, version, completed_run_id=run_id)
         with self._lock:
-            if not self._closed and self.session_id == session_id and self._skills_enabled(session_id):
-                self.publish(f'سجل الجرد {run_id}\n{result}')
+            if (self._closed or self.session_id != session_id or not self._skills_enabled(session_id)
+                    or not getattr(self.settings, 'remote_desktop_enabled', False)):
+                return
+            if state == 'done' and not self.desktop.cancel.is_set():
+                self.db.record_reviewed_skill_success(session_id, name, version, completed_run_id=run_id)
+            self.publish(f'سجل الجرد {run_id}\n{result}')
 
     def _recheck_desktop_step(self, run_id: int, ordinal: int) -> None:
         with self._lock:
@@ -575,6 +592,10 @@ class RemoteAssistant:
         with self._lock:
             session = self.db.get_session(session_id)
             if not self._closed and self.session_id == session_id and session and not session['is_private']:
+                if not (getattr(self.settings, 'remote_desktop_enabled', False)
+                        and getattr(self.settings, 'remote_ai_enabled', False)):
+                    self._reply('تغيّر إذن القراءة. راجع سجل المهمة دون عرض محتوى الرصد.', persist=False)
+                    return
                 if state:
                     self.publish('حالة خطة القراءة', progress={'state': state, 'step': 0})
                 self._reply(message, persist=False)

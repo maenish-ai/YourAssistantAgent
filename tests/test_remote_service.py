@@ -1790,3 +1790,61 @@ def test_recheck_suppresses_observation_after_desktop_permission_is_revoked(conv
     assistant.text(f'/recheck_task {run_id} 1')
     assert all('عدد النوافذ المرصودة الآن' not in event['text'] for event in conversation.events)
     assert conversation.db.get_desktop_run(session_id, run_id)['steps'][0]['state'] == 'pending'
+
+@pytest.mark.parametrize('interruption', ['stop', 'desktop', 'learning', 'new_chat'])
+def test_window_count_skill_drops_observation_after_interruption(conversation, monkeypatch, interruption):
+    assistant = conversation.assistant
+    session_id = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    assistant.text('/save_skill count_windows')
+    assistant.callback('approve:' + assistant._approval.token)
+
+    def windows(**kwargs):
+        if interruption == 'stop':
+            assistant.stop_desktop_task()
+            assistant.desktop.cancel.clear()
+        elif interruption == 'desktop':
+            conversation.settings.remote_desktop_enabled = False
+        elif interruption == 'learning':
+            conversation.settings.learning_enabled = False
+        else:
+            assistant.text('/new')
+        return {'windows': [{'title': 'private observation'}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_windows', windows)
+    assistant.text('/run_skill count_windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert conversation.db.reviewed_skills(session_id)[0]['successful_runs'] == 0
+    assert all('عدد نوافذ Windows المرصودة الآن:' not in event['text'] for event in conversation.events)
+
+
+@pytest.mark.parametrize('saved_skill', [False, True])
+def test_final_inventory_read_revocation_does_not_publish_or_certify(conversation, monkeypatch, saved_skill):
+    assistant = conversation.assistant
+    session_id = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    conversation.settings.learning_enabled = True
+    secret = 'private-final-shortcut-394'
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: {'windows': []})
+
+    def applications():
+        conversation.settings.remote_desktop_enabled = False
+        return {'applications': [{'name': secret}]}
+
+    monkeypatch.setattr(assistant.desktop, 'list_applications', applications)
+    if saved_skill:
+        assistant.text('/save_skill read_plan')
+        assistant.callback('approve:' + assistant._approval.token)
+        assistant.text('/run_skill read_plan windows apps')
+    else:
+        assistant.text('/read_plan windows apps')
+    assistant.callback('approve:' + assistant._approval.token)
+
+    run = conversation.db.latest_desktop_run(session_id)
+    assert run['state'] == 'stopped'
+    assert [step['state'] for step in run['steps']] == ['returned', 'returned']
+    assert all(secret not in event['text'] for event in conversation.events)
+    if saved_skill:
+        assert conversation.db.reviewed_skills(session_id)[0]['successful_runs'] == 0

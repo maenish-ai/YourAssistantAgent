@@ -337,6 +337,11 @@ def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None):
         if checkpoint:
             checkpoint(number, name, 'returned')
         results.append(f'{number}. {_progress_label(name)}\n{result}' if len(steps) > 1 else result)
+    # A permission change during the final read must not certify the plan.
+    # The ledger still records that the read returned, separately from success.
+    if state == 'done' and (desktop.cancel.is_set() or (permitted is not None and not permitted())):
+        state = 'stopped'
+        results.append('توقفت المهمة قبل اعتماد النتيجة النهائية.')
     return state, '\n\n'.join(results)
 
 

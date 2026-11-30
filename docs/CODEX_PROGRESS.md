@@ -377,3 +377,15 @@
 - **Android CI:** نجحت اختبارات التطبيق وlint وبناء Debug وUnsigned Release ورفع الملفين.
 - روابط التحقق: [Windows CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498552836) · [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498553027)
 - بقي القبول الفعلي على Windows وهاتف Android، والتوقيع الرقمي، والتخطيط العام لإجراءات الكتابة والاسترداد الآمن. هذا الإنجاز لا يعني اكتمال المشروع كله.
+
+## استئناف إصلاح حارس النفي المختلط والتحقق الكامل — `13cca7ec` — 2026-11-30
+
+- كشف Windows CI على `1a69d39` حالة لم يغطيها التعبير السابق: `show tabs but don't open a browser` كانت تمر إلى مخطط القراءة رغم أن الطلب يمنع فتح المتصفح.
+- وسّعت حارس الاستثناء لالتقاط صيغ `but/and + don't/do not/never/not`، مع الإبقاء على «ورجيني الملفات بس» طلب قراءة صالحاً.
+- أضفت اختبارات انحدار لـ `but don't` و`and don't` و`but do not` و`but never`، إضافة إلى اختبارات الاستثناء والنفي الموجودة.
+- **Windows push CI على `13cca7ec`:** `980 passed, 2 skipped` خلال 158.58 ثانية. نجح فحص بدء المصدر، صياغة إضافة المتصفح، اختبار الحمولة السحابية، PyInstaller، بدء EXE المعبأ، بناء Inno Setup، إنشاء SHA-256 ورفع artifact.
+- **Windows artifact:** `YourAssistantAgent-Windows-Setup-v6.0.0` — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128) — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128/artifacts/15419924170). SHA-256 لملف ZIP المرفوع: `331f0213790f4eda0a16c98d28a22f78b4775663fad7132027f3756ce1da1e1f`.
+- **Android push CI على `13cca7ec`:** نجحت اختبارات Gradle وLint وبناء Debug وUnsigned Release. [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155).
+- **Android artifacts:** [Debug v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418578368) و[Unsigned v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418788290). SHA-256 لحزمتي ZIP المرفوعتين: `2bbac704d629382a35448c06c77101c80f2bb981ca90c635e1f481583c3cf74d` و`461f2184774cf9323f11c57dfdec12bc9d3ac34b9aa2586bcea1030dad7bfcea` على الترتيب.
+- هذه نتائج CI على runners وليست قبولاً مادياً. Windows Setup غير موقع بـ Authenticode، وAndroid Release غير موقع بمفتاح إنتاج؛ اختبار Windows وهاتف Android الفعليين ما زال مطلوباً.
+

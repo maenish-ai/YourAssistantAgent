@@ -78,7 +78,7 @@ def test_unresolved_mutating_step_blocks_later_writes_but_not_read_observations(
     reopened.checkpoint_desktop_step(write_run, 1, "copy_file", "unknown")
     assert reopened.unresolved_desktop_mutation(session)["state"] == "unknown"
 
-    reopened.checkpoint_desktop_step(write_run, 1, "copy_file", "returned")
+    assert reopened.resolve_desktop_step(session, write_run, 1, "completed") is True
     assert reopened.unresolved_desktop_mutation(session) is None
 
 

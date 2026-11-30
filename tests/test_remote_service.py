@@ -2127,3 +2127,75 @@ def test_read_graph_candidate_requires_clear_current_state_intent():
     assert not _read_graph_candidate("show tabs but not files")
     assert not _read_graph_candidate("show tabs except private tabs")
     assert not _read_graph_candidate("اعرض التبويبات بس مش الملفات")
+
+
+def test_file_action_graph_is_previewed_before_mutation_and_runs_after_approval(conversation, tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "report.txt").write_text("owner-approved content", encoding="utf-8")
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+
+    plan = {"nodes": [
+        {"key": "archive", "tool": "create_folder", "parent": "", "name": "archive"},
+        {"key": "copy", "tool": "copy_file", "source": "report.txt",
+         "destination_from": "archive", "depends_on": ["archive"]},
+    ]}
+
+    class PlannerRuntime:
+        def native_turn(self, *args, **kwargs):
+            return {"tool_calls": [{
+                "name": "prepare_file_action_graph",
+                "arguments": plan,
+            }]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text("create a folder named archive and copy file report.txt into it")
+
+    assert assistant._approval is not None
+    assert assistant._approval.kind == "run_file_action_graph"
+    assert "archive/report.txt" in conversation.events[-1]["text"]
+    assert not (root / "archive").exists()
+
+    token = assistant._approval.token
+    assistant.callback("approve:" + token)
+
+    assert assistant._approval is None
+    assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "owner-approved content"
+    assert "اكتملت خطة الملفات" in conversation.events[-1]["text"]
+
+
+def test_file_action_graph_rejects_a_move_when_owner_requested_copy(conversation, tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "report.txt").write_text("keep original", encoding="utf-8")
+    (root / "archive").mkdir()
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+
+    class PlannerRuntime:
+        def native_turn(self, *args, **kwargs):
+            return {"tool_calls": [{
+                "name": "prepare_file_action_graph",
+                "arguments": {"nodes": [
+                    {"key": "move", "tool": "move_file", "source": "report.txt",
+                     "destination_folder": "archive"}
+                ]},
+            }]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text("copy file report.txt to folder archive")
+
+    assert assistant._approval is None
+    assert (root / "report.txt").read_text(encoding="utf-8") == "keep original"
+    assert not (root / "archive" / "report.txt").exists()
+    assert "لم أنفذ أي تغيير" in conversation.events[-1]["text"]
+

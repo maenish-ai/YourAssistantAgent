@@ -281,6 +281,13 @@ def preview_graph(nodes, files):
     return result if len(result) <= 5000 else result[:4960].rstrip() + "\n... تم اختصار المعاينة."
 
 
+def _record_checkpoint(checkpoint, ordinal, tool, state):
+    try:
+        return checkpoint(ordinal, tool, state) is True
+    except Exception:
+        return False
+
+
 def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
     """Run approved file actions in order; stop on the first failed or uncertain write."""
     nodes = validate_graph(nodes)
@@ -293,7 +300,8 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
             checkpoint(ordinal, node.tool, "skipped")
             return "stopped", "توقفت الخطة قبل الخطوة التالية. راجع سجل المهمة."
         publish(ordinal, node)
-        checkpoint(ordinal, node.tool, "pending")
+        if not _record_checkpoint(checkpoint, ordinal, node.tool, "pending"):
+            return "failed", "تعذر تسجيل الخطوة قبل التنفيذ؛ لم أرسل أي تغيير."
         if cancelled() or not permitted():
             checkpoint(ordinal, node.tool, "skipped")
             return "stopped", "توقفت الخطة قبل إرسال الإجراء. لم أبدأ هذه الخطوة."
@@ -316,19 +324,21 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
                                else args["destination_folder"])
                 result = files.extract_zip(args["path"], destination, args["new_name"], cancelled=cancelled)
         except AmbiguousDesktopAction:
-            checkpoint(ordinal, node.tool, "unknown")
+            _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
             return "unverified", f"نتيجة الخطوة {ordinal} غير مؤكدة. افحص المسار قبل إعادة أي إجراء."
         except Exception:
-            checkpoint(ordinal, node.tool, "rejected")
+            if not _record_checkpoint(checkpoint, ordinal, node.tool, "rejected"):
+                return "unverified", f"تعذرت الخطوة {ordinal} وتعذر تسجيل نتيجتها. افحص المسار قبل المتابعة."
             return "failed", f"تعذرت الخطوة {ordinal}. توقفت الخطة ولم أرسل الخطوات التالية."
 
         if not isinstance(result, dict) or result.get("ok") is not True:
-            checkpoint(ordinal, node.tool, "rejected")
+            if not _record_checkpoint(checkpoint, ordinal, node.tool, "rejected"):
+                return "unverified", f"لم تقبل الأداة الخطوة {ordinal} وتعذر تسجيل النتيجة. افحص المسار."
             return "failed", f"لم تقبل أداة الملفات الخطوة {ordinal}. توقفت الخطة."
 
         expected = plan["targets"][node.key]
         if result.get("path") != expected:
-            checkpoint(ordinal, node.tool, "unknown")
+            _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
             return "unverified", f"أُرسل الإجراء في الخطوة {ordinal} لكن مسار النتيجة لم يطابق المعاينة. افحصه قبل المتابعة."
 
         try:
@@ -337,10 +347,11 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
             if is_directory != observed.is_dir() or (not is_directory and not observed.is_file()):
                 raise OSError("Unexpected output type")
         except Exception:
-            checkpoint(ordinal, node.tool, "unknown")
+            _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
             return "unverified", f"تعذر التحقق من نتيجة الخطوة {ordinal}. افحص الوجهة قبل إعادة المحاولة."
 
-        checkpoint(ordinal, node.tool, "returned")
+        if not _record_checkpoint(checkpoint, ordinal, node.tool, "returned"):
+            return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر تسجيل نجاحها. افحص الوجهة قبل أي إعادة."
         if node.tool == "create_folder":
             folder_outputs[node.key] = expected
         if cancelled() or not permitted():
@@ -351,22 +362,53 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
     return "done", "اكتملت خطة الملفات:\n" + "\n".join(completed)
 
 
-def is_file_action_candidate(text):
-    """Recognize only explicit, supported file mutations; reject mixed/negative requests."""
+def requested_tools(text):
+    """Return the exact operation types explicitly requested by the owner."""
     from ..agent.intent import explicit_example_only, normalized_command
 
     raw = str(text or "").strip()
     if not raw or explicit_example_only(raw):
-        return False
+        return ()
     value = normalized_command(raw).strip()
-    if re.match(r"^(?:كيف|شو يعني|ما هو|ما هي|what is|how to|can you explain)\b", value):
-        return False
-    if re.search(r"\b(?:don't|do not|never|not|delete|remove|upload|download|publish|share|send|email|open|click|type|press|rename|install)\b|(?:لا|مش|بدون|احذف|احذفي|امسح|ارفع|انشر|شارك|ابعث|ابعت|افتح|اضغط|اكتب|غير اسم|اعد تسمية)", value):
-        return False
+    if re.match(r"^(?:كيف|شو يعني|ما هو|ما هي|what is|how to|can you explain|why)\b", value):
+        return ()
+    if re.search(
+        r"\b(?:don't|do not|never|not|delete|remove|upload|download|publish|share|send|email|open|click|type|press|rename|install)\b|"
+        r"(?:لا|مش|بدون|احذف|احذفي|امسح|ارفع|انشر|شارك|ابعث|ابعت|افتح|اضغط|اكتب|غير اسم|اعد تسمية)",
+        value,
+    ):
+        return ()
+
     create = bool(re.search(r"\b(?:create|make)\b|(?:انشئ|انشي|اعمل|سوي|جهز)", value))
-    copy_move = bool(re.search(r"\b(?:copy|move)\b|(?:انسخ|انسخي|انقل|انقلي)", value))
+    copy = bool(re.search(r"\bcopy\b|(?:انسخ|انسخي)", value))
+    move = bool(re.search(r"\bmove\b|(?:انقل|انقلي)", value))
     extract = bool(re.search(r"\b(?:extract|unzip)\b|(?:فك|فكي|استخرج|استخرجي)", value))
     folder = bool(re.search(r"\b(?:folder|directory)\b|(?:مجلد|فولدر)", value))
     file = bool(re.search(r"\bfile\b|ملف", value))
     archive = bool(re.search(r"\b(?:zip|archive)\b|(?:زيب|ضغط)", value))
-    return (create and folder) or (copy_move and file) or (extract and (file or archive))
+    new_folder = bool(re.search(r"\bnew\s+(?:folder|directory)\b|(?:مجلد|فولدر)\s+جديد(?:ة)?", value))
+
+    actions = []
+    if (create and folder) or (new_folder and file and (copy or move)):
+        actions.append("create_folder")
+    if copy and file:
+        actions.append("copy_file")
+    if move and file:
+        actions.append("move_file")
+    if extract and (file or archive):
+        actions.append("extract_zip")
+    return tuple(actions)
+
+
+def validate_graph_for_request(text, nodes):
+    """Reject extra or omitted mutation types relative to the owner's explicit request."""
+    ordered = validate_graph(nodes)
+    required = set(requested_tools(text))
+    actual = {node.tool for node in ordered}
+    if not required or actual != required:
+        raise ValueError("The proposed operations do not match the owner's request")
+    return ordered
+
+
+def is_file_action_candidate(text):
+    return bool(requested_tools(text))

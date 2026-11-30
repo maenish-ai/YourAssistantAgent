@@ -176,7 +176,36 @@ class RemoteAssistant:
         return self.db.list_memory_items(limit=20, kind='owner_note')
 
     def _memory_command(self, text):
-        """Only explicit owner notes are retained; notes never authorize actions."""
+        """Owner notes and explicit evidence views never authorize actions."""
+        if text.split(maxsplit=1)[0].casefold() == '/episodes':
+            parts = text.split()
+            if len(parts) > 2 or (len(parts) == 2 and not re.fullmatch(r'(?:[1-9]|1[0-9]|20)', parts[1])):
+                self._reply('أرسل /episodes أو /episodes ثم عددًا من 1 إلى 20.', persist=False)
+                return True
+            limit = int(parts[1]) if len(parts) == 2 else 10
+            with self._lock:
+                session_id = self.session_id
+                if not self._skills_enabled(session_id):
+                    self._reply('عرض الذاكرة العرضية غير متاح؛ تحقق من إعدادات التعلم والخصوصية.', persist=False)
+                    return True
+                rows = self.db.recent_desktop_episodes(session_id, limit=limit)
+                if not self._skills_enabled(session_id):
+                    return True
+                states = {'running': 'لم تسجل نتيجة نهائية', 'done': 'انتهت الخطوات',
+                          'stopped': 'توقفت', 'failed': 'تعذرت', 'unverified': 'تحتاج إلى تحقق'}
+                lines = ['سجل تجارب الكمبيوتر في هذه المحادثة (بيانات التنفيذ فقط):']
+                for row in rows:
+                    state = states.get(row['state'], 'غير معروفة')
+                    started = row['started_at'] + ' UTC' if row['started_at'] else 'وقت غير مسجل'
+                    finished = row['finished_at'] + ' UTC' if row['finished_at'] else 'وقت غير مسجل'
+                    line = (f"#{row['id']} — {state} | بدء: {started} | نهاية: {finished} | "
+                            f"ردود الأدوات: {row['returned_count']}/{row['step_count']}")
+                    if row['source_run_id'] is not None:
+                        line += f" | متابعة #{row['source_run_id']}"
+                    lines.append(line)
+                self._reply('\n'.join(lines) if rows else 'لا توجد تجارب تنفيذ محفوظة في هذه المحادثة.',
+                            persist=False)
+            return True
         if text.strip().lower() in {'/failures', 'الأخطاء السابقة', 'الاخطاء السابقة'}:
             session = self.db.get_session(self.session_id)
             enabled = bool(getattr(self.settings, 'learning_enabled', False) and session and

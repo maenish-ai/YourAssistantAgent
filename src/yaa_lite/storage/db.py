@@ -126,6 +126,11 @@ class ChatDB:
                 con.execute("ALTER TABLE desktop_runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'general'")
             if "source_run_id" not in run_columns:
                 con.execute("ALTER TABLE desktop_runs ADD COLUMN source_run_id INTEGER")
+            # Legacy task timestamps are unknown, not the migration time.
+            if "started_at" not in run_columns:
+                con.execute("ALTER TABLE desktop_runs ADD COLUMN started_at TEXT")
+            if "finished_at" not in run_columns:
+                con.execute("ALTER TABLE desktop_runs ADD COLUMN finished_at TEXT")
             con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_desktop_run_source ON desktop_runs(source_run_id)")
             con.execute(
                 "CREATE TABLE IF NOT EXISTS desktop_run_steps ("
@@ -631,8 +636,8 @@ class ChatDB:
     def start_desktop_run(self, session_id: int, *, inventory=(), source_run_id=None) -> int | None:
         with self._lock, self._connect() as con:
             row = con.execute(
-                "INSERT OR IGNORE INTO desktop_runs(session_id,kind,source_run_id) "
-                "SELECT id,?,? FROM sessions WHERE id=? AND is_private=0 "
+                "INSERT OR IGNORE INTO desktop_runs(session_id,kind,source_run_id,started_at) "
+                "SELECT id,?,?,CURRENT_TIMESTAMP FROM sessions WHERE id=? AND is_private=0 "
                 "AND (? IS NULL OR EXISTS (SELECT 1 FROM desktop_runs AS source "
                 "WHERE source.id=? AND source.session_id=sessions.id AND source.kind='inventory'))",
                 ("inventory" if inventory else "general", source_run_id, session_id, source_run_id, source_run_id),
@@ -663,7 +668,22 @@ class ChatDB:
 
     def finish_desktop_run(self, run_id: int, state: str) -> None:
         with self._lock, self._connect() as con:
-            con.execute("UPDATE desktop_runs SET state=? WHERE id=? AND state='running'", (state, run_id))
+            con.execute("UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'", (state, run_id))
+
+    def recent_desktop_episodes(self, session_id: int, *, limit: int = 10) -> list[dict]:
+        """A bounded, consent-gated view of existing task evidence, not task content."""
+        if type(limit) is not int or not 1 <= limit <= 20:
+            raise ValueError("Episode limit must be between 1 and 20")
+        with self._lock, self._connect() as con:
+            rows = con.execute(
+                "SELECT r.id,r.kind,r.state,r.started_at,r.finished_at,r.source_run_id,"
+                "(SELECT count(*) FROM desktop_run_steps s WHERE s.run_id=r.id) AS step_count,"
+                "(SELECT count(*) FROM desktop_run_steps s WHERE s.run_id=r.id AND s.state='returned') AS returned_count "
+                "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
+                "WHERE r.session_id=? AND sessions.is_private=0 AND sessions.memory_enabled=1 "
+                "ORDER BY r.id DESC LIMIT ?", (session_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
 
     def latest_desktop_run(self, session_id: int) -> dict | None:
         return self.get_desktop_run(session_id)

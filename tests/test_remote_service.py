@@ -1916,3 +1916,60 @@ def test_malformed_active_window_read_stops_plan(conversation, monkeypatch):
     run = conversation.db.latest_desktop_run(assistant.session_id)
     assert run['state'] == 'failed'
     assert [s['state'] for s in run['steps']] == ['rejected', 'skipped']
+
+
+def test_episode_view_is_bounded_session_scoped_and_not_copied_to_chat(conversation):
+    assistant = conversation.assistant
+    db = conversation.db
+    session = assistant.session_id
+    other = db.create_session('hammer')
+    other_run = db.start_desktop_run(other)
+    first = db.start_desktop_run(session, inventory=('list_windows', 'list_applications'))
+    db.checkpoint_desktop_step(first, 1, 'list_windows', 'returned')
+    db.finish_desktop_run(first, 'stopped')
+    second = db.start_desktop_run(session, inventory=('list_applications',), source_run_id=first)
+    db.checkpoint_desktop_step(second, 1, 'list_applications', 'returned')
+    db.finish_desktop_run(second, 'done')
+    reopened = ChatDB(db.path)
+    assert reopened.recent_desktop_episodes(session, limit=1)[0]['id'] == second
+    rows = reopened.recent_desktop_episodes(session)
+    assert [row['id'] for row in rows] == [second, first]
+    assert rows[0]['source_run_id'] == first and rows[0]['returned_count'] == 1
+    assert all(row['started_at'] and row['finished_at'] for row in rows)
+    assert other_run not in [row['id'] for row in rows]
+
+    conversation.settings.learning_enabled = False
+    assistant.text('/episodes')
+    assert 'غير متاح' in conversation.events[-1]['text']
+    conversation.settings.learning_enabled = True
+    assistant.text('/episodes 1')
+    assert f'#{second} —' in conversation.events[-1]['text']
+    assert f'متابعة #{first}' in conversation.events[-1]['text']
+    assert 'سجل تجارب الكمبيوتر' not in repr(db.recent_messages('hammer', session_id=session))
+    assistant.text('/episodes 999')
+    assert '1 إلى 20' in conversation.events[-1]['text']
+    db.update_session(session, memory_enabled=False)
+    assert reopened.recent_desktop_episodes(session) == []
+    db.update_session(session, memory_enabled=True)
+    db.update_session(session, is_private=True)
+    assert reopened.recent_desktop_episodes(session) == []
+    db.update_session(session, is_private=False)
+    assert reopened.recent_desktop_episodes(session) == []
+
+
+def test_episode_migration_does_not_invent_historical_timestamps(conversation):
+    import sqlite3
+    db = conversation.db
+    session = conversation.assistant.session_id
+    old = db.start_desktop_run(session)
+    db.finish_desktop_run(old, 'done')
+    with sqlite3.connect(db.path) as legacy:
+        legacy.execute('ALTER TABLE desktop_runs DROP COLUMN started_at')
+        legacy.execute('ALTER TABLE desktop_runs DROP COLUMN finished_at')
+    reopened = ChatDB(db.path)
+    row = reopened.recent_desktop_episodes(session)[0]
+    assert row['id'] == old and row['started_at'] is None and row['finished_at'] is None
+    fresh = reopened.start_desktop_run(session)
+    reopened.finish_desktop_run(fresh, 'done')
+    row = reopened.recent_desktop_episodes(session)[0]
+    assert row['id'] == fresh and row['started_at'] and row['finished_at']

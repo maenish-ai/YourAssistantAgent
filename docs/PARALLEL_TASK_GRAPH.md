@@ -136,3 +136,4 @@ Next ready work includes validating advertised argument values and final provide
 | اختصارات إعدادات النظام المحلية | Android | IMPLEMENTED — CI pending |
 | التخطيط العام والكتابة المسترجعة والتكامل الصوتي | المنسق | READY — not completed |
 | القبول عبر أجهزة فعلية | المنسق | BLOCKED — physical devices unavailable |
+| ذاكرة عرضية من سجل المهام | الذكاء والذاكرة | IMPLEMENTED — CI pending |

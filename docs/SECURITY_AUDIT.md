@@ -32,3 +32,8 @@ No secrets are intentionally included in generated patches. This report does not
 ## App read workflow plan data
 
 Persistent app read workflows store a compact JSON plan in the desktop run ledger. The workflow allowlist is intentionally restricted to no-argument read tools. Tools requiring user-supplied free-text queries (for example, group counting with a keyword) are excluded from persistent workflows and remain available as direct, non-persisted tool calls. This avoids writing free-text queries into the plaintext `graph_json` field. Tool result bodies are not stored in the run ledger or activity log by this workflow.
+
+
+## Activity log minimization — 2026-11-30
+
+The conversational agent activity events now retain metadata rather than raw user prompts, model argument values, model reply text, or tool-result bodies. The log records input/result character counts, tool names, argument key names, and success state where applicable. This reduces accidental exposure through the plaintext activity table. It does **not** encrypt SQLite, remove conversation history or pending-action payloads, or change the separate retention policy for those records. Regression coverage checks that sentinel prompt, argument, model-reply and tool-result strings do not appear in recent activity records. CI for this follow-up commit is pending.

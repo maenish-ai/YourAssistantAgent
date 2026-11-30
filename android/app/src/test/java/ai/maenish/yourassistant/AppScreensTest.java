@@ -72,6 +72,27 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void localSettingsShortcutsRequireAUserClickAndNoPairing() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            assertTrue(text(activity,"الإعدادات").performClick());
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+            String[] labels={"إعدادات Bluetooth","إعدادات البطارية"};
+            String[] actions={android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS};
+            for(int i=0;i<labels.length;i++){
+                View shortcut=text(activity,labels[i]);
+                assertNotNull(shortcut);
+                assertTrue(shortcut.performClick());
+                android.content.Intent launched=Shadows.shadowOf(activity).getNextStartedActivity();
+                assertNotNull(launched);
+                assertEquals(actions[i],launched.getAction());
+                assertNull(launched.getData());
+                assertNull(launched.getExtras());
+            }
+            assertFalse(text(activity,"إرسال").isEnabled());
+        }
+    }
+
     @Test public void refreshedCapabilitiesReplacePreviousConnectionPermissions() throws Exception {
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity = controller.get();

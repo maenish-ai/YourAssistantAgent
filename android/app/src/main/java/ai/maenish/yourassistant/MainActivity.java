@@ -237,6 +237,11 @@ public final class MainActivity extends Activity {
         diagnosticsButton=AppUi.button(this,"تشخيص الاتصال",this::diagnostics,false);connectionFields.addView(diagnosticsButton,AppUi.space(this));
         connectionFields.addView(AppUi.button(this,"كيف أربط الجهازين؟",this::showPairingHelp,false));pairing.addView(connectionFields);
         settings.addView(pairing,AppUi.space(this));
+        LinearLayout phoneSettings=AppUi.card(this);
+        phoneSettings.addView(label("إعدادات الهاتف المحلية",16));
+        phoneSettings.addView(AppUi.button(this,"إعدادات Bluetooth",()->openLocalSystemSettings(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,"Bluetooth"),false));
+        phoneSettings.addView(AppUi.button(this,"إعدادات البطارية",()->openLocalSystemSettings(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,"البطارية"),false));
+        settings.addView(phoneSettings,AppUi.space(this));
         settings.addView(AppUi.button(this,"تقرير أعطال التطبيق",this::showCrashReport,false),AppUi.space(this));
         settings.addView(AppUi.button(this,"🔊 إعدادات محرك صوت الهاتف",this::openVoiceSettings,false),AppUi.space(this));
         settings.addView(AppUi.button(this,"🔊 تجربة واختيار صوت عربي",this::chooseArabicVoice,false),AppUi.space(this));
@@ -252,10 +257,16 @@ public final class MainActivity extends Activity {
     }
 
     private void openPhoneWifiSettings() {
+        openLocalSystemSettings(android.provider.Settings.ACTION_WIFI_SETTINGS,"Wi-Fi");
+    }
+
+    // Only called from explicit local buttons with fixed system actions.
+    // No remote data, settings changes or extra permissions are involved.
+    private void openLocalSystemSettings(String action,String label) {
         try {
-            startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+            startActivity(new Intent(action));
         } catch (android.content.ActivityNotFoundException | SecurityException error) {
-            status.setText("تعذر فتح إعدادات Wi-Fi. افتحها من إعدادات الهاتف.");
+            status.setText("تعذر فتح إعدادات "+label+". افتحها من إعدادات الهاتف.");
         }
     }
 

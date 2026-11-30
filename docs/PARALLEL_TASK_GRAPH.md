@@ -127,3 +127,12 @@ Next ready work includes validating advertised argument values and final provide
 | التحقق بعد استرجاع الملفات | Windows | VERIFIED بـ167 اختبارًا موجّهًا |
 | تخفيف وتيرة استعلام Android عند ضغط الوسيط | Android | VERIFIED بـ88 اختبارًا وlint وبناء محلي |
 | حجب نتيجة الجرد بعد سحب إذن التحكم | المنسّق | VERIFIED باختبار المحادثة |
+
+## متابعة خطط القراءة وقدرات الهاتف
+
+| المهمة | المسؤول | الحالة |
+| --- | --- | --- |
+| عدّ عناصر النافذة النشطة ضمن سجل قابل للاستئناف وإصدار مهارة جديد | الذكاء وWindows | IMPLEMENTED — CI pending |
+| اختصارات إعدادات النظام المحلية | Android | IMPLEMENTED — CI pending |
+| التخطيط العام والكتابة المسترجعة والتكامل الصوتي | المنسق | READY — not completed |
+| القبول عبر أجهزة فعلية | المنسق | BLOCKED — physical devices unavailable |

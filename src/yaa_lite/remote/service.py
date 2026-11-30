@@ -279,11 +279,11 @@ class RemoteAssistant:
     _SKILL_VERSION = 2
     _INVENTORY_SKILL = 'inventory'
     _READ_PLAN_SKILL = 'read_plan'
-    _READ_PLAN_TOOLS = {'windows': 'list_windows', 'apps': 'list_applications'}
+    _READ_PLAN_TOOLS = {'windows': 'list_windows', 'apps': 'list_applications', 'active': 'observe_desktop'}
     _INVENTORY_STEPS = ('list_windows', 'list_applications')
 
     def _skill_versions(self):
-        return {self._SKILL_NAME: self._SKILL_VERSION, self._INVENTORY_SKILL: 1, self._READ_PLAN_SKILL: 1}
+        return {self._SKILL_NAME: self._SKILL_VERSION, self._INVENTORY_SKILL: 1, self._READ_PLAN_SKILL: 2}
 
     def _skills_enabled(self, session_id):
         session = self.db.get_session(session_id)
@@ -303,7 +303,7 @@ class RemoteAssistant:
         if action == '/run_skill' and parts[1:2] == [self._READ_PLAN_SKILL]:
             steps = self._read_plan_steps(parts[2:])
             if not steps:
-                self._reply('أرسل /run_skill read_plan ثم 2 إلى 8 خطوات من windows وapps.')
+                self._reply('أرسل /run_skill read_plan ثم 2 إلى 8 خطوات من windows وapps وactive.')
                 return True
             name = self._READ_PLAN_SKILL
         if action == '/forget_skill' and name in versions:
@@ -343,7 +343,7 @@ class RemoteAssistant:
                 description = f'ترتيب القراءة: {order}. هل توافق؟'
                 payload += (steps,)
             else:
-                description = ('يتيح ترتيب 2 إلى 8 قراءات للنوافذ أو اختصارات البرامج. '
+                description = ('يتيح ترتيب 2 إلى 8 قراءات للنوافذ أو اختصارات البرامج أو عدّ عناصر الواجهة النشطة دون أسمائها. '
                                'يُعرض ترتيب كل تشغيل للموافقة قبل القراءة. هل توافق؟')
         elif name == self._INVENTORY_SKILL:
             description = ('1. قراءة النوافذ المفتوحة.\n2. قراءة اختصارات قائمة ابدأ بعد نجاح الخطوة الأولى.\n'
@@ -452,14 +452,19 @@ class RemoteAssistant:
         if step is None:
             self._reply('الخطوة غير موجودة في سجل هذه المحادثة.')
             return
-        if step['tool'] not in {'list_windows', 'list_applications'}:
-            self._reply('إعادة الفحص متاحة لحصر النوافذ أو اختصارات البرامج. راجع سطح المكتب للتحقق من هذه الخطوة.')
+        if step['tool'] not in {'list_windows', 'list_applications', 'observe_desktop'}:
+            self._reply('إعادة الفحص متاحة لحصر النوافذ أو اختصارات البرامج أو عدّ عناصر الواجهة النشطة. راجع سطح المكتب للتحقق من هذه الخطوة.')
             return
         try:
             self.check_desktop()
             if step['tool'] == 'list_windows':
                 count = self._observed_window_count()
                 observation = f'عدد النوافذ المرصودة الآن: {count}.'
+            elif step['tool'] == 'observe_desktop':
+                from .desktop_agent import _active_window_observation_count
+
+                count = _active_window_observation_count(self.desktop)
+                observation = f'عدد عناصر الواجهة المرصودة الآن: {count}. الرصد محدود.'
             else:
                 listing = self.desktop.list_applications()
                 rows = listing.get('applications')
@@ -531,7 +536,7 @@ class RemoteAssistant:
             return False
         steps = self._read_plan_steps(parts[1:])
         if not steps:
-            self._reply('أرسل /read_plan ثم 2 إلى 8 خطوات من windows وapps.')
+            self._reply('أرسل /read_plan ثم 2 إلى 8 خطوات من windows وapps وactive.')
             return True
         with self._lock:
             self.desktop.cancel.clear()
@@ -793,7 +798,7 @@ class RemoteAssistant:
                 lines = [f"المهمة {run['id']}: {states[run['state']]}"]
                 lines.extend(f"{step['step']}. {step['tool']} — {step_states[step['state']]}" for step in run['steps'][-8:])
                 lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
-                if any(step['tool'] in {'list_windows', 'list_applications'} for step in run['steps'][-8:]):
+                if any(step['tool'] in {'list_windows', 'list_applications', 'observe_desktop'} for step in run['steps'][-8:]):
                     lines.append(f'لإعادة فحص خطوة حصر، أرسل /recheck_task {run["id"]} ثم رقم الخطوة.')
                 if run['continuation_id'] is not None:
                     lines.append(f'سجل المتابعة: {run["continuation_id"]}.')

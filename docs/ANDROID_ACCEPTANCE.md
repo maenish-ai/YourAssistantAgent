@@ -21,3 +21,7 @@ Use the test-signed APK at `android/app/build/outputs/apk/debug/app-debug.apk` o
 | Performance | Record startup, cold and warm connection time, message and voice latency, and battery usage with device model, OS version and network type. |
 
 The project reports simulated tests and physical observations separately. [Acceptance matrix](ACCEPTANCE_MATRIX.md) · [Test report](TEST_REPORT.md)
+
+## Local settings shortcuts
+
+On a physical phone, open Settings in the companion and tap Wi-Fi, Bluetooth and battery settings separately. Confirm that each opens only the named system screen without pairing, changing a system setting automatically, or requesting additional permission. Return to the companion and verify that its connection state is unchanged. These are not remote Android automation capabilities.

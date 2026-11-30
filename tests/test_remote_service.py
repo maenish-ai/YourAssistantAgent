@@ -1584,7 +1584,7 @@ def test_versioned_read_skill_reviews_exact_arguments_and_records_verified_compl
     assert calls == ['apps', 'windows', 'apps']
 
     row = conversation.db.reviewed_skills(assistant.session_id)[0]
-    assert row['name'] == 'read_plan' and row['version'] == 1 and row['successful_runs'] == 1
+    assert row['name'] == 'read_plan' and row['version'] == 2 and row['successful_runs'] == 1
     assistant.text('/skills')
     assert row['last_verified_at'] in conversation.events[-1]['text']
 
@@ -1848,3 +1848,71 @@ def test_final_inventory_read_revocation_does_not_publish_or_certify(conversatio
     assert all(secret not in event['text'] for event in conversation.events)
     if saved_skill:
         assert conversation.db.reviewed_skills(session_id)[0]['successful_runs'] == 0
+
+
+def test_active_window_read_plan_recovery_and_privacy(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    calls = []
+    secret = 'private-active-window-content-933'
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: calls.append('windows') or {'windows': []})
+    monkeypatch.setattr(assistant.desktop, 'observe', lambda: calls.append('active') or {
+        'window': secret, 'elements': [{'id': 'target', 'name': secret}]})
+    assistant.text('/read_plan windows active')
+    assert not calls
+    assistant.callback('approve:' + assistant._approval.token)
+    assert calls == ['windows', 'active']
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'done'
+    assert run['steps'][-1] == {'step': 2, 'tool': 'observe_desktop', 'state': 'returned'}
+    assert 'عدد عناصر الواجهة المرصودة' in conversation.events[-1]['text']
+    assert all(secret not in event['text'] for event in conversation.events)
+
+    pending = conversation.db.start_desktop_run(assistant.session_id, inventory=('list_windows', 'observe_desktop'))
+    conversation.db.checkpoint_desktop_step(pending, 1, 'list_windows', 'returned')
+    assistant.db = ChatDB(conversation.db.path)
+    calls.clear()
+    assistant.text(f'/resume_inventory {pending}')
+    assert not calls
+    assistant.callback('approve:' + assistant._approval.token)
+    assert calls == ['active']
+    resumed = assistant.db.latest_desktop_run(assistant.session_id)
+    assert resumed['source_run_id'] == pending and resumed['state'] == 'done'
+    assistant.text(f'/recheck_task {resumed["id"]} 1')
+    assert calls == ['active', 'active']
+    assert 'عدد عناصر الواجهة المرصودة الآن: 1' in conversation.events[-1]['text']
+    assert all(secret not in event['text'] for event in conversation.events)
+
+
+def test_expanded_read_skill_requires_version_review(conversation, monkeypatch):
+    assistant = conversation.assistant
+    session = assistant.session_id
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    conversation.db.save_reviewed_skill(session, 'read_plan', 1)
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'observe', lambda: calls.append('active') or {'elements': []})
+    assistant.text('/run_skill read_plan active active')
+    assert assistant._approval is None and not calls
+    assistant.text('/save_skill read_plan')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/run_skill read_plan active active')
+    assert not calls
+    assistant.callback('approve:' + assistant._approval.token)
+    assert calls == ['active', 'active']
+    row = conversation.db.reviewed_skills(session)[0]
+    assert row['version'] == 2 and row['successful_runs'] == 1
+
+
+def test_malformed_active_window_read_stops_plan(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    monkeypatch.setattr(assistant.desktop, 'observe', lambda: {'elements': 'not an observation'})
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: pytest.fail('read after failure'))
+    assistant.text('/read_plan active windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['state'] == 'failed'
+    assert [s['state'] for s in run['steps']] == ['rejected', 'skipped']

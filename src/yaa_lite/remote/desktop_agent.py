@@ -288,12 +288,27 @@ def _read_current_page(bridge, cancelled, checkpoint):
     return 'done', f'من الصفحة المفتوحة «{title or link.hostname}» على {link.hostname}:\n{sample}'
 
 
+def _active_window_observation_count(desktop):
+    """Count only observed accessibility entries, not all controls or their text."""
+    result = desktop.observe()
+    if (not isinstance(result, dict) or result.get('error') or result.get('ok') is False
+            or not isinstance(result.get('elements'), list)
+            or not all(isinstance(item, dict) for item in result['elements'])):
+        raise ValueError('Active window observation unavailable')
+    return len(result['elements'])
+
+
 def _inventory_result(desktop, name):
+    if name == 'observe_desktop':
+        count = _active_window_observation_count(desktop)
+        return f'عدد عناصر الواجهة المرصودة في النافذة النشطة: {count}. الرصد محدود ولا يمثل بالضرورة جميع العناصر.'
     if name == 'list_windows':
         result = desktop.list_windows()
         if result.get('ok') is False:
             raise ValueError('Window inventory rejected the request')
         return '\n'.join(row['title'] for row in result['windows']) or 'لا توجد نوافذ مستخدم ظاهرة.'
+    if name != 'list_applications':
+        raise ValueError('Unsupported read-plan tool')
     result = desktop.list_applications()
     if result.get('ok') is False:
         raise ValueError('Application inventory rejected the request')

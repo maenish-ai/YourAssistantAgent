@@ -92,6 +92,7 @@ _APPLICATION_INVENTORY = re.compile(
 INVENTORY_LABELS = {
     'list_windows': 'النوافذ المفتوحة',
     'list_applications': 'اختصارات البرامج من قائمة ابدأ',
+    'observe_desktop': 'عدد عناصر الواجهة الظاهرة في النافذة النشطة (دون عرض الأسماء)',
 }
 INVENTORY_MAX_STEPS = 8
 _INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|وبعدها|ومن بعدين|ومن بعدها|and then)\s+')

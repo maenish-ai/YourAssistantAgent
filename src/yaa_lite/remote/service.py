@@ -67,8 +67,8 @@ def _read_graph_candidate(text):
         value, re.I
     )
     exclusion_intent = re.search(
-        r"(?:\b(?:but not|and not|except|excluding)\b)|"
-        r"(?:\b(?:but|and)\s+(?:don't|do not|never|not)\b)|"
+        r"(?:\b(?:but|and)\s+(?:do\s+not|don'?t|never|not)\b)|"
+        r"(?:\b(?:except|excluding)\b)|"
         r"(?:\b(?:بس|لكن)\s+(?:مش|غير|بدون)\b|\b(?:ما عدا|باستثناء)\b)",
         value, re.I
     )

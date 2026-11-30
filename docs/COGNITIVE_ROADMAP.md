@@ -31,3 +31,8 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
 
 | 3 — Planning and recovery | PARTIAL | Read-only workflows support bounded DAGs, durable checkpoints, interruption recovery and fresh-approval retry of failed identical plans. General write-action planning and safe write reconciliation remain open. |
+
+## Latest verified checkpoint — `13cca7ec` — 2026-11-30
+
+The mixed-action negation guard is corrected and covered by regression tests. Windows push CI passed 980 tests (2 skipped) and produced the v6.0.0 Setup artifact; Android push CI passed tests, lint, Debug and unsigned Release builds and produced both artifacts. These results verify CI builds only. Physical Windows/Android acceptance, independent security review, whole-database encryption, general write-plan recovery and production signing remain open.
+

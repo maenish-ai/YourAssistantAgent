@@ -40,35 +40,35 @@ def _read_graph_candidate(text):
     value = normalized_command(str(text or ''))
     explicit_read = re.search(
         r'(?:ورجيني|فرجيني|اعرض|اظهر|افحص|شيك|تحقق|قائمة|'
-        r'list|show|inspect|check|display)\\b', value, re.I
+        r'list|show|inspect|check|display)\b', value, re.I
     )
-    question_read = re.search(r'(?:شو|ايش|what|which)\\b', value, re.I)
+    question_read = re.search(r'(?:شو|ايش|what|which)\b', value, re.I)
     current_state = re.search(
         r'(?:المفتوح|مفتوح|المفتوحة|مفتوحه|المثبت|المثبتة|المثبته|'
         r'الحالي|الحالية|عندي|موجود|موجودة|'
-        r'\\bopen\\b|\\binstalled\\b|\\bcurrent(?:ly)?\\b|'
-        r'\\bavailable\\b|\\bon my (?:computer|desktop)\\b)', value, re.I
+        r'\bopen\b|\binstalled\b|\bcurrent(?:ly)?\b|'
+        r'\bavailable\b|\bon my (?:computer|desktop)\b)', value, re.I
     )
     target = re.search(
         r'(?:ال)?(?:نافذ|نوافذ|نافذة|برنامج|برامج|تبويب|تبويبات|ملف|ملفات|مجلد|مجلدات|'
-        r'windows?|apps?|applications?|tabs?|files?|folders?|desktop)\\b', value, re.I
+        r'windows?|apps?|applications?|tabs?|files?|folders?|desktop)\b', value, re.I
     )
     write_intent = re.search(
         r'(?:افتح|افتحي|فتح|اغلق|اغلاق|اقفل|سكر|احذف|امسح|انقل|انسخ|'
         r'اكتب|اضغط|شغل|نفذ|انشر|ارفع|حمل|فك|استخرج|ارسل|ابعث|'
-        r'close|delete|move|copy|write|click|launch|execute|publish|upload|download|extract|unzip|send|pay|buy)\\b',
+        r'close|delete|move|copy|write|click|launch|execute|publish|upload|download|extract|unzip|send|pay|buy)\b',
         value, re.I
     )
-    english_open_action = re.search(r'(?:^|(?:then|and|please)\\s+)open\\b', value, re.I)
+    english_open_action = re.search(r'(?:^|(?:then|and|please)\s+)open\b', value, re.I)
     negative_intent = re.search(
-        r"^(?:لا|ما|مش|don't|do not|never)\\b|"
-        r"(?:\\b(?:و)?(?:لا|ما|مش)\\s+(?:تعرض|ورجيني|فرجيني|افحص|شيك|تحقق)\\b)|"
-        r"(?:\\b(?:don't|do not|never)\\s+(?:show|list|inspect|check|display)\\b)",
+        r"^(?:لا|ما|مش|don't|do not|never)\b|"
+        r"(?:\b(?:و)?(?:لا|ما|مش)\s+(?:تعرض|ورجيني|فرجيني|افحص|شيك|تحقق)\b)|"
+        r"(?:\b(?:don't|do not|never)\s+(?:show|list|inspect|check|display)\b)",
         value, re.I
     )
     exclusion_intent = re.search(
-        r"(?:\\b(?:but not|and not|except|excluding)\\b)|"
-        r"(?:\\b(?:بس|لكن|ما عدا|باستثناء)\\s+(?:لا|مش|غير|بدون)?\\s*)",
+        r"(?:\b(?:but not|and not|except|excluding)\b)|"
+        r"(?:\b(?:بس|لكن|ما عدا|باستثناء)\s+(?:لا|مش|غير|بدون)?\s*)",
         value, re.I
     )
     asks_for_state = bool(explicit_read or (question_read and current_state))

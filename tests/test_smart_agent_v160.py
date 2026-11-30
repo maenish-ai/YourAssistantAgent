@@ -82,7 +82,7 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
     decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
         {"id": "app", "tool": "app_status", "arguments": {}},
         {"id": "facebook", "tool": "facebook_status", "arguments": {}},
-        {"id": "tasks", "tool": "list_tasks", "arguments": {}},
+        {"id": "tasks", "tool": "list_tasks", "arguments": {}, "depends_on": ["app"]},
     ]}}
     db, controller, facebook, runtime = make_controller(tmp_path, [decision])
     session = db.create_session("hammer")
@@ -98,6 +98,7 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
         pending = db.get_pending_action(session)
         assert preview.used_tools and "خطة القراءة" in preview.text
         assert pending["tool_name"] == "run_read_workflow"
+        assert "بعد نجاح: app" in preview.text
         assert "\\n".join(["app", "groups", "tasks"]) not in preview.text
         assert not calls
         approved = controller.handle(HAMMER, [], "نعم", session, 128, 10)

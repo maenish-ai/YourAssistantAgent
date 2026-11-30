@@ -171,3 +171,25 @@ def test_interrupted_read_workflow_reapproval_skips_completed_step_and_retries_p
         assert db.get_pending_action(session) is None
     finally:
         facebook.shutdown()
+
+
+def test_activity_log_never_persists_raw_prompts_arguments_or_tool_results(tmp_path, monkeypatch):
+    secret_prompt = "PRIVATE_USER_PROMPT_4f29"
+    secret_argument = "PRIVATE_ARGUMENT_7c31"
+    secret_reply = "PRIVATE_MODEL_REPLY_8a52"
+    secret_result = "PRIVATE_TOOL_RESULT_2d16"
+    decisions = [
+        {"name": "respond", "arguments": {"message": secret_reply}, "content": ""},
+        {"name": "app_status", "arguments": {"token": secret_argument}, "content": ""},
+    ]
+    db, controller, facebook, _ = make_controller(tmp_path, decisions)
+    session = db.create_session("hammer")
+    monkeypatch.setattr(controller.tools, "execute", lambda *args: ToolExecution(True, secret_result))
+    try:
+        controller.handle(HAMMER, [], secret_prompt, session, 128, 10)
+        controller.handle(HAMMER, [], "inspect status", session, 128, 10)
+        activity_text = repr(db.recent_activity())
+        for secret in (secret_prompt, secret_argument, secret_reply, secret_result):
+            assert secret not in activity_text
+    finally:
+        facebook.shutdown()

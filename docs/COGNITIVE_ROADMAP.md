@@ -25,7 +25,7 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | 4 — Cross-device state | PARTIAL | Android companion builds in CI and mirrors task state; real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed read plans and execution evidence exist; general procedures are not enabled. |
-| 7 — Security and performance | IN PROGRESS | Targeted regression tests and preliminary audit exist; independent review, penetration tests and performance measurements remain. |
-| 8 — Release candidate | NOT COMPLETE | CI builds are unsigned unless release credentials are configured; release, migration and rollback validation remain. |
+| 7 — Security and performance | IN PROGRESS | Current Windows CI passed 948 tests (3 skipped) and Android CI passed; independent review, penetration tests and performance measurements remain. |
+| 8 — Release candidate | PARTIAL | Unsigned Windows Setup and Android Debug artifacts were created by CI; signed release, migration and rollback validation remain. |
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.

@@ -132,11 +132,12 @@ Next ready work includes validating advertised argument values and final provide
 
 | المهمة | المسؤول | الحالة |
 | --- | --- | --- |
-| عدّ عناصر النافذة النشطة ضمن سجل قابل للاستئناف وإصدار مهارة جديد | الذكاء وWindows | IMPLEMENTED — CI pending |
-| اختصارات إعدادات النظام المحلية | Android | IMPLEMENTED — CI pending |
+| عدّ عناصر النافذة النشطة ضمن سجل قابل للاستئناف وإصدار مهارة جديد | الذكاء وWindows | VERIFIED — CI 2026-11-30 |
+| اختصارات إعدادات النظام المحلية | Android | VERIFIED — CI 2026-11-30 |
 | التخطيط العام والكتابة المسترجعة والتكامل الصوتي | المنسق | READY — not completed |
 | القبول عبر أجهزة فعلية | المنسق | BLOCKED — physical devices unavailable |
-| ذاكرة عرضية من سجل المهام | الذكاء والذاكرة | IMPLEMENTED — CI pending |
-| خطط قراءة مترابطة قابلة للاستئناف | الذكاء والمنسق | IMPLEMENTED — CI pending |
-| تخطيط قراءات عام لأدوات التطبيق | Cognitive | IMPLEMENTED — CI pending |
-| ترتيب استرجاع الملاحظات المحفوظة | Memory | IMPLEMENTED — CI pending |
+| ذاكرة عرضية من سجل المهام | الذكاء والذاكرة | VERIFIED — CI 2026-11-30 |
+| خطط قراءة مترابطة قابلة للاستئناف | الذكاء والمنسق | VERIFIED — CI 2026-11-30 |
+| تخطيط قراءات عام لأدوات التطبيق | Cognitive | VERIFIED — CI 2026-11-30 |
+| ترتيب استرجاع الملاحظات المحفوظة | Memory | VERIFIED — CI 2026-11-30 |
+| تحقق بناء Windows وAndroid | المنسّق | VERIFIED — 948 passed, 3 skipped; Android lint/build passed. Signing and physical devices remain blocked. |

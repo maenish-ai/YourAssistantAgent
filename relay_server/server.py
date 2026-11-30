@@ -11,8 +11,10 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
+from pathlib import Path
 
 MAX_BODY=4*1024*1024
 ID=re.compile(r'^[A-Za-z0-9_-]{8,80}$')
@@ -23,9 +25,18 @@ def digest(value):return hashlib.sha256(value.encode()).hexdigest()
 
 
 class Broker:
-    def __init__(self,enrollment_key):
+    def __init__(self,enrollment_key,state_path=None):
         if not isinstance(enrollment_key,str) or len(enrollment_key)<32:raise ValueError('Set RELAY_ENROLLMENT_KEY to at least 32 random characters')
         self.enrollment=digest(enrollment_key);self.lock=threading.RLock();self.channels={}
+        self.state_path=Path(state_path) if state_path else None
+        self.revoked=set()
+        if self.state_path:
+            self.state_path.parent.mkdir(parents=True,exist_ok=True)
+            with sqlite3.connect(self.state_path) as db:
+                db.execute('CREATE TABLE IF NOT EXISTS revoked_channels(channel_hash TEXT PRIMARY KEY, revoked_at REAL NOT NULL)')
+                self.revoked={row[0] for row in db.execute('SELECT channel_hash FROM revoked_channels')}
+            try:os.chmod(self.state_path,0o600)
+            except OSError:pass
 
     def authenticate(self,channel,role,token):
         with self.lock:
@@ -45,6 +56,7 @@ class Broker:
         if any(not re.fullmatch(r'[A-Za-z0-9_-]{43}',str(data[k])) for k in ('desktop_auth','phone_auth')):return 400,{'error':'invalid_registration'}
         channel=data['channel'];desktop=digest(data['desktop_auth']);phone=digest(data['phone_auth'])
         with self.lock:
+            if digest(channel) in self.revoked:return 410,{'error':'channel_revoked'}
             existing=self.channels.get(channel)
             if existing and (existing['desktop']!=desktop or existing['phone']!=phone):return 409,{'error':'channel_conflict'}
             if not existing:
@@ -53,6 +65,23 @@ class Broker:
                 if len(self.channels)>=32:return 429,{'error':'channel_limit'}
                 existing=self.channels[channel]={'desktop':desktop,'phone':phone,'seen':time.monotonic(),'queue':deque(),'jobs':{}}
             existing['seen']=time.monotonic()
+        return 200,{'ok':True}
+
+    def revoke(self,token,data):
+        if not isinstance(token,str) or not hmac.compare_digest(digest(token),self.enrollment):
+            return 403,{'error':'enrollment_denied'}
+        if not isinstance(data,dict) or set(data)!={'channel'} or not CHANNEL.fullmatch(str(data['channel'])):
+            return 400,{'error':'invalid_revocation'}
+        channel=data['channel'];channel_hash=digest(channel)
+        with self.lock:
+            self.revoked.add(channel_hash)
+            info=self.channels.pop(channel,None)
+            if info:
+                for job in info['jobs'].values():job['event'].set()
+            if self.state_path:
+                with sqlite3.connect(self.state_path) as db:
+                    db.execute('INSERT OR IGNORE INTO revoked_channels(channel_hash,revoked_at) VALUES(?,?)',
+                               (channel_hash,time.time()))
         return 200,{'ok':True}
 
     @staticmethod
@@ -127,10 +156,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         broker=self.server.broker
         if self.headers.get('Origin') is not None:return self.send(403,{'error':'browser_not_allowed'})
-        if self.path=='/relay/v1/register':
+        if self.path in {'/relay/v1/register','/relay/v1/revoke'}:
             header=self.headers.get('Authorization','')
             if not header.startswith('Bearer ') or not hmac.compare_digest(digest(header[7:]),broker.enrollment):return self.send(403,{'error':'enrollment_denied'})
-            try:status,value=broker.register(header[7:],self.body())
+            try:
+                body=self.body()
+                status,value=(broker.register(header[7:],body) if self.path.endswith('/register')
+                              else broker.revoke(header[7:],body))
             except Exception:return self.send(400,{'error':'invalid_registration'})
             return self.send(status,value)
         parts=self.path.split('/')
@@ -191,7 +223,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    broker=Broker(os.environ.get('RELAY_ENROLLMENT_KEY',''))
+    broker=Broker(os.environ.get('RELAY_ENROLLMENT_KEY',''),
+                   state_path=os.environ.get('RELAY_STATE_PATH') or None)
     server=RelayServer((os.environ.get('RELAY_BIND','127.0.0.1'),int(os.environ.get('PORT','8080'))),broker)
     print("Encrypted relay ready",flush=True)
     server.serve_forever()

@@ -5,6 +5,10 @@ services:
       dockerfile: relay_server/Dockerfile
     restart: unless-stopped
     env_file: .env
+    environment:
+      RELAY_STATE_PATH: /data/relay.sqlite3
+    volumes:
+      - relay_state:/data
     expose:
       - "8080"
     mem_limit: 384m
@@ -38,3 +42,4 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  relay_state:

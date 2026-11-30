@@ -187,7 +187,7 @@ def test_browser_bridge_token_is_encrypted_and_survives_unlock(security):
 
 
 def test_invalid_or_corrupt_browser_bridge_token_never_echoes_secret(security):
-    malicious = 'not-a-valid-browser-bridge-token'
+    malicious = 'secret-token-too-short'
     with pytest.raises(ValueError) as caught:
         save_browser_bridge_token(security, malicious)
     assert malicious not in str(caught.value)

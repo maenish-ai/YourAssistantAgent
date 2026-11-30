@@ -107,7 +107,9 @@ def test_extension_preflight_is_scoped_and_untrusted_origin_is_denied(bridge):
 def test_oversized_post_is_rejected_before_reading_body(bridge):
     url = f'http://127.0.0.1:{bridge.port}/hello'
     request = Request(url, data=b'{}', headers={
-        'Content-Length': str(1024 * 1024 + 1), 'X-YAA-Bridge': '1',
+        'Content-Length': str(1024 * 1024 + 1),
+        'Origin': 'chrome-extension://test-extension',
+        'X-YAA-Token': TEST_TOKEN,
         'Content-Type': 'application/json'})
     with pytest.raises(HTTPError) as denied:
         urlopen(request, timeout=2)

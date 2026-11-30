@@ -52,6 +52,16 @@ def _groq_http_error(response) -> LocalAIError:
     return LocalAIError("GroqCloud rejected the request parameters.", code="request_rejected")
 
 
+def _unique_argument_object(pairs):
+    """Reject ambiguous JSON keys, including inside nested tool arguments."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def _normalize_tool_calls(calls) -> list[dict]:
     """Never turn a partial or malformed tool invocation into empty arguments."""
     if not isinstance(calls, list):
@@ -64,16 +74,21 @@ def _normalize_tool_calls(calls) -> list[dict]:
         name = str(fn.get("name") or call.get("name") or "").strip()
         raw_args = fn.get("arguments", call.get("arguments", {}))
         try:
-            args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args.strip() else raw_args
-        except (ValueError, TypeError):
-            raise LocalAIError("GroqCloud returned incomplete tool arguments.", code="tool_call") from None
+            args = (json.loads(raw_args, object_pairs_hook=_unique_argument_object)
+                    if isinstance(raw_args, str) and raw_args.strip() else raw_args)
+        except (ValueError, TypeError, RecursionError):
+            raise LocalAIError("GroqCloud returned incomplete or ambiguous tool arguments.", code="tool_call") from None
         if raw_args == "":
             args = {}
         if not name or not isinstance(args, dict):
             raise LocalAIError("GroqCloud returned invalid tool arguments.", code="tool_call")
+        try:
+            encoded_args = json.dumps(args, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        except (ValueError, TypeError, RecursionError):
+            raise LocalAIError("GroqCloud returned invalid tool arguments.", code="tool_call") from None
         normalized.append({
             "id": str(call.get("id") or f"call_{index}"), "type": "function",
-            "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False, separators=(",", ":"))},
+            "function": {"name": name, "arguments": encoded_args},
             "name": name, "arguments": args,
         })
     return normalized

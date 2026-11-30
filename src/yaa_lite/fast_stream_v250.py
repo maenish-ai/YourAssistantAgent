@@ -44,9 +44,16 @@ def assemble_stream(lines, on_text=None):
             code = error.get("code") if isinstance(error, dict) else None
             category = "tool_call" if isinstance(code, str) and code in {"tool_use_failed", "tool_call_validation_failed"} else "invalid_response"
             raise LocalAIError("GroqCloud reported a stream error.", code=category)
-        for choice in event.get("choices") or []:
+        choices = event.get("choices") or []
+        if not isinstance(choices, list) or len(choices) > 1:
+            raise LocalAIError("GroqCloud returned an ambiguous stream choice.", code="invalid_response")
+        for choice in choices:
             if not isinstance(choice, dict):
                 raise LocalAIError("GroqCloud returned an invalid stream choice.", code="invalid_response")
+            # This request expects one completion, not a mixture of alternatives.
+            choice_index = choice.get("index", 0)
+            if type(choice_index) is not int or choice_index != 0:
+                raise LocalAIError("GroqCloud returned an unexpected stream choice.", code="invalid_response")
             finish_reason = choice.get("finish_reason") or finish_reason
             delta = choice.get("delta") or {}
             if not isinstance(delta, dict):
@@ -59,10 +66,9 @@ def assemble_stream(lines, on_text=None):
             for tool in delta.get("tool_calls") or []:
                 if not isinstance(tool, dict):
                     raise LocalAIError("GroqCloud returned invalid stream tool calls.", code="tool_call")
-                try:
-                    idx = int(tool.get("index", 0))
-                except (TypeError, ValueError):
-                    raise LocalAIError("GroqCloud returned an invalid tool index.", code="tool_call") from None
+                idx = tool.get("index", 0)
+                if type(idx) is not int or idx < 0:
+                    raise LocalAIError("GroqCloud returned an invalid tool index.", code="tool_call")
                 c = calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
                 if tool.get("id"):
                     c["id"] += str(tool["id"])

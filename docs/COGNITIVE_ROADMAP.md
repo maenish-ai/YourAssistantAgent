@@ -29,3 +29,5 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | 8 — Release candidate | PARTIAL | Unsigned Windows Setup and Android Debug artifacts were created by CI; signed release, migration and rollback validation remain. |
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
+
+| 3 — Planning and recovery | PARTIAL | Read-only workflows support bounded DAGs, durable checkpoints, interruption recovery and fresh-approval retry of failed identical plans. General write-action planning and safe write reconciliation remain open. |

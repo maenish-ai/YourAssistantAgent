@@ -105,7 +105,7 @@ def test_oversized_post_is_rejected_before_reading_body(bridge):
     url = f'http://127.0.0.1:{bridge.port}/hello'
     request = Request(url, data=b'{}', headers={
         'Content-Length': str(1024 * 1024 + 1), 'X-YAA-Bridge': '1',
-        'Content-Type': 'application/json'})
+        'Origin': CHROME_EXTENSION_ORIGIN, 'Content-Type': 'application/json'})
     with pytest.raises(HTTPError) as denied:
         urlopen(request, timeout=2)
     assert denied.value.code == 413

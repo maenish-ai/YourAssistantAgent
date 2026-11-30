@@ -142,3 +142,5 @@ Next ready work includes validating advertised argument values and final provide
 | ترتيب استرجاع الملاحظات المحفوظة | Memory | VERIFIED — CI 2026-11-30 |
 | تحقق بناء Windows وAndroid | المنسّق | VERIFIED — 948 passed, 3 skipped; Android lint/build passed. Signing and physical devices remain blocked. |
 | استئناف سير القراءة العام للتطبيق | Cognitive / Storage | IMPLEMENTED — CI pending |
+
+| استئناف سير القراءة بعد فشل جزئي | Orchestrator / Storage | IMPLEMENTED — CI pending; identical plan only, fresh approval, retries rejected/skipped reads and skips returned reads |

@@ -18,7 +18,7 @@ def step(key, tool, arguments=None, depends_on=None):
     None, {}, {"steps": []}, {"steps": [step("bad id", "app_status")]},
     {"steps": [step("a", "discover_facebook_groups")]},
     {"steps": [step("a", "run_facebook_rule_now")]},
-    {"steps": [step("a", "app_status", {"unexpected": "x")]}},
+    {"steps": [step("a", "app_status", {"unexpected": "x"})]},
     {"steps": [step("a", "count_facebook_groups", {"keyword": 3})]},
     {"steps": [step("a", "count_facebook_groups", {"keyword": "x" * 101})]},
     {"steps": [step("a", "app_status"), step("a", "list_tasks")]},

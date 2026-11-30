@@ -419,3 +419,11 @@ def test_revoke_relay_channel_helper_fails_closed_before_token_rotation(relay):
     assert revoke_relay_channel(relay.address,bridge.enrollment,bridge.token,local_test=True)
     with pytest.raises(ValueError,match='مفتاح تسجيل'):
         revoke_relay_channel(relay.address,'short',bridge.token,local_test=True)
+
+def test_relay_container_creates_writable_persistent_state_directory_for_unprivileged_user():
+    dockerfile=Path('relay_server/Dockerfile').read_text(encoding='utf-8')
+    compose=Path('relay_server/compose.yaml').read_text(encoding='utf-8')
+    assert 'RUN mkdir -p /data && chown 10001:10001 /data' in dockerfile
+    assert 'USER 10001:10001' in dockerfile
+    assert 'RELAY_STATE_PATH: /data/relay.sqlite3' in compose
+    assert '- relay_state:/data' in compose

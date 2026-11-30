@@ -2036,7 +2036,8 @@ def test_app_read_workflow_resume_uses_real_mobile_approval_and_never_repeats_co
         db.finish_desktop_run(run_id, "unverified")
         assistant.text(f"/resume_read_workflow {run_id}")
         approval = assistant._approval
-        assert approval and "استئناف خطة القراءة" in events[-1]["text"]
+        assert approval and approval.kind == "read_workflow"
+        assert "استئناف خطة القراءة" in events[-1]["text"]
         assert not calls
         assistant.callback("approve:" + approval.token)
         assert calls == ["list_tasks"]

@@ -600,8 +600,16 @@ class RemoteAssistant:
         self.db.set_pending_action(session_id, 'run_read_workflow',
                                    {'steps': list(steps), 'source_run_id': run_id}, summary)
         pending = self.db.get_pending_action(session_id)
-        self._offer('facebook', None, pending_signature(pending), summary)
+        self._offer('read_workflow', None, pending_signature(pending), summary)
         return True
+
+    def _run_reviewed_read_workflow(self, approval, session_id):
+        try:
+            result = execute_reviewed_action(self.controller, session_id, approval.signature)
+            self._reply(result.text)
+        except Exception as exc:
+            self.activity('remote_read_workflow_error', type(exc).__name__)
+            self._reply('تعذر إكمال خطة القراءة. افحص /task_status قبل إعادة الطلب.')
 
     def _offer_read_graph(self, text):
         from .read_graph import parse_graph
@@ -1196,7 +1204,8 @@ class RemoteAssistant:
                 pending = self.db.get_pending_action(self.session_id)
                 if pending_is_fresh(pending) and not discussion:
                     summary = str(pending.get('summary') or '')
-                    self._offer('facebook', None, pending_signature(pending), summary)
+                    approval_kind = 'read_workflow' if pending.get('tool_name') == 'run_read_workflow' else 'facebook'
+                    self._offer(approval_kind, None, pending_signature(pending), summary)
                 else:
                     self._reply(outcome.text)
         except Exception as exc:
@@ -1340,6 +1349,8 @@ class RemoteAssistant:
             self._run_reviewed_file_action(approval, approval_session, approval_generation)
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
+        elif approval.kind == 'read_workflow':
+            self._run_reviewed_read_workflow(approval, approval_session)
         elif approval.kind == 'run_read_graph':
             self._run_read_graph(approval, approval_generation)
         elif approval.kind == 'run_read_plan':

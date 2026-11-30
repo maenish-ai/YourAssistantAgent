@@ -103,7 +103,24 @@ class SmartAgentController:
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
             is_read_workflow = pending.get("tool_name") == "run_read_workflow"
             if is_read_workflow:
-                result = self.execute_approved_read_workflow(session_id, pending.get("arguments") or {})
+                arguments = pending.get("arguments") or {}
+                if "source_run_id" not in arguments:
+                    previous = self.db.latest_desktop_run(session_id)
+                    if (previous and previous.get("kind") == "app_read_workflow"
+                            and previous.get("state") == "running"
+                            and previous.get("continuation_id") is None):
+                        from .read_workflow import decode_read_workflow, remaining_read_workflow, validate_read_workflow
+                        try:
+                            original = decode_read_workflow(previous["graph_json"])
+                            proposed = validate_read_workflow({"steps": arguments.get("steps", [])})
+                            unfinished = remaining_read_workflow(original, previous["steps"])
+                            if tuple(proposed) == tuple(original) and unfinished:
+                                arguments = {"steps": list(unfinished), "source_run_id": previous["id"]}
+                                self.db.set_pending_action(session_id, "run_read_workflow", arguments,
+                                                           pending.get("summary", "resume"))
+                        except (TypeError, ValueError, KeyError):
+                            pass
+                result = self.execute_approved_read_workflow(session_id, arguments)
                 self._activity("agent_read_workflow", f"steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
             else:
                 result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})

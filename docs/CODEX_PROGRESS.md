@@ -445,3 +445,12 @@
 - Added regression tests for extracting a ZIP and using its output directory as the destination/parent of later operations, plus rejection of a file-to-directory type mismatch.
 - Code/test commits: 2741064, 5b1cf68, e57cd50, e0073eb, 1e836c5.
 - CI status: not yet reported for these commits. Do not mark this milestone VERIFIED until the Windows and Android PR checks complete. Physical-device acceptance, general hierarchical planning across read/write tools, semantic memory, whole-database encryption, signing and independent security review remain open.
+
+
+## Typed file-to-file dataflow — 2026-12-01 — implementation pending CI
+
+- Added regression coverage proving a completed copy_file output can be used as the source of a later copy_file operation through source_from, with the resolved path shown in the reviewed plan and the dependent write dispatched only after its dependency completes.
+- Added regression coverage proving a copied ZIP archive can be consumed by a later extract_zip operation through path_from. The resulting extracted tree is verified on disk.
+- Added a negative type test proving a create_folder directory output cannot be used as a file source.
+- Test commit: 4779302. This extends the previous ZIP-directory-output tests (2741064, 5b1cf68, e57cd50, e0073eb, 1e836c5).
+- CI has not yet been confirmed for this newest test commit. Do not mark this checkpoint verified until fresh Windows and Android runs complete. General mixed read/write hierarchical planning, semantic memory, whole-database encryption, physical-device acceptance, signing and independent security review remain open.

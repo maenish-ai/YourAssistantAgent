@@ -161,6 +161,34 @@ def test_uncertain_move_stops_graph_and_leaves_later_actions_unstarted(tmp_path)
     assert not (files.root / "later").exists()
 
 
+def test_unexpected_post_write_path_is_unknown_not_rejected(tmp_path):
+    class MisreportingFiles(RemoteFiles):
+        def create_folder(self, parent, name):
+            result = super().create_folder(parent, name)
+            return {**result, "path": "unexpected/location"}
+
+    files = MisreportingFiles(_files(tmp_path).root)
+    nodes = parse_model_graph({"nodes": [
+        {"key": "folder", "tool": "create_folder", "parent": "", "name": "archive"},
+        {"key": "later", "tool": "create_folder", "parent": "", "name": "later"},
+    ]})
+    checkpoints = []
+
+    state, result = execute_graph(
+        nodes, files, lambda *_: None, lambda *args: checkpoints.append(args) or True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+
+    assert state == "unverified"
+    assert "غير مؤكدة" in result
+    assert (files.root / "archive").is_dir()
+    assert not (files.root / "later").exists()
+    assert checkpoints == [
+        (1, "create_folder", "pending"),
+        (1, "create_folder", "unknown"),
+    ]
+
+
 def test_permission_revocation_after_first_write_prevents_dependent_write(tmp_path):
     files = _files(tmp_path)
     (files.root / "report.txt").write_text("safe report", encoding="utf-8")

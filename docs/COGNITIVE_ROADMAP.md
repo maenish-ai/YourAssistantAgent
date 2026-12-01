@@ -110,3 +110,22 @@ The shared mixed-workflow contract's malformed typed-reference handling is now r
 | Production signing / independent security review | BLOCKED | Requires authorized signing credentials and an independent reviewer. |
 
 Windows run [46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764) completed with 1,058 passed and 3 skipped. Android run [46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759) passed unit tests, lint, Debug and unsigned Release assembly. The cleanup jobs retained one Windows and one Android run. These are hosted CI results only; no physical-device or production-signing claim is made.
+
+
+## Latest verification — mixed-workflow persistence codecs — 2026-12-01 — `3a60eb9`
+
+The shared mixed-workflow foundation now has CI-verified metadata and encrypted-resume-payload codecs. Public graph metadata excludes exact paths and arguments. The versioned resume payload validates node definitions and operation-specific output evidence before it can be encrypted by the storage layer.
+
+| Area | Current status | Evidence / remaining boundary |
+| --- | --- | --- |
+| Mixed graph validation | VERIFIED in hosted CI | Dependency order, typed references, read-result isolation and malformed input rejection are covered. |
+| Mixed workflow metadata and resume codecs | VERIFIED in hosted CI | Metadata redaction, payload round-trip, tamper rejection and operation-specific evidence checks are covered. |
+| Windows candidate packaging | VERIFIED in hosted CI | 1,067 passed, 3 skipped; packaged EXE, Inno Setup, checksum and artifact upload passed. Setup remains unsigned. |
+| Android Debug and unsigned Release | VERIFIED in hosted CI | Unit tests, lint, Debug and unsigned Release assembly passed; both artifacts uploaded. |
+| SQLite mixed-run ledger and execution | OPEN | Codecs are not yet wired to `desktop_runs`, `desktop_run_steps` or `desktop_run_payloads`. No mixed workflow is executable yet. |
+| Safe mixed cancellation/recovery | OPEN | Requires per-step checkpoints, encrypted arguments/evidence, uncertain-write reconciliation and fresh approval for remaining work. |
+| Semantic memory and whole-database encryption | OPEN | Embedding policy, deletion contract, database migration and rollback remain required. |
+| Physical-device, external-network and browser acceptance | BLOCKED | Requires owner hardware and a test network. |
+| Production signing / independent security review | BLOCKED | Requires authorized signing credentials and an independent reviewer. |
+
+Windows run [46625413579](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579) passed 1,067 tests with 3 skipped. Android run [46625413664](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664) passed unit tests, lint, Debug and unsigned Release assembly. These are hosted CI results only.

@@ -209,3 +209,20 @@ The previous PR workflow run `46616512139` passed unit tests, lint and Debug ass
 | Shared mixed workflow execution/recovery | Current contract validates proposals only; no shared executor or durable mixed-plan recovery is active. | OPEN |
 | Physical device, browser, external-network and live-audio acceptance | Hosted CI does not provide these observations. | BLOCKED |
 | Production signing and independent security review | Windows Setup and Android Release are unsigned; no independent review has been completed. | BLOCKED |
+
+
+## Mixed-workflow persistence codecs — 2026-12-01 — head `3a60eb9`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Metadata-only graph encoding | Encoded graph contains keys, kinds, tool aliases and dependencies only; source paths and arguments are absent. | VERIFIED |
+| Encrypted resume-payload codec | Versioned payload round-trips exact plan arguments and operation-specific output evidence. | VERIFIED |
+| Evidence type validation | File, created-directory and extracted-tree evidence must match the producing operation; read nodes cannot carry write evidence. | VERIFIED |
+| Tamper and malformed-input rejection | Unknown tool and non-sequence graph input are rejected with controlled validation errors. | VERIFIED |
+| Windows regression suite | 1,067 passed, 3 skipped in 169.59 seconds. | VERIFIED — [run 46625413579](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579) |
+| Windows Setup artifact | PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and upload passed; installer remains unsigned. | VERIFIED — [artifact 15473603978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579/artifacts/15473603978) |
+| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46625413664](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664) |
+| Android artifacts | Debug 15474563636; Unsigned Release 15474838066. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474563636) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474838066) |
+| SQLite integration and mixed execution | No mixed-run ledger or shared executor is connected yet. | OPEN |
+| Cancellation, unknown-write reconciliation and resume | Must preserve current file-action safety guarantees before mixed execution is enabled. | OPEN |
+| Physical-device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |

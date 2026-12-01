@@ -362,3 +362,15 @@ Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its 
 - **Android unsigned Release artifact:** [15473877605](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473877605).
 - Both cleanup jobs succeeded and retained one Windows and one Android run.
 - This verifies hosted CI only. The mixed workflow remains a validation-only foundation; unified execution, encrypted mixed-run persistence and safe recovery are still open. No physical device, browser, external-network, production-signing or independent-security acceptance is claimed.
+
+
+## Latest PR CI — mixed-workflow persistence codecs — 2026-12-01 — head `3a60eb9`
+
+- Added a metadata-only mixed graph encoder, excluding paths and exact write arguments, plus a versioned resume-payload codec for the exact graph and operation-specific output evidence. Added strict evidence validation, tamper rejection and non-sequence input tests.
+- **Windows:** [run 46625413579](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579) completed successfully: **1,067 passed, 3 skipped** in 169.59 seconds. Source startup, browser extension syntax, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all succeeded.
+- **Windows Setup artifact:** [15473603978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579/artifacts/15473603978). Setup remains unsigned.
+- **Android:** [run 46625413664](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664) completed successfully. Gradle unit tests, lint, `:app:assembleDebug` and `:app:assembleRelease` passed.
+- **Android Debug artifact:** [15474563636](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474563636).
+- **Android unsigned Release artifact:** [15474838066](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474838066).
+- Both cleanup jobs succeeded and retained one Windows and one Android run.
+- These codecs are not yet wired to SQLite or an executor. Mixed execution, durable ledger state, cancellation, unknown-write reconciliation and safe resume remain unimplemented. No physical-device, production-signing or independent-security acceptance is claimed.

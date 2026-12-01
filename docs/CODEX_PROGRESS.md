@@ -524,3 +524,19 @@
 - Repository remains Public. PR #2 remains Draft. `main` remains at `4940b44d03fe2ba33a896911609443a5bca517c5`.
 
 **Next implementation slice:** design the shared mixed-workflow executor and durable ledger, reusing the existing approval, encrypted payload, evidence and unknown-write reconciliation boundaries. Do not enable mixed execution until those tests exist.
+
+
+## Mixed-workflow persistence codecs — CI verified — 2026-12-01 — `3a60eb9`
+
+- Added `encode_workflow_graph` for stable metadata-only graph storage. It excludes file paths, names and exact write arguments.
+- Added versioned `encode_workflow_resume_payload` and `decode_workflow_resume_payload` for the exact mixed plan and output evidence intended for authenticated encrypted storage.
+- Evidence validation is tied to the producing operation: copy/move outputs require file size and SHA-256; created folders require directory identity; ZIP extraction requires a bounded-tree digest shape. Read nodes cannot carry write-output evidence.
+- Hardened direct graph validation to reject non-list/tuple inputs with a controlled `ValueError`.
+- Added tests for metadata redaction, round-trip recovery payloads, output-evidence type checks, tampered tool rejection and invalid top-level graph inputs.
+- Windows PR CI [46625413579](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579): **1,067 passed, 3 skipped** in 169.59 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and Setup artifact upload all passed.
+- Windows Setup artifact: [15473603978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579/artifacts/15473603978). It remains unsigned.
+- Android PR CI [46625413664](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664): unit tests, lint, Debug assembly and unsigned Release assembly passed. Artifacts: [Debug 15474563636](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474563636) and [Unsigned Release 15474838066](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474838066).
+- Both workflow cleanup jobs succeeded and retained exactly one current Windows run and one Android run.
+- Important boundary: the codecs are not yet connected to SQLite or an executor. Mixed workflow execution, encrypted database persistence, cancellation, step checkpoints, manual reconciliation and safe resume remain open. Do not enable mixed writes until those integration tests exist.
+
+**Next implementation slice:** integrate the codecs with a dedicated mixed-run ledger in `desktop_runs` / `desktop_run_steps` / `desktop_run_payloads`, using a separate AAD namespace and preserving existing file-action recovery semantics.

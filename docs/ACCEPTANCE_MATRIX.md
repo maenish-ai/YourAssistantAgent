@@ -164,3 +164,8 @@
 - Plan preview resolves the actual source paths and destinations before owner approval. Resume verifies previously completed outputs and substitutes verified paths into only the remaining steps.
 - Regression coverage includes extracted-directory chaining, copy-to-copy, copied-ZIP-to-extract, wrong-type rejection and tamper detection during resume.
 - Latest regression commit: `4779302`. Windows/Android CI for the latest head has not been confirmed. This does not yet establish a general mixed read/write workflow engine.
+
+
+### Verified-copy resume regression — CI pending
+
+A copy-to-copy plan is interrupted after its first step. Resume verifies the completed output using its recorded size and SHA-256 evidence, resolves the typed file reference into a concrete source path for the remaining step, removes the completed dependency and executes only the unfinished copy. Regression test: `997d965`. Fresh Windows and Android CI remains required.

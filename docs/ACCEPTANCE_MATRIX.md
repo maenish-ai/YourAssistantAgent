@@ -188,3 +188,8 @@ The first CI pass after typed file-output repairs completed 1,040 tests, 4 faile
 | Typed file/directory dataflow and recovery | Covered by current Windows regression suite, including positive chains, type rejection and resume verification | VERIFIED by current CI |
 | Physical Windows/Android, real Chrome/Edge/Firefox, external network, live audio | No physical device observations are available from hosted CI | BLOCKED — requires owner hardware and test network |
 | Production signing and independent security review | Signing secrets and independent reviewer are not available to this workflow | BLOCKED — do not label artifacts production-signed |
+
+
+## Android release CI condition — 2026-12-01 — pending verification
+
+The previous PR workflow run `46616512139` passed unit tests, lint and Debug assembly, but logs confirmed the PR condition selected the Debug-only branch. It did not execute `assembleRelease` and did not upload an unsigned Release APK. Workflow condition and artifact upload were corrected in commit `d773533`; fresh CI and an actual unsigned Release artifact are required before marking the Release build verified.

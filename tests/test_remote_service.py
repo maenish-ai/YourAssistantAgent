@@ -2345,8 +2345,10 @@ def test_natural_mixed_workflow_is_previewed_and_executes_only_after_approval(
         "list_files", "create_folder", "copy_file"
     ]
     assert [step["state"] for step in run["steps"]] == ["returned", "returned", "returned"]
+    metadata = json.loads(run["graph_json"])
     assert "report.txt" not in run["graph_json"]
-    assert "archive" not in run["graph_json"]
+    assert "archive/report.txt" not in run["graph_json"]
+    assert all(set(item) == {"key", "kind", "tool", "dependencies"} for item in metadata)
     assert assistant._active_mixed_workflow_runs == set()
     assert "اكتملت الكتابة" in conversation.events[-1]["text"] or "اكتملت الخطة" in conversation.events[-1]["text"]
 

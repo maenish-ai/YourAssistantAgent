@@ -1752,7 +1752,7 @@ class RemoteAssistant:
                                 outputs[node.key],
                             )
                             resolved = self.db.checkpoint_mixed_workflow_step(
-                                run_id, step_number, node.tool, evidence
+                                run_id, step_number, node.tool, evidence, reconcile=True
                             )
                         except Exception:
                             resolved = False

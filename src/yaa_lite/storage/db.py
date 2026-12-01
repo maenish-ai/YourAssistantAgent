@@ -1055,7 +1055,6 @@ class ChatDB:
 
             active = con.execute(
                 "SELECT 1 FROM desktop_runs WHERE session_id=? AND state='running' "
-                "AND kind IN ('mixed_workflow','file_action_graph') "
                 "AND (? IS NULL OR id<>?) LIMIT 1",
                 (int(session_id), source_run_id, source_run_id),
             ).fetchone()
@@ -1085,22 +1084,27 @@ class ChatDB:
             return run_id
 
     def checkpoint_mixed_workflow_step(
-        self, run_id: int, step: int, tool: str, evidence: dict
+        self, run_id: int, step: int, tool: str, evidence: dict, *, reconcile: bool = False
     ) -> bool:
-        """Atomically store encrypted write evidence and mark one mixed write returned."""
+        """Store encrypted write evidence; reconciliation requires an explicit owner approval."""
         from ..agent.workflow_graph import (
             decode_workflow_resume_payload, encode_workflow_graph,
             encode_workflow_resume_payload,
         )
 
-        if type(step) is not int or step < 1 or not isinstance(evidence, dict):
+        if (type(step) is not int or step < 1 or not isinstance(evidence, dict)
+                or type(reconcile) is not bool):
             return False
         security = self._memory_security
+        run_state_clause = (
+            "state IN ('running','stopped','failed','unverified')"
+            if reconcile else "state='running'"
+        )
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             run = con.execute(
                 "SELECT session_id,graph_json FROM desktop_runs "
-                "WHERE id=? AND kind='mixed_workflow' AND state='running'",
+                f"WHERE id=? AND kind='mixed_workflow' AND {run_state_clause}",
                 (int(run_id),),
             ).fetchone()
             if run is None:

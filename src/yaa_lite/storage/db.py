@@ -766,7 +766,7 @@ class ChatDB:
             run_id = int(cursor.lastrowid)
             con.executemany(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
-                ((ordinal, node.tool) for ordinal, node in enumerate(nodes, 1)),
+                ((run_id, ordinal, node.tool) for ordinal, node in enumerate(nodes, 1)),
             )
             return run_id
 

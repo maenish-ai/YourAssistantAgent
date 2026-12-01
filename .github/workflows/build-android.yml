@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [ main ]
   push:
-    branches: [ main, codex/cognitive-development ]
+    branches: [ main ]
 
 concurrency:
   group: your-assistant-agent-android-${{ github.ref }}
@@ -87,3 +87,22 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 30
+
+  cleanup_runs:
+    name: Retain six newest development CI runs
+    needs: android
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Keep only the six newest required build runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          YAA_CI_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: python3 scripts/cleanup_workflow_runs.py

@@ -889,11 +889,9 @@ class RemoteAssistant:
             return True
         nodes = self._model_file_action_graph(text, session_id)
         if not nodes:
-            self._reply(
-                "ما قدرت أجهّز خطة ملفات كاملة وآمنة من الطلب الحالي. حدّد اسم الملف ومساره النسبي "
-                "والمجلد المقصود بوضوح. لم أفتح الملفات ولم أنفذ أي تغيير."
-            )
-            return True
+            # Fall back to the existing reviewed desktop-task path when the
+            # constrained file planner cannot safely represent the full request.
+            return False
         try:
             preview = preview_graph(nodes, self.files)
         except Exception:

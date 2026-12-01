@@ -627,3 +627,10 @@ Still open: semantic/embedding memory; whole-database encryption with migration/
 - Extended memory encryption commit `b79b0e0` passed Windows CI (**1,096 passed, 3 skipped**) and Android CI: [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46732398651), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46732398656).
 - Backup creation now stages authenticated ciphertext in a same-directory temporary file, flushes it before atomic replacement, and cleans the temporary file on handled failures. A publication or flush error cannot truncate an existing backup. Three regressions cover failed publication, failed flush and successful replacement.
 - This strengthens backup reliability for later database migration; it is not live whole-database encryption, multi-file atomic restoration or a guarantee of durability after sudden power loss. Fresh CI and physical acceptance are required.
+
+
+## Pending-action confidentiality — 2026-12-01 — CI pending
+
+- Previous backup publication checkpoint `567398e` passed Windows CI (1,098 passed, 4 skipped) and Android CI: [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46734325731), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46734325750).
+- Pending approval arguments and summary now use authenticated encryption in protected profiles, with a separate AAD domain bound to session ID and tool name. Locked/wrong-key and malformed payloads fail closed. Legacy plaintext pending previews are cleared when migrating with the matching key; a fresh approval is required rather than preserving stale authority.
+- Four regression tests cover encrypted storage, session/tool substitution, fresh preview after migration and malformed JSON. Fresh CI required. Tool/session metadata, chat transcripts and other tables remain plaintext; this is not full-database encryption.

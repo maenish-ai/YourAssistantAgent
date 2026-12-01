@@ -174,7 +174,8 @@ class ChatDB:
             )
             migrated_owner_notes = self._migrate_owner_note_encryption(con)
             migrated_other_memory = self._migrate_other_memory_encryption(con)
-            if migrated_owner_notes or migrated_other_memory:
+            migrated_pending = self._migrate_pending_action_encryption(con)
+            if migrated_owner_notes or migrated_other_memory or migrated_pending:
                 con.commit()
                 # Old frames may contain plaintext from before the migration.
                 # Do not delay startup if another connection still needs them.
@@ -329,26 +330,81 @@ class ChatDB:
             con.execute("DELETE FROM activity")
 
     # ---------------- Pending agent actions ----------------
+    @staticmethod
+    def _pending_action_aad(session_id, tool_name):
+        binding = json.dumps([session_id, tool_name], ensure_ascii=False, separators=(",", ":"))
+        return b"yaa-pending-action:v1:" + binding.encode("utf-8")
+
+    def _encrypt_pending_action(self, session_id, tool_name, arguments, summary):
+        payload = json.dumps({"arguments": arguments, "summary": summary}, ensure_ascii=False)
+        return self._memory_security.encrypt(
+            payload.encode("utf-8"), self._pending_action_aad(session_id, tool_name)
+        )
+
+    def _migrate_pending_action_encryption(self, con):
+        protected, unlocked = self._owner_note_policy(con)
+        if not protected or not unlocked:
+            return False
+        rows = con.execute(
+            "SELECT * FROM pending_actions WHERE typeof(arguments_json)='text'"
+        ).fetchall()
+        for row in rows:
+            # Legacy approval previews are not durable execution authority.
+            # Require a fresh preview rather than carrying approval state across
+            # a security migration, including malformed legacy arguments.
+            con.execute("DELETE FROM pending_actions WHERE session_id=?", (row["session_id"],))
+        return bool(rows)
+
     def set_pending_action(self, session_id: int, tool_name: str, arguments: dict, summary: str) -> None:
+        if not isinstance(arguments, dict) or not isinstance(summary, str):
+            raise ValueError("Invalid pending action payload")
+        session_id = int(session_id)
         with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                raise SecurityError("Unlock before storing a pending action")
+            stored = (self._encrypt_pending_action(session_id, tool_name, arguments, summary)
+                      if protected else json.dumps(arguments, ensure_ascii=False))
             con.execute(
                 "INSERT INTO pending_actions(session_id,tool_name,arguments_json,summary) VALUES(?,?,?,?) "
                 "ON CONFLICT(session_id) DO UPDATE SET tool_name=excluded.tool_name, arguments_json=excluded.arguments_json, "
                 "summary=excluded.summary, created_at=CURRENT_TIMESTAMP",
-                (int(session_id), tool_name, json.dumps(arguments, ensure_ascii=False), summary),
+                (session_id, tool_name, stored, "" if protected else summary),
             )
 
     def get_pending_action(self, session_id: int) -> dict | None:
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return None
             row = con.execute("SELECT * FROM pending_actions WHERE session_id=?", (int(session_id),)).fetchone()
-        if not row:
-            return None
-        data = dict(row)
-        try:
-            data["arguments"] = json.loads(data.pop("arguments_json"))
-        except Exception:
-            data["arguments"] = {}
-        return data
+            if not row:
+                return None
+            data = dict(row)
+            stored = data.pop("arguments_json")
+            try:
+                if protected:
+                    if not isinstance(stored, bytes):
+                        return None
+                    plaintext = self._memory_security.decrypt(
+                        stored, self._pending_action_aad(row["session_id"], row["tool_name"])
+                    )
+                    payload = json.loads(plaintext)
+                    if not isinstance(payload, dict) or not isinstance(payload.get("summary"), str):
+                        return None
+                    data["summary"] = payload["summary"]
+                    arguments = payload.get("arguments")
+                else:
+                    if not isinstance(stored, str):
+                        return None
+                    arguments = json.loads(stored)
+                if not isinstance(arguments, dict):
+                    return None
+                data["arguments"] = arguments
+            except (SecurityError, ValueError, UnicodeError):
+                return None
+            return data
 
     def clear_pending_action(self, session_id: int) -> None:
         with self._lock, self._connect() as con:

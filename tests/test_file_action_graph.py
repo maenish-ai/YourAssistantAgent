@@ -805,3 +805,38 @@ def test_typed_file_reference_rejects_directory_producer(tmp_path):
             {"key": "copy", "tool": "copy_file", "source_from": "folder",
              "destination_folder": "", "depends_on": ["folder"]},
         ]})
+
+
+def test_resume_resolves_verified_copy_output_as_remaining_file_source(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "source.txt").write_text("resume typed chain", encoding="utf-8")
+    (files.root / "stage").mkdir()
+    (files.root / "final").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "first", "tool": "copy_file", "source": "source.txt",
+         "destination_folder": "stage"},
+        {"key": "second", "tool": "copy_file", "source_from": "first",
+         "destination_folder": "final", "depends_on": ["first"]},
+    ]})
+    files.copy_file("source.txt", "stage")
+    evidence = capture_output_evidence(files, nodes[0], "stage/source.txt")
+    steps = [
+        {"step": 1, "tool": "copy_file", "state": "returned"},
+        {"step": 2, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_file_action_graph(
+        nodes, steps, files=files, evidence={"first": evidence}
+    )
+    assert len(remaining) == 1
+    assert remaining[0].key == "second"
+    assert remaining[0].arguments["source"] == "stage/source.txt"
+    assert "source_from" not in remaining[0].arguments
+    assert remaining[0].dependencies == ()
+
+    state, _ = execute_graph(
+        remaining, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "final" / "source.txt").read_text(encoding="utf-8") == "resume typed chain"

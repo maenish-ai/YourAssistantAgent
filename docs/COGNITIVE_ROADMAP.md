@@ -88,3 +88,8 @@ Do not infer Phase completion from code or hosted CI alone. Record physical obse
 ## Shared workflow contract foundation — 2026-12-01 — pending test execution
 
 `src/yaa_lite/agent/workflow_graph.py` now defines a strict common representation for bounded read and file-write steps. It validates dependency order, blocks arbitrary read-result-to-write interpolation, and reuses the current file-action argument and typed-output checks. This is a validation foundation only: execution, encrypted persistence, cancellation, approval and resume are still handled by the separate existing workflows. The shared executor and ledger are not complete. Regression tests are in `tests/test_workflow_graph.py`; fresh CI could not yet be associated with the latest connector-created commits, so this work remains **IMPLEMENTED / CI PENDING**, not verified.
+
+
+## Android Release CI follow-up — 2026-12-01
+
+The prior green Android PR run proves Debug only, not Release. The workflow now detects the PR source branch and builds/uploads an unsigned Release APK for review (commit `d773533`). Treat Release as pending until fresh CI verifies the task and artifact.

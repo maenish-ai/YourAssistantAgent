@@ -60,9 +60,14 @@ def rank_owner_notes(query, notes, *, limit=10):
     query_tokens = _tokens(query)
     if not query_tokens:
         return []
-    query_phrase = " ".join(_tokens(query))
+    query_phrase = " ".join(query_tokens)
     unique_query = tuple(dict.fromkeys(query_tokens))
     query_concepts = _concepts(unique_query)
+    # Do not disclose an unrelated note based on a familiar word when the
+    # query also specifies an unknown entity or other unrecognized constraint.
+    allow_concept_only = bool(query_concepts) and all(
+        token in _CONCEPT_BY_TOKEN for token in unique_query
+    )
     documents = []
     for note in islice(notes, 200):
         if not isinstance(note, dict) or not bool(note.get("enabled", 1)):
@@ -72,7 +77,7 @@ def rank_owner_notes(query, notes, *, limit=10):
             continue
         tokens = _tokens(content)
         if tokens:
-            documents.append((note, content, " ".join(_tokens(content)), Counter(tokens), len(tokens)))
+            documents.append((note, content, " ".join(tokens), Counter(tokens), len(tokens)))
     if not documents:
         return []
     count = len(documents)
@@ -98,7 +103,7 @@ def rank_owner_notes(query, notes, *, limit=10):
             length_norm = 1.2 * (0.25 + 0.75 * length / average_length)
             score += inverse_frequency * (frequency * 2.2) / (frequency + length_norm)
         concept_matches = len(query_concepts & _concepts(frequencies))
-        if not matched and (not query_concepts or concept_matches != len(query_concepts)):
+        if not matched and (not allow_concept_only or concept_matches != len(query_concepts)):
             continue
         score += 1.5 * matched / len(unique_query)
         # Lexical evidence always outranks a vocabulary-only match.

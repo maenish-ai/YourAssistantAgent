@@ -70,3 +70,11 @@ def test_note_iterable_is_not_consumed_beyond_search_bound():
             yield {"id": index, "content": "unrelated"}
         raise AssertionError("retrieval consumed more than 200 notes")
     assert rank_owner_notes("blue", notes()) == []
+
+
+def test_concept_fallback_does_not_ignore_unknown_entity_or_constraint():
+    notes = [{"id": 1, "content": "موعد الجامعة"},
+             {"id": 2, "content": "اجتماع خاص"}]
+    assert rank_owner_notes("university appointment Alice", notes) == []
+    assert rank_owner_notes("meeting confidential", notes) == []
+    assert [row["id"] for row in rank_owner_notes("university appointment", notes)] == [1]

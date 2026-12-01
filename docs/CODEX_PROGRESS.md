@@ -596,3 +596,12 @@ This checkpoint supersedes older entries that described mixed execution as uncon
 - Both cleanup jobs succeeded and retained exactly one Windows and one Android run.
 
 Still open: semantic/embedding memory; whole-database encryption with migration/rollback; physical Windows, Android, browser and external-network acceptance; production signing; independent security review. Do not merge or release until required external acceptance gates are met.
+
+
+## Bilingual memory retrieval checkpoint — 2026-12-01
+
+- Commit `4112003` adds bounded, local-only concept matching across a small fixed Arabic/English vocabulary, subordinate to lexical matches. No embeddings, provider requests, or persistent plaintext indexes are introduced.
+- Verified Windows CI [46693820340](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46693820340): **1,089 passed, 3 skipped**; source and packaged startup, Inno Setup and checksums succeeded. Authenticode signing was skipped.
+- Verified Android CI [46693820260](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46693820260): tests, lint and both artifact uploads succeeded. Production signing was skipped. Both cleanup jobs passed.
+- Subsequent hardening in this checkpoint rejects concept-only results when a query contains unrecognized non-stopword terms, and adds a regression test; fresh CI required for that change.
+- Continue with a single maintainer, as requested by the owner. General semantic embeddings, whole-database encryption, physical acceptance, production signing and independent review remain open. No merge to main or privacy change.

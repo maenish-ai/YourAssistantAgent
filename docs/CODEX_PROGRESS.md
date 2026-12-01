@@ -462,3 +462,11 @@
 - The test also confirms the dependent write is not replayed and the final destination contains the expected content.
 - Test commit: `997d965`. This extends typed dataflow coverage from `4779302` and earlier commits.
 - Latest Windows/Android CI status is not yet confirmed for this new head. Do not mark the typed-dataflow milestone verified until both fresh jobs pass.
+
+
+## Windows CI regression repair — 2026-12-01
+
+- Latest Windows run `46604700562` exposed a missing `_existing_file` helper in `file_action_graph.py`; this caused 20+ file-graph tests to fail and cascaded into two service approval/resume tests. Restored a regular-file-only resolver using `RemoteFiles._mutation_path(..., file=True)` and `stat.S_ISREG`, preserving shared-root and symlink protections. Fix commit: `12cdb4f`.
+- One additional regression test incorrectly expected an extracted ZIP directory output to be rejected as a destination. That is a supported typed directory reference. Corrected the negative test to use the ZIP directory as a file source instead; the positive extraction-directory destination tests remain. Test correction commit: `beea87e`.
+- Android CI for the previous code head passed (run `46604700969`: unit tests, lint, Debug build and artifact upload). Windows failed with 1,020 passed, 24 failed, 2 skipped; failures were isolated to the missing helper and the incorrect type assertion above.
+- Both platforms must be rerun on the repaired head before this milestone can be accepted. Do not merge or release until Windows is green.

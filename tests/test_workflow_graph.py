@@ -159,10 +159,11 @@ def test_remaining_mixed_graph_skips_completed_read_and_write_and_resolves_file_
 
     remaining = remaining_workflow_graph(nodes, steps, files, evidence)
 
-    assert [node.key for node in remaining] == ["copy"]
-    assert remaining[0].arguments["destination_folder"] == "archive"
-    assert "destination_from" not in remaining[0].arguments
-    assert remaining[0].dependencies == ()
+    assert [node.key for node in remaining] == ["inventory", "copy"]
+    assert remaining[0].kind == "read"
+    assert remaining[1].arguments["destination_folder"] == "archive"
+    assert "destination_from" not in remaining[1].arguments
+    assert remaining[1].dependencies == ("inventory",)
 
 
 def test_remaining_mixed_graph_retries_reads_but_preserves_read_gates():
@@ -203,12 +204,14 @@ def test_remaining_mixed_graph_rejects_returned_step_with_unfinished_read_depend
         remaining_workflow_graph(nodes, steps)
 
 
-def test_remaining_read_only_workflow_can_be_fully_complete():
+def test_remaining_read_only_workflow_rechecks_completed_observations_after_interruption():
     nodes = parse_workflow_graph({"nodes": [
         {"key": "inventory", "kind": "read", "tool": "windows", "arguments": {}},
     ]})
     steps = [{"step": 1, "tool": "list_windows", "state": "returned"}]
-    assert remaining_workflow_graph(nodes, steps) == ()
+    remaining = remaining_workflow_graph(nodes, steps)
+    assert len(remaining) == 1
+    assert remaining[0].key == "inventory"
 
 
 

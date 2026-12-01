@@ -235,7 +235,7 @@ def decode_workflow_resume_payload(raw):
 
 
 def remaining_workflow_graph(nodes, steps, files=None, evidence=None):
-    """Return only unfinished mixed steps, never replay completed writes or uncertain mutations."""
+    """Re-run safe reads, skip verified writes, and reject uncertain mutations."""
     nodes = validate_workflow_graph(nodes)
     try:
         steps = list(steps)
@@ -281,9 +281,15 @@ def remaining_workflow_graph(nodes, steps, files=None, evidence=None):
         remaining_files = remaining_file_action_graph(file_nodes, file_steps, files, evidence)
     remaining_file_by_key = {node.key: node for node in remaining_files}
 
+    completed_writes = {
+        node.key for node in nodes
+        if node.kind == "file_write" and states[node.key] == "returned"
+    }
     remaining = []
     for node in nodes:
-        if node.key in completed:
+        # Read results are intentionally not persisted. Re-run every read-only
+        # observation on resume so a crash cannot silently discard its result.
+        if node.kind == "file_write" and node.key in completed_writes:
             continue
         if node.kind == "read":
             arguments = {}
@@ -292,7 +298,7 @@ def remaining_workflow_graph(nodes, steps, files=None, evidence=None):
             if file_node is None:
                 raise ValueError("Unfinished file-write step is missing from its recovery graph")
             arguments = file_node.arguments
-        dependencies = tuple(dep for dep in node.dependencies if dep not in completed)
+        dependencies = tuple(dep for dep in node.dependencies if dep not in completed_writes)
         remaining.append(WorkflowNode(node.key, node.kind, node.tool, arguments, dependencies))
     return validate_workflow_graph(remaining) if remaining else ()
 
@@ -304,8 +310,8 @@ def execute_mixed_workflow_graph(
     """Execute one approved mixed DAG step at a time with durable evidence.
 
     Read results stay in memory and are never interpolated into file arguments.
-    File mutations are checkpointed before dispatch and require encrypted output
-    evidence before they can be marked returned.
+    File mutations are checkpointed before dispatch. When an encrypted resume
+    payload is available, output evidence is stored before a write is marked returned.
     """
     nodes = validate_workflow_graph(nodes)
     file_nodes = tuple(

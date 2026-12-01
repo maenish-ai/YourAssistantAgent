@@ -2370,6 +2370,14 @@ def test_mixed_workflow_resume_reconciles_completed_write_and_runs_only_remainin
 
     assistant = conversation.assistant
     assistant.files = RemoteFiles(root)
+    read_calls = []
+    original_listing = assistant.files.listing
+
+    def listing(relative=""):
+        read_calls.append(relative)
+        return original_listing(relative)
+
+    assistant.files.listing = listing
     conversation.settings.remote_desktop_enabled = True
     conversation.settings.remote_ai_enabled = True
     session_id = assistant.session_id
@@ -2418,16 +2426,18 @@ def test_mixed_workflow_resume_reconciles_completed_write_and_runs_only_remainin
     assert approval is not None and approval.kind == "run_mixed_workflow_graph"
     assert approval.payload[2] == source_id
     remaining = approval.payload[1]
-    assert len(remaining) == 1
-    assert remaining[0].key == "copy"
-    assert remaining[0].arguments["destination_folder"] == "archive"
-    assert "destination_from" not in remaining[0].arguments
+    assert [node.key for node in remaining] == ["inventory", "copy"]
+    assert remaining[0].kind == "read"
+    assert remaining[1].arguments["destination_folder"] == "archive"
+    assert "destination_from" not in remaining[1].arguments
+    assert remaining[1].dependencies == ("inventory",)
     assert actions == []
     assert not (root / "archive" / "report.txt").exists()
 
     assistant.callback("approve:" + approval.token)
 
     assert actions == ["copy"]
+    assert read_calls == [""]
     assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "resume source"
     child = conversation.db.latest_desktop_run(session_id)
     assert child["kind"] == "mixed_workflow"
@@ -2483,3 +2493,55 @@ def test_mixed_workflow_cancellation_prevents_next_step_after_current_checkpoint
     assert [step["state"] for step in run["steps"]] == ["skipped", "skipped", "skipped"]
     assert not (root / "archive").exists()
     assert not (root / "archive" / "report.txt").exists()
+
+
+def test_mixed_workflow_hides_read_results_if_access_is_revoked_mid_run(conversation, tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared-mixed-private"
+    root.mkdir()
+    (root / "secret-report.txt").write_text("private result", encoding="utf-8")
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    listing_calls = []
+    original_listing = assistant.files.listing
+
+    def listing(relative=""):
+        result = original_listing(relative)
+        listing_calls.append(relative)
+        if len(listing_calls) == 2:
+            conversation.settings.remote_ai_enabled = False
+        return result
+
+    assistant.files.listing = listing
+    plan = {"nodes": [
+        {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+        {"key": "folder", "kind": "file_write", "tool": "create_folder",
+         "arguments": {"parent": "", "name": "archive"}, "depends_on": ["inventory"]},
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "secret-report.txt", "destination_from": "folder"},
+         "depends_on": ["folder"]},
+    ]}
+
+    class PlannerRuntime:
+        def native_turn(self, *args, **kwargs):
+            return {"tool_calls": [{"name": "prepare_mixed_workflow", "arguments": plan}]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text("show files, create folder archive and copy file secret-report.txt into it")
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_mixed_workflow_graph"
+
+    assistant.callback("approve:" + approval.token)
+
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["kind"] == "mixed_workflow" and run["state"] == "stopped"
+    assert [step["state"] for step in run["steps"]] == ["returned", "skipped", "skipped"]
+    assert not (root / "archive").exists()
+    final_text = conversation.events[-1]["text"]
+    assert "تغيّرت صلاحيات الوصول" in final_text
+    assert "secret-report.txt" not in final_text
+
+

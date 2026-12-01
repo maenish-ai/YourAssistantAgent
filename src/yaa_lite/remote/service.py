@@ -1252,10 +1252,23 @@ class RemoteAssistant:
                 self._active_mixed_workflow_runs.discard(run_id)
 
         with self._lock:
+            current = self.db.get_session(session_id)
             if (not self._closed and self.session_id == session_id
                     and self._reply_generation == generation):
                 self.publish(f"حالة الخطة المختلطة: {state}")
-                self._reply(f"سجل الخطة المختلطة {run_id}\n{result}", persist=False)
+                can_disclose = bool(
+                    current and not current.get("is_private")
+                    and getattr(self.settings, "remote_ai_enabled", False)
+                    and getattr(self.settings, "remote_desktop_enabled", False)
+                )
+                if can_disclose:
+                    self._reply(f"سجل الخطة المختلطة {run_id}\n{result}", persist=False)
+                else:
+                    self._reply(
+                        f"تغيّرت صلاحيات الوصول أو خصوصية المحادثة أثناء الخطة {run_id}. "
+                        "أوقفت الخطوات التالية ولم أعرض نتائج القراءة. راجع /task_status.",
+                        persist=False,
+                    )
 
     def _run_read_graph(self, approval, generation):
         from .desktop_agent import _inventory_result

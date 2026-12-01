@@ -477,3 +477,21 @@
 - Repair head `8a7f74a` passed Android CI (unit tests, lint, Debug assembly, artifact upload) but Windows CI reported 1,040 passed, 4 failed, 2 skipped. Three failures exposed an overly generic successful file-action receipt that omitted output paths; one exposed missing ZIP source-size metadata in preview.
 - Fixed the execution receipt to include every reviewed output path and retained the source size for ZIP extraction nodes, allowing preview to report the archive size. Commit: `51ed380`.
 - Fresh Windows and Android CI must verify this head before acceptance. The prior Android success does not cover this commit.
+
+
+## Typed file-action dataflow — verified by CI — 2026-12-01
+
+- Latest head: `76507908380fccb3a007cd2d44b8bb6d77aeba80`.
+- Windows PR CI run `46614887758`: **1,044 passed, 2 skipped** in 178.63 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all passed. [Windows Setup artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758/artifacts/15470047272).
+- Android PR CI run `46614887743`: Gradle unit tests, lint and Debug assembly passed (`BUILD SUCCESSFUL`). [Android Debug artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743/artifacts/15468094869). PR workflow intentionally produced Debug only, not a production-signed release.
+- Verified typed directory and file outputs, copy-to-copy and copied-ZIP-to-extract chains, wrong-type rejection, and safe resume of completed file outputs by the Windows suite.
+- The workflow cleanup job also passed and retained one current Windows and one Android run.
+- This verifies hosted CI only. It does not verify real Windows/Android pairing, live audio, physical browser compatibility, production signing, whole-database encryption or independent security review.
+
+## Next goal checkpoint
+
+1. Generalize the separate read-only and file-write graphs into a shared typed workflow contract without weakening approval, encrypted arguments, output evidence, cancellation or unknown-write reconciliation.
+2. Add cross-tool dataflow only for explicitly declared, typed outputs; no arbitrary prompt interpolation or tool-result instructions.
+3. Extend memory retrieval with an evaluated, privacy-preserving semantic layer only after choosing a local/remote embedding policy and deletion contract.
+4. Design and test whole-database encryption/migration/rollback as a separate storage project; do not silently replace SQLite or risk existing user data.
+5. Complete physical device, external-network, browser, audio and signed-release acceptance when the owner supplies the required devices and signing setup.

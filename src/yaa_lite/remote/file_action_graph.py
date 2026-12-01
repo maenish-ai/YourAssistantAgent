@@ -486,6 +486,15 @@ def _child(parent, name):
     return "/".join(part for part in (str(parent).strip("/"), name) if part)
 
 
+def _existing_file(files, relative):
+    """Resolve an existing regular file inside the shared area without following links."""
+    path = files._mutation_path(relative, file=True)
+    metadata = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(metadata.st_mode):
+        raise ValueError("A source must be an existing regular file")
+    return path
+
+
 def _existing_directory(files, relative):
     path = files._mutation_path(relative)
     if not path.is_dir():

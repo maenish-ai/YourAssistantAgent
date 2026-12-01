@@ -588,6 +588,7 @@ def validate_file_plan(nodes, files):
         if node.tool in {"copy_file", "move_file"}:
             source_sizes[node.key] = source_size
         elif node.tool == "extract_zip":
+            source_sizes[node.key] = source_size
             folder_outputs[node.key] = relative
 
     return {"targets": targets, "folder_outputs": folder_outputs,
@@ -691,7 +692,9 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
         if cancelled() or not permitted():
             return "stopped", f"اكتملت الخطوة {ordinal}. أوقفت الخطة قبل الخطوة التالية."
 
-    return "done", "اكتملت خطة الملفات."
+    completed_paths = [outputs[node.key] for node in nodes]
+    summary = "، ".join(completed_paths)
+    return "done", f"اكتملت خطة الملفات: {summary}"
 
 
 def requested_tools(text):

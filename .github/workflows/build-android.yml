@@ -4,8 +4,16 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '**/*.md'
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '**/*.md'
 
 concurrency:
   group: your-assistant-agent-android-${{ github.ref }}

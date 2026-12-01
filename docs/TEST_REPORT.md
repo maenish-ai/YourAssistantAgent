@@ -374,3 +374,15 @@ Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its 
 - **Android unsigned Release artifact:** [15474838066](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474838066).
 - Both cleanup jobs succeeded and retained one Windows and one Android run.
 - These codecs are not yet wired to SQLite or an executor. Mixed execution, durable ledger state, cancellation, unknown-write reconciliation and safe resume remain unimplemented. No physical-device, production-signing or independent-security acceptance is claimed.
+
+
+## Latest PR CI — mixed-workflow SQLite ledger foundation — 2026-12-01 — head `8101933`
+
+- Added dedicated mixed-run ledger methods with redacted metadata, a separate authenticated-encryption AAD namespace, encrypted payload persistence/retrieval, per-write evidence checkpointing, and privacy/memory lifecycle checks.
+- **Windows:** [run 46626909996](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996) completed successfully: **1,070 passed, 3 skipped** in 197.26 seconds. Source startup, browser extension syntax, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all succeeded.
+- **Windows Setup artifact:** [15476851559](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996/artifacts/15476851559). Setup remains unsigned.
+- **Android:** [run 46626910012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012) completed successfully. Gradle unit tests, lint, `:app:assembleDebug` and `:app:assembleRelease` passed.
+- **Android Debug artifact:** [15476771168](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476771168).
+- **Android unsigned Release artifact:** [15476975978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978).
+- Both cleanup jobs succeeded and retained one Windows and one Android run.
+- The mixed-run ledger is not yet connected to a service-level planner, preview, approval or executor. Deterministic resume, cancellation and uncertain-write reconciliation remain open. These are hosted CI results only.

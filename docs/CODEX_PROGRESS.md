@@ -540,3 +540,21 @@
 - Important boundary: the codecs are not yet connected to SQLite or an executor. Mixed workflow execution, encrypted database persistence, cancellation, step checkpoints, manual reconciliation and safe resume remain open. Do not enable mixed writes until those integration tests exist.
 
 **Next implementation slice:** integrate the codecs with a dedicated mixed-run ledger in `desktop_runs` / `desktop_run_steps` / `desktop_run_payloads`, using a separate AAD namespace and preserving existing file-action recovery semantics.
+
+
+## Mixed-workflow SQLite ledger foundation — CI verified — 2026-12-01 — `8101933`
+
+- Added `ChatDB.start_mixed_workflow_run`: validates the mixed graph, stores only redacted metadata in `desktop_runs.graph_json`, and stores ordered step records. Read aliases are normalized to their actual read-only tool names in the ledger so they are not misclassified as mutations.
+- Added a separate `yaa-mixed-workflow-resume:v1` authenticated-encryption AAD namespace and optional encrypted mixed-plan payload persistence, gated by non-private session memory consent and an unlocked SecurityManager.
+- Added `checkpoint_mixed_workflow_step` to validate the matching file-write node, persist operation-specific evidence in the encrypted payload, and atomically mark the write as returned.
+- Added `get_mixed_workflow_resume` to decrypt only for an unlocked, memory-enabled, non-private session and verify that decrypted nodes match the redacted ledger.
+- Successful mixed-run completion now clears encrypted payloads in its lineage. Existing private-session and memory-disable cleanup paths cover mixed runs.
+- Regression tests cover metadata redaction, read-tool normalization, unresolved-write blocking, encrypted reopen/retrieval, wrong-evidence rejection, private-session rejection and memory-disable payload deletion.
+- Windows PR CI [46626909996](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996): **1,070 passed, 3 skipped** in 197.26 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact: [15476851559](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996/artifacts/15476851559). It remains unsigned.
+- Android PR CI [46626910012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012): unit tests, lint, Debug and unsigned Release assembly passed. Artifacts: [Debug 15476771168](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476771168) and [Unsigned Release 15476975978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978).
+- Both cleanup jobs passed and retained exactly one Windows and one Android run.
+
+**Important remaining boundary:** this is a persistence foundation, not an executable mixed workflow. The service has not yet connected mixed-plan preview/approval to a unified executor. Cross-node execution, cancellation, uncertain-write reconciliation, continuation validation and safe resume are still open.
+
+**Next implementation slice:** add a deterministic remaining-graph/recovery algorithm, then a unified executor that dispatches reads and one approved file mutation at a time while preserving the existing file-action checks.

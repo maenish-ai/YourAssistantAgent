@@ -226,3 +226,21 @@ The previous PR workflow run `46616512139` passed unit tests, lint and Debug ass
 | SQLite integration and mixed execution | No mixed-run ledger or shared executor is connected yet. | OPEN |
 | Cancellation, unknown-write reconciliation and resume | Must preserve current file-action safety guarantees before mixed execution is enabled. | OPEN |
 | Physical-device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |
+
+
+## Mixed-workflow SQLite ledger foundation — 2026-12-01 — head `8101933`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Redacted mixed-run ledger | Stores node key/kind/tool/dependency metadata only; file paths and arguments are excluded. Read aliases are normalized to read-only tool names. | VERIFIED |
+| Private-session protection | Private sessions cannot start mixed workflow runs. | VERIFIED |
+| Unresolved-write protection | Pending mixed file mutations appear in the unresolved ledger and block a new file-action plan until owner reconciliation. | VERIFIED |
+| Encrypted mixed resume payload | Separate AAD namespace; exact plan and output evidence survive database reopen only for unlocked, memory-enabled, non-private sessions. | VERIFIED |
+| Write evidence checkpoint | Evidence type must match the file-write tool; invalid evidence does not mark the step returned. | VERIFIED |
+| Memory lifecycle | Disabling memory deletes mixed encrypted payloads; successful mixed-run completion clears payloads in its lineage. | VERIFIED |
+| Windows regression suite | 1,070 passed, 3 skipped in 197.26 seconds. | VERIFIED — [run 46626909996](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996) |
+| Windows Setup artifact | Packaged startup, Inno Setup, SHA-256 and upload passed; Setup remains unsigned. | VERIFIED — [artifact 15476851559](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996/artifacts/15476851559) |
+| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46626910012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012) |
+| Android artifacts | Debug 15476771168; Unsigned Release 15476975978. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476771168) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978) |
+| Unified mixed execution and recovery | No service-level planner/preview/approval/executor or safe continuation path is connected yet. | OPEN |
+| Physical device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |

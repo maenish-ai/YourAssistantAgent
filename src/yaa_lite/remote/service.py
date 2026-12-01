@@ -899,7 +899,7 @@ class RemoteAssistant:
             return True
         nodes = self._model_file_action_graph(text, session_id)
         if nodes is None:
-            self._reply("رفضت خطة الملفات المقترحة لأنها لا تطابق طلبك أو لم تجتز التحقق. لم أبدأ أي تغيير.")
+            self._reply("رفضت خطة الملفات المقترحة لأنها لا تطابق طلبك أو لم تجتز التحقق. لم أنفذ أي تغيير.")
             return True
         if not nodes:
             # No constrained graph was returned; use the existing reviewed

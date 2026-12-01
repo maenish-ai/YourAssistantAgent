@@ -1149,8 +1149,6 @@ class RemoteAssistant:
         )
         from .desktop_agent import _inventory_result
         from .desktop_intent import INVENTORY_LABELS
-        from .file_action_graph import FileActionNode
-
         session_id, nodes, source_run_id = approval.payload
         with self._lock:
             if (self._closed or self.session_id != session_id
@@ -1727,7 +1725,7 @@ class RemoteAssistant:
                     if node.kind == "file_write" and self.files is not None:
                         try:
                             from .file_action_graph import (
-                                FileActionNode, capture_output_evidence, validate_file_plan,
+                                FileActionNode, _node_target, capture_output_evidence,
                             )
                             write_keys = {item.key for item in saved["nodes"] if item.kind == "file_write"}
                             file_nodes = tuple(
@@ -1737,11 +1735,13 @@ class RemoteAssistant:
                                 )
                                 for item in saved["nodes"] if item.kind == "file_write"
                             )
-                            plan = validate_file_plan(file_nodes, self.files)
+                            outputs = {}
+                            for item in file_nodes:
+                                outputs[item.key] = _node_target(item, outputs, self.files)
                             evidence = capture_output_evidence(
                                 self.files,
                                 FileActionNode(node.key, node.tool, node.arguments, ()),
-                                plan["targets"][node.key],
+                                outputs[node.key],
                             )
                             resolved = self.db.checkpoint_mixed_workflow_step(
                                 run_id, step_number, node.tool, evidence

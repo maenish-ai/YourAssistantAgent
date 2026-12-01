@@ -579,12 +579,12 @@ def test_typed_file_references_reject_directory_and_zip_outputs():
             {"key": "copy", "tool": "copy_file", "source_from": "folder",
              "destination_folder": "", "depends_on": ["folder"]},
         ]})
-    with pytest.raises(ValueError, match="Directory references"):
+    with pytest.raises(ValueError, match="File references"):
         parse_model_graph({"nodes": [
             {"key": "unpack", "tool": "extract_zip", "path": "bundle.zip",
              "destination_folder": "", "new_name": "unpacked"},
-            {"key": "copy", "tool": "copy_file", "source": "report.txt",
-             "destination_from": "unpack", "depends_on": ["unpack"]},
+            {"key": "copy", "tool": "copy_file", "source_from": "unpack",
+             "destination_folder": "", "depends_on": ["unpack"]},
         ]})
 
 

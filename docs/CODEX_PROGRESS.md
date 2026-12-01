@@ -503,3 +503,10 @@
 - Mixed dependencies are topologically ordered. Read steps may gate later steps but their free-form observations are opaque and cannot be interpolated into write paths. Typed references are restricted to compatible file-write outputs and must be explicit dependencies.
 - The file-write subset reuses the existing strict `file_action_graph` argument validator. The new module is validation-only: it does not dispatch tools, persist plans or change the current approval/recovery paths. A shared executor/ledger remains the next implementation slice.
 - Added `tests/test_workflow_graph.py` for ordering, read-output isolation, typed reference checks, cycle/unknown-tool rejection and schema boundaries. Fresh CI for this new contract is pending; do not mark it verified until tested on the PR head.
+
+
+## Android PR release-build gate repair — 2026-12-01
+
+- Found that the Android PR job tested and assembled Debug only: on pull_request events `GITHUB_REF` is `refs/pull/<n>/merge`, so the branch-only shell condition did not select `assembleRelease`, and the branch-only unsigned artifact condition skipped the unsigned Release APK.
+- Updated `.github/workflows/build-android.yml` to recognize `GITHUB_HEAD_REF=codex/cognitive-development` for pull requests, build `:app:assembleRelease`, and upload the unsigned Release APK artifact for this PR. Signed Release upload remains restricted to a configured private keystore on `main`.
+- Commit `d773533`. Fresh Android and Windows PR CI is required for this workflow change; no Release APK is considered verified until its artifact exists and its build step succeeds.

@@ -126,7 +126,7 @@ def validate_graph(nodes):
             if reference not in by_key or reference not in node.dependencies:
                 raise ValueError("Typed output reference must name a declared dependency")
             producer = by_key[reference]
-            if expected_type == "directory" and producer.tool != "create_folder":
+            if expected_type == "directory" and producer.tool not in {"create_folder", "extract_zip"}:
                 raise ValueError("Directory references must come from create_folder")
             if expected_type == "file" and producer.tool not in {"copy_file", "move_file"}:
                 raise ValueError("File references must come from copy_file or move_file")
@@ -171,7 +171,7 @@ def planner_tool_schema():
                 "Propose a small owner-reviewable plan using only create_folder, copy_file, "
                 "move_file and extract_zip. Use relative paths supplied by the owner or shown "
                 "in the shared-folder inventory. Use parent_from/destination_from only to "
-                "reference a preceding create_folder node. Use source_from/path_from only "
+                "reference a preceding create_folder or extract_zip directory output. Use source_from/path_from only "
                 "to reference a preceding copy_file or move_file output. Include every "
                 "referenced key in depends_on. "
                 "Never invent paths or propose deletion, overwrite, shell commands, upload, "
@@ -508,6 +508,7 @@ def validate_file_plan(nodes, files):
     nodes = validate_graph(nodes)
     outputs = {}
     folder_outputs = {}
+    sources = {}
     targets = {}
     source_sizes = {}
     reserved = set()
@@ -545,6 +546,7 @@ def validate_file_plan(nodes, files):
             source = outputs.get(source_reference) if source_reference else args.get("path")
         if source is None:
             raise ValueError("A referenced file output is unavailable")
+        sources[node.key] = source
         if source_reference:
             source_size = source_sizes.get(source_reference)
             if source_size is None:
@@ -584,9 +586,11 @@ def validate_file_plan(nodes, files):
         targets[node.key] = relative
         if node.tool in {"copy_file", "move_file"}:
             source_sizes[node.key] = source_size
+        elif node.tool == "extract_zip":
+            folder_outputs[node.key] = relative
 
     return {"targets": targets, "folder_outputs": folder_outputs,
-            "outputs": outputs, "source_sizes": source_sizes}
+            "outputs": outputs, "sources": sources, "source_sizes": source_sizes}
 
 
 def preview_graph(nodes, files):
@@ -599,11 +603,11 @@ def preview_graph(nodes, files):
         if node.tool == "create_folder":
             lines.append(f"{ordinal}. إنشاء مجلد: {target}")
         elif node.tool == "copy_file":
-            lines.append(f"{ordinal}. نسخ {args['source']} إلى {target} ({plan['source_sizes'][node.key]} بايت)")
+            lines.append(f"{ordinal}. نسخ {plan['sources'][node.key]} إلى {target} ({plan['source_sizes'][node.key]} بايت)")
         elif node.tool == "move_file":
-            lines.append(f"{ordinal}. نقل {args['source']} إلى {target} ({plan['source_sizes'][node.key]} بايت)")
+            lines.append(f"{ordinal}. نقل {plan['sources'][node.key]} إلى {target} ({plan['source_sizes'][node.key]} بايت)")
         else:
-            lines.append(f"{ordinal}. فك ZIP {args['path']} داخل {target} ({plan['source_sizes'][node.key]} بايت)")
+            lines.append(f"{ordinal}. فك ZIP {plan['sources'][node.key]} داخل {target} ({plan['source_sizes'][node.key]} بايت)")
         if node.dependencies:
             lines.append("   بعد: " + "، ".join(node.dependencies))
     lines.append("لن أستبدل ملفاً أو مجلداً موجوداً. عند نتيجة كتابة غير مؤكدة سأتوقف ولن أعيد الإجراء تلقائياً. هل توافق؟")

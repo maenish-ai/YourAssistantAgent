@@ -263,20 +263,3 @@ The previous PR workflow run `46616512139` passed unit tests, lint and Debug ass
 ## CI path-filter behavior — 2026-12-01
 
 The workflows include `paths-ignore` for documentation and Markdown. GitHub evaluates this against the full PR diff: a documentation-only commit added to an existing code-bearing PR still triggers CI. A PR/push whose entire changed-file set is documentation/Markdown is the case expected to be skipped. Do not interpret the filter as commit-level suppression inside a code-bearing PR.
-
-
-## Mixed recovery graph — 2026-12-01 — head `02d2270`
-
-| Check | Evidence | Status |
-| --- | --- | --- |
-| Step-ledger/plan consistency | Step count, ordinal, tool and state are checked against the mixed graph; read aliases map to actual read-only tool names. | VERIFIED |
-| Completed dependency handling | A returned step is accepted only after all dependencies are returned. | VERIFIED |
-| Completed typed output verification | Existing file-action evidence verifier checks completed outputs; typed references are resolved to literal paths for remaining writes. | VERIFIED |
-| Read retry and write uncertainty | Pending reads may be retried; pending/unknown file writes block continuation until owner reconciliation. | VERIFIED |
-| Recovery graph regression suite | Completed read/write skipping, typed folder resolution, pending read retry, uncertain-write blocking and completed read-only plan tests pass. | VERIFIED |
-| Windows regression suite | 1,076 passed, 3 skipped in 210.82 seconds. | VERIFIED — [run 46630317076](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317076) |
-| Windows Setup artifact | Packaged startup, Inno Setup, SHA-256 and upload passed; Setup remains unsigned. | VERIFIED — [artifact 15479473666](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317076/artifacts/15479473666) |
-| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46630317185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317185) |
-| Android artifacts | Debug 15479438144; Unsigned Release 15479503070. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317185/artifacts/15479438144) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317185/artifacts/15479503070) |
-| Service-level mixed execution and owner approval | No mixed planner/preview/dispatch path is active yet. | OPEN |
-| Cancellation, owner reconciliation and source-run resume | Must be integrated and tested before mixed execution is enabled. | OPEN |

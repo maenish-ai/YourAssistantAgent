@@ -11,8 +11,10 @@ import re
 from dataclasses import dataclass
 
 from ..remote.read_graph import READ_TOOLS
+from ..remote.desktop import AmbiguousDesktopAction
 from ..remote.file_action_graph import (
-    FileActionNode, WRITE_TOOLS, remaining_file_action_graph,
+    FileActionNode, WRITE_TOOLS, capture_output_evidence,
+    remaining_file_action_graph, validate_file_plan,
     validate_graph as validate_file_graph,
 )
 
@@ -293,6 +295,167 @@ def remaining_workflow_graph(nodes, steps, files=None, evidence=None):
         dependencies = tuple(dep for dep in node.dependencies if dep not in completed)
         remaining.append(WorkflowNode(node.key, node.kind, node.tool, arguments, dependencies))
     return validate_workflow_graph(remaining) if remaining else ()
+
+
+
+def execute_mixed_workflow_graph(
+    nodes, files, read, publish, checkpoint, *, permitted, cancelled, record_result
+):
+    """Execute one approved mixed DAG step at a time with durable evidence.
+
+    Read results stay in memory and are never interpolated into file arguments.
+    File mutations are checkpointed before dispatch and require encrypted output
+    evidence before they can be marked returned.
+    """
+    nodes = validate_workflow_graph(nodes)
+    file_nodes = tuple(
+        FileActionNode(
+            node.key, node.tool, node.arguments,
+            tuple(dep for dep in node.dependencies
+                  if any(candidate.key == dep and candidate.kind == "file_write"
+                         for candidate in nodes)),
+        )
+        for node in nodes if node.kind == "file_write"
+    )
+    file_plan = validate_file_plan(file_nodes, files) if file_nodes else {"targets": {}}
+    outputs = {}
+    returned = set()
+    failed = set()
+    results = []
+    any_failure = False
+
+    def checkpoint_step(ordinal, tool, state):
+        try:
+            return checkpoint(ordinal, tool, state) is True
+        except Exception:
+            return False
+
+    def skip_suffix(start):
+        for later_ordinal, later in enumerate(nodes[start:], start + 1):
+            later_tool = READ_TOOLS[later.tool] if later.kind == "read" else later.tool
+            checkpoint_step(later_ordinal, later_tool, "skipped")
+
+    for ordinal, node in enumerate(nodes, 1):
+        tool = READ_TOOLS[node.tool] if node.kind == "read" else node.tool
+        if cancelled() or not permitted():
+            checkpoint_step(ordinal, tool, "skipped")
+            skip_suffix(ordinal)
+            return "stopped", "توقفت الخطة قبل الخطوة التالية. راجع سجل المهمة قبل المتابعة."
+
+        if any(dependency not in returned for dependency in node.dependencies):
+            checkpoint_step(ordinal, tool, "skipped")
+            failed.add(node.key)
+            any_failure = True
+            results.append(
+                f"{node.key}: تم التخطي لأن خطوة تعتمد عليها لم تكتمل."
+            )
+            continue
+
+        try:
+            publish(ordinal, node)
+        except Exception:
+            pass
+        if not checkpoint_step(ordinal, tool, "pending"):
+            skip_suffix(ordinal)
+            return "unverified", "تعذر تسجيل الخطوة قبل إرسالها؛ لم أبدأ هذه الخطوة. راجع سجل المهمة."
+
+        if cancelled() or not permitted():
+            checkpoint_step(ordinal, tool, "skipped")
+            skip_suffix(ordinal)
+            return "stopped", "توقفت الخطة قبل إرسال الإجراء. لم أبدأ هذه الخطوة."
+
+        if node.kind == "read":
+            try:
+                detail = str(read(tool) or "")
+            except Exception:
+                checkpoint_step(ordinal, tool, "rejected")
+                failed.add(node.key)
+                any_failure = True
+                results.append(f"{node.key}: تعذرت القراءة؛ لم تُنفّذ الخطوات المعتمدة عليها.")
+                continue
+            if not checkpoint_step(ordinal, tool, "returned"):
+                skip_suffix(ordinal)
+                return "unverified", "وصلت نتيجة القراءة لكن تعذر تثبيت سجلها. أعد فحص المهمة قبل المتابعة."
+            returned.add(node.key)
+            if len(detail) > 1400:
+                detail = detail[:1360].rstrip() + "\n... تم اختصار نتيجة القراءة."
+            results.append(f"{node.key} — {tool}:\n{detail}")
+            continue
+
+        args = node.arguments
+        expected = file_plan["targets"][node.key]
+        try:
+            if node.tool == "create_folder":
+                parent = outputs[args["parent_from"]] if "parent_from" in args else args["parent"]
+                action_result = files.create_folder(parent, args["name"])
+            elif node.tool in {"copy_file", "move_file"}:
+                source = outputs[args["source_from"]] if "source_from" in args else args["source"]
+                destination = (
+                    outputs[args["destination_from"]]
+                    if "destination_from" in args else args["destination_folder"]
+                )
+                if node.tool == "copy_file":
+                    action_result = files.copy_file(source, destination, args.get("new_name", ""))
+                else:
+                    action_result = files.move_file(source, destination, args.get("new_name", ""))
+            else:
+                source = outputs[args["path_from"]] if "path_from" in args else args["path"]
+                destination = (
+                    outputs[args["destination_from"]]
+                    if "destination_from" in args else args["destination_folder"]
+                )
+                action_result = files.extract_zip(
+                    source, destination, args["new_name"], cancelled=cancelled
+                )
+            if not isinstance(action_result, dict) or action_result.get("path") != expected:
+                raise AmbiguousDesktopAction(
+                    "A file action returned a path outside its reviewed plan"
+                )
+            outputs[node.key] = action_result["path"]
+        except AmbiguousDesktopAction:
+            checkpoint_step(ordinal, tool, "unknown")
+            skip_suffix(ordinal)
+            return "unverified", (
+                f"توقفت الخطة عند الخطوة {ordinal} والنتيجة غير مؤكدة. "
+                "افحص الوجهة وسوِّ السجل قبل أي إعادة."
+            )
+        except Exception:
+            checkpoint_step(ordinal, tool, "rejected")
+            skip_suffix(ordinal)
+            return "failed", (
+                f"تعذرت الخطوة {ordinal}. أوقفت بقية الخطة ولم أرسل أي كتابة لاحقة."
+            )
+
+        try:
+            evidence = capture_output_evidence(
+                files,
+                FileActionNode(node.key, node.tool, node.arguments, ()),
+                expected,
+            )
+            recorded = record_result(ordinal, tool, evidence)
+        except Exception:
+            recorded = False
+        if recorded is not True:
+            # The side effect may already exist. Keep the pending receipt as an
+            # unresolved mutation; never turn it into a safe retry.
+            checkpoint_step(ordinal, tool, "unknown")
+            skip_suffix(ordinal)
+            return "unverified", (
+                f"اكتملت الخطوة {ordinal} لكن تعذر حفظ دليل نتيجتها. "
+                "افحص الوجهة قبل أي متابعة."
+            )
+
+        returned.add(node.key)
+        results.append(f"{node.key} — {tool}: اكتملت الكتابة وتحققت بصمة الناتج.")
+        if cancelled() or not permitted():
+            skip_suffix(ordinal)
+            return "stopped", f"اكتملت الخطوة {ordinal}. أوقفت الخطة قبل الخطوة التالية."
+
+    state = "failed" if any_failure or len(returned) != len(nodes) else "done"
+    result = "\n\n".join(results) or "اكتملت الخطة دون خطوات متبقية."
+    if len(result) > 6000:
+        result = result[:5960].rstrip() + "\n\n... تم اختصار بقية النتيجة."
+    return state, result
 
 
 def planner_tool_schema():

@@ -612,3 +612,11 @@ Still open: semantic/embedding memory; whole-database encryption with migration/
 - The previous bilingual memory hardening commit `986461a` passed Windows and Android CI ([Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46728998297), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46728998367)).
 - Backup restore now refuses archived live SQLite sidecars and refuses to overwrite the database while destination WAL, SHM or rollback-journal files exist. Backup creation excludes journal sidecars. SQLite quick_check and owner-note key validation apply to the live database destination, including legacy shared-root config aliases. Three targeted regressions added. Fresh CI required.
 - This is a preflight safeguard, not whole-database encryption, a fully transactional multi-file restore, or a guarantee against concurrent database opening. Physical migration/rollback acceptance and production signing remain open.
+
+
+## Extended memory-content encryption — 2026-12-01 — CI pending
+
+- Previous restore preflight checkpoint `e57e649` passed [Windows CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46730516667) and [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46730516648).
+- Extend the existing authenticated key-marker policy to all memory item content. Legacy plaintext non-owner memory is migrated on opening with the correct unlocked security manager. Non-owner content uses separate AAD binding row ID, kind and provenance; protected reads, writes, enable/delete operations and global search require the matching key.
+- Protected non-owner search scans up to 2,000 visible recent active items in memory, not a plaintext index. Metadata, chats, other tables and existing historical copies are not encrypted by this change. Older app versions should not open a migrated live database; migration/rollback compatibility needs further validation.
+- Three new regressions and updated migration expectations cover key gating, migration, search, and ciphertext substitution. Fresh CI required. Full database encryption, general semantic embeddings, physical-device acceptance, signing and independent review remain open.

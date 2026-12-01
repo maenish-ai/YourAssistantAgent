@@ -172,7 +172,9 @@ class ChatDB:
                 "CREATE TABLE IF NOT EXISTS owner_note_security ("
                 "id INTEGER PRIMARY KEY CHECK(id=1), key_check BLOB NOT NULL)"
             )
-            if self._migrate_owner_note_encryption(con):
+            migrated_owner_notes = self._migrate_owner_note_encryption(con)
+            migrated_other_memory = self._migrate_other_memory_encryption(con)
+            if migrated_owner_notes or migrated_other_memory:
                 con.commit()
                 # Old frames may contain plaintext from before the migration.
                 # Do not delay startup if another connection still needs them.
@@ -545,6 +547,47 @@ class ChatDB:
         )
         return bool(rows)
 
+    @staticmethod
+    def _other_memory_aad(memory_id, source_session_id, kind):
+        # JSON encodes the tuple unambiguously, including an unsourced row.
+        metadata = json.dumps([memory_id, source_session_id, kind], ensure_ascii=False, separators=(",", ":"))
+        return b"yaa-memory-content:v1:" + metadata.encode("utf-8")
+
+    def _encrypt_other_memory(self, memory_id, source_session_id, kind, content):
+        return self._memory_security.encrypt(
+            content.encode("utf-8"), self._other_memory_aad(memory_id, source_session_id, kind)
+        )
+
+    def _migrate_other_memory_encryption(self, con):
+        # Reuse the authenticated owner-note key marker. Never migrate under
+        # a wrong or locked key, and never reinterpret existing ciphertext.
+        protected, unlocked = self._owner_note_policy(con)
+        if not protected or not unlocked:
+            return False
+        rows = con.execute(
+            "SELECT id,source_session_id,kind,content FROM memory_items "
+            "WHERE kind<>'owner_note' AND typeof(content)='text'"
+        ).fetchall()
+        for row in rows:
+            content = self._encrypt_other_memory(
+                row["id"], row["source_session_id"], row["kind"], row["content"]
+            )
+            con.execute("UPDATE memory_items SET content=? WHERE id=?", (content, row["id"]))
+        return bool(rows)
+
+    def _read_other_memory(self, row, protected):
+        content = row["content"]
+        if not protected:
+            return content if isinstance(content, str) else None
+        if not isinstance(content, bytes):
+            return None
+        try:
+            return self._memory_security.decrypt(
+                content, self._other_memory_aad(row["id"], row["source_session_id"], row["kind"])
+            ).decode("utf-8")
+        except (SecurityError, UnicodeError):
+            return None
+
     def _encrypt_owner_note(self, memory_id, source_session_id, content):
         return self._memory_security.encrypt(content.encode("utf-8"), self._owner_note_aad(memory_id, source_session_id))
 
@@ -567,12 +610,10 @@ class ChatDB:
         kind = kind[:40]
         content = content[:8000]
         with self._lock, self._connect() as con:
-            protected = False
-            if kind == "owner_note":
-                con.execute("BEGIN IMMEDIATE")
-                protected, unlocked = self._owner_note_policy(con)
-                if protected and not unlocked:
-                    return None
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return None
             cur = con.execute(
                 "INSERT INTO memory_items(kind,content,source_session_id) "
                 "SELECT ?,?,? WHERE ? IS NULL OR EXISTS (" + self._MEMORY_SOURCE_WRITABLE + ")",
@@ -582,10 +623,10 @@ class ChatDB:
                 return None
             memory_id = int(cur.lastrowid)
             if protected:
-                con.execute(
-                    "UPDATE memory_items SET content=? WHERE id=?",
-                    (self._encrypt_owner_note(memory_id, source_session_id, content), memory_id),
-                )
+                stored = (self._encrypt_owner_note(memory_id, source_session_id, content)
+                          if kind == "owner_note" else
+                          self._encrypt_other_memory(memory_id, source_session_id, kind, content))
+                con.execute("UPDATE memory_items SET content=? WHERE id=?", (stored, memory_id))
             return memory_id
 
     def save_reviewed_skill(self, session_id: int, name: str, version: int) -> bool:
@@ -1397,7 +1438,7 @@ class ChatDB:
             args = []
             protected, unlocked = self._owner_note_policy(con)
             if protected and not unlocked:
-                filters.append("kind<>'owner_note'")
+                return []
             if enabled_only:
                 filters.append("enabled=1")
             if kind is not None:
@@ -1409,11 +1450,11 @@ class ChatDB:
             items = []
             for row in rows:
                 item = dict(row)
-                if row["kind"] == "owner_note":
-                    content = self._read_owner_note(row, protected)
-                    if content is None:
-                        continue
-                    item["content"] = content
+                content = (self._read_owner_note(row, protected) if row["kind"] == "owner_note"
+                           else self._read_other_memory(row, protected))
+                if content is None:
+                    continue
+                item["content"] = content
                 items.append(item)
             return items
 
@@ -1421,20 +1462,20 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return
             con.execute(
-                "UPDATE memory_items SET enabled=?,updated_at=CURRENT_TIMESTAMP "
-                "WHERE id=? AND (? OR kind<>'owner_note')",
-                (int(enabled), int(memory_id), not protected or unlocked),
+                "UPDATE memory_items SET enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (int(enabled), int(memory_id)),
             )
 
     def delete_memory_item(self, memory_id: int) -> None:
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             protected, unlocked = self._owner_note_policy(con)
-            con.execute(
-                "DELETE FROM memory_items WHERE id=? AND (? OR kind<>'owner_note')",
-                (int(memory_id), not protected or unlocked),
-            )
+            if protected and not unlocked:
+                return
+            con.execute("DELETE FROM memory_items WHERE id=?", (int(memory_id),))
 
     def global_search(self, query: str, limit: int = 50) -> list[dict]:
         term = query.strip()
@@ -1449,11 +1490,27 @@ class ChatDB:
                 results.append({"type": "task", "id": r["id"], "title": r["name"], "detail": r["next_run_at"] or ""})
             for r in con.execute("SELECT id,name,url FROM facebook_groups WHERE name LIKE ? OR tags LIKE ? LIMIT ?", (q, q, limit)).fetchall():
                 results.append({"type": "facebook", "id": r["id"], "title": r["name"], "detail": r["url"]})
-            for r in con.execute(
-                "SELECT id,kind,content FROM memory_items WHERE enabled=1 AND kind<>'owner_note' AND content LIKE ? AND "
-                + self._MEMORY_SOURCE_VISIBLE + " LIMIT ?", (q, limit)
-            ).fetchall():
-                results.append({"type": "memory", "id": r["id"], "title": r["kind"], "detail": r["content"][:240]})
+            protected, unlocked = self._owner_note_policy(con)
+            if not protected:
+                for r in con.execute(
+                    "SELECT id,kind,content FROM memory_items WHERE enabled=1 AND kind<>'owner_note' "
+                    "AND typeof(content)='text' AND content LIKE ? AND "
+                    + self._MEMORY_SOURCE_VISIBLE + " LIMIT ?", (q, limit)
+                ).fetchall():
+                    results.append({"type": "memory", "id": r["id"], "title": r["kind"], "detail": r["content"][:240]})
+            elif unlocked and len(results) < limit:
+                # Decrypt only a bounded, visible set in memory; no plaintext SQL index.
+                needle = term.casefold()
+                rows = con.execute(
+                    "SELECT * FROM memory_items WHERE enabled=1 AND kind<>'owner_note' AND "
+                    + self._MEMORY_SOURCE_VISIBLE + " ORDER BY updated_at DESC,id DESC LIMIT 2000"
+                )
+                for row in rows:
+                    content = self._read_other_memory(row, True)
+                    if content is not None and needle in content.casefold():
+                        results.append({"type": "memory", "id": row["id"], "title": row["kind"], "detail": content[:240]})
+                        if len(results) >= limit:
+                            break
         if len(results) < limit:
             needle = term.casefold()
             for r in self.list_memory_items(limit=max(20, limit), kind="owner_note"):

@@ -67,3 +67,19 @@ A further recovery regression verifies that a completed copy output is integrity
 ## Status update — 2026-12-01
 
 The typed file-action graph is being verified across Windows and Android CI. The latest Windows pass uncovered two edge cases in successful output reporting and ZIP preview metadata; fixes were committed as `51ed380`. Phase 3 remains partial pending fresh CI and broader hierarchical read/write planning.
+
+
+## Verified checkpoint — typed file-action dataflow — 2026-12-01 — `7650790`
+
+| Area | Current status | Evidence / remaining work |
+| --- | --- | --- |
+| Typed file/directory output-to-input dataflow | VERIFIED in hosted CI | Windows suite passed 1,044 tests (2 skipped); positive chains, invalid type edges and safe resume are covered. |
+| Windows candidate packaging | VERIFIED in hosted CI | PyInstaller, packaged startup self-test, Inno Setup, checksum and artifact upload passed. Installer is unsigned. |
+| Android companion build | VERIFIED in hosted CI | Unit tests, lint and Debug assembly passed. This PR run did not build a signed Release APK. |
+| General mixed read/write hierarchical workflow | OPEN | Current read-only and file-write planners remain separate. Need one shared typed contract and durable ledger while preserving approval and uncertain-write safety. |
+| Semantic memory | OPEN | Current encrypted owner notes use lexical BM25 ranking. A semantic layer needs an explicit embedding provider, data retention policy and relevance evaluation. |
+| Whole-database encryption | OPEN | Current owner notes and file-plan recovery payloads are encrypted; the remaining SQLite records are not comprehensively encrypted. Requires migration, backup compatibility and rollback plan. |
+| Physical-device and external-network acceptance | BLOCKED | Requires actual Windows host, Android phone, supported browsers and test network. |
+| Production signing / independent security review | BLOCKED | Requires authorized signing credentials and an independent reviewer. |
+
+Do not infer Phase completion from code or hosted CI alone. Record physical observations and production signing separately.

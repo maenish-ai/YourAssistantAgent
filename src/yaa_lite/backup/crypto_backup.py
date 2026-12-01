@@ -7,6 +7,7 @@ import os
 import shutil
 import sqlite3
 import struct
+import tempfile
 import zipfile
 from contextlib import closing
 from datetime import datetime
@@ -130,7 +131,23 @@ def _write_container(destination: Path, key: bytes, plain: bytes, envelope: dict
     header = json.dumps({"format": 3, "key_envelope": envelope or {}}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     nonce = os.urandom(12)
     encrypted = AESGCM(key).encrypt(nonce, plain, MAGIC + header)
-    destination.write_bytes(MAGIC + struct.pack(">I", len(header)) + header + nonce + encrypted)
+    # Publish only after the complete authenticated ciphertext reaches disk.
+    # A failed backup must not truncate an earlier usable backup. The staging
+    # file is encrypted, lives on the same filesystem, and is always cleaned up.
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", prefix=".yaa-backup-", suffix=".tmp",
+            dir=destination.parent, delete=False
+        ) as target:
+            temp_path = Path(target.name)
+            target.write(MAGIC + struct.pack(">I", len(header)) + header + nonce + encrypted)
+            target.flush()
+            os.fsync(target.fileno())
+        os.replace(temp_path, destination)
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
     return destination
 
 

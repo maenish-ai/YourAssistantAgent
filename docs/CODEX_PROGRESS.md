@@ -620,3 +620,10 @@ Still open: semantic/embedding memory; whole-database encryption with migration/
 - Extend the existing authenticated key-marker policy to all memory item content. Legacy plaintext non-owner memory is migrated on opening with the correct unlocked security manager. Non-owner content uses separate AAD binding row ID, kind and provenance; protected reads, writes, enable/delete operations and global search require the matching key.
 - Protected non-owner search scans up to 2,000 visible recent active items in memory, not a plaintext index. Metadata, chats, other tables and existing historical copies are not encrypted by this change. Older app versions should not open a migrated live database; migration/rollback compatibility needs further validation.
 - Three new regressions and updated migration expectations cover key gating, migration, search, and ciphertext substitution. Fresh CI required. Full database encryption, general semantic embeddings, physical-device acceptance, signing and independent review remain open.
+
+
+## Backup publication safety — 2026-12-01 — CI pending
+
+- Extended memory encryption commit `b79b0e0` passed Windows CI (**1,096 passed, 3 skipped**) and Android CI: [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46732398651), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46732398656).
+- Backup creation now stages authenticated ciphertext in a same-directory temporary file, flushes it before atomic replacement, and cleans the temporary file on handled failures. A publication or flush error cannot truncate an existing backup. Three regressions cover failed publication, failed flush and successful replacement.
+- This strengthens backup reliability for later database migration; it is not live whole-database encryption, multi-file atomic restoration or a guarantee of durability after sudden power loss. Fresh CI and physical acceptance are required.

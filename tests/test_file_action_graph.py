@@ -743,3 +743,65 @@ def test_completed_extract_zip_output_is_verified_and_rewritten_for_resume(tmp_p
         remaining_file_action_graph(
             nodes, steps, files=files, evidence={"unpack": evidence}
         )
+
+
+def test_copied_file_output_can_feed_a_later_copy_source(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "source.txt").write_text("typed chain", encoding="utf-8")
+    (files.root / "stage").mkdir()
+    (files.root / "final").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "first", "tool": "copy_file", "source": "source.txt",
+         "destination_folder": "stage"},
+        {"key": "second", "tool": "copy_file", "source_from": "first",
+         "destination_folder": "final", "depends_on": ["first"]},
+    ]})
+
+    plan = validate_file_plan(nodes, files)
+    assert plan["sources"] == {"first": "source.txt", "second": "stage/source.txt"}
+    assert plan["targets"] == {"first": "stage/source.txt", "second": "final/source.txt"}
+    checkpoints = []
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *args: checkpoints.append(args) or True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "final" / "source.txt").read_text(encoding="utf-8") == "typed chain"
+    assert checkpoints == [
+        (1, "copy_file", "pending"), (1, "copy_file", "returned"),
+        (2, "copy_file", "pending"), (2, "copy_file", "returned"),
+    ]
+
+
+def test_copied_zip_output_can_feed_later_extraction_path(tmp_path):
+    import zipfile
+
+    files = _files(tmp_path)
+    (files.root / "stage").mkdir()
+    with zipfile.ZipFile(files.root / "bundle.zip", "w") as archive:
+        archive.writestr("inside.txt", "typed archive chain")
+    nodes = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "bundle.zip",
+         "destination_folder": "stage"},
+        {"key": "extract", "tool": "extract_zip", "path_from": "copy",
+         "destination_folder": "", "new_name": "unpacked", "depends_on": ["copy"]},
+    ]})
+
+    plan = validate_file_plan(nodes, files)
+    assert plan["sources"] == {"copy": "bundle.zip", "extract": "stage/bundle.zip"}
+    assert plan["targets"] == {"copy": "stage/bundle.zip", "extract": "unpacked"}
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "unpacked" / "inside.txt").read_text(encoding="utf-8") == "typed archive chain"
+
+
+def test_typed_file_reference_rejects_directory_producer(tmp_path):
+    with pytest.raises(ValueError, match="File references"):
+        parse_model_graph({"nodes": [
+            {"key": "folder", "tool": "create_folder", "parent": "", "name": "stage"},
+            {"key": "copy", "tool": "copy_file", "source_from": "folder",
+             "destination_folder": "", "depends_on": ["folder"]},
+        ]})

@@ -195,3 +195,61 @@ def test_restore_rejects_conflicting_aliases_before_writing(tmp_path, monkeypatc
     with pytest.raises(ValueError, match="Duplicate path"):
         crypto_backup._restore_plain(buffer.getvalue(), b"K" * 32)
     assert not destination.exists()
+
+
+def test_restore_refuses_existing_sqlite_sidecars_before_any_write(tmp_path, monkeypatch):
+    import pytest
+
+    data = tmp_path / "data"
+    data.mkdir()
+    config = tmp_path / "config"
+    monkeypatch.setattr(crypto_backup, "data_dir", lambda: data)
+    monkeypatch.setattr(crypto_backup, "config_dir", lambda: config)
+    original = data / "assistant.sqlite3"
+    original.write_bytes(b"existing")
+    source = tmp_path / "source.sqlite3"
+    ChatDB(source)
+    snapshot = crypto_backup._assistant_database_snapshot(source)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("data/other.txt", b"do not write")
+        archive.writestr("data/assistant.sqlite3", snapshot)
+    for suffix in ("-wal", "-shm", "-journal"):
+        sidecar = original.with_name(original.name + suffix)
+        sidecar.write_bytes(b"existing sidecar")
+        with pytest.raises(ValueError, match="Close database connections"):
+            crypto_backup._restore_plain(buffer.getvalue(), b"K" * 32)
+        assert original.read_bytes() == b"existing"
+        assert sidecar.read_bytes() == b"existing sidecar"
+        assert not (data / "other.txt").exists()
+        sidecar.unlink()
+
+
+def test_restore_rejects_archived_sqlite_sidecars(tmp_path, monkeypatch):
+    import pytest
+
+    data = tmp_path / "data"
+    monkeypatch.setattr(crypto_backup, "data_dir", lambda: data)
+    monkeypatch.setattr(crypto_backup, "config_dir", lambda: data)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("data/other.txt", b"do not write")
+        archive.writestr("config/assistant.sqlite3-journal", b"stale journal")
+    with pytest.raises(ValueError, match="sidecar"):
+        crypto_backup._restore_plain(buffer.getvalue(), b"K" * 32)
+    assert not data.exists()
+
+
+def test_restore_validates_legacy_shared_root_database_alias(tmp_path, monkeypatch):
+    import pytest
+
+    data = tmp_path / "data"
+    monkeypatch.setattr(crypto_backup, "data_dir", lambda: data)
+    monkeypatch.setattr(crypto_backup, "config_dir", lambda: data)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("data/other.txt", b"do not write")
+        archive.writestr("config/assistant.sqlite3", b"not a SQLite database")
+    with pytest.raises(ValueError, match="Damaged SQLite database"):
+        crypto_backup._restore_plain(buffer.getvalue(), b"K" * 32)
+    assert not data.exists()

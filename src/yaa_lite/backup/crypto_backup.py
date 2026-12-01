@@ -72,9 +72,14 @@ def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> None:
     # The archived image has no WAL to recover, so read those pages in rollback mode.
     if snapshot.startswith(b"SQLite format 3\0") and snapshot[18:20] == b"\x02\x02":
         snapshot = snapshot[:18] + b"\x01\x01" + snapshot[20:]
-    with closing(sqlite3.connect(":memory:")) as database:
-        database.deserialize(snapshot)
-        _verify_owner_note_database_key(database, key)
+    try:
+        with closing(sqlite3.connect(":memory:")) as database:
+            database.deserialize(snapshot)
+            if database.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+                raise ValueError("Damaged SQLite database in backup")
+            _verify_owner_note_database_key(database, key)
+    except sqlite3.Error as exc:
+        raise ValueError("Damaged SQLite database in backup") from exc
 
 
 def _zip_payload(include_attachments: bool = True, include_facebook_credentials: bool = False, *, key: bytes | None = None) -> bytes:
@@ -93,7 +98,7 @@ def _zip_payload(include_attachments: bool = True, include_facebook_credentials:
             if not base.exists():
                 continue
             for p in base.rglob("*"):
-                if not p.is_file() or p.name.endswith(("-wal", "-shm")):
+                if not p.is_file() or p.name.endswith(("-wal", "-shm", "-journal")):
                     continue
                 rel = p.relative_to(base)
                 if contains_data and rel.parts and rel.parts[0] == "backups":
@@ -189,6 +194,8 @@ def _restore_plain(plain: bytes, key: bytes) -> None:
         seen = {}
         canonical_database = "data/assistant.sqlite3"
         has_canonical_database = canonical_database in archive.namelist()
+        live_database = roots["data"] / "assistant.sqlite3"
+        database_entries = []
         for entry in archive.infolist():
             parts = entry.filename.removesuffix("/").split("/")
             if ("\\" in entry.filename or "\x00" in entry.orig_filename
@@ -207,6 +214,11 @@ def _restore_plain(plain: bytes, key: bytes) -> None:
             if has_canonical_database and entry.filename == "config/assistant.sqlite3":
                 # A legacy alias can carry an old raw copy under config.
                 continue
+            if destination in {live_database.with_name(live_database.name + suffix)
+                               for suffix in ("-wal", "-shm", "-journal")}:
+                raise ValueError("SQLite sidecar files are not supported in restore")
+            if destination == live_database:
+                database_entries.append(entry)
             destination_key = os.path.normcase(str(destination))
             previous = seen.get(destination_key)
             if previous is not None:
@@ -228,8 +240,13 @@ def _restore_plain(plain: bytes, key: bytes) -> None:
         bad_entry = archive.testzip()
         if bad_entry is not None:
             raise ValueError("Damaged file in backup")
-        if has_canonical_database:
-            _validate_owner_note_backup(archive.read(canonical_database), key)
+        if database_entries:
+            for suffix in ("-wal", "-shm", "-journal"):
+                sidecar = live_database.with_name(live_database.name + suffix)
+                if sidecar.exists() or sidecar.is_symlink():
+                    raise ValueError("Close database connections before restoring SQLite backup")
+            for entry in database_entries:
+                _validate_owner_note_backup(archive.read(entry), key)
         for entries in files.values():
             for entry, destination in entries:
                 destination.parent.mkdir(parents=True, exist_ok=True)

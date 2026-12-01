@@ -605,3 +605,10 @@ Still open: semantic/embedding memory; whole-database encryption with migration/
 - Verified Android CI [46693820260](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46693820260): tests, lint and both artifact uploads succeeded. Production signing was skipped. Both cleanup jobs passed.
 - Subsequent hardening in this checkpoint rejects concept-only results when a query contains unrecognized non-stopword terms, and adds a regression test; fresh CI required for that change.
 - Continue with a single maintainer, as requested by the owner. General semantic embeddings, whole-database encryption, physical acceptance, production signing and independent review remain open. No merge to main or privacy change.
+
+
+## Database migration prerequisite — restore preflight hardening — 2026-12-01
+
+- The previous bilingual memory hardening commit `986461a` passed Windows and Android CI ([Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46728998297), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46728998367)).
+- Backup restore now refuses archived live SQLite sidecars and refuses to overwrite the database while destination WAL, SHM or rollback-journal files exist. Backup creation excludes journal sidecars. SQLite quick_check and owner-note key validation apply to the live database destination, including legacy shared-root config aliases. Three targeted regressions added. Fresh CI required.
+- This is a preflight safeguard, not whole-database encryption, a fully transactional multi-file restore, or a guarantee against concurrent database opening. Physical migration/rollback acceptance and production signing remain open.

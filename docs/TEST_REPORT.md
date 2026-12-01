@@ -336,3 +336,12 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Windows Setup artifact: [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778). Uploaded ZIP SHA-256: b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. Authenticode signing was skipped.
 - Android PR CI: unit tests, lint and Debug assembly passed. [Run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756). Debug artifact [15459643379](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379), uploaded ZIP SHA-256: 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38.
 - These are hosted CI results, not physical-device or production-signing acceptance.
+
+
+## Latest PR CI — typed file-action dataflow — 2026-12-01 — head `7650790`
+
+- **Windows:** [run 46614887758](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758) completed successfully: **1,044 passed, 2 skipped** in 178.63 seconds. Source startup self-test, browser extension syntax, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup self-test, Inno Setup compilation, SHA-256 generation and artifact upload all succeeded.
+- **Windows Setup artifact:** [artifact 15470047272](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758/artifacts/15470047272), 53,365,039 bytes zipped artifact. The installer remains unsigned because production signing was not configured for this PR workflow.
+- **Android:** [run 46614887743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743) completed successfully. Gradle unit tests, `:app:lintDebug` and `:app:assembleDebug` passed; Gradle reported `BUILD SUCCESSFUL` in 52 seconds.
+- **Android Debug artifact:** [artifact 15468094869](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743/artifacts/15468094869), 128,869,622 bytes zipped artifact. This PR workflow produced Debug only; it did not produce a production-signed Release APK.
+- These hosted CI results verify the typed file-action fixes and current build path. They do not prove physical Windows/Android pairing, live microphone delivery, real browser behavior, external-network recovery, production signing, whole-database encryption or independent security assurance.

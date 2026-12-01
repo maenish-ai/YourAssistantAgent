@@ -975,7 +975,27 @@ class ChatDB:
 
     def finish_desktop_run(self, run_id: int, state: str) -> None:
         with self._lock, self._connect() as con:
-            con.execute("UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'", (state, run_id))
+            cursor = con.execute(
+                "UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'",
+                (state, run_id),
+            )
+            if cursor.rowcount and state == "done":
+                run = con.execute(
+                    "SELECT kind FROM desktop_runs WHERE id=?", (int(run_id),)
+                ).fetchone()
+                if run and run["kind"] == "file_action_graph":
+                    # A successful continuation completes the whole lineage.
+                    # Remove encrypted paths/arguments once they are no longer needed.
+                    con.execute(
+                        "WITH RECURSIVE lineage(id) AS ("
+                        "SELECT id FROM desktop_runs WHERE id=? "
+                        "UNION ALL "
+                        "SELECT r.source_run_id FROM desktop_runs r "
+                        "JOIN lineage l ON r.id=l.id WHERE r.source_run_id IS NOT NULL"
+                        ") DELETE FROM desktop_run_payloads "
+                        "WHERE run_id IN (SELECT id FROM lineage)",
+                        (int(run_id),),
+                    )
 
     def resolve_desktop_step(self, session_id: int, run_id: int, step: int, outcome: str) -> bool:
         """Record an owner-reviewed outcome for one pending/unknown desktop mutation.

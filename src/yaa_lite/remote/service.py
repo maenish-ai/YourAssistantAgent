@@ -1441,7 +1441,11 @@ class RemoteAssistant:
                 lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
                 if run["kind"] == "file_action_graph":
                     lines.append("المسارات ومعلومات الملفات لا تظهر في سجل المهمة.")
-                    if any(step["state"] in {"pending", "unknown"} for step in run["steps"]):
+                    if run["state"] == "done":
+                        lines.append("اكتملت خطة الملفات؛ حُذفت بيانات الاستئناف المشفّرة بعد النجاح.")
+                    elif run["continuation_id"] is not None:
+                        lines.append("هذه الخطة مرتبطة بسجل متابعة؛ راجع حالة سجل المتابعة.")
+                    elif any(step["state"] in {"pending", "unknown"} for step in run["steps"]):
                         lines.append(f'بعد فحص الوجهة استخدم /resolve_action {run["id"]} STEP completed أو not_done.')
                     else:
                         saved = self.db.get_file_action_graph_resume(self.session_id, run["id"])

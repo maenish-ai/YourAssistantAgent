@@ -46,3 +46,12 @@ The model can propose only a bounded graph over a fixed allowlist: visible windo
 The graph is previewed and requires owner approval before execution. Private sessions skip this planner path. The tab reader may bring a browser window to the foreground; this side effect is disclosed in the preview. Inventory output omits tab URLs, file paths and file contents, caps each list at 20 entries, and caps graph output at 6000 characters. The run ledger stores tool/dependency state rather than result bodies.
 
 This is a read-only capability. It does not provide a model-controlled write plan, general action replay or safe recovery of uncertain writes. Live model intent quality, physical Windows focus behavior and cross-device acceptance remain open.
+
+
+## Encrypted file-action recovery — 2026-12-01
+
+Approved file-action graph arguments (including relative paths and names) are stored only in an authenticated encrypted payload when the conversation is non-private, session memory is enabled and the SecurityManager is unlocked. Associated data binds the ciphertext to the specific run and session. The visible graph_json remains limited to step keys, tool names and dependencies. Per-step output evidence is encrypted with the plan: SHA-256 and size for regular file outputs, a bounded content/path digest for extracted ZIP trees, and device/inode identity for created folders.
+
+Recovery never treats a pending/unknown write as permission to retry. The owner must inspect the target and reconcile the exact step with /resolve_action. The resume path verifies completed outputs, requires a fresh preview and approval, compares the continuation against the encrypted source plan in SQLite, and skips returned steps. Successful completion removes encrypted payloads from the entire continuation lineage. Disabling session memory, switching the chat to private or deleting it also removes payloads.
+
+This is not whole-database encryption: chat transcripts, other task metadata and activity tables retain their existing storage policies. If the owner explicitly describes a path in a chat message, that message remains subject to ordinary chat retention. Hashing and local filesystem checks do not replace physical Windows acceptance or independent security review. CI on 2026-12-01 passed 1,029 Windows tests (2 skipped) and Android unit tests, lint and Debug assembly; no physical device test was performed.

@@ -14,14 +14,14 @@
 
 See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and dependencies, and the [acceptance matrix](ACCEPTANCE_MATRIX.md) for verified evidence and physical-device gaps.
 
-## Status snapshot — 2026-11-30
+## Status snapshot — 2026-12-01
 
 | Phase | Status | Evidence / remaining boundary |
 | --- | --- | --- |
 | 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
 | 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform evaluation remain. |
 | 2 — Memory | PARTIAL | Consent-gated encrypted owner notes, provenance, correction/deletion, episodic task summaries and lexical BM25 retrieval exist. Semantic embeddings, whole-database encryption and broader cross-session controls remain. |
-| 3 — Planning and recovery | PARTIAL | Read-only application workflows support bounded dependency DAGs, durable checkpoints and renewed approval on recovery. A schema-constrained natural-language desktop planner now proposes up to eight read-only steps across windows, apps, active UI counts, browser-tab titles and permitted file-area metadata, with preview and owner approval. General write-action planning, safe write recovery and output-to-input dataflow remain open. |
+| 3 — Planning and recovery | PARTIAL | Read-only and bounded file-write DAGs now support durable checkpoints. File-write plans can resume from encrypted arguments after restart, verify completed file/tree outputs, require manual reconciliation for uncertain writes and obtain fresh approval before running only the remaining steps. General hierarchical action planning and typed output-to-input dataflow remain open. |
 | 4 — Cross-device state | PARTIAL | Android companion builds in CI and mirrors task state; real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed read plans and execution evidence exist; general procedures are not enabled. |
@@ -30,7 +30,7 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
 
-| 3 — Planning and recovery | PARTIAL | Read-only workflows support bounded DAGs, durable checkpoints, interruption recovery and fresh-approval retry of failed identical plans. General write-action planning and safe write reconciliation remain open. |
+| 3 — Planning and recovery | PARTIAL | Read-only workflows and bounded file-write DAGs support durable checkpoints. Encrypted write-plan recovery verifies completed outputs, requires manual reconciliation for uncertain writes and fresh approval for remaining steps. General hierarchical action planning and typed output-to-input dataflow remain open. |
 
 ## Latest verified checkpoint — `13cca7ec` — 2026-11-30
 
@@ -44,3 +44,8 @@ Browser Bridge bearer authentication is implemented and covered by Windows and A
 ## Latest verified CI checkpoint — `e65200f2` — 2026-11-30
 
 The Android runtime SDK download now uses Google's Maven Central mirror. The Android PR run passed unit tests, lint and Debug packaging. Windows PR CI passed 983 tests with 3 skipped and produced the v6.0.0 Setup artifact. The Android artifact from this PR run is Debug only; no claim is made that this run built an unsigned Release APK. Windows Setup remains unsigned. Physical-device/browser acceptance, general write planning and recovery, semantic embeddings, whole-database encryption and independent security review remain open.
+
+
+## Latest verified CI checkpoint — d5821d2 — 2026-12-01
+
+The first encrypted file-action recovery implementation passed 1,029 Windows tests, 2 skipped. The Windows job also passed source startup, cloud-only payload verification, PyInstaller packaging, packaged EXE startup, Inno Setup, SHA-256 generation and artifact upload. Android unit tests, lint and Debug assembly passed. Windows Setup remains unsigned; the Android PR run produced Debug only. Physical Windows/Android acceptance, production signing, general hierarchical planning, typed output-to-input dataflow, semantic embeddings, whole-database encryption and independent security review remain open.

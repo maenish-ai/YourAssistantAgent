@@ -2199,3 +2199,58 @@ def test_file_action_graph_rejects_a_move_when_owner_requested_copy(conversation
     assert not (root / "archive" / "report.txt").exists()
     assert "لم أنفذ أي تغيير" in conversation.events[-1]["text"]
 
+
+
+def test_file_action_resume_previews_only_remaining_steps_and_cleans_payload_on_success(
+    conversation, tmp_path
+):
+    from yaa_lite.remote.files import RemoteFiles
+    from yaa_lite.remote.file_action_graph import capture_output_evidence, parse_model_graph
+    from yaa_lite.security.manager import SecurityManager
+
+    root = tmp_path / "shared-resume"
+    root.mkdir()
+    (root / "report.txt").write_text("owner-approved content", encoding="utf-8")
+    security = SecurityManager(tmp_path / "security")
+    security.setup("synthetic test passphrase")
+    conversation.db._memory_security = security
+
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    session_id = assistant.session_id
+    nodes = parse_model_graph({"nodes": [
+        {"key": "archive", "tool": "create_folder", "parent": "", "name": "archive"},
+        {"key": "copy", "tool": "copy_file", "source": "report.txt",
+         "destination_from": "archive", "depends_on": ["archive"]},
+    ]})
+    source_id = conversation.db.start_file_action_graph_run(session_id, nodes)
+    assert source_id is not None
+    assert conversation.db.get_file_action_graph_resume(session_id, source_id) is not None
+
+    assert conversation.db.checkpoint_desktop_step(source_id, 1, "create_folder", "pending")
+    (root / "archive").mkdir()
+    evidence = capture_output_evidence(assistant.files, nodes[0], "archive")
+    assert conversation.db.checkpoint_file_action_step(source_id, 1, "create_folder", evidence)
+    conversation.db.finish_desktop_run(source_id, "stopped")
+
+    assistant.text(f"/resume_file_plan {source_id}")
+
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_file_action_graph"
+    assert approval.payload[2] == source_id
+    assert len(approval.payload[1]) == 1
+    assert approval.payload[1][0].tool == "copy_file"
+    assert not (root / "archive" / "report.txt").exists()
+
+    assistant.callback("approve:" + approval.token)
+
+    assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "owner-approved content"
+    child = conversation.db.get_desktop_run(session_id)
+    assert child["kind"] == "file_action_graph"
+    assert child["source_run_id"] == source_id
+    assert child["state"] == "done"
+    assert conversation.db.get_desktop_run(session_id, source_id)["continuation_id"] == child["id"]
+    assert conversation.db.get_file_action_graph_resume(session_id, source_id) is None
+    assert conversation.db.get_file_action_graph_resume(session_id, child["id"]) is None

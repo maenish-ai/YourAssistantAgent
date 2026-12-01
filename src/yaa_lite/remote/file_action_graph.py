@@ -253,14 +253,32 @@ def _hash_regular_file(path):
     before = path.stat(follow_symlinks=False)
     if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_TRANSFER:
         raise ValueError("A completed file output is not a supported regular file")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags)
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
+    with os.fdopen(descriptor, "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        identity_before = (
+            before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns
+        )
+        identity_opened = (
+            opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns
+        )
+        if identity_before != identity_opened or not stat.S_ISREG(opened.st_mode):
+            raise ValueError("A completed file changed before it could be verified")
         while block := stream.read(65536):
             digest.update(block)
-    after = path.stat(follow_symlinks=False)
-    identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-    identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-    if identity_before != identity_after:
+        after_open = os.fstat(stream.fileno())
+    after_path = path.stat(follow_symlinks=False)
+    identity_after_open = (
+        after_open.st_dev, after_open.st_ino, after_open.st_size,
+        after_open.st_mtime_ns, after_open.st_ctime_ns,
+    )
+    identity_after_path = (
+        after_path.st_dev, after_path.st_ino, after_path.st_size,
+        after_path.st_mtime_ns, after_path.st_ctime_ns,
+    )
+    if identity_before != identity_after_open or identity_before != identity_after_path:
         raise ValueError("A completed file changed while it was being verified")
     return {"kind": "file", "size": int(before.st_size), "sha256": digest.hexdigest()}
 
@@ -270,7 +288,12 @@ def _hash_directory(path):
     digest = hashlib.sha256()
     entries = 0
     total_bytes = 0
-    for current, directories, filenames in os.walk(path, topdown=True, followlinks=False):
+    def raise_walk_error(error):
+        raise error
+
+    for current, directories, filenames in os.walk(
+        path, topdown=True, followlinks=False, onerror=raise_walk_error
+    ):
         directories.sort(key=str.casefold)
         filenames.sort(key=str.casefold)
         parent = Path(current)

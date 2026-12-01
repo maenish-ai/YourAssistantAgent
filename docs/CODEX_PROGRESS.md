@@ -410,3 +410,16 @@
 - **Windows PR CI:** `983 passed, 3 skipped` خلال `167.79s`. نجح فحص المصدر، صياغة إضافة المتصفح، الحمولة السحابية، PyInstaller، بدء EXE المعبأ، Inno Setup، SHA-256 ورفع artifact.
 - **Windows artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009). SHA-256 لملف ZIP المرفوع: `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714`.
 - هذا التحقق على runners فقط. Windows Setup غير موقع بـ Authenticode، وتشغيل Android هذا لم ينتج Release APK؛ القبول على Windows وهاتف Android ومتصفحات حقيقية ما زال مطلوباً.
+
+
+## Phase 3.5 — encrypted file-write recovery — d5821d2 — 2026-12-01
+
+- أضفت حفظًا مشفّرًا لمعاملات خطة الملفات باستخدام مفتاح SecurityManager ووسم AAD مرتبط بمعرّف المهمة والمحادثة. يبقى graph_json المرئي مقتصرًا على معرّفات الخطوات وأسماء الأدوات والاعتماديات؛ لا تُكتب المسارات أو معاملات الملفات كنص صريح في سجل التنفيذ.
+- بعد كل عملية كتابة ناجحة، يُحفظ دليل مشفّر: بصمة SHA-256 وحجم الملف للنسخ/النقل، وبصمة شجرة الملفات لفك ZIP، وهوية المجلد للإنشاء.
+- أُضيف الأمر /resume_file_plan ID. يرفض الاستئناف إذا بقيت كتابة معلّقة أو غير مؤكدة، ويطلب تسويتها يدوياً عبر /resolve_action. يتحقق من المخرجات السابقة، ويحوّل مراجع المجلدات المكتملة إلى مسارات محددة، ثم يعرض الخطوات المتبقية فقط لموافقة جديدة. لا يعيد تنفيذ الخطوات المسجلة كمكتملة.
+- لا تُحفظ بيانات الاستئناف إذا كانت ذاكرة المحادثة معطلة أو مفتاح الأمان غير مفتوح. تعطيل ذاكرة المحادثة أو تحويل الجلسة إلى خاصة أو حذفها يمحو الحمولة المشفرة. عند اكتمال سلسلة المتابعة بنجاح تُحذف حمولات السلسلة كلها.
+- Windows CI: 1,029 passed, 2 skipped in 172.57s. نجح فحص المصدر والحمولة السحابية، PyInstaller، تشغيل EXE المعبأ، Inno Setup، SHA-256 ورفع Setup artifact.
+- Windows Setup artifact: [run 46591532508 / artifact 15458909364](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508/artifacts/15458909364). SHA-256 لملف ZIP المرفوع: 058db58b0cd053093a0ef834e7eb601d7621a8980942c85202d2e43c0ffba462.
+- Android CI: [run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509) — unit tests وlint وDebug build نجحت. [Debug artifact 15459751088](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088)، SHA-256 لملف ZIP: 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95.
+- هذه نتائج CI وليست قبولاً مادياً. Windows Setup غير موقع بـ Authenticode، وAndroid PR run أنتج Debug فقط. التجربة على Windows وهاتف Android فعليين ما زالت مطلوبة.
+- التالي: اختبار تكامل أمر الاستئناف من الخدمة، ثم استكمال التخطيط الهرمي العام وتمرير البيانات المهيكلة بين الخطوات. لا تزال الذاكرة الدلالية والتشفير الكامل لقاعدة SQLite ومراجعة الأمان المستقلة مفتوحة.

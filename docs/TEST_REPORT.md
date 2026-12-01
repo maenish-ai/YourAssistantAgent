@@ -311,3 +311,17 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - **Windows PR run:** [46517834580](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580) — **983 passed, 3 skipped** in 167.79 seconds. Source self-test, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all succeeded.
 - **Windows Setup artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009). Uploaded ZIP SHA-256: `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714`.
 - Windows Setup is unsigned. No physical Windows/Android/browser acceptance was performed by these CI runs.
+
+
+## Encrypted file-action recovery — d5821d2 — 2026-12-01
+
+- Added authenticated encryption for exact file-action plan arguments. The plaintext task ledger retains only node IDs, allowlisted tool names and dependency metadata.
+- Added per-step output evidence: SHA-256 and size for copied/moved files, a bounded digest for extracted directory trees, and directory identity for created folders.
+- Added strict resume calculation: completed steps are not replayed, typed folder references to completed folders are rewritten to explicit destinations, changed outputs block recovery, and pending/unknown writes require owner reconciliation before a new preview.
+- Added /resume_file_plan ID preview and fresh-approval path. The database checks that the proposed continuation exactly matches the encrypted source plan and allows one continuation per source run.
+- Added retention rules: no payload without unlocked SecurityManager and session memory consent; memory disable and private/delete cleanup remove payloads; successful completion clears encrypted payloads in the continuation lineage.
+- Windows PR CI: 1,029 passed, 2 skipped in 172.57 seconds. Source startup self-test, browser extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all passed. [Run 46591532508](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508).
+- Windows Setup artifact: [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508/artifacts/15458909364). Uploaded ZIP SHA-256: 058db58b0cd053093a0ef834e7eb601d7621a8980942c85202d2e43c0ffba462. Authenticode signing was skipped.
+- Android PR CI: Gradle unit tests, lint and Debug assembly succeeded. [Run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509). The run uploaded the Debug artifact only; it did not build an unsigned Release APK.
+- Android Debug artifact: [YourAssistantAgent-Android-Debug-v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088). Uploaded ZIP SHA-256: 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95.
+- These are CI runner results. No physical Windows/Android device, external network or real browser acceptance was performed.

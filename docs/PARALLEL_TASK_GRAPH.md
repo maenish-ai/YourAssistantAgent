@@ -157,7 +157,8 @@ Next ready work includes validating advertised argument values and final provide
 | Windows CI | المنسّق | VERIFIED — 980 passed, 2 skipped؛ بناء EXE وSetup وSHA-256 ورفع artifact ناجحة |
 | Android CI | Android | VERIFIED — unit tests وlint وDebug وUnsigned Release builds ورفع artifacts ناجحة |
 | القبول على أجهزة فعلية والتوقيع | المنسّق | BLOCKED — يتطلب Windows وهاتف Android فعليين ومفاتيح توقيع معتمدة |
-| التخطيط العام لإجراءات الكتابة والاسترداد الآمن | المنسّق | OPEN — المخطط الحالي للقراءة فقط |
+| استئناف خطط كتابة الملفات المحدودة | المنسّق / Storage | IMPLEMENTED — حمولة مشفرة، دليل مخرجات، تسوية يدوية للخطوات غير المؤكدة، وموافقة جديدة؛ CI على الالتزام d5821d2 ناجح |
+| التخطيط الهرمي العام وتمرير مخرجات الأدوات إلى مدخلات الخطوات التالية | Cognitive / Orchestrator | READY — لم يُنفّذ بعد؛ يجب الحفاظ على موافقة المالك وسجل الاسترداد الآمن |
 
 
 ## CI verification — `e65200f2` — 2026-11-30
@@ -168,3 +169,18 @@ Next ready work includes validating advertised argument values and final provide
 | Verify Windows package after intent-guard changes | Orchestrator | VERIFIED — 983 passed, 3 skipped; EXE startup and Setup artifact passed |
 | Sign production artifacts and test physical devices | Orchestrator | BLOCKED — signing credentials and physical Windows/Android/browser environments required |
 | General hierarchical write plans, safe write recovery and typed output-to-input dataflow | Cognitive / Orchestrator | READY — not implemented; keep owner preview and durable checkpoints as hard requirements |
+
+
+## متابعة استرداد خطط الكتابة — d5821d2 — 2026-12-01
+
+| المهمة | المسؤول | الحالة |
+| --- | --- | --- |
+| حفظ معاملات خطة الملفات بتشفير مرتبط بالمهمة والجلسة | Storage / المنسّق | IMPLEMENTED — حمولة AES-GCM منفصلة عن graph_json المرئي |
+| حفظ دليل مخرجات لكل خطوة | Windows / Storage | IMPLEMENTED — SHA-256 للملفات، بصمة شجرة ZIP، وهوية المجلد |
+| استئناف الجزء المتبقي دون إعادة الخطوات المكتملة | المنسّق | IMPLEMENTED — تسوية pending/unknown يدوياً، فحص المخرجات، معاينة وموافقة جديدة |
+| منع تكرار continuation وتنظيف بيانات الاستئناف | Storage | IMPLEMENTED — متابعة واحدة لكل مصدر؛ حذف الحمولة عند إيقاف الذاكرة أو الخصوصية أو اكتمال السلسلة |
+| Windows CI | المنسّق | VERIFIED — 1,029 passed, 2 skipped؛ EXE وSetup artifact ناجحان |
+| Android CI | Android | VERIFIED — unit tests وlint وDebug build ناجحة |
+| اختبار تكامل أمر الاستئناف في الخدمة | المنسّق | READY — أضيف في الالتزام التالي للتحقق من الموافقة الفعلية |
+| التخطيط الهرمي العام وتمرير البيانات المهيكلة بين الأدوات | Cognitive / Orchestrator | OPEN — لم يُنفّذ بعد |
+| القبول على الأجهزة الفعلية والتوقيع | المنسّق | BLOCKED — Windows وهاتف Android ومفاتيح توقيع مطلوبة |

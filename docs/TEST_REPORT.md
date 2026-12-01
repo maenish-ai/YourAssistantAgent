@@ -345,3 +345,8 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - **Android:** [run 46614887743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743) completed successfully. Gradle unit tests, `:app:lintDebug` and `:app:assembleDebug` passed; Gradle reported `BUILD SUCCESSFUL` in 52 seconds.
 - **Android Debug artifact:** [artifact 15468094869](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743/artifacts/15468094869), 128,869,622 bytes zipped artifact. This PR workflow produced Debug only; it did not produce a production-signed Release APK.
 - These hosted CI results verify the typed file-action fixes and current build path. They do not prove physical Windows/Android pairing, live microphone delivery, real browser behavior, external-network recovery, production signing, whole-database encryption or independent security assurance.
+
+
+## Android PR Release gate correction — 2026-12-01
+
+Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its logs showed `GITHUB_REF` was the pull-request merge ref, so the workflow took its Debug-only branch; no Release APK was built. Commit `d773533` now uses `GITHUB_HEAD_REF` for the development PR and enables the unsigned Release artifact upload. Verification is pending a fresh run.

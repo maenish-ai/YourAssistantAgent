@@ -470,3 +470,10 @@
 - One additional regression test incorrectly expected an extracted ZIP directory output to be rejected as a destination. That is a supported typed directory reference. Corrected the negative test to use the ZIP directory as a file source instead; the positive extraction-directory destination tests remain. Test correction commit: `beea87e`.
 - Android CI for the previous code head passed (run `46604700969`: unit tests, lint, Debug build and artifact upload). Windows failed with 1,020 passed, 24 failed, 2 skipped; failures were isolated to the missing helper and the incorrect type assertion above.
 - Both platforms must be rerun on the repaired head before this milestone can be accepted. Do not merge or release until Windows is green.
+
+
+## Windows CI follow-up — 2026-12-01
+
+- Repair head `8a7f74a` passed Android CI (unit tests, lint, Debug assembly, artifact upload) but Windows CI reported 1,040 passed, 4 failed, 2 skipped. Three failures exposed an overly generic successful file-action receipt that omitted output paths; one exposed missing ZIP source-size metadata in preview.
+- Fixed the execution receipt to include every reviewed output path and retained the source size for ZIP extraction nodes, allowing preview to report the archive size. Commit: `51ed380`.
+- Fresh Windows and Android CI must verify this head before acceptance. The prior Android success does not cover this commit.

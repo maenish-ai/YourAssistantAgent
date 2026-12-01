@@ -127,7 +127,7 @@ def validate_graph(nodes):
                 raise ValueError("Typed output reference must name a declared dependency")
             producer = by_key[reference]
             if expected_type == "directory" and producer.tool not in {"create_folder", "extract_zip"}:
-                raise ValueError("Directory references must come from create_folder")
+                raise ValueError("Directory references must come from create_folder or extract_zip")
             if expected_type == "file" and producer.tool not in {"copy_file", "move_file"}:
                 raise ValueError("File references must come from copy_file or move_file")
     return tuple(ordered)

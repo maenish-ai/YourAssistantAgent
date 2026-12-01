@@ -41,53 +41,93 @@ def _fields(arguments, required, optional):
 
 
 def validate_graph(nodes):
-    """Validate node contracts and return a stable topological ordering."""
-    nodes = tuple(nodes)
-    if not 1 <= len(nodes) <= _MAX_NODES:
-        raise ValueError("A file action graph needs 1 to 8 nodes")
+    if not isinstance(nodes, (list, tuple)) or not 1 <= len(nodes) <= MAX_NODES:
+        raise ValueError("A file action graph must contain between one and eight nodes")
     by_key = {}
     for node in nodes:
-        if (not isinstance(node, FileActionNode) or not isinstance(node.key, str)
-                or not _ID.fullmatch(node.key) or node.key in by_key
-                or node.tool not in WRITE_TOOLS or not isinstance(node.arguments, dict)
-                or not isinstance(node.dependencies, tuple)
-                or not all(isinstance(dep, str) and _ID.fullmatch(dep) for dep in node.dependencies)
-                or len(set(node.dependencies)) != len(node.dependencies)):
-            raise ValueError("Invalid file action graph node")
+        if not isinstance(node, FileActionNode) or not _KEY.fullmatch(node.key) or node.key in by_key:
+            raise ValueError("Invalid or duplicate file action key")
+        if node.tool not in TOOLS or not isinstance(node.arguments, dict):
+            raise ValueError("Unsupported file action")
         args = node.arguments
         if node.tool == "create_folder":
             _fields(args, {"name"}, {"parent", "parent_from"})
             if ("parent" in args) == ("parent_from" in args):
                 raise ValueError("A folder needs exactly one literal or referenced parent")
+            if "parent" in args:
+                _string(args["parent"], "parent", maximum=500)
+            _string(args["name"], "name", maximum=180)
         elif node.tool in {"copy_file", "move_file"}:
-            _fields(args, {"source"}, {"destination_folder", "destination_from", "new_name"})
+            _fields(args, set(), {"source", "source_from", "destination_folder",
+                                  "destination_from", "new_name"})
+            if ("source" in args) == ("source_from" in args):
+                raise ValueError("A file action needs exactly one literal or referenced source")
             if ("destination_folder" in args) == ("destination_from" in args):
-                raise ValueError("A file operation needs exactly one destination")
-        elif node.tool == "extract_zip":
-            _fields(args, {"path", "new_name"}, {"destination_folder", "destination_from"})
+                raise ValueError("A file action needs exactly one literal or referenced destination")
+            if "source" in args:
+                _string(args["source"], "source", maximum=500)
+            if "source_from" in args:
+                _string(args["source_from"], "source_from", maximum=32)
+            if "destination_folder" in args:
+                _string(args["destination_folder"], "destination_folder", maximum=500)
+            if "destination_from" in args:
+                _string(args["destination_from"], "destination_from", maximum=32)
+            if "new_name" in args:
+                _string(args["new_name"], "new_name", maximum=180)
+        else:
+            _fields(args, {"new_name"}, {"path", "path_from", "destination_folder",
+                                         "destination_from"})
+            if ("path" in args) == ("path_from" in args):
+                raise ValueError("ZIP extraction needs exactly one literal or referenced archive")
             if ("destination_folder" in args) == ("destination_from" in args):
-                raise ValueError("ZIP extraction needs exactly one destination")
+                raise ValueError("ZIP extraction needs exactly one literal or referenced destination")
+            if "path" in args:
+                _string(args["path"], "path", maximum=500)
+            if "path_from" in args:
+                _string(args["path_from"], "path_from", maximum=32)
+            if "destination_folder" in args:
+                _string(args["destination_folder"], "destination_folder", maximum=500)
+            if "destination_from" in args:
+                _string(args["destination_from"], "destination_from", maximum=32)
+            _string(args["new_name"], "new_name", maximum=180)
+        if not isinstance(node.dependencies, tuple) or len(set(node.dependencies)) != len(node.dependencies):
+            raise ValueError("Invalid file action dependencies")
+        if any(not isinstance(dep, str) or not _KEY.fullmatch(dep) for dep in node.dependencies):
+            raise ValueError("Invalid file action dependency")
         by_key[node.key] = node
 
-    for node in nodes:
-        if node.key in node.dependencies or any(dep not in by_key for dep in node.dependencies):
-            raise ValueError("Invalid file action dependency")
-        args = node.arguments
-        reference = args.get("parent_from") or args.get("destination_from")
-        if reference is not None:
-            if (reference not in by_key or by_key[reference].tool != "create_folder"
-                    or reference not in node.dependencies):
-                raise ValueError("A folder reference must depend on a create_folder node")
-
     ordered = []
-    completed = set()
-    while len(ordered) < len(nodes):
-        ready = next((node for node in nodes if node.key not in completed
-                      and all(dep in completed for dep in node.dependencies)), None)
+    pending = list(nodes)
+    emitted = set()
+    while pending:
+        ready = next((node for node in pending if all(dep in emitted for dep in node.dependencies)), None)
         if ready is None:
-            raise ValueError("Cyclic file action graph")
+            raise ValueError("File action graph has a missing dependency or cycle")
+        if any(dep not in by_key for dep in ready.dependencies):
+            raise ValueError("File action graph references an unknown dependency")
+        pending.remove(ready)
         ordered.append(ready)
-        completed.add(ready.key)
+        emitted.add(ready.key)
+
+    for node in ordered:
+        args = node.arguments
+        references = (
+            ("parent_from", "directory"),
+            ("destination_from", "directory"),
+            ("source_from", "file"),
+            ("path_from", "file"),
+        )
+        for field, expected_type in references:
+            reference = args.get(field)
+            if reference is None:
+                continue
+            if reference not in by_key or reference not in node.dependencies:
+                raise ValueError("Typed output reference must name a declared dependency")
+            producer = by_key[reference]
+            if expected_type == "directory" and producer.tool != "create_folder":
+                raise ValueError("Directory references must come from create_folder")
+            if expected_type == "file" and producer.tool not in {"copy_file", "move_file"}:
+                raise ValueError("File references must come from copy_file or move_file")
     return tuple(ordered)
 
 
@@ -101,7 +141,7 @@ def parse_model_graph(arguments):
 
     allowed = {
         "key", "tool", "depends_on", "parent", "parent_from", "name",
-        "source", "destination_folder", "destination_from", "new_name", "path",
+        "source", "source_from", "destination_folder", "destination_from", "new_name", "path", "path_from",
     }
     nodes = []
     for raw in raw_nodes:
@@ -129,7 +169,9 @@ def planner_tool_schema():
                 "Propose a small owner-reviewable plan using only create_folder, copy_file, "
                 "move_file and extract_zip. Use relative paths supplied by the owner or shown "
                 "in the shared-folder inventory. Use parent_from/destination_from only to "
-                "reference a preceding create_folder node, and include that key in depends_on. "
+                "reference a preceding create_folder node. Use source_from/path_from only "
+                "to reference a preceding copy_file or move_file output. Include every "
+                "referenced key in depends_on. "
                 "Never invent paths or propose deletion, overwrite, shell commands, upload, "
                 "publishing, clicks, typing, passwords or unrelated actions."
             ),
@@ -153,10 +195,12 @@ def planner_tool_schema():
                                 "parent_from": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
                                 "name": {"type": "string", "maxLength": 180},
                                 "source": {"type": "string", "maxLength": _MAX_PATH},
+                                "source_from": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
                                 "destination_folder": {"type": "string", "maxLength": _MAX_PATH},
                                 "destination_from": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
                                 "new_name": {"type": "string", "maxLength": 180},
                                 "path": {"type": "string", "maxLength": _MAX_PATH},
+                                "path_from": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
                             },
                             "required": ["key", "tool"],
                             "additionalProperties": False,
@@ -227,23 +271,28 @@ def decode_resume_payload(raw):
         raise ValueError("Invalid encrypted file action resume payload") from exc
 
 
-def _node_target(node, folder_outputs, files=None):
+def _node_target(node, outputs, files=None):
     args = node.arguments
     if node.tool == "create_folder":
-        parent = folder_outputs.get(args["parent_from"]) if "parent_from" in args else args["parent"]
+        parent = outputs.get(args["parent_from"]) if "parent_from" in args else args["parent"]
         if parent is None:
             raise ValueError("A completed folder dependency is unavailable")
         name = files.name(args["name"]) if files is not None else args["name"]
         return _child(parent, name)
 
-    reference = args.get("destination_from")
-    destination = folder_outputs.get(reference) if reference else args.get("destination_folder")
-    if destination is None:
-        raise ValueError("A completed destination dependency is unavailable")
     if node.tool in {"copy_file", "move_file"}:
-        source_name = args["source"].replace("\\", "/").rsplit("/", 1)[-1]
-        name = args.get("new_name") or source_name
+        source = outputs.get(args["source_from"]) if "source_from" in args else args["source"]
+        destination = (outputs.get(args["destination_from"]) if "destination_from" in args
+                       else args["destination_folder"])
+        if source is None or destination is None:
+            raise ValueError("A completed file dependency is unavailable")
+        name = args.get("new_name") or source.replace("\\", "/").rsplit("/", 1)[-1]
     else:
+        source = outputs.get(args["path_from"]) if "path_from" in args else args["path"]
+        destination = (outputs.get(args["destination_from"]) if "destination_from" in args
+                       else args["destination_folder"])
+        if source is None or destination is None:
+            raise ValueError("A completed ZIP dependency is unavailable")
         name = args["new_name"]
     name = files.name(name) if files is not None else name
     return _child(destination, name)
@@ -338,7 +387,7 @@ def capture_output_evidence(files, node, target):
     return {"kind": "directory", "device": int(metadata.st_dev), "inode": int(metadata.st_ino)}
 
 
-def _verify_completed_output(files, node, target, evidence):
+def _verify_completed_output(files, node, target, evidence, outputs):
     if node.tool in {"copy_file", "move_file"}:
         path = files._mutation_path(target, file=True)
         if not path.is_file():
@@ -348,8 +397,10 @@ def _verify_completed_output(files, node, target, evidence):
             if evidence != actual:
                 raise ValueError("A completed file output changed after the previous run")
         if node.tool == "move_file":
+            source = (outputs.get(node.arguments["source_from"])
+                      if "source_from" in node.arguments else node.arguments["source"])
             try:
-                files._mutation_path(node.arguments["source"], file=True)
+                files._mutation_path(source, file=True)
             except FileNotFoundError:
                 pass
             else:
@@ -360,7 +411,6 @@ def _verify_completed_output(files, node, target, evidence):
     if not path.is_dir():
         raise ValueError("A completed directory output is missing")
     if evidence is None:
-        # A manually reconciled step has explicit owner review but no captured digest.
         return
     if node.tool == "extract_zip":
         if evidence != _hash_directory(path):
@@ -395,33 +445,48 @@ def remaining_file_action_graph(nodes, steps, files=None, evidence=None):
                 raise ValueError("A completed write lacks a completed dependency")
             completed.add(node.key)
 
-    folder_outputs = {}
+    outputs = {}
     for node in nodes:
-        if node.tool == "create_folder":
-            folder_outputs[node.key] = _node_target(node, folder_outputs, files)
+        outputs[node.key] = _node_target(node, outputs, files)
 
     evidence = evidence or {}
+    consumed_by_completed_move = {}
     for node in nodes:
-        if states[node.key] != "returned":
+        if (node.tool == "move_file" and states[node.key] == "returned"
+                and "source_from" in node.arguments):
+            consumed_by_completed_move[node.arguments["source_from"]] = node.key
+    for source_key, move_key in consumed_by_completed_move.items():
+        source_evidence = evidence.get(source_key)
+        move_evidence = evidence.get(move_key)
+        if source_evidence is not None and move_evidence is not None and source_evidence != move_evidence:
+            raise ValueError("A moved file no longer matches its completed source output")
+
+    for node in nodes:
+        if states[node.key] != "returned" or node.key in consumed_by_completed_move:
             continue
-        target = _node_target(node, folder_outputs, files)
         if files is not None:
-            _verify_completed_output(files, node, target, evidence.get(node.key))
+            _verify_completed_output(files, node, outputs[node.key], evidence.get(node.key), outputs)
 
     remaining = []
+    reference_fields = (
+        ("parent_from", "parent"),
+        ("destination_from", "destination_folder"),
+        ("source_from", "source"),
+        ("path_from", "path"),
+    )
     for node in nodes:
         if node.key in completed:
             continue
         arguments = dict(node.arguments)
-        if arguments.get("parent_from") in completed:
-            reference = arguments.pop("parent_from")
-            arguments["parent"] = folder_outputs[reference]
-        if arguments.get("destination_from") in completed:
-            reference = arguments.pop("destination_from")
-            arguments["destination_folder"] = folder_outputs[reference]
+        for reference_field, literal_field in reference_fields:
+            reference = arguments.get(reference_field)
+            if reference in completed:
+                arguments.pop(reference_field)
+                arguments[literal_field] = outputs[reference]
         dependencies = tuple(dep for dep in node.dependencies if dep not in completed)
         remaining.append(FileActionNode(node.key, node.tool, arguments, dependencies))
     return validate_graph(remaining) if remaining else ()
+
 
 def _child(parent, name):
     return "/".join(part for part in (str(parent).strip("/"), name) if part)
@@ -435,10 +500,11 @@ def _existing_directory(files, relative):
 
 
 def validate_file_plan(nodes, files):
-    """Validate source identity, destination scope, collisions and typed folder references."""
+    """Validate source identity, destination scope, collisions and typed output references."""
     if files is None:
         raise ValueError("Shared file area is unavailable")
     nodes = validate_graph(nodes)
+    outputs = {}
     folder_outputs = {}
     targets = {}
     source_sizes = {}
@@ -449,7 +515,7 @@ def validate_file_plan(nodes, files):
         args = node.arguments
         if node.tool == "create_folder":
             planned_parent = "parent_from" in args
-            parent = folder_outputs.get(args["parent_from"]) if planned_parent else args["parent"]
+            parent = outputs.get(args["parent_from"]) if planned_parent else args["parent"]
             if planned_parent:
                 if parent is None:
                     raise ValueError("Referenced folder output is unavailable")
@@ -464,36 +530,47 @@ def validate_file_plan(nodes, files):
             if key in reserved or len(relative) > _MAX_PATH:
                 raise ValueError("Two planned operations target the same path")
             reserved.add(key)
+            outputs[node.key] = relative
             folder_outputs[node.key] = relative
             targets[node.key] = relative
             continue
 
-        source = args.get("source") or args.get("path")
+        if node.tool in {"copy_file", "move_file"}:
+            source_reference = args.get("source_from")
+            source = outputs.get(source_reference) if source_reference else args.get("source")
+        else:
+            source_reference = args.get("path_from")
+            source = outputs.get(source_reference) if source_reference else args.get("path")
+        if source is None:
+            raise ValueError("A referenced file output is unavailable")
+        if source_reference:
+            source_size = source_sizes.get(source_reference)
+            if source_size is None:
+                raise ValueError("A referenced output is not a file")
+        else:
+            source_path = _existing_file(files, source)
+            metadata = source_path.stat(follow_symlinks=False)
+            if metadata.st_size > MAX_TRANSFER:
+                raise ValueError("A source file exceeds 256 MiB")
+            source_size = metadata.st_size
         source_key = source.casefold()
         if source_key in used_sources:
-            raise ValueError("A source file may be used only once in a write plan")
-        source_path = files._mutation_path(source, file=True)
-        metadata = source_path.stat(follow_symlinks=False)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_TRANSFER:
-            raise ValueError("Only regular files within the transfer limit are allowed")
+            raise ValueError("A source file cannot be consumed more than once in one plan")
         used_sources.add(source_key)
-        source_sizes[node.key] = metadata.st_size
 
-        planned_destination = "destination_from" in args
-        destination = (folder_outputs.get(args["destination_from"]) if planned_destination
-                       else args["destination_folder"])
-        if planned_destination:
-            if destination is None:
-                raise ValueError("Referenced destination folder is unavailable")
-        else:
+        destination_reference = args.get("destination_from")
+        destination = outputs.get(destination_reference) if destination_reference else args.get("destination_folder")
+        if destination is None:
+            raise ValueError("A referenced destination folder is unavailable")
+        if not destination_reference:
             _existing_directory(files, destination)
 
         if node.tool in {"copy_file", "move_file"}:
-            name = args.get("new_name") or source_path.name
+            source_name = source.replace("\\", "/").rsplit("/", 1)[-1]
+            name = files.name(args.get("new_name") or source_name)
         else:
-            name = args["new_name"]
-        name = files.name(name)
-        if planned_destination:
+            name = files.name(args["new_name"])
+        if destination_reference:
             relative = _child(destination, name)
         else:
             _, relative = files._destination(destination, name)
@@ -501,9 +578,13 @@ def validate_file_plan(nodes, files):
         if key in reserved or len(relative) > _MAX_PATH:
             raise ValueError("Two planned operations target the same path")
         reserved.add(key)
+        outputs[node.key] = relative
         targets[node.key] = relative
+        if node.tool in {"copy_file", "move_file"}:
+            source_sizes[node.key] = source_size
 
-    return {"targets": targets, "folder_outputs": folder_outputs, "source_sizes": source_sizes}
+    return {"targets": targets, "folder_outputs": folder_outputs,
+            "outputs": outputs, "source_sizes": source_sizes}
 
 
 def preview_graph(nodes, files):
@@ -539,8 +620,7 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
     """Run approved file actions in order; stop on the first failed or uncertain write."""
     nodes = validate_graph(nodes)
     plan = validate_file_plan(nodes, files)
-    folder_outputs = {}
-    completed = []
+    outputs = {}
 
     for ordinal, node in enumerate(nodes, 1):
         if cancelled() or not permitted():
@@ -554,48 +634,35 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
             return "stopped", "توقفت الخطة قبل إرسال الإجراء. لم أبدأ هذه الخطوة."
 
         args = node.arguments
+        expected = plan["targets"][node.key]
         try:
             if node.tool == "create_folder":
-                parent = folder_outputs[args["parent_from"]] if "parent_from" in args else args["parent"]
+                parent = outputs[args["parent_from"]] if "parent_from" in args else args["parent"]
                 result = files.create_folder(parent, args["name"])
             elif node.tool == "copy_file":
-                destination = (folder_outputs[args["destination_from"]] if "destination_from" in args
+                source = outputs[args["source_from"]] if "source_from" in args else args["source"]
+                destination = (outputs[args["destination_from"]] if "destination_from" in args
                                else args["destination_folder"])
-                result = files.copy_file(args["source"], destination, args.get("new_name", ""))
+                result = files.copy_file(source, destination, args.get("new_name", ""))
             elif node.tool == "move_file":
-                destination = (folder_outputs[args["destination_from"]] if "destination_from" in args
+                source = outputs[args["source_from"]] if "source_from" in args else args["source"]
+                destination = (outputs[args["destination_from"]] if "destination_from" in args
                                else args["destination_folder"])
-                result = files.move_file(args["source"], destination, args.get("new_name", ""))
+                result = files.move_file(source, destination, args.get("new_name", ""))
             else:
-                destination = (folder_outputs[args["destination_from"]] if "destination_from" in args
+                path = outputs[args["path_from"]] if "path_from" in args else args["path"]
+                destination = (outputs[args["destination_from"]] if "destination_from" in args
                                else args["destination_folder"])
-                result = files.extract_zip(args["path"], destination, args["new_name"], cancelled=cancelled)
-        except AmbiguousDesktopAction:
-            _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
-            return "unverified", f"نتيجة الخطوة {ordinal} غير مؤكدة. افحص المسار قبل إعادة أي إجراء."
-        except Exception:
-            if not _record_checkpoint(checkpoint, ordinal, node.tool, "rejected"):
-                return "unverified", f"تعذرت الخطوة {ordinal} وتعذر تسجيل نتيجتها. افحص المسار قبل المتابعة."
-            return "failed", f"تعذرت الخطوة {ordinal}. توقفت الخطة ولم أرسل الخطوات التالية."
-
-        if not isinstance(result, dict) or result.get("ok") is not True:
-            if not _record_checkpoint(checkpoint, ordinal, node.tool, "rejected"):
-                return "unverified", f"لم تقبل الأداة الخطوة {ordinal} وتعذر تسجيل النتيجة. افحص المسار."
-            return "failed", f"لم تقبل أداة الملفات الخطوة {ordinal}. توقفت الخطة."
-
-        expected = plan["targets"][node.key]
-        if result.get("path") != expected:
-            _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
-            return "unverified", f"أُرسل الإجراء في الخطوة {ordinal} لكن مسار النتيجة لم يطابق المعاينة. افحصه قبل المتابعة."
-
-        try:
-            observed = files._mutation_path(expected)
-            is_directory = node.tool in {"create_folder", "extract_zip"}
-            if is_directory != observed.is_dir() or (not is_directory and not observed.is_file()):
-                raise OSError("Unexpected output type")
-        except Exception:
-            _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
-            return "unverified", f"تعذر التحقق من نتيجة الخطوة {ordinal}. افحص الوجهة قبل إعادة المحاولة."
+                result = files.extract_zip(path, destination, args["new_name"], cancelled=cancelled)
+            if result.get("path") != expected:
+                raise ValueError("A file action returned a path outside its reviewed plan")
+            outputs[node.key] = result["path"]
+        except AmbiguousDesktopAction as exc:
+            checkpoint(ordinal, node.tool, "unknown")
+            return "unverified", f"توقفت الخطة عند الخطوة {ordinal}: {exc}"
+        except Exception as exc:
+            checkpoint(ordinal, node.tool, "rejected")
+            return "failed", f"فشلت الخطوة {ordinal} بأمان: {exc}"
 
         if record_result is not None:
             try:
@@ -611,14 +678,11 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
                 return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر حفظ سجل نتيجتها. افحص الوجهة قبل أي متابعة."
         elif not _record_checkpoint(checkpoint, ordinal, node.tool, "returned"):
             return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر تسجيل نجاحها. افحص الوجهة قبل أي إعادة."
-        if node.tool == "create_folder":
-            folder_outputs[node.key] = expected
+
         if cancelled() or not permitted():
-            return "stopped", "اكتملت خطوة كتابة، ثم سُحب الإذن أو أُوقفت المهمة. راجع سجلها قبل أي متابعة."
+            return "stopped", f"اكتملت الخطوة {ordinal}. أوقفت الخطة قبل الخطوة التالية."
 
-        completed.append(f"{ordinal}. {expected}")
-
-    return "done", "اكتملت خطة الملفات:\n" + "\n".join(completed)
+    return "done", "اكتملت خطة الملفات."
 
 
 def requested_tools(text):

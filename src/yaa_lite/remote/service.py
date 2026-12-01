@@ -917,7 +917,9 @@ class RemoteAssistant:
                     "If all_drives is true, never guess a drive. Use parent='' only when the shared "
                     "root is a single folder and no different location was requested. A folder "
                     "created by an earlier node may be referenced only with parent_from or "
-                    "destination_from, and that node key must also be in depends_on. Do not read "
+                    "destination_from. A file produced by copy_file or move_file may be referenced "
+                    "only with source_from or path_from. Every reference must be type-compatible "
+                    "and its node key must also be in depends_on. Do not read "
                     "file contents. If any source, destination, name or requested action is unclear, "
                     "do not call the tool."
                 )},

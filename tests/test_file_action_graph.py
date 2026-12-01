@@ -490,3 +490,141 @@ def test_execute_graph_records_bounded_output_evidence(tmp_path):
     assert recorded[0][0:2] == (1, "copy_file")
     assert recorded[0][2]["kind"] == "file"
     assert recorded[0][2]["size"] == len("evidence sample")
+
+
+def test_copy_output_can_feed_a_second_copy_without_reinventing_a_path(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("typed dataflow", encoding="utf-8")
+    (files.root / "stage").mkdir()
+    (files.root / "final").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "staged", "tool": "copy_file", "source": "report.txt",
+         "destination_folder": "stage"},
+        {"key": "final_copy", "tool": "copy_file", "source_from": "staged",
+         "destination_folder": "final", "depends_on": ["staged"]},
+    ]})
+
+    plan = validate_file_plan(nodes, files)
+    assert plan["targets"] == {
+        "staged": "stage/report.txt",
+        "final_copy": "final/report.txt",
+    }
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+
+    assert state == "done"
+    assert (files.root / "final" / "report.txt").read_text(encoding="utf-8") == "typed dataflow"
+
+
+def test_copy_output_can_feed_zip_extraction_as_a_typed_file_input(tmp_path):
+    import zipfile
+
+    files = _files(tmp_path)
+    (files.root / "stage").mkdir()
+    archive = files.root / "bundle.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("docs/readme.txt", "unpacked from a referenced output")
+    nodes = parse_model_graph({"nodes": [
+        {"key": "staged_zip", "tool": "copy_file", "source": "bundle.zip",
+         "destination_folder": "stage"},
+        {"key": "unpack", "tool": "extract_zip", "path_from": "staged_zip",
+         "destination_folder": "", "new_name": "unpacked", "depends_on": ["staged_zip"]},
+    ]})
+
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+
+    assert state == "done"
+    assert (files.root / "unpacked" / "docs" / "readme.txt").read_text(
+        encoding="utf-8"
+    ) == "unpacked from a referenced output"
+
+
+def test_typed_file_references_reject_directory_and_zip_outputs():
+    with pytest.raises(ValueError, match="File references"):
+        parse_model_graph({"nodes": [
+            {"key": "folder", "tool": "create_folder", "parent": "", "name": "archive"},
+            {"key": "copy", "tool": "copy_file", "source_from": "folder",
+             "destination_folder": "", "depends_on": ["folder"]},
+        ]})
+    with pytest.raises(ValueError, match="Directory references"):
+        parse_model_graph({"nodes": [
+            {"key": "unpack", "tool": "extract_zip", "path": "bundle.zip",
+             "destination_folder": "", "new_name": "unpacked"},
+            {"key": "copy", "tool": "copy_file", "source": "report.txt",
+             "destination_from": "unpack", "depends_on": ["unpack"]},
+        ]})
+
+
+def test_resume_rewrites_completed_file_output_reference_to_literal_source(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("resume from output", encoding="utf-8")
+    (files.root / "stage").mkdir()
+    (files.root / "final").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "staged", "tool": "copy_file", "source": "report.txt",
+         "destination_folder": "stage"},
+        {"key": "final_copy", "tool": "copy_file", "source_from": "staged",
+         "destination_folder": "final", "depends_on": ["staged"]},
+    ]})
+    files.copy_file("report.txt", "stage")
+    evidence = {"staged": capture_output_evidence(files, nodes[0], "stage/report.txt")}
+    steps = [
+        {"step": 1, "tool": "copy_file", "state": "returned"},
+        {"step": 2, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_file_action_graph(nodes, steps, files, evidence)
+
+    assert len(remaining) == 1
+    assert remaining[0].arguments["source"] == "stage/report.txt"
+    assert "source_from" not in remaining[0].arguments
+    assert remaining[0].dependencies == ()
+    state, _ = execute_graph(
+        remaining, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "final" / "report.txt").read_text(encoding="utf-8") == "resume from output"
+
+
+def test_resume_verifies_completed_move_that_consumed_an_earlier_file_output(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("move chained output", encoding="utf-8")
+    for folder in ("stage", "archive", "final"):
+        (files.root / folder).mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "staged", "tool": "copy_file", "source": "report.txt",
+         "destination_folder": "stage"},
+        {"key": "moved", "tool": "move_file", "source_from": "staged",
+         "destination_folder": "archive", "depends_on": ["staged"]},
+        {"key": "final_copy", "tool": "copy_file", "source_from": "moved",
+         "destination_folder": "final", "depends_on": ["moved"]},
+    ]})
+    files.copy_file("report.txt", "stage")
+    staged_evidence = capture_output_evidence(files, nodes[0], "stage/report.txt")
+    files.move_file("stage/report.txt", "archive")
+    moved_evidence = capture_output_evidence(files, nodes[1], "archive/report.txt")
+    steps = [
+        {"step": 1, "tool": "copy_file", "state": "returned"},
+        {"step": 2, "tool": "move_file", "state": "returned"},
+        {"step": 3, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_file_action_graph(
+        nodes, steps, files, {"staged": staged_evidence, "moved": moved_evidence}
+    )
+
+    assert len(remaining) == 1
+    assert remaining[0].arguments["source"] == "archive/report.txt"
+    assert "source_from" not in remaining[0].arguments
+    state, _ = execute_graph(
+        remaining, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "final" / "report.txt").read_text(encoding="utf-8") == "move chained output"

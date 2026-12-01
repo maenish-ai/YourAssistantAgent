@@ -174,3 +174,17 @@ A copy-to-copy plan is interrupted after its first step. Resume verifies the com
 ## Windows follow-up — 2026-12-01
 
 The first CI pass after typed file-output repairs completed 1,040 tests, 4 failed and 2 skipped. Failures were in success receipt detail (three assertions expected the completed paths) and ZIP preview metadata (missing archive source size). Both code defects were fixed in `51ed380`; fresh CI is required. Do not claim the Windows build is green until the new run completes.
+
+
+## Latest typed file-action verification — 2026-12-01 — head `7650790`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Windows regression suite | 1,044 passed, 2 skipped in 178.63 seconds | VERIFIED — [run 46614887758](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758) |
+| Windows source and packaged startup | Source self-test and packaged EXE `--self-test` succeeded | VERIFIED — run 46614887758 |
+| Windows installer | PyInstaller app folder, Inno Setup compile, SHA-256 file and upload succeeded | VERIFIED — [Setup artifact 15470047272](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758/artifacts/15470047272) |
+| Android companion | Gradle unit tests, lint and Debug APK assembly succeeded (`BUILD SUCCESSFUL`) | VERIFIED — [run 46614887743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743) |
+| Android Debug artifact | Uploaded as artifact 15468094869 | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743/artifacts/15468094869) |
+| Typed file/directory dataflow and recovery | Covered by current Windows regression suite, including positive chains, type rejection and resume verification | VERIFIED by current CI |
+| Physical Windows/Android, real Chrome/Edge/Firefox, external network, live audio | No physical device observations are available from hosted CI | BLOCKED — requires owner hardware and test network |
+| Production signing and independent security review | Signing secrets and independent reviewer are not available to this workflow | BLOCKED — do not label artifacts production-signed |

@@ -156,7 +156,7 @@ jobs:
           retention-days: 30
 
   cleanup_runs:
-    name: Retain six newest development CI runs
+    name: Retain one Windows and one Android CI run
     needs: build
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
     runs-on: ubuntu-latest
@@ -167,9 +167,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-      - name: Keep only the six newest required build runs
+      - name: Keep only the newest Windows and Android runs
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          YAA_CI_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: python3 scripts/cleanup_workflow_runs.py

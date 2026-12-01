@@ -918,7 +918,7 @@ class RemoteAssistant:
                     "root is a single folder and no different location was requested. A folder "
                     "created by an earlier node may be referenced only with parent_from or "
                     "destination_from. A file produced by copy_file or move_file may be referenced "
-                    "only with source_from or path_from. Every reference must be type-compatible "
+                    "as source_from in copy_file/move_file or path_from in extract_zip. Every reference must be type-compatible "
                     "and its node key must also be in depends_on. Do not read "
                     "file contents. If any source, destination, name or requested action is unclear, "
                     "do not call the tool."

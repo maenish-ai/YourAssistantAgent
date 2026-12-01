@@ -656,3 +656,9 @@ def test_resume_verifies_completed_move_that_consumed_an_earlier_file_output(tmp
     )
     assert state == "done"
     assert (files.root / "final" / "report.txt").read_text(encoding="utf-8") == "move chained output"
+
+
+def test_copying_a_zip_archive_is_recognized_as_a_file_action():
+    assert requested_tools("copy the ZIP archive to staging and extract it") == (
+        "copy_file", "extract_zip"
+    )

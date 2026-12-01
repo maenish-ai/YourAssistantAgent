@@ -56,6 +56,8 @@ def validate_graph(nodes):
                 raise ValueError("A folder needs exactly one literal or referenced parent")
             if "parent" in args:
                 _string(args["parent"], "parent", maximum=500)
+            if "parent_from" in args:
+                _string(args["parent_from"], "parent_from", maximum=32)
             _string(args["name"], "name", maximum=180)
         elif node.tool in {"copy_file", "move_file"}:
             _fields(args, set(), {"source", "source_from", "destination_folder",
@@ -661,7 +663,7 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
             outputs[node.key] = result["path"]
         except AmbiguousDesktopAction as exc:
             checkpoint(ordinal, node.tool, "unknown")
-            return "unverified", f"توقفت الخطة عند الخطوة {ordinal}: {exc}"
+            return "unverified", f"توقفت الخطة عند الخطوة {ordinal} والنتيجة غير مؤكدة: {exc}"
         except Exception as exc:
             checkpoint(ordinal, node.tool, "rejected")
             return "failed", f"فشلت الخطوة {ordinal} بأمان: {exc}"
@@ -716,9 +718,9 @@ def requested_tools(text):
     actions = []
     if (create and folder) or (new_folder and file and (copy or move)):
         actions.append("create_folder")
-    if copy and file:
+    if copy and (file or archive):
         actions.append("copy_file")
-    if move and file:
+    if move and (file or archive):
         actions.append("move_file")
     if extract and (file or archive):
         actions.append("extract_zip")

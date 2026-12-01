@@ -2,6 +2,7 @@ from scripts.cleanup_workflow_runs import (
     REQUIRED_WORKFLOW_PATHS,
     TARGET_BRANCH,
     select_runs_to_delete,
+    select_runs_to_keep,
 )
 
 
@@ -13,6 +14,7 @@ def _run(run_id, created_at, *, status="completed", branch=TARGET_BRANCH,
         "status": status,
         "head_branch": branch,
         "path": path,
+        "conclusion": "success",
     }
 
 
@@ -46,3 +48,18 @@ def test_retention_ignores_other_branches_and_unrelated_workflows():
         ".github/workflows/build-windows.yml",
         ".github/workflows/build-android.yml",
     }
+
+
+
+def test_cancelled_runs_do_not_consume_the_six_retained_slots():
+    runs = [
+        _run(i, f"2026-11-30T00:00:{i:02d}Z")
+        for i in range(1, 7)
+    ]
+    runs.append(_run(
+        99, "2026-12-01T00:00:00Z", status="completed",
+    ))
+    runs[-1]["conclusion"] = "cancelled"
+
+    assert select_runs_to_keep(runs) == {1, 2, 3, 4, 5, 6}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {99}

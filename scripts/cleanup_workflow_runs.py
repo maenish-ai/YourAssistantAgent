@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import json
 import os
-from urllib.error import HTTPError
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -24,19 +25,45 @@ RETAIN_COUNT = 6
 
 
 def _request(url: str, token: str, method: str = "GET"):
-    request = Request(
-        url,
-        method=method,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "YourAssistantAgent-CI-retention",
-        },
-    )
-    with urlopen(request, timeout=30) as response:
-        body = response.read()
-    return json.loads(body.decode("utf-8")) if body else None
+    """Make a GitHub API request with bounded retries for transient failures."""
+    for attempt in range(6):
+        request = Request(
+            url,
+            method=method,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "User-Agent": "YourAssistantAgent-CI-retention",
+            },
+        )
+        try:
+            with urlopen(request, timeout=30) as response:
+                body = response.read()
+            return json.loads(body.decode("utf-8")) if body else None
+        except HTTPError as error:
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            rate_limited = (
+                error.code == 403 and error.headers
+                and (retry_after or error.headers.get("X-RateLimit-Remaining") == "0")
+            )
+            if error.code not in {429, 500, 502, 503, 504} and not rate_limited:
+                raise
+            if attempt == 5:
+                raise
+            try:
+                delay = min(60, max(1, int(retry_after))) if retry_after else min(30, 2 ** attempt)
+            except (TypeError, ValueError):
+                delay = min(30, 2 ** attempt)
+            print(f"GitHub API returned HTTP {error.code}; retrying in {delay}s.")
+            time.sleep(delay)
+        except URLError as error:
+            if attempt == 5:
+                raise
+            delay = min(30, 2 ** attempt)
+            print(f"GitHub API connection error ({error.reason}); retrying in {delay}s.")
+            time.sleep(delay)
+    raise RuntimeError("GitHub API request exhausted its retry attempts.")
 
 
 def list_required_runs(repository: str, branch: str, token: str):
@@ -58,23 +85,36 @@ def list_required_runs(repository: str, branch: str, token: str):
     return runs
 
 
-def select_runs_to_delete(runs, branch: str = TARGET_BRANCH, keep: int = RETAIN_COUNT):
-    """Return completed, obsolete runs; retain the newest N and every active run."""
-    relevant = [
+def _relevant_runs(runs, branch: str):
+    return [
         run for run in runs
         if run.get("head_branch") == branch
         and run.get("path") in REQUIRED_WORKFLOW_PATHS
         and run.get("id") is not None
     ]
-    relevant.sort(
+
+
+def select_runs_to_keep(runs, branch: str = TARGET_BRANCH, keep: int = RETAIN_COUNT):
+    """Keep the newest N non-cancelled runs and every active run."""
+    relevant = _relevant_runs(runs, branch)
+    active = [run for run in relevant if run.get("status") in ACTIVE_STATUSES]
+    completed = [
+        run for run in relevant
+        if run.get("status") == "completed" and run.get("conclusion") != "cancelled"
+    ]
+    completed.sort(
         key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
         reverse=True,
     )
-    keep_ids = {int(run["id"]) for run in relevant[:keep]}
-    keep_ids.update(
-        int(run["id"]) for run in relevant
-        if run.get("status") in ACTIVE_STATUSES
-    )
+    keep_ids = {int(run["id"]) for run in completed[:keep]}
+    keep_ids.update(int(run["id"]) for run in active)
+    return keep_ids
+
+
+def select_runs_to_delete(runs, branch: str = TARGET_BRANCH, keep: int = RETAIN_COUNT):
+    """Return obsolete completed runs, including cancelled duplicates."""
+    relevant = _relevant_runs(runs, branch)
+    keep_ids = select_runs_to_keep(relevant, branch=branch, keep=keep)
     return [
         run for run in relevant
         if run.get("status") == "completed" and int(run["id"]) not in keep_ids
@@ -99,11 +139,7 @@ def main() -> int:
         reverse=True,
     )
     obsolete = select_runs_to_delete(runs, branch=branch, keep=RETAIN_COUNT)
-    keep_ids = {int(run["id"]) for run in runs[:RETAIN_COUNT] if run.get("id") is not None}
-    keep_ids.update(
-        int(run["id"]) for run in runs
-        if run.get("status") in ACTIVE_STATUSES and run.get("id") is not None
-    )
+    keep_ids = select_runs_to_keep(runs, branch=branch, keep=RETAIN_COUNT)
 
     deleted = 0
     for run in obsolete:

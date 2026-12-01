@@ -62,3 +62,8 @@ The bounded file-mutation DAG now supports directory outputs from create_folder 
 
 
 A further recovery regression verifies that a completed copy output is integrity-checked and resolved into the remaining copy step after restart; the dependent write runs without replaying the first copy. Test commit `997d965`. CI is still pending for the latest branch head.
+
+
+## Status update — 2026-12-01
+
+The typed file-action graph is being verified across Windows and Android CI. The latest Windows pass uncovered two edge cases in successful output reporting and ZIP preview metadata; fixes were committed as `51ed380`. Phase 3 remains partial pending fresh CI and broader hierarchical read/write planning.

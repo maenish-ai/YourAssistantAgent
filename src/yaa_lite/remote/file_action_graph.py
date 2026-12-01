@@ -655,7 +655,9 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
                                else args["destination_folder"])
                 result = files.extract_zip(path, destination, args["new_name"], cancelled=cancelled)
             if result.get("path") != expected:
-                raise ValueError("A file action returned a path outside its reviewed plan")
+                # The mutation may already have happened. Treat a mismatched
+                # post-write receipt as uncertain, never as a safe rejection.
+                raise AmbiguousDesktopAction("A file action returned a path outside its reviewed plan")
             outputs[node.key] = result["path"]
         except AmbiguousDesktopAction as exc:
             checkpoint(ordinal, node.tool, "unknown")

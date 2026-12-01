@@ -707,3 +707,39 @@ def test_file_output_cannot_be_used_as_a_typed_directory(tmp_path):
             {"key": "folder", "tool": "create_folder", "parent_from": "copy",
              "name": "nested", "depends_on": ["copy"]},
         ]})
+
+
+def test_completed_extract_zip_output_is_verified_and_rewritten_for_resume(tmp_path):
+    import zipfile
+
+    files = _files(tmp_path)
+    with zipfile.ZipFile(files.root / "bundle.zip", "w") as archive:
+        archive.writestr("inside.txt", "stable")
+    nodes = parse_model_graph({"nodes": [
+        {"key": "unpack", "tool": "extract_zip", "path": "bundle.zip",
+         "destination_folder": "", "new_name": "unpacked"},
+        {"key": "copy", "tool": "copy_file", "source": "outside.txt",
+         "destination_from": "unpack", "depends_on": ["unpack"]},
+    ]})
+    (files.root / "outside.txt").write_text("copy target", encoding="utf-8")
+    files.extract_zip("bundle.zip", "", "unpacked")
+    evidence = capture_output_evidence(files, nodes[0], "unpacked")
+    steps = [
+        {"step": 1, "tool": "extract_zip", "state": "returned"},
+        {"step": 2, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_file_action_graph(
+        nodes, steps, files=files, evidence={"unpack": evidence}
+    )
+    assert len(remaining) == 1
+    assert remaining[0].key == "copy"
+    assert remaining[0].arguments["destination_folder"] == "unpacked"
+    assert "destination_from" not in remaining[0].arguments
+    assert remaining[0].dependencies == ()
+
+    (files.root / "unpacked" / "inside.txt").write_text("changed", encoding="utf-8")
+    with pytest.raises(ValueError, match="extracted directory changed"):
+        remaining_file_action_graph(
+            nodes, steps, files=files, evidence={"unpack": evidence}
+        )

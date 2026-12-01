@@ -95,13 +95,9 @@ def _relevant_runs(runs, branch: str):
 
 
 def select_runs_to_keep(runs, branch: str = TARGET_BRANCH, keep: int = RETAIN_COUNT):
-    """Keep the newest N eligible runs, plus any older active run."""
+    """Keep the newest N runs, plus any older active run."""
     relevant = _relevant_runs(runs, branch)
-    eligible = [
-        run for run in relevant
-        if run.get("status") in ACTIVE_STATUSES
-        or (run.get("status") == "completed" and run.get("conclusion") != "cancelled")
-    ]
+    eligible = list(relevant)
     eligible.sort(
         key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
         reverse=True,

@@ -51,7 +51,7 @@ def test_retention_ignores_other_branches_and_unrelated_workflows():
 
 
 
-def test_cancelled_runs_do_not_consume_the_six_retained_slots():
+def test_cancelled_runs_still_count_as_recent_workflow_runs():
     runs = [
         _run(i, f"2026-11-30T00:00:{i:02d}Z")
         for i in range(1, 7)
@@ -61,8 +61,8 @@ def test_cancelled_runs_do_not_consume_the_six_retained_slots():
     ))
     runs[-1]["conclusion"] = "cancelled"
 
-    assert select_runs_to_keep(runs) == {1, 2, 3, 4, 5, 6}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {99}
+    assert select_runs_to_keep(runs) == {2, 3, 4, 5, 6, 99}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {1}
 
 
 

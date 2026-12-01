@@ -495,3 +495,11 @@
 3. Extend memory retrieval with an evaluated, privacy-preserving semantic layer only after choosing a local/remote embedding policy and deletion contract.
 4. Design and test whole-database encryption/migration/rollback as a separate storage project; do not silently replace SQLite or risk existing user data.
 5. Complete physical device, external-network, browser, audio and signed-release acceptance when the owner supplies the required devices and signing setup.
+
+
+## Shared mixed-workflow contract foundation — 2026-12-01 — CI pending
+
+- Added `src/yaa_lite/agent/workflow_graph.py` as a shared strict contract for mixed read and file-write DAG proposals. It supports the existing bounded read-only inventory allowlist and the existing four safe file operations only.
+- Mixed dependencies are topologically ordered. Read steps may gate later steps but their free-form observations are opaque and cannot be interpolated into write paths. Typed references are restricted to compatible file-write outputs and must be explicit dependencies.
+- The file-write subset reuses the existing strict `file_action_graph` argument validator. The new module is validation-only: it does not dispatch tools, persist plans or change the current approval/recovery paths. A shared executor/ledger remains the next implementation slice.
+- Added `tests/test_workflow_graph.py` for ordering, read-output isolation, typed reference checks, cycle/unknown-tool rejection and schema boundaries. Fresh CI for this new contract is pending; do not mark it verified until tested on the PR head.

@@ -11,7 +11,10 @@ import re
 from dataclasses import dataclass
 
 from ..remote.read_graph import READ_TOOLS
-from ..remote.file_action_graph import FileActionNode, WRITE_TOOLS, validate_graph as validate_file_graph
+from ..remote.file_action_graph import (
+    FileActionNode, WRITE_TOOLS, remaining_file_action_graph,
+    validate_graph as validate_file_graph,
+)
 
 MAX_WORKFLOW_NODES = 8
 _READ_ALIASES = frozenset(READ_TOOLS)
@@ -226,6 +229,70 @@ def decode_workflow_resume_payload(raw):
         return nodes, evidence
     except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
         raise ValueError("Invalid encrypted mixed workflow resume payload") from exc
+
+
+
+def remaining_workflow_graph(nodes, steps, files=None, evidence=None):
+    """Return only unfinished mixed steps, never replay completed writes or uncertain mutations."""
+    nodes = validate_workflow_graph(nodes)
+    try:
+        steps = list(steps)
+    except TypeError as exc:
+        raise ValueError("Mixed workflow ledger must be a sequence") from exc
+    if len(steps) != len(nodes):
+        raise ValueError("Mixed workflow ledger does not match its plan")
+    evidence = _validate_workflow_evidence(nodes, {} if evidence is None else evidence)
+
+    completed = set()
+    states = {}
+    allowed_states = {"planned", "pending", "unknown", "returned", "rejected", "skipped"}
+    for ordinal, (node, step) in enumerate(zip(nodes, steps), 1):
+        if not isinstance(step, dict):
+            raise ValueError("Invalid mixed workflow ledger step")
+        expected_tool = READ_TOOLS[node.tool] if node.kind == "read" else node.tool
+        state = step.get("state")
+        if (step.get("step") != ordinal or step.get("tool") != expected_tool
+                or state not in allowed_states):
+            raise ValueError("Mixed workflow ledger does not match its plan")
+        if node.kind == "file_write" and state in {"pending", "unknown"}:
+            raise ValueError("An uncertain write must be reconciled before resumption")
+        if state == "returned":
+            if not all(dependency in completed for dependency in node.dependencies):
+                raise ValueError("A completed mixed step lacks a completed dependency")
+            completed.add(node.key)
+        states[node.key] = state
+
+    file_nodes = tuple(
+        FileActionNode(
+            node.key, node.tool, node.arguments,
+            tuple(dep for dep in node.dependencies
+                  if any(candidate.key == dep and candidate.kind == "file_write" for candidate in nodes)),
+        )
+        for node in nodes if node.kind == "file_write"
+    )
+    remaining_files = ()
+    if file_nodes:
+        file_steps = [
+            {"step": ordinal, "tool": node.tool, "state": states[node.key]}
+            for ordinal, node in enumerate(file_nodes, 1)
+        ]
+        remaining_files = remaining_file_action_graph(file_nodes, file_steps, files, evidence)
+    remaining_file_by_key = {node.key: node for node in remaining_files}
+
+    remaining = []
+    for node in nodes:
+        if node.key in completed:
+            continue
+        if node.kind == "read":
+            arguments = {}
+        else:
+            file_node = remaining_file_by_key.get(node.key)
+            if file_node is None:
+                raise ValueError("Unfinished file-write step is missing from its recovery graph")
+            arguments = file_node.arguments
+        dependencies = tuple(dep for dep in node.dependencies if dep not in completed)
+        remaining.append(WorkflowNode(node.key, node.kind, node.tool, arguments, dependencies))
+    return validate_workflow_graph(remaining) if remaining else ()
 
 
 def planner_tool_schema():

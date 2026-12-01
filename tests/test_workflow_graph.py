@@ -5,7 +5,7 @@ import pytest
 from yaa_lite.agent.workflow_graph import (
     WorkflowNode, decode_workflow_resume_payload, encode_workflow_graph,
     encode_workflow_resume_payload, parse_workflow_graph, planner_tool_schema,
-    validate_workflow_graph,
+    remaining_workflow_graph, validate_workflow_graph,
 )
 
 
@@ -137,3 +137,75 @@ def test_workflow_schema_exposes_only_bounded_tools_and_no_execution_controls():
     assert item["properties"]["kind"]["enum"] == ["read", "file_write"]
     assert "shell" not in item["properties"]["tool"]["enum"]
     assert "delete" not in item["properties"]["tool"]["enum"]
+
+
+def test_remaining_mixed_graph_skips_completed_read_and_write_and_resolves_file_output(tmp_path):
+    from yaa_lite.remote.file_action_graph import capture_output_evidence
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "archive").mkdir()
+    files = RemoteFiles(root)
+    nodes = _mixed_nodes()
+    folder = next(node for node in nodes if node.key == "folder")
+    evidence = {"folder": capture_output_evidence(files, folder, "archive")}
+    steps = [
+        {"step": 1, "tool": "list_windows", "state": "returned"},
+        {"step": 2, "tool": "create_folder", "state": "returned"},
+        {"step": 3, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_workflow_graph(nodes, steps, files, evidence)
+
+    assert [node.key for node in remaining] == ["copy"]
+    assert remaining[0].arguments["destination_folder"] == "archive"
+    assert "destination_from" not in remaining[0].arguments
+    assert remaining[0].dependencies == ()
+
+
+def test_remaining_mixed_graph_retries_reads_but_preserves_read_gates():
+    nodes = _mixed_nodes()
+    steps = [
+        {"step": 1, "tool": "list_windows", "state": "pending"},
+        {"step": 2, "tool": "create_folder", "state": "planned"},
+        {"step": 3, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_workflow_graph(nodes, steps)
+
+    assert [node.key for node in remaining] == ["inventory", "folder", "copy"]
+    assert remaining[0].kind == "read"
+    assert remaining[2].dependencies == ("inventory", "folder")
+
+
+@pytest.mark.parametrize("state", ["pending", "unknown"])
+def test_remaining_mixed_graph_refuses_uncertain_writes(state):
+    nodes = _mixed_nodes()
+    steps = [
+        {"step": 1, "tool": "list_windows", "state": "returned"},
+        {"step": 2, "tool": "create_folder", "state": state},
+        {"step": 3, "tool": "copy_file", "state": "planned"},
+    ]
+    with pytest.raises(ValueError, match="reconciled"):
+        remaining_workflow_graph(nodes, steps)
+
+
+def test_remaining_mixed_graph_rejects_returned_step_with_unfinished_read_dependency():
+    nodes = _mixed_nodes()
+    steps = [
+        {"step": 1, "tool": "list_windows", "state": "pending"},
+        {"step": 2, "tool": "create_folder", "state": "returned"},
+        {"step": 3, "tool": "copy_file", "state": "returned"},
+    ]
+    with pytest.raises(ValueError, match="completed dependency"):
+        remaining_workflow_graph(nodes, steps)
+
+
+def test_remaining_read_only_workflow_can_be_fully_complete():
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "inventory", "kind": "read", "tool": "windows", "arguments": {}},
+    ]})
+    steps = [{"step": 1, "tool": "list_windows", "state": "returned"}]
+    assert remaining_workflow_graph(nodes, steps) == ()
+

@@ -172,3 +172,22 @@ Windows [46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/r
 ## CI path-filter behavior — 2026-12-01
 
 The latest documentation-only commit still triggered Windows and Android CI because this pull request's aggregate diff contains source and workflow changes. GitHub evaluates PR path filters against the full PR diff, not just the latest commit. The configured ignore rules are still useful for PRs/pushes whose entire changed-file set is documentation/Markdown. Latest verification remains green: Windows 1,071 passed / 2 skipped and Android Debug plus unsigned Release passed.
+
+
+## Latest verified checkpoint — mixed recovery graph — 2026-12-01 — `02d2270`
+
+The mixed graph can now calculate a safe continuation from a step ledger. It skips returned steps only when dependencies are returned, verifies completed file outputs, resolves completed typed file references into literal paths, retries unfinished reads, and blocks pending/unknown writes pending owner reconciliation.
+
+| Area | Current status | Evidence / remaining boundary |
+| --- | --- | --- |
+| Mixed graph validation and persistence codecs | VERIFIED in hosted CI | Redacted metadata, versioned payload round-trip, tamper rejection and typed evidence checks. |
+| Mixed-workflow SQLite ledger | VERIFIED in hosted CI | Run/step persistence, encrypted payload retrieval, privacy and memory lifecycle checks. |
+| Deterministic remaining-graph calculation | VERIFIED in hosted CI | Completed-step skipping, typed output resolution, safe read retry, dependency checks and uncertain-write refusal. |
+| Windows candidate packaging | VERIFIED in hosted CI | 1,076 passed, 3 skipped; packaged EXE, Inno Setup, checksum and artifact upload passed. Setup remains unsigned. |
+| Android Debug and unsigned Release | VERIFIED in hosted CI | Unit tests, lint, Debug and unsigned Release assembly passed; both artifacts uploaded. |
+| Service-level mixed preview/approval/dispatch | OPEN | Planner, owner preview and explicit approval are not connected to the mixed ledger. |
+| Unified one-step executor, cancellation and reconciliation | OPEN | Must dispatch one step at a time, checkpoint writes and preserve unknown-write safety. |
+| Mixed continuation/resume command | OPEN | Requires source-run linkage, exact remaining-plan approval and no replay of completed writes. |
+| Physical-device/browser acceptance and production signing | BLOCKED | Requires owner hardware, test network and authorized signing credentials. |
+
+Windows [46630317076](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317076) passed 1,076 tests with 3 skipped. Android [46630317185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46630317185) passed unit tests, lint, Debug and unsigned Release assembly. These are hosted CI results only.

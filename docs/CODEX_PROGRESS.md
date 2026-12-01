@@ -558,3 +558,16 @@
 **Important remaining boundary:** this is a persistence foundation, not an executable mixed workflow. The service has not yet connected mixed-plan preview/approval to a unified executor. Cross-node execution, cancellation, uncertain-write reconciliation, continuation validation and safe resume are still open.
 
 **Next implementation slice:** add a deterministic remaining-graph/recovery algorithm, then a unified executor that dispatches reads and one approved file mutation at a time while preserving the existing file-action checks.
+
+
+## Latest verified mixed-workflow ledger checkpoint — 2026-12-01 — `60b3203`
+
+- The dedicated mixed-workflow SQLite ledger, encrypted resume payload, evidence checkpoint and privacy/memory lifecycle tests remain green on the latest PR head.
+- Windows PR CI [46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612): **1,071 passed, 2 skipped** in 181.65 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact: [15479370622](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612/artifacts/15479370622). It remains unsigned.
+- Android PR CI [46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548): unit tests, lint, Debug and unsigned Release assembly passed. Artifacts: [Debug 15479485483](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15479485483) and [Unsigned Release 15478205530](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15478205530).
+- Both workflow cleanup jobs passed and retained exactly one current Windows run and one Android run.
+- Updated both CI workflows with `paths-ignore` for documentation-only changes (`docs/**` and Markdown files). Code and workflow changes still trigger the required builds; documentation-only updates no longer consume Windows/Android runs.
+- Repository remains Public; PR #2 remains Draft; `main` remains untouched at `4940b44d03fe2ba33a896911609443a5bca517c5`.
+
+**Next engineering step:** deterministic mixed-graph recovery calculation, followed by the service-level preview/approval and unified executor. Do not enable mixed execution before uncertain-write reconciliation and resume tests are complete.

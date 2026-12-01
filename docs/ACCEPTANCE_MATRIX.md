@@ -244,3 +244,17 @@ The previous PR workflow run `46616512139` passed unit tests, lint and Debug ass
 | Android artifacts | Debug 15476771168; Unsigned Release 15476975978. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476771168) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978) |
 | Unified mixed execution and recovery | No service-level planner/preview/approval/executor or safe continuation path is connected yet. | OPEN |
 | Physical device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |
+
+
+## Latest mixed-workflow ledger and workflow filtering — 2026-12-01 — head `60b3203`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Mixed-run SQLite ledger and encrypted payload lifecycle | Run creation, redacted metadata, read-tool normalization, encrypted reopen/retrieval, evidence checkpoint and memory/private cleanup covered. | VERIFIED |
+| Windows regression suite | 1,071 passed, 2 skipped in 181.65 seconds. | VERIFIED — [run 46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612) |
+| Windows Setup artifact | Packaged startup, Inno Setup, SHA-256 and upload passed; Setup remains unsigned. | VERIFIED — [artifact 15479370622](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612/artifacts/15479370622) |
+| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548) |
+| Android artifacts | Debug 15479485483; Unsigned Release 15478205530. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15479485483) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15478205530) |
+| Documentation-only workflow filtering | `paths-ignore` excludes `docs/**` and Markdown files on push/PR; code and workflow changes still run CI. | IMPLEMENTED |
+| Unified mixed execution and safe resume | Service-level planner/preview/approval/executor and deterministic continuation are not connected yet. | OPEN |
+| Physical device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |

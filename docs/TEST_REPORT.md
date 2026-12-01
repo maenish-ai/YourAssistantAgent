@@ -386,3 +386,15 @@ Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its 
 - **Android unsigned Release artifact:** [15476975978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978).
 - Both cleanup jobs succeeded and retained one Windows and one Android run.
 - The mixed-run ledger is not yet connected to a service-level planner, preview, approval or executor. Deterministic resume, cancellation and uncertain-write reconciliation remain open. These are hosted CI results only.
+
+
+## Latest PR CI — mixed-workflow ledger and CI path filtering — 2026-12-01 — head `60b3203`
+
+- Both workflow files now use `paths-ignore` for documentation-only changes, avoiding unnecessary Windows/Android builds while retaining CI for source and workflow changes.
+- **Windows:** [run 46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612) completed successfully: **1,071 passed, 2 skipped** in 181.65 seconds. Source startup, browser extension syntax, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all succeeded.
+- **Windows Setup artifact:** [15479370622](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612/artifacts/15479370622). Setup remains unsigned.
+- **Android:** [run 46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548) completed successfully. Gradle unit tests, lint, `:app:assembleDebug` and `:app:assembleRelease` passed.
+- **Android Debug artifact:** [15479485483](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15479485483).
+- **Android unsigned Release artifact:** [15478205530](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15478205530).
+- Both cleanup jobs succeeded and retained one Windows and one Android run.
+- The mixed-workflow ledger remains a persistence foundation only; service-level execution, deterministic continuation, cancellation and uncertain-write reconciliation remain open. No physical-device, production-signing or independent-security acceptance is claimed.

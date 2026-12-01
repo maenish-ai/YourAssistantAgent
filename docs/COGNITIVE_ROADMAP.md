@@ -148,3 +148,22 @@ The mixed workflow now has a dedicated SQLite ledger and optional encrypted payl
 | Physical-device/browser acceptance and production signing | BLOCKED | Requires owner hardware, test network and authorized signing credentials. |
 
 Windows [46626909996](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996) passed 1,070 tests with 3 skipped. Android [46626910012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012) passed unit tests, lint, Debug and unsigned Release assembly. Hosted CI does not establish physical-device or production-signing acceptance.
+
+
+## Latest verified checkpoint — mixed-workflow ledger and CI path filtering — 2026-12-01 — `60b3203`
+
+The mixed-run ledger and encrypted payload persistence passed the latest hosted CI. Both platform workflows now ignore documentation-only changes, while source and workflow changes continue to trigger Windows and Android builds.
+
+| Area | Current status | Evidence / remaining boundary |
+| --- | --- | --- |
+| Mixed graph validation, metadata and payload codecs | VERIFIED in hosted CI | Metadata redaction, payload round-trip, tamper rejection and operation-specific evidence checks are covered. |
+| Mixed-workflow SQLite ledger | VERIFIED in hosted CI | Ordered steps, read-tool normalization, private-session guard and unresolved-write blocking are covered. |
+| Encrypted payload lifecycle | VERIFIED in hosted CI | Separate AAD, encrypted reopen/retrieval, evidence checkpointing and memory-disable deletion are covered. |
+| Windows candidate packaging | VERIFIED in hosted CI | 1,071 passed, 2 skipped; packaged EXE, Inno Setup, checksum and artifact upload passed. Setup remains unsigned. |
+| Android Debug and unsigned Release | VERIFIED in hosted CI | Unit tests, lint, Debug and unsigned Release assembly passed; both artifacts uploaded. |
+| Documentation-only CI filtering | IMPLEMENTED | Both workflows ignore docs/Markdown-only changes; source and workflow changes still trigger CI. |
+| Unified mixed executor and service approval path | OPEN | No mixed planner/preview/approval/dispatch path is connected yet. |
+| Mixed cancellation, reconciliation and resume | OPEN | Requires deterministic remaining-graph calculation, uncertain-write handling and fresh approval for unfinished writes. |
+| Physical-device/browser acceptance and production signing | BLOCKED | Requires owner hardware, test network and authorized signing credentials. |
+
+Windows [46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612) passed 1,071 tests with 2 skipped. Android [46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548) passed unit tests, lint, Debug and unsigned Release assembly. These are hosted CI results only.

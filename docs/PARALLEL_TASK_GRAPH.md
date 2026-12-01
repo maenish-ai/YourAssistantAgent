@@ -214,3 +214,17 @@ Next ready work includes validating advertised argument values and final provide
 | Physical-device pairing, multi-network, voice and browser acceptance | Orchestrator / Android / Multimodal | Supported Windows host and physical Android device | BLOCKED — requires owner hardware |
 
 No workflow result is marked VERIFIED until both current CI jobs complete successfully. The pull request remains draft and no merge/release is authorized.
+
+
+## Mixed workflow engine — active development queue — 2026-12-01
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Shared typed read/write graph contract | Orchestrator / Cognitive | Existing read and file graph validators | IMPLEMENTED — CI pending |
+| Shared durable mixed-run ledger and encrypted write-argument payload | Storage / Security | Existing desktop_runs and desktop_run_payloads migration model | READY — design and migration review required |
+| Unified executor with read/write adapters, approval, cancellation and dependency blocking | Orchestrator / Windows | Shared contract and durable ledger | BLOCKED on ledger design |
+| Typed dataflow limited to declared file outputs; observations stay opaque | Cognitive / Security | Shared graph contract | PARTIAL — validation boundary implemented; executor wiring remains |
+| Resume after interruption, with manual reconciliation for uncertain writes | Storage / Windows | Unified executor and output evidence | DEPENDENT — current file-only resume remains verified; mixed resume not implemented |
+| Semantic memory and retrieval evaluation | Memory / Cognitive | Consent, provenance, retention and local/remote embedding decision | READY — current BM25 lexical retrieval remains baseline |
+| Whole-database encryption migration and rollback | Storage / Security | Backup compatibility and recovery design | BLOCKED — requires dedicated migration review |
+| Physical Windows/Android/browser/audio acceptance | Orchestrator / Android / Multimodal | Real host, phone, browser and network | BLOCKED — hardware required |

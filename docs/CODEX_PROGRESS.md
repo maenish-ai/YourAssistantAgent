@@ -435,3 +435,13 @@
 - **Android CI:** [run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756) — unit tests وlint وDebug assembly ناجحة. [Debug artifact 15459643379](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379)، SHA-256 لملف ZIP: 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38.
 - تم التحقق من أن CI احتفظ بتشغيل Windows واحد وتشغيل Android واحد للفرع.
 - التالي: typed output-to-input dataflow، ثم توسيع التخطيط الهرمي عبر مهام القراءة والكتابة. ما زالت الذاكرة الدلالية، التشفير الكامل لـSQLite، التوقيع الإنتاجي، والقبول على الأجهزة الفعلية ومراجعة الأمان المستقلة مفتوحة.
+
+
+## Typed file-action outputs — 2026-12-01 — implementation pending CI
+
+- Extended the bounded file-action graph so an extract_zip node produces a typed directory output that later create_folder.parent_from and copy_file/move_file/extract_zip.destination_from nodes may consume.
+- Kept file outputs typed separately: only copy_file and move_file may feed source_from or path_from. A file output cannot be used where a directory is required.
+- Updated plan validation and preview rendering to resolve typed source references consistently, including model-generated references rather than only literal source paths.
+- Added regression tests for extracting a ZIP and using its output directory as the destination/parent of later operations, plus rejection of a file-to-directory type mismatch.
+- Code commits: 2741064, 5b1cf68, e57cd50, e0073eb.
+- CI status: not yet reported for these commits. Do not mark this milestone VERIFIED until the Windows and Android PR checks complete. Physical-device acceptance, general hierarchical planning across read/write tools, semantic memory, whole-database encryption, signing and independent security review remain open.

@@ -1,12 +1,13 @@
-"""Local, bounded lexical ranking for encrypted owner notes.
+"""Local, bounded lexical and bilingual concept ranking for encrypted owner notes.
 
 Ranking runs on decrypted notes in memory only. No plaintext search index or
-embedding is persisted, and this is relevance ranking rather than semantic
-understanding.
+embedding is persisted. A small fixed vocabulary supports cross-language
+matches; it is not general semantic understanding or embedding retrieval.
 """
 from __future__ import annotations
 
 from collections import Counter
+from itertools import islice
 import math
 import re
 
@@ -24,8 +25,33 @@ def _tokens(value):
             if len(token) > 1 and token not in _STOP]
 
 
+# Deliberately small, fixed bilingual concept vocabulary. No model calls,
+# persistent index, inferred personal facts or changes to original note text.
+_CONCEPT_GROUPS = (
+    ("appointment", "appointments", "موعد", "الموعد", "مواعيد", "المواعيد"),
+    ("meeting", "meetings", "اجتماع", "الاجتماع", "اجتماعات", "الاجتماعات"),
+    ("travel", "trip", "trips", "سفر", "السفر", "رحلة", "الرحلة", "رحلات"),
+    ("birthday", "birthdays", "ميلاد", "الميلاد"),
+    ("color", "colour", "colors", "colours", "لون", "اللون", "الوان", "الالوان"),
+    ("blue", "ازرق", "الازرق", "زرقاء", "الزرقاء"),
+    ("green", "اخضر", "الاخضر", "خضراء", "الخضراء"),
+    ("red", "احمر", "الاحمر", "حمراء", "الحمراء"),
+    ("school", "schools", "مدرسة", "المدرسة", "مدارس", "المدارس"),
+    ("university", "universities", "جامعة", "الجامعة", "جامعات", "الجامعات"),
+)
+_CONCEPT_BY_TOKEN = {
+    token: group_id
+    for group_id, group in enumerate(_CONCEPT_GROUPS)
+    for token in group
+}
+
+
+def _concepts(tokens):
+    return {_CONCEPT_BY_TOKEN[token] for token in tokens if token in _CONCEPT_BY_TOKEN}
+
+
 def rank_owner_notes(query, notes, *, limit=10):
-    """Return visible active note rows ranked with a small in-memory BM25 score."""
+    """Return visible active note rows ranked with BM25 and a lower-priority concept fallback."""
     if type(limit) is not int or not 1 <= limit <= 50:
         raise ValueError("limit must be between 1 and 50")
     if not isinstance(query, str):
@@ -36,8 +62,9 @@ def rank_owner_notes(query, notes, *, limit=10):
         return []
     query_phrase = " ".join(_tokens(query))
     unique_query = tuple(dict.fromkeys(query_tokens))
+    query_concepts = _concepts(unique_query)
     documents = []
-    for note in list(notes)[:200]:
+    for note in islice(notes, 200):
         if not isinstance(note, dict) or not bool(note.get("enabled", 1)):
             continue
         content = note.get("content")
@@ -70,11 +97,15 @@ def rank_owner_notes(query, notes, *, limit=10):
             inverse_frequency = math.log(1.0 + (count - df + 0.5) / (df + 0.5))
             length_norm = 1.2 * (0.25 + 0.75 * length / average_length)
             score += inverse_frequency * (frequency * 2.2) / (frequency + length_norm)
-        if not matched:
+        concept_matches = len(query_concepts & _concepts(frequencies))
+        if not matched and (not query_concepts or concept_matches != len(query_concepts)):
             continue
         score += 1.5 * matched / len(unique_query)
+        # Lexical evidence always outranks a vocabulary-only match.
+        if not matched:
+            score = 1.0
         updated = str(note.get("updated_at") or note.get("created_at") or "")
         identifier = int(note.get("id") or 0)
-        ranked.append((score, phrase, updated, identifier, note))
-    ranked.sort(key=lambda row: (row[0], row[1], row[2], row[3]), reverse=True)
-    return [row[4] for row in ranked[:limit]]
+        ranked.append((bool(matched), score, phrase, updated, identifier, note))
+    ranked.sort(key=lambda row: row[:5], reverse=True)
+    return [row[5] for row in ranked[:limit]]

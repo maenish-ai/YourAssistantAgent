@@ -40,3 +40,33 @@ def test_results_are_stable_and_limited():
              for index in range(1, 10)]
     ranked = rank_owner_notes("اللون الأزرق", notes, limit=3)
     assert [row["id"] for row in ranked] == [9, 8, 7]
+
+
+def test_bilingual_concept_fallback_in_both_directions():
+    notes = [{"id": 1, "content": "موعد الجامعة يوم الأحد"},
+             {"id": 2, "content": "Blue is my favorite colour"}]
+    assert [row["id"] for row in rank_owner_notes("university appointment", notes)] == [1]
+    assert [row["id"] for row in rank_owner_notes("اللون الازرق", notes)] == [2]
+
+
+def test_lexical_matches_precede_concept_only_matches():
+    notes = [{"id": 1, "content": "Blue"},
+             {"id": 2, "content": "ازرق زرقاء", "updated_at": "2026-12-01"}]
+    assert [row["id"] for row in rank_owner_notes("blue", notes)] == [1, 2]
+
+
+def test_concepts_require_whole_tokens_and_all_recognized_query_concepts():
+    notes = [{"id": 1, "content": "blueberry"},
+             {"id": 2, "content": "اللون الازرق"},
+             {"id": 3, "content": "الجامعة"},
+             {"id": 4, "content": "الجامعة الازرق", "enabled": 0}]
+    assert rank_owner_notes("blue university", notes) == []
+    assert [row["id"] for row in rank_owner_notes("blue", notes)] == [2]
+
+
+def test_note_iterable_is_not_consumed_beyond_search_bound():
+    def notes():
+        for index in range(200):
+            yield {"id": index, "content": "unrelated"}
+        raise AssertionError("retrieval consumed more than 200 notes")
+    assert rank_owner_notes("blue", notes()) == []

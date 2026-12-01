@@ -172,3 +172,25 @@ Windows [46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/r
 ## CI path-filter behavior — 2026-12-01
 
 The latest documentation-only commit still triggered Windows and Android CI because this pull request's aggregate diff contains source and workflow changes. GitHub evaluates PR path filters against the full PR diff, not just the latest commit. The configured ignore rules are still useful for PRs/pushes whose entire changed-file set is documentation/Markdown. Latest verification remains green: Windows 1,071 passed / 2 skipped and Android Debug plus unsigned Release passed.
+
+
+## Latest integrated mixed workflow — 2026-12-01 — head 1640262
+
+Older status snapshots below that label mixed execution as OPEN are historical. The current branch has a connected mixed planner, preview, explicit approval, durable stepwise executor, cancellation, owner reconciliation and safe resume.
+
+| Area | Status | Evidence / remaining boundary |
+|---|---|---|
+| Mixed graph validation and allowlists | VERIFIED | Bounded typed graph, dependency validation and restricted read/file-write tools. |
+| Preview and explicit owner approval | VERIFIED | Service integration tests confirm no mutation before approval. |
+| Stepwise mixed executor | VERIFIED in hosted CI | Per-step checkpoints and permission/privacy/cancellation checks. |
+| Encrypted ledger and evidence | VERIFIED in hosted CI | Redacted plaintext metadata; encrypted exact plan and write evidence. |
+| Cancellation and uncertain-write reconciliation | VERIFIED in hosted CI | No automatic replay; owner verifies target and reconciles. |
+| Safe resume | VERIFIED in hosted CI | Revalidates outputs; previews remaining steps; fresh approval; skips completed writes. |
+| Windows packaging | VERIFIED in hosted CI | 1,086 passed, 2 skipped; packaged EXE, installer and checksum passed. Setup unsigned. |
+| Android builds | VERIFIED in hosted CI | Unit tests, lint, Debug and unsigned Release passed. |
+| Semantic/embedding memory | OPEN | Provider, consent, provenance, deletion and retrieval-quality evaluation. |
+| Whole-database encryption | OPEN | Migration, rollback, legacy handling and destructive-failure tests. |
+| Physical-device/browser/network acceptance | BLOCKED | Owner devices, browser profiles and test networks required. |
+| Production signing / independent security review | BLOCKED | Authorized credentials and independent reviewer required. |
+
+Windows [46665712021](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021): 1,086 passed, 2 skipped. Android [46665711981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981): unit tests, lint and both APK builds passed. Hosted CI is not physical acceptance.

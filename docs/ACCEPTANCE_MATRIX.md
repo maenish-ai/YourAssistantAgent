@@ -263,3 +263,23 @@ The previous PR workflow run `46616512139` passed unit tests, lint and Debug ass
 ## CI path-filter behavior — 2026-12-01
 
 The workflows include `paths-ignore` for documentation and Markdown. GitHub evaluates this against the full PR diff: a documentation-only commit added to an existing code-bearing PR still triggers CI. A PR/push whose entire changed-file set is documentation/Markdown is the case expected to be skipped. Do not interpret the filter as commit-level suppression inside a code-bearing PR.
+
+
+## Latest integrated mixed workflow — 2026-12-01 — head 1640262
+
+| Acceptance check | Evidence | Status |
+|---|---|---|
+| Bounded mixed graph | Strict allowlists and typed dependency validation. | VERIFIED |
+| Preview before mutation | Integration test confirms explicit approval is required. | VERIFIED |
+| Stepwise execution | Per-step checkpoints and permission/privacy/cancellation rechecks. | VERIFIED |
+| Encrypted recovery | Redacted plaintext ledger; encrypted plan and operation-specific output evidence. | VERIFIED |
+| Uncertain writes | Pending/unknown writes block automatic replay; owner reconciliation required. | VERIFIED |
+| Safe resume | Revalidates source/evidence, previews remaining work, obtains fresh approval and skips completed writes. | VERIFIED |
+| Windows CI | 1,086 passed, 2 skipped; package and installer checks passed. | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021) |
+| Windows Setup | Unsigned artifact 15495999580. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021/artifacts/15495999580) |
+| Android CI | Unit tests, lint, Debug and unsigned Release passed. | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981) |
+| Android APKs | Debug 15496234810; unsigned Release 15497360509. | VERIFIED — [artifacts](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981) |
+| Semantic memory / embeddings | Design and evaluation outstanding. | OPEN |
+| Whole-database encryption | Not implemented; encrypted records do not encrypt all SQLite tables. | OPEN |
+| Physical Windows/Android/browser/network acceptance | Owner hardware and test network required. | BLOCKED |
+| Production signing / independent security review | Authorized credentials and independent reviewer required. | BLOCKED |

@@ -62,3 +62,12 @@ This is not whole-database encryption: chat transcripts, other task metadata and
 A service-level integration test now exercises the actual /resume_file_plan approval path: it creates a folder, records it as completed, stops before the copy, and then resumes only the copy after a fresh owner approval. The test verifies the completed folder is not recreated. When the final continuation succeeds, the database removes encrypted payloads for that run and all ancestor runs in the continuation lineage. The small metadata ledger remains, without file paths or file contents.
 
 Output verification now opens regular files with O_NOFOLLOW where available and compares the opened file identity with the path before and after hashing. ZIP tree hashing propagates filesystem traversal errors rather than silently accepting a partial tree. Windows CI passed 1,030 tests (2 skipped); Android unit tests, lint and Debug assembly passed. This still does not constitute independent security review, whole-database encryption or physical device acceptance.
+
+
+## Mixed read/write execution and recovery — 2026-12-01 — head 1640262
+
+The service now connects the mixed graph to owner-approved execution. The planner proposes only bounded read tools and the existing file mutation allowlist. The application validates the graph, previews it and requires explicit owner approval. Each step is checkpointed; session identity, privacy, remote-AI and desktop-control permissions, and cancellation are rechecked before continuing. Read output is bounded and is not copied into write arguments or plaintext task metadata.
+
+Before a file mutation, its pending step is persisted. After mutation, operation-specific evidence is captured and stored in the encrypted run payload before the ledger marks the step returned. If the side effect or evidence persistence is uncertain, the step remains unresolved and blocks automatic replay. The owner must inspect the target and reconcile it. Mixed resume reconstructs the remaining graph from the encrypted source plan and ledger, verifies completed outputs, previews remaining operations and requires fresh approval. Completed writes are not replayed.
+
+Regression tests and hosted CI validate software paths only. This is not whole-database encryption: chat transcripts, other metadata and activity records retain their existing storage policies. Physical Windows/Android/browser/network acceptance, production signing and independent security review remain outstanding.

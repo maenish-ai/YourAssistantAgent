@@ -579,3 +579,20 @@
 - Android PR run [46629104556](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556) passed unit tests, lint, Debug and unsigned Release assembly. [Debug 15479411662](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479411662) and [Unsigned Release 15479321773](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479321773).
 - Both cleanup jobs passed and retained one Windows and one Android run.
 - **Path-filter caveat:** GitHub evaluates `paths-ignore` against the full PR diff, not only the latest commit. Therefore a docs-only commit added to this existing code-bearing PR still triggered CI. The filter skips a PR/push only when its entire changed-file set is documentation/Markdown. Keep this distinction explicit; do not claim that every docs-only commit in an existing code PR is skipped.
+
+
+## Latest integrated mixed workflow — CI verified — 2026-12-01 — head 1640262
+
+This checkpoint supersedes older entries that described mixed execution as unconnected.
+
+- Connected bounded mixed read/write planning to the remote service. The model proposes a graph, the application independently validates it, previews it and requires explicit owner approval before mutation.
+- Added one-step execution with session, privacy, permission and cancellation rechecks. Read results are bounded and not interpolated into write arguments.
+- Writes are checkpointed before dispatch. Operation-specific output evidence is encrypted before the ledger marks a write returned.
+- Added safe continuation via /resume_mixed ID: verifies source plan and outputs, rejects unresolved writes, reconstructs only remaining steps, previews them and requires fresh approval. Completed writes are not replayed.
+- Uncertain writes require owner inspection and explicit reconciliation via /resolve_action ID STEP completed|not_done.
+- Integration tests cover preview-before-approval, execution, metadata redaction, continuation after reconciliation, cancellation and access revocation.
+- Windows CI [46665712021](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021): **1,086 passed, 2 skipped** in 182.55s. Packaged EXE, installer, SHA-256 and artifact upload passed. [Unsigned Setup artifact 15495999580](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021/artifacts/15495999580).
+- Android CI [46665711981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981): unit tests, lint, Debug and unsigned Release passed. [Debug 15496234810](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981/artifacts/15496234810) · [Unsigned Release 15497360509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981/artifacts/15497360509).
+- Both cleanup jobs succeeded and retained exactly one Windows and one Android run.
+
+Still open: semantic/embedding memory; whole-database encryption with migration/rollback; physical Windows, Android, browser and external-network acceptance; production signing; independent security review. Do not merge or release until required external acceptance gates are met.

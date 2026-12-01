@@ -59,3 +59,6 @@ The service-level resume path and encrypted-payload cleanup passed the full Wind
 ## Typed output-to-input dataflow — 2026-12-01 — CI pending
 
 The bounded file-mutation DAG now supports directory outputs from create_folder and extract_zip as later directory parents/destinations, and file outputs from copy_file and move_file as later file sources/ZIP inputs. References are type-checked and must be declared dependencies. Preview resolves the actual source and destination paths before approval. Resume verifies completed output identity/content before converting completed references to literal paths for remaining steps. Regression coverage includes ZIP-directory chaining, copy-to-copy chaining, copied-ZIP extraction, wrong-type rejection and safe resume. Latest test commit: `4779302`; CI remains the acceptance gate. This is still a bounded file-action graph, not yet a general mixed read/write workflow engine.
+
+
+A further recovery regression verifies that a completed copy output is integrity-checked and resolved into the remaining copy step after restart; the dependent write runs without replaying the first copy. Test commit `997d965`. CI is still pending for the latest branch head.

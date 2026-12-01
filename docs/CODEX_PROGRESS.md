@@ -423,3 +423,15 @@
 - Android CI: [run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509) — unit tests وlint وDebug build نجحت. [Debug artifact 15459751088](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088)، SHA-256 لملف ZIP: 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95.
 - هذه نتائج CI وليست قبولاً مادياً. Windows Setup غير موقع بـ Authenticode، وAndroid PR run أنتج Debug فقط. التجربة على Windows وهاتف Android فعليين ما زالت مطلوبة.
 - التالي: اختبار تكامل أمر الاستئناف من الخدمة، ثم استكمال التخطيط الهرمي العام وتمرير البيانات المهيكلة بين الخطوات. لا تزال الذاكرة الدلالية والتشفير الكامل لقاعدة SQLite ومراجعة الأمان المستقلة مفتوحة.
+
+
+## التحقق من الاستئناف الفعلي وتنظيف الحمولة — 79a8cba — 2026-12-01
+
+- أضفت اختبار تكامل من واجهة RemoteAssistant حتى التنفيذ: تبدأ الخطة بإنشاء مجلد، ثم تتوقف، وبعدها يعرض الأمر /resume_file_plan الخطوة المتبقية فقط. بعد الموافقة تُنسخ الملفات من دون إعادة إنشاء المجلد.
+- عند نجاح آخر خطوة، يحذف التخزين الحمولات المشفّرة من المهمة الحالية وكل أسلاف سلسلة المتابعة. يظل سجل الحالة المختصر متاحاً دون الاحتفاظ بالمسارات.
+- حسّنت التحقق من المخرجات: فتح الملفات للتحقق دون اتباع الروابط الرمزية حيث يدعم النظام ذلك، ورفض أشجار ZIP التي لا يمكن فحصها بالكامل أو تتجاوز حدود التحقق.
+- **Windows CI:** 1,030 passed, 2 skipped in 147.82s. نجح فحص المصدر، الحمولة السحابية، PyInstaller، بدء EXE، Inno Setup، SHA-256 ورفع artifact.
+- **Windows Setup:** [run 46592573753 / artifact 15459314778](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778). SHA-256 لملف ZIP المرفوع: b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. التوقيع Authenticode تخطّاه CI لعدم استخدام أسرار الإنتاج.
+- **Android CI:** [run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756) — unit tests وlint وDebug assembly ناجحة. [Debug artifact 15459643379](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379)، SHA-256 لملف ZIP: 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38.
+- تم التحقق من أن CI احتفظ بتشغيل Windows واحد وتشغيل Android واحد للفرع.
+- التالي: typed output-to-input dataflow، ثم توسيع التخطيط الهرمي عبر مهام القراءة والكتابة. ما زالت الذاكرة الدلالية، التشفير الكامل لـSQLite، التوقيع الإنتاجي، والقبول على الأجهزة الفعلية ومراجعة الأمان المستقلة مفتوحة.

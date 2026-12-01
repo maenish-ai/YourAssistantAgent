@@ -55,3 +55,10 @@ Approved file-action graph arguments (including relative paths and names) are st
 Recovery never treats a pending/unknown write as permission to retry. The owner must inspect the target and reconcile the exact step with /resolve_action. The resume path verifies completed outputs, requires a fresh preview and approval, compares the continuation against the encrypted source plan in SQLite, and skips returned steps. Successful completion removes encrypted payloads from the entire continuation lineage. Disabling session memory, switching the chat to private or deleting it also removes payloads.
 
 This is not whole-database encryption: chat transcripts, other task metadata and activity tables retain their existing storage policies. If the owner explicitly describes a path in a chat message, that message remains subject to ordinary chat retention. Hashing and local filesystem checks do not replace physical Windows acceptance or independent security review. CI on 2026-12-01 passed 1,029 Windows tests (2 skipped) and Android unit tests, lint and Debug assembly; no physical device test was performed.
+
+
+## Resume lineage cleanup and verification — 2026-12-01
+
+A service-level integration test now exercises the actual /resume_file_plan approval path: it creates a folder, records it as completed, stops before the copy, and then resumes only the copy after a fresh owner approval. The test verifies the completed folder is not recreated. When the final continuation succeeds, the database removes encrypted payloads for that run and all ancestor runs in the continuation lineage. The small metadata ledger remains, without file paths or file contents.
+
+Output verification now opens regular files with O_NOFOLLOW where available and compares the opened file identity with the path before and after hashing. ZIP tree hashing propagates filesystem traversal errors rather than silently accepting a partial tree. Windows CI passed 1,030 tests (2 skipped); Android unit tests, lint and Debug assembly passed. This still does not constitute independent security review, whole-database encryption or physical device acceptance.

@@ -49,3 +49,8 @@ The Android runtime SDK download now uses Google's Maven Central mirror. The And
 ## Latest verified CI checkpoint — d5821d2 — 2026-12-01
 
 The first encrypted file-action recovery implementation passed 1,029 Windows tests, 2 skipped. The Windows job also passed source startup, cloud-only payload verification, PyInstaller packaging, packaged EXE startup, Inno Setup, SHA-256 generation and artifact upload. Android unit tests, lint and Debug assembly passed. Windows Setup remains unsigned; the Android PR run produced Debug only. Physical Windows/Android acceptance, production signing, general hierarchical planning, typed output-to-input dataflow, semantic embeddings, whole-database encryption and independent security review remain open.
+
+
+## Latest verified checkpoint — 79a8cba — 2026-12-01
+
+The service-level resume path and encrypted-payload cleanup passed the full Windows suite: 1,030 passed, 2 skipped in 147.82 seconds. Windows PyInstaller packaging, packaged EXE startup, Inno Setup, SHA-256 and Setup artifact upload passed. Android unit tests, lint and Debug assembly passed. The only remaining gates in this area are physical Windows/Android acceptance, signing and independent security review. The next engineering milestone is typed output-to-input dataflow for bounded action graphs; general hierarchical planning remains open.

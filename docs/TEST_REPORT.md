@@ -325,3 +325,14 @@ A successful tool call or mock test is not proof of task completion on a real ac
 - Android PR CI: Gradle unit tests, lint and Debug assembly succeeded. [Run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509). The run uploaded the Debug artifact only; it did not build an unsigned Release APK.
 - Android Debug artifact: [YourAssistantAgent-Android-Debug-v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088). Uploaded ZIP SHA-256: 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95.
 - These are CI runner results. No physical Windows/Android device, external network or real browser acceptance was performed.
+
+
+## Service-level resume and encrypted retention — 79a8cba — 2026-12-01
+
+- Added a RemoteAssistant integration test for a stopped file-action graph. It confirms that the preview contains only the unfinished copy operation, owner approval is required, the completed folder is not recreated, and the file reaches the expected destination.
+- Successful completion now removes encrypted resume payloads for the completed run and its full source-run lineage. Task metadata remains available without file paths or arguments.
+- File-output hashing now opens with O_NOFOLLOW where the platform provides it, compares open-file and path identities before/after hashing, and propagates directory-walk errors instead of accepting partial ZIP-tree evidence.
+- Windows PR CI: 1,030 passed, 2 skipped in 147.82 seconds. Packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed. [Run 46592573753](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753).
+- Windows Setup artifact: [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778). Uploaded ZIP SHA-256: b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. Authenticode signing was skipped.
+- Android PR CI: unit tests, lint and Debug assembly passed. [Run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756). Debug artifact [15459643379](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379), uploaded ZIP SHA-256: 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38.
+- These are hosted CI results, not physical-device or production-signing acceptance.

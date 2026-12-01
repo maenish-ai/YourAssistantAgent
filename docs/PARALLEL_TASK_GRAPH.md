@@ -181,6 +181,20 @@ Next ready work includes validating advertised argument values and final provide
 | منع تكرار continuation وتنظيف بيانات الاستئناف | Storage | IMPLEMENTED — متابعة واحدة لكل مصدر؛ حذف الحمولة عند إيقاف الذاكرة أو الخصوصية أو اكتمال السلسلة |
 | Windows CI | المنسّق | VERIFIED — 1,029 passed, 2 skipped؛ EXE وSetup artifact ناجحان |
 | Android CI | Android | VERIFIED — unit tests وlint وDebug build ناجحة |
-| اختبار تكامل أمر الاستئناف في الخدمة | المنسّق | READY — أضيف في الالتزام التالي للتحقق من الموافقة الفعلية |
+| اختبار تكامل أمر الاستئناف في الخدمة | المنسّق | VERIFIED — 79a8cba؛ معاينة المتبقي فقط، موافقة المالك، عدم إعادة الخطوات المكتملة وتنظيف حمولة السلسلة بعد النجاح |
 | التخطيط الهرمي العام وتمرير البيانات المهيكلة بين الأدوات | Cognitive / Orchestrator | OPEN — لم يُنفّذ بعد |
 | القبول على الأجهزة الفعلية والتوقيع | المنسّق | BLOCKED — Windows وهاتف Android ومفاتيح توقيع مطلوبة |
+
+
+## تحقق استئناف الخدمة وتنظيف السلسلة — 79a8cba — 2026-12-01
+
+| المهمة | المسؤول | الحالة |
+| --- | --- | --- |
+| اختبار أمر الاستئناف من واجهة RemoteAssistant | المنسّق | VERIFIED — الخطة توقفت بعد إنشاء المجلد، ثم استؤنفت خطوة النسخ فقط بعد موافقة جديدة |
+| منع إعادة الخطوات المكتملة | Windows / Storage | VERIFIED — لا يعاد إنشاء المجلد المكتمل |
+| تنظيف الحمولة المشفرة عند اكتمال السلسلة | Storage | VERIFIED — حذف حمولة child وكل source ancestors |
+| Windows CI | المنسّق | VERIFIED — 1,030 passed, 2 skipped؛ EXE وSetup artifact ناجحان |
+| Android CI | Android | VERIFIED — unit tests وlint وDebug build ناجحة |
+| typed output-to-input dataflow | Cognitive / Orchestrator | NEXT — يدعم حالياً مراجع مجلدات محدودة؛ مطلوب مراجع ملفات/مجلدات typed بين الأدوات |
+| التخطيط الهرمي العام والذاكرة الدلالية | Cognitive | OPEN |
+| القبول على الأجهزة الفعلية والتوقيع ومراجعة الأمان | المنسّق | BLOCKED — Windows وهاتف Android ومفاتيح توقيع ومراجع مستقل مطلوبون |

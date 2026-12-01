@@ -134,10 +134,23 @@
 | --- | --- | --- |
 | Encrypted plan persistence | Exact file-action arguments are encrypted with SecurityManager; AAD binds the run and session. Plaintext graph metadata contains only keys, tools and dependencies. | VERIFIED by SQLite regression tests |
 | Completed-output verification | File copies/moves use SHA-256 and size; ZIP output uses a bounded tree digest; created folders retain identity evidence. Changed or missing outputs block continuation. | VERIFIED by regression tests |
-| Safe continuation | Pending/unknown writes require explicit /resolve_action; returned steps are skipped; completed folder references are rewritten to validated destinations; a new owner approval is required. | IMPLEMENTED; service-level resume regression added in follow-up commit |
-| Retention | No encrypted resume payload when memory is disabled or SecurityManager is locked; private/delete cleanup removes it; successful completion removes payloads in the continuation lineage. | IMPLEMENTED; cleanup regression in follow-up commit |
+| Safe continuation | Pending/unknown writes require explicit /resolve_action; returned steps are skipped; completed folder references are rewritten to validated destinations; a new owner approval is required. | VERIFIED by service-level resume integration test in 79a8cba |
+| Retention | No encrypted resume payload when memory is disabled or SecurityManager is locked; private/delete cleanup removes it; successful completion removes payloads in the continuation lineage. | VERIFIED by lineage cleanup integration test in 79a8cba |
 | Windows CI | 1,029 passed, 2 skipped; EXE startup, installer, SHA-256 and artifact upload succeeded. | VERIFIED — [run 46591532508](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508) |
 | Windows Setup artifact | v6.0.0 Setup uploaded; ZIP SHA-256 058db58b0cd053093a0ef834e7eb601d7621a8980942c85202d2e43c0ffba462. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508/artifacts/15458909364) |
 | Android CI | Unit tests, lint and Debug build succeeded; this PR run did not produce an unsigned Release APK. | VERIFIED — [run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509) |
 | Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088) |
 | Physical device acceptance and production signing | Actual Windows/Android file operations, external network, Authenticode and Android production signing. | BLOCKED — devices and signing credentials required |
+
+
+## Service-level resume and retention verification — 79a8cba — 2026-12-01
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Resume command to execution | Integration test creates the first folder, stops before copy, requests /resume_file_plan, approves the preview and verifies only the copy step runs. | VERIFIED |
+| Completed-step non-replay | The completed folder is present before resume; the continuation graph contains only copy_file and succeeds without attempting create_folder again. | VERIFIED |
+| Encrypted retention cleanup | Successful child completion removes encrypted resume payloads from the child and parent source run; concise task ledgers remain. | VERIFIED |
+| Windows regression | 1,030 passed, 2 skipped in 147.82 seconds; packaged EXE, Setup, SHA-256 and upload succeeded. | VERIFIED — [run 46592573753](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753) |
+| Windows Setup artifact | Setup v6.0.0 uploaded; ZIP SHA-256 b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778) |
+| Android CI | Unit tests, lint and Debug build passed. | VERIFIED — [run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756) |
+| Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379) |

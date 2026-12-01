@@ -4,8 +4,9 @@ import pytest
 
 from yaa_lite.agent.workflow_graph import (
     WorkflowNode, decode_workflow_resume_payload, encode_workflow_graph,
-    encode_workflow_resume_payload, parse_workflow_graph, planner_tool_schema,
-    remaining_workflow_graph, validate_workflow_graph,
+    encode_workflow_resume_payload, execute_mixed_workflow_graph,
+    parse_workflow_graph, planner_tool_schema, remaining_workflow_graph,
+    validate_workflow_graph,
 )
 
 
@@ -208,4 +209,135 @@ def test_remaining_read_only_workflow_can_be_fully_complete():
     ]})
     steps = [{"step": 1, "tool": "list_windows", "state": "returned"}]
     assert remaining_workflow_graph(nodes, steps) == ()
+
+
+
+def test_execute_mixed_workflow_graph_runs_read_then_writes_and_records_evidence(tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "report.txt").write_text("owner-approved source", encoding="utf-8")
+    files = RemoteFiles(root)
+    nodes = _mixed_nodes()
+    reads, published, checkpoints, recorded = [], [], [], []
+
+    state, result = execute_mixed_workflow_graph(
+        nodes, files,
+        lambda tool: reads.append(tool) or "two windows observed",
+        lambda ordinal, node: published.append((ordinal, node.key)),
+        lambda ordinal, tool, status: checkpoints.append((ordinal, tool, status)) or True,
+        permitted=lambda: True,
+        cancelled=lambda: False,
+        record_result=lambda ordinal, tool, evidence: recorded.append((ordinal, tool, evidence)) or True,
+    )
+
+    assert state == "done"
+    assert reads == ["list_windows"]
+    assert published == [(1, "inventory"), (2, "folder"), (3, "copy")]
+    assert checkpoints == [
+        (1, "list_windows", "pending"),
+        (1, "list_windows", "returned"),
+        (2, "create_folder", "pending"),
+        (3, "copy_file", "pending"),
+    ]
+    assert [item[:2] for item in recorded] == [(2, "create_folder"), (3, "copy_file")]
+    assert recorded[0][2]["kind"] == "directory"
+    assert recorded[1][2]["kind"] == "file"
+    assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "owner-approved source"
+    assert "two windows observed" in result
+
+
+def test_execute_mixed_workflow_graph_blocks_only_steps_depending_on_failed_read(tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "report.txt").write_text("source", encoding="utf-8")
+    files = RemoteFiles(root)
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "report.txt", "destination_from": "folder"},
+         "depends_on": ["folder", "tabs"]},
+        {"key": "windows", "kind": "read", "tool": "windows", "arguments": {}},
+        {"key": "tabs", "kind": "read", "tool": "tabs", "arguments": {}},
+        {"key": "folder", "kind": "file_write", "tool": "create_folder",
+         "arguments": {"parent": "", "name": "archive"}, "depends_on": ["windows"]},
+    ]})
+    calls, checkpoints = [], []
+
+    def read(tool):
+        calls.append(tool)
+        if tool == "list_windows":
+            raise RuntimeError("synthetic read failure")
+        return "tabs observed"
+
+    state, _ = execute_mixed_workflow_graph(
+        nodes, files, read, lambda *_: None,
+        lambda ordinal, tool, status: checkpoints.append((ordinal, tool, status)) or True,
+        permitted=lambda: True, cancelled=lambda: False,
+        record_result=lambda *_: True,
+    )
+
+    assert state == "failed"
+    assert calls == ["list_windows", "list_browser_tabs"]
+    assert not (root / "archive").exists()
+    assert not (root / "archive" / "report.txt").exists()
+    assert (1, "list_windows", "rejected") in checkpoints
+    assert (3, "create_folder", "skipped") in checkpoints
+    assert (4, "copy_file", "skipped") in checkpoints
+
+
+def test_execute_mixed_workflow_graph_stops_on_uncertain_write_without_replaying_dependents(tmp_path):
+    from yaa_lite.remote.desktop import AmbiguousDesktopAction
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "report.txt").write_text("source", encoding="utf-8")
+    files = RemoteFiles(root)
+    nodes = _mixed_nodes()
+    checkpoints, recorded = [], []
+
+    def ambiguous_create(parent, name):
+        (root / name).mkdir()
+        raise AmbiguousDesktopAction("synthetic post-write uncertainty")
+
+    files.create_folder = ambiguous_create
+    state, result = execute_mixed_workflow_graph(
+        nodes, files, lambda _tool: "read completed", lambda *_: None,
+        lambda ordinal, tool, status: checkpoints.append((ordinal, tool, status)) or True,
+        permitted=lambda: True, cancelled=lambda: False,
+        record_result=lambda *args: recorded.append(args) or True,
+    )
+
+    assert state == "unverified"
+    assert (root / "archive").is_dir()
+    assert not (root / "archive" / "report.txt").exists()
+    assert (2, "create_folder", "unknown") in checkpoints
+    assert (3, "copy_file", "skipped") in checkpoints
+    assert recorded == []
+    assert "غير مؤكدة" in result
+
+
+def test_execute_mixed_workflow_graph_never_dispatches_when_prewrite_checkpoint_fails(tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "report.txt").write_text("source", encoding="utf-8")
+    files = RemoteFiles(root)
+    nodes = _mixed_nodes()
+    calls = []
+
+    state, _ = execute_mixed_workflow_graph(
+        nodes, files, lambda _tool: "read completed", lambda *_: None,
+        lambda ordinal, tool, status: not (ordinal == 2 and status == "pending"),
+        permitted=lambda: True, cancelled=lambda: False,
+        record_result=lambda *args: calls.append(args) or True,
+    )
+
+    assert state == "unverified"
+    assert not (root / "archive").exists()
+    assert calls == []
 

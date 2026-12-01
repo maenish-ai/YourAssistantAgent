@@ -21,7 +21,7 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
 | 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform evaluation remain. |
 | 2 — Memory | PARTIAL | Consent-gated encrypted owner notes, provenance, correction/deletion, episodic task summaries and lexical BM25 retrieval exist. Semantic embeddings, whole-database encryption and broader cross-session controls remain. |
-| 3 — Planning and recovery | PARTIAL | Read-only and bounded file-write DAGs now support durable checkpoints. File-write plans can resume from encrypted arguments after restart, verify completed file/tree outputs, require manual reconciliation for uncertain writes and obtain fresh approval before running only the remaining steps. General hierarchical action planning and typed output-to-input dataflow remain open. |
+| 3 — Planning and recovery | PARTIAL | Read-only and bounded file-write DAGs support durable checkpoints and safe resume. The bounded file-write graph now supports typed directory outputs from folder creation/ZIP extraction and typed file outputs from copy/move as later parents, destinations, sources or ZIP inputs. Regression tests were added; latest test commit still needs fresh CI. General mixed read/write hierarchical planning remains open. |
 | 4 — Cross-device state | PARTIAL | Android companion builds in CI and mirrors task state; real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed read plans and execution evidence exist; general procedures are not enabled. |
@@ -54,3 +54,8 @@ The first encrypted file-action recovery implementation passed 1,029 Windows tes
 ## Latest verified checkpoint — 79a8cba — 2026-12-01
 
 The service-level resume path and encrypted-payload cleanup passed the full Windows suite: 1,030 passed, 2 skipped in 147.82 seconds. Windows PyInstaller packaging, packaged EXE startup, Inno Setup, SHA-256 and Setup artifact upload passed. Android unit tests, lint and Debug assembly passed. The only remaining gates in this area are physical Windows/Android acceptance, signing and independent security review. The next engineering milestone is typed output-to-input dataflow for bounded action graphs; general hierarchical planning remains open.
+
+
+## Typed output-to-input dataflow — 2026-12-01 — CI pending
+
+The bounded file-mutation DAG now supports directory outputs from create_folder and extract_zip as later directory parents/destinations, and file outputs from copy_file and move_file as later file sources/ZIP inputs. References are type-checked and must be declared dependencies. Preview resolves the actual source and destination paths before approval. Resume verifies completed output identity/content before converting completed references to literal paths for remaining steps. Regression coverage includes ZIP-directory chaining, copy-to-copy chaining, copied-ZIP extraction, wrong-type rejection and safe resume. Latest test commit: `4779302`; CI remains the acceptance gate. This is still a bounded file-action graph, not yet a general mixed read/write workflow engine.

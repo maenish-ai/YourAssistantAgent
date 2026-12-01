@@ -83,3 +83,8 @@ The typed file-action graph is being verified across Windows and Android CI. The
 | Production signing / independent security review | BLOCKED | Requires authorized signing credentials and an independent reviewer. |
 
 Do not infer Phase completion from code or hosted CI alone. Record physical observations and production signing separately.
+
+
+## Shared workflow contract foundation — 2026-12-01 — pending test execution
+
+`src/yaa_lite/agent/workflow_graph.py` now defines a strict common representation for bounded read and file-write steps. It validates dependency order, blocks arbitrary read-result-to-write interpolation, and reuses the current file-action argument and typed-output checks. This is a validation foundation only: execution, encrypted persistence, cancellation, approval and resume are still handled by the separate existing workflows. The shared executor and ledger are not complete. Regression tests are in `tests/test_workflow_graph.py`; fresh CI could not yet be associated with the latest connector-created commits, so this work remains **IMPLEMENTED / CI PENDING**, not verified.

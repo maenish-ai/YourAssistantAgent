@@ -2,18 +2,21 @@
 
 Plans are previewed and owner-approved before execution. Only a small allowlist
 of no-overwrite file operations is available; model output is never executable
-code. The durable ledger stores node/tool/dependency metadata, not file paths or
-operation arguments.
+code. The visible ledger stores node/tool/dependency metadata only. Exact write arguments
+are retained separately only as an authenticated encrypted resume payload.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
 import stat
+from pathlib import Path
 from dataclasses import dataclass
 
 from .desktop import AmbiguousDesktopAction
-from .files import MAX_TRANSFER
+from .files import MAX_TRANSFER, MAX_ZIP_ENTRIES, MAX_ZIP_UNPACKED
 
 WRITE_TOOLS = ("create_folder", "copy_file", "move_file", "extract_zip")
 _ID = re.compile(r"[a-z][a-z0-9_]{0,15}")
@@ -176,6 +179,227 @@ def encode_graph(nodes):
     )
 
 
+
+def encode_resume_payload(nodes, evidence=None):
+    """Encode the exact approved plan for encrypted, owner-consented resumption."""
+    nodes = validate_graph(nodes)
+    evidence = evidence or {}
+    keys = {node.key for node in nodes}
+    if not isinstance(evidence, dict) or set(evidence) - keys:
+        raise ValueError("Invalid file action evidence")
+    return json.dumps({
+        "version": 1,
+        "nodes": [
+            {"key": node.key, "tool": node.tool, "arguments": node.arguments,
+             "dependencies": list(node.dependencies)}
+            for node in nodes
+        ],
+        "evidence": evidence,
+    }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def decode_resume_payload(raw):
+    """Decode and strictly validate an encrypted file-action resume payload."""
+    try:
+        payload = json.loads(raw)
+        if (not isinstance(payload, dict) or set(payload) != {"version", "nodes", "evidence"}
+                or payload["version"] != 1 or not isinstance(payload["nodes"], list)
+                or not isinstance(payload["evidence"], dict)):
+            raise ValueError
+        nodes = []
+        for item in payload["nodes"]:
+            if (not isinstance(item, dict)
+                    or set(item) != {"key", "tool", "arguments", "dependencies"}
+                    or not isinstance(item["dependencies"], list)):
+                raise ValueError
+            nodes.append(FileActionNode(
+                item["key"], item["tool"], item["arguments"], tuple(item["dependencies"])
+            ))
+        nodes = validate_graph(nodes)
+        evidence = payload["evidence"]
+        if set(evidence) - {node.key for node in nodes}:
+            raise ValueError
+        for item in evidence.values():
+            if not isinstance(item, dict) or item.get("kind") not in {"directory", "file", "tree"}:
+                raise ValueError
+        return nodes, evidence
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid encrypted file action resume payload") from exc
+
+
+def _node_target(node, folder_outputs, files=None):
+    args = node.arguments
+    if node.tool == "create_folder":
+        parent = folder_outputs.get(args["parent_from"]) if "parent_from" in args else args["parent"]
+        if parent is None:
+            raise ValueError("A completed folder dependency is unavailable")
+        name = files.name(args["name"]) if files is not None else args["name"]
+        return _child(parent, name)
+
+    reference = args.get("destination_from")
+    destination = folder_outputs.get(reference) if reference else args.get("destination_folder")
+    if destination is None:
+        raise ValueError("A completed destination dependency is unavailable")
+    if node.tool in {"copy_file", "move_file"}:
+        source_name = args["source"].replace("\\", "/").rsplit("/", 1)[-1]
+        name = args.get("new_name") or source_name
+    else:
+        name = args["new_name"]
+    name = files.name(name) if files is not None else name
+    return _child(destination, name)
+
+
+def _hash_regular_file(path):
+    before = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_TRANSFER:
+        raise ValueError("A completed file output is not a supported regular file")
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(65536):
+            digest.update(block)
+    after = path.stat(follow_symlinks=False)
+    identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+    identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+    if identity_before != identity_after:
+        raise ValueError("A completed file changed while it was being verified")
+    return {"kind": "file", "size": int(before.st_size), "sha256": digest.hexdigest()}
+
+
+def _hash_directory(path):
+    """Hash a bounded extracted tree without following links or special files."""
+    digest = hashlib.sha256()
+    entries = 0
+    total_bytes = 0
+    for current, directories, filenames in os.walk(path, topdown=True, followlinks=False):
+        directories.sort(key=str.casefold)
+        filenames.sort(key=str.casefold)
+        parent = Path(current)
+        for name in directories:
+            item = parent / name
+            if item.is_symlink() or not item.is_dir():
+                raise ValueError("An extracted directory contains an unsafe entry")
+            relative = item.relative_to(path).as_posix()
+            digest.update(b"D\x00" + relative.encode("utf-8") + b"\x00")
+            entries += 1
+        for name in filenames:
+            item = parent / name
+            if item.is_symlink():
+                raise ValueError("An extracted directory contains a symbolic link")
+            metadata = item.stat(follow_symlinks=False)
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ValueError("An extracted directory contains a special file")
+            total_bytes += metadata.st_size
+            entries += 1
+            if entries > MAX_ZIP_ENTRIES or total_bytes > MAX_ZIP_UNPACKED:
+                raise ValueError("An extracted directory exceeds the verification limit")
+            relative = item.relative_to(path).as_posix()
+            evidence = _hash_regular_file(item)
+            digest.update(b"F\x00" + relative.encode("utf-8") + b"\x00")
+            digest.update(str(evidence["size"]).encode("ascii") + b"\x00")
+            digest.update(bytes.fromhex(evidence["sha256"]))
+    return {"kind": "tree", "entries": entries, "bytes": total_bytes,
+            "sha256": digest.hexdigest()}
+
+
+def capture_output_evidence(files, node, target):
+    """Capture a bounded content identity after a file action has completed."""
+    if node.tool in {"copy_file", "move_file"}:
+        path = files._mutation_path(target, file=True)
+        return _hash_regular_file(path)
+    path = files._mutation_path(target)
+    if not path.is_dir():
+        raise ValueError("A completed directory output is missing")
+    if node.tool == "extract_zip":
+        return _hash_directory(path)
+    metadata = path.stat(follow_symlinks=False)
+    return {"kind": "directory", "device": int(metadata.st_dev), "inode": int(metadata.st_ino)}
+
+
+def _verify_completed_output(files, node, target, evidence):
+    if node.tool in {"copy_file", "move_file"}:
+        path = files._mutation_path(target, file=True)
+        if not path.is_file():
+            raise ValueError("A completed file output is missing")
+        if evidence is not None:
+            actual = _hash_regular_file(path)
+            if evidence != actual:
+                raise ValueError("A completed file output changed after the previous run")
+        if node.tool == "move_file":
+            try:
+                files._mutation_path(node.arguments["source"], file=True)
+            except FileNotFoundError:
+                pass
+            else:
+                raise ValueError("A completed move still has its original source")
+        return
+
+    path = files._mutation_path(target)
+    if not path.is_dir():
+        raise ValueError("A completed directory output is missing")
+    if evidence is None:
+        # A manually reconciled step has explicit owner review but no captured digest.
+        return
+    if node.tool == "extract_zip":
+        if evidence != _hash_directory(path):
+            raise ValueError("An extracted directory changed after the previous run")
+    elif evidence.get("kind") != "directory":
+        raise ValueError("A completed folder identity is invalid")
+    else:
+        metadata = path.stat(follow_symlinks=False)
+        if (evidence.get("device") != int(metadata.st_dev)
+                or evidence.get("inode") != int(metadata.st_ino)):
+            raise ValueError("A completed folder was replaced after the previous run")
+
+
+def remaining_file_action_graph(nodes, steps, files=None, evidence=None):
+    """Return only unfinished writes; verify and never replay completed outputs."""
+    nodes = validate_graph(nodes)
+    steps = list(steps)
+    if len(steps) != len(nodes):
+        raise ValueError("File action ledger does not match its plan")
+    completed = set()
+    states = {}
+    for ordinal, (node, step) in enumerate(zip(nodes, steps), 1):
+        state = step.get("state")
+        if (step.get("step") != ordinal or step.get("tool") != node.tool
+                or state not in {"planned", "pending", "unknown", "returned", "rejected", "skipped"}):
+            raise ValueError("Invalid file action ledger")
+        if state in {"pending", "unknown"}:
+            raise ValueError("An uncertain write must be reconciled before resumption")
+        states[node.key] = state
+        if state == "returned":
+            if not all(dependency in completed for dependency in node.dependencies):
+                raise ValueError("A completed write lacks a completed dependency")
+            completed.add(node.key)
+
+    folder_outputs = {}
+    for node in nodes:
+        if node.tool == "create_folder":
+            folder_outputs[node.key] = _node_target(node, folder_outputs, files)
+
+    evidence = evidence or {}
+    for node in nodes:
+        if states[node.key] != "returned":
+            continue
+        target = _node_target(node, folder_outputs, files)
+        if files is not None:
+            _verify_completed_output(files, node, target, evidence.get(node.key))
+
+    remaining = []
+    for node in nodes:
+        if node.key in completed:
+            continue
+        arguments = dict(node.arguments)
+        if arguments.get("parent_from") in completed:
+            reference = arguments.pop("parent_from")
+            arguments["parent"] = folder_outputs[reference]
+        if arguments.get("destination_from") in completed:
+            reference = arguments.pop("destination_from")
+            arguments["destination_folder"] = folder_outputs[reference]
+        dependencies = tuple(dep for dep in node.dependencies if dep not in completed)
+        remaining.append(FileActionNode(node.key, node.tool, arguments, dependencies))
+    return validate_graph(remaining) if remaining else ()
+
 def _child(parent, name):
     return "/".join(part for part in (str(parent).strip("/"), name) if part)
 
@@ -288,7 +512,7 @@ def _record_checkpoint(checkpoint, ordinal, tool, state):
         return False
 
 
-def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
+def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, record_result=None):
     """Run approved file actions in order; stop on the first failed or uncertain write."""
     nodes = validate_graph(nodes)
     plan = validate_file_plan(nodes, files)
@@ -350,7 +574,19 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled):
             _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
             return "unverified", f"تعذر التحقق من نتيجة الخطوة {ordinal}. افحص الوجهة قبل إعادة المحاولة."
 
-        if not _record_checkpoint(checkpoint, ordinal, node.tool, "returned"):
+        if record_result is not None:
+            try:
+                evidence = capture_output_evidence(files, node, expected)
+            except Exception:
+                _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
+                return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر تثبيت بصمة آمنة لنتيجتها. افحص الوجهة قبل أي متابعة."
+            try:
+                recorded = record_result(ordinal, node.tool, evidence)
+            except Exception:
+                recorded = False
+            if recorded is not True:
+                return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر حفظ سجل نتيجتها. افحص الوجهة قبل أي متابعة."
+        elif not _record_checkpoint(checkpoint, ordinal, node.tool, "returned"):
             return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر تسجيل نجاحها. افحص الوجهة قبل أي إعادة."
         if node.tool == "create_folder":
             folder_outputs[node.key] = expected

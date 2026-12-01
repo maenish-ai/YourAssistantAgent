@@ -1,11 +1,15 @@
+import sqlite3
+
 import pytest
 
 from yaa_lite.remote.file_action_graph import (
+    capture_output_evidence,
     encode_graph,
     execute_graph,
     is_file_action_candidate,
     parse_model_graph,
     preview_graph,
+    remaining_file_action_graph,
     requested_tools,
     validate_file_plan,
     validate_graph_for_request,
@@ -307,3 +311,182 @@ def test_execute_graph_extracts_zip_into_a_new_folder(tmp_path):
     assert (files.root / "unpacked" / "inside.txt").read_text(encoding="utf-8") == "zip content"
     assert "unpacked" in result
 
+
+
+def test_resume_skips_completed_folder_and_rewrites_its_typed_reference(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("safe report", encoding="utf-8")
+    nodes = _copy_into_created_folder()
+    (files.root / "archive").mkdir()
+    evidence = {"archive": capture_output_evidence(files, nodes[0], "archive")}
+    steps = [
+        {"step": 1, "tool": "create_folder", "state": "returned"},
+        {"step": 2, "tool": "copy_file", "state": "planned"},
+    ]
+
+    remaining = remaining_file_action_graph(nodes, steps, files, evidence)
+
+    assert len(remaining) == 1
+    assert remaining[0].tool == "copy_file"
+    assert remaining[0].arguments["destination_folder"] == "archive"
+    assert "destination_from" not in remaining[0].arguments
+    assert remaining[0].dependencies == ()
+
+    state, _ = execute_graph(
+        remaining, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "archive" / "report.txt").read_text(encoding="utf-8") == "safe report"
+
+
+def test_resume_rejects_a_completed_file_whose_content_changed(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("original", encoding="utf-8")
+    (files.root / "out").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": "out"}
+    ]})
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    evidence = {"copy": capture_output_evidence(files, nodes[0], "out/report.txt")}
+    (files.root / "out" / "report.txt").write_text("changed after completion", encoding="utf-8")
+    steps = [{"step": 1, "tool": "copy_file", "state": "returned"}]
+
+    with pytest.raises(ValueError, match="changed"):
+        remaining_file_action_graph(nodes, steps, files, evidence)
+
+
+def test_resume_refuses_unresolved_pending_or_unknown_writes():
+    nodes = parse_model_graph({"nodes": [
+        {"key": "folder", "tool": "create_folder", "parent": "", "name": "archive"}
+    ]})
+    for state in ("pending", "unknown"):
+        steps = [{"step": 1, "tool": "create_folder", "state": state}]
+        with pytest.raises(ValueError, match="reconciled"):
+            remaining_file_action_graph(nodes, steps)
+
+
+def test_encrypted_file_action_resume_survives_reopen_and_rejects_changed_plan(tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+    from yaa_lite.storage.db import ChatDB
+
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("safe report", encoding="utf-8")
+    security = SecurityManager(tmp_path / "security")
+    security.setup("synthetic test passphrase")
+    db_path = tmp_path / "secure.sqlite3"
+    db = ChatDB(db_path, memory_security=security)
+    session_id = db.create_session("hammer")
+    nodes = _copy_into_created_folder()
+    run_id = db.start_file_action_graph_run(session_id, nodes)
+    assert run_id is not None
+
+    with sqlite3.connect(db_path) as connection:
+        payload = connection.execute(
+            "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (run_id,)
+        ).fetchone()[0]
+        graph_json = connection.execute(
+            "SELECT graph_json FROM desktop_runs WHERE id=?", (run_id,)
+        ).fetchone()[0]
+    assert b"report.txt" not in payload
+    assert b"archive" not in payload
+    assert "report.txt" not in graph_json
+
+    assert db.checkpoint_desktop_step(run_id, 1, "create_folder", "pending")
+    (files.root / "archive").mkdir()
+    evidence = capture_output_evidence(files, nodes[0], "archive")
+    assert db.checkpoint_file_action_step(run_id, 1, "create_folder", evidence)
+    db.finish_desktop_run(run_id, "stopped")
+
+    reopened = ChatDB(db_path, memory_security=security)
+    saved = reopened.get_file_action_graph_resume(session_id, run_id)
+    assert saved is not None
+    remaining = remaining_file_action_graph(saved["nodes"], saved["steps"], files, saved["evidence"])
+    assert len(remaining) == 1 and remaining[0].tool == "copy_file"
+
+    altered = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "other.txt",
+         "destination_folder": "archive"}
+    ]})
+    assert reopened.start_file_action_graph_run(
+        session_id, altered, source_run_id=run_id
+    ) is None
+
+    child = reopened.start_file_action_graph_run(
+        session_id, remaining, source_run_id=run_id
+    )
+    assert child is not None
+    assert reopened.get_desktop_run(session_id, child)["source_run_id"] == run_id
+    assert reopened.start_file_action_graph_run(
+        session_id, remaining, source_run_id=run_id
+    ) is None
+
+
+def test_disabling_session_memory_deletes_encrypted_file_action_resume_payload(tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+    from yaa_lite.storage.db import ChatDB
+
+    security = SecurityManager(tmp_path / "security")
+    security.setup("synthetic test passphrase")
+    db = ChatDB(tmp_path / "secure.sqlite3", memory_security=security)
+    session_id = db.create_session("hammer")
+    nodes = parse_model_graph({"nodes": [
+        {"key": "folder", "tool": "create_folder", "parent": "", "name": "archive"}
+    ]})
+    run_id = db.start_file_action_graph_run(session_id, nodes)
+    assert db.get_file_action_graph_resume(session_id, run_id) is not None
+
+    db.update_session(session_id, memory_enabled=False)
+
+    assert db.get_file_action_graph_resume(session_id, run_id) is None
+    with sqlite3.connect(db.path) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM desktop_run_payloads WHERE run_id=?", (run_id,)
+        ).fetchone() is None
+
+
+def test_resume_rejects_a_completed_move_when_the_source_has_returned(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("move me", encoding="utf-8")
+    (files.root / "archive").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "move", "tool": "move_file", "source": "report.txt", "destination_folder": "archive"}
+    ]})
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    evidence = {"move": capture_output_evidence(files, nodes[0], "archive/report.txt")}
+    (files.root / "report.txt").write_text("unexpected replacement", encoding="utf-8")
+    steps = [{"step": 1, "tool": "move_file", "state": "returned"}]
+
+    with pytest.raises(ValueError, match="original source"):
+        remaining_file_action_graph(nodes, steps, files, evidence)
+
+
+def test_execute_graph_records_bounded_output_evidence(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("evidence sample", encoding="utf-8")
+    (files.root / "out").mkdir()
+    nodes = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": "out"}
+    ]})
+    checkpoints, recorded = [], []
+
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None,
+        lambda *args: checkpoints.append(args) or True,
+        permitted=lambda: True, cancelled=lambda: False,
+        record_result=lambda ordinal, tool, evidence: recorded.append((ordinal, tool, evidence)) or True,
+    )
+
+    assert state == "done"
+    assert checkpoints == [(1, "copy_file", "pending")]
+    assert recorded[0][0:2] == (1, "copy_file")
+    assert recorded[0][2]["kind"] == "file"
+    assert recorded[0][2]["size"] == len("evidence sample")

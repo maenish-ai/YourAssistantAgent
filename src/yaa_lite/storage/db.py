@@ -140,6 +140,10 @@ class ChatDB:
                 "state TEXT NOT NULL, PRIMARY KEY(run_id, step))"
             )
             con.execute(
+                "CREATE TABLE IF NOT EXISTS desktop_run_payloads ("
+                "run_id INTEGER PRIMARY KEY, payload BLOB NOT NULL)"
+            )
+            con.execute(
                 "CREATE TABLE IF NOT EXISTS reviewed_skills ("
                 "session_id INTEGER NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, "
                 "successful_runs INTEGER NOT NULL DEFAULT 0, last_verified_at TEXT, last_window_count INTEGER, "
@@ -237,9 +241,14 @@ class ChatDB:
                 con.execute("DELETE FROM memory_items WHERE source_session_id=?", (int(session_id),))
                 self._delete_desktop_runs(con, int(session_id))
                 con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
+            if memory_enabled is False:
+                con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
+                            "(SELECT id FROM desktop_runs WHERE session_id=?)", (int(session_id),))
 
     @staticmethod
     def _delete_desktop_runs(con, session_id):
+        con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
+                    "(SELECT id FROM desktop_runs WHERE session_id=?)", (session_id,))
         con.execute("DELETE FROM reviewed_skill_run_evidence WHERE session_id=?", (session_id,))
         con.execute("DELETE FROM desktop_run_steps WHERE run_id IN "
                     "(SELECT id FROM desktop_runs WHERE session_id=?)", (session_id,))
@@ -731,9 +740,26 @@ class ChatDB:
             )
             return run_id
 
-    def start_file_action_graph_run(self, session_id: int, nodes) -> int | None:
-        """Persist graph structure and step ledger, never file paths or arguments."""
-        from ..remote.file_action_graph import encode_graph, validate_graph
+    @staticmethod
+    def _file_action_resume_aad(run_id: int, session_id: int) -> bytes:
+        return f"yaa-file-action-resume:v1:{int(run_id)}:{int(session_id)}".encode("ascii")
+
+    def _encrypt_file_action_resume(self, run_id, session_id, nodes, evidence=None):
+        security = self._memory_security
+        if security is None or not security.unlocked:
+            return None
+        from ..remote.file_action_graph import encode_resume_payload
+        try:
+            payload = encode_resume_payload(nodes, evidence).encode("utf-8")
+            return security.encrypt(payload, self._file_action_resume_aad(run_id, session_id))
+        except (SecurityError, ValueError, TypeError):
+            return None
+
+    def start_file_action_graph_run(self, session_id: int, nodes, *, source_run_id=None) -> int | None:
+        """Persist a write-plan ledger and, when unlocked, its encrypted resume payload."""
+        from ..remote.file_action_graph import (
+            decode_resume_payload, encode_graph, remaining_file_action_graph, validate_graph,
+        )
 
         nodes = validate_graph(nodes)
         graph_json = encode_graph(nodes)
@@ -745,30 +771,191 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             session = con.execute(
-                "SELECT is_private FROM sessions WHERE id=?", (session_id,)
+                "SELECT is_private,memory_enabled FROM sessions WHERE id=?", (int(session_id),)
             ).fetchone()
             if not session or session["is_private"]:
                 return None
-            unresolved = con.execute(
-                "SELECT s.tool FROM desktop_runs r "
-                "JOIN desktop_run_steps s ON s.run_id=r.id "
-                f"WHERE r.session_id=? AND s.state IN ('pending','unknown') "
-                f"AND s.tool NOT IN ({placeholders}) LIMIT 1",
-                (session_id, *read_only),
-            ).fetchone()
-            if unresolved:
-                return None
+
+            if source_run_id is None:
+                unresolved = con.execute(
+                    "SELECT s.tool FROM desktop_runs r "
+                    "JOIN desktop_run_steps s ON s.run_id=r.id "
+                    f"WHERE r.session_id=? AND s.state IN ('pending','unknown') "
+                    f"AND s.tool NOT IN ({placeholders}) LIMIT 1",
+                    (int(session_id), *read_only),
+                ).fetchone()
+                if unresolved:
+                    return None
+            else:
+                unresolved = con.execute(
+                    "SELECT s.tool FROM desktop_runs r "
+                    "JOIN desktop_run_steps s ON s.run_id=r.id "
+                    f"WHERE r.session_id=? AND s.state IN ('pending','unknown') "
+                    f"AND s.tool NOT IN ({placeholders}) LIMIT 1",
+                    (int(session_id), *read_only),
+                ).fetchone()
+                if unresolved:
+                    return None
+                security = self._memory_security
+                if not session["memory_enabled"] or security is None or not security.unlocked:
+                    return None
+                source = con.execute(
+                    "SELECT id,state,kind,graph_json FROM desktop_runs "
+                    "WHERE id=? AND session_id=?",
+                    (int(source_run_id), int(session_id)),
+                ).fetchone()
+                if (source is None or source["kind"] != "file_action_graph"
+                        or source["state"] not in {"running", "stopped", "failed", "unverified"}):
+                    return None
+                if con.execute(
+                    "SELECT 1 FROM desktop_runs WHERE source_run_id=? LIMIT 1",
+                    (int(source_run_id),),
+                ).fetchone():
+                    return None
+                payload_row = con.execute(
+                    "SELECT payload FROM desktop_run_payloads WHERE run_id=?",
+                    (int(source_run_id),),
+                ).fetchone()
+                if payload_row is None:
+                    return None
+                try:
+                    decoded = security.decrypt(
+                        payload_row["payload"],
+                        self._file_action_resume_aad(source_run_id, session_id),
+                    ).decode("utf-8")
+                    source_nodes, _ = decode_resume_payload(decoded)
+                except (SecurityError, UnicodeError, ValueError, TypeError):
+                    return None
+                if encode_graph(source_nodes) != source["graph_json"]:
+                    return None
+                source_steps = [dict(step) for step in con.execute(
+                    "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                    (int(source_run_id),),
+                ).fetchall()]
+                if any(step["state"] in {"pending", "unknown"} for step in source_steps):
+                    return None
+                try:
+                    expected = remaining_file_action_graph(source_nodes, source_steps)
+                except (ValueError, TypeError):
+                    return None
+                if expected != nodes:
+                    return None
+                con.execute(
+                    "UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP "
+                    "WHERE id=? AND state='running'",
+                    (int(source_run_id),),
+                )
+
             cursor = con.execute(
-                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
-                "VALUES(?,'file_action_graph',CURRENT_TIMESTAMP,?)",
-                (session_id, graph_json),
+                "INSERT INTO desktop_runs(session_id,kind,source_run_id,started_at,graph_json) "
+                "VALUES(?,'file_action_graph',?,CURRENT_TIMESTAMP,?)",
+                (int(session_id), source_run_id, graph_json),
             )
             run_id = int(cursor.lastrowid)
             con.executemany(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
                 ((run_id, ordinal, node.tool) for ordinal, node in enumerate(nodes, 1)),
             )
+            if session["memory_enabled"]:
+                encrypted = self._encrypt_file_action_resume(run_id, session_id, nodes)
+                if encrypted is not None:
+                    con.execute(
+                        "INSERT INTO desktop_run_payloads(run_id,payload) VALUES(?,?)",
+                        (run_id, encrypted),
+                    )
             return run_id
+
+    def checkpoint_file_action_step(self, run_id: int, step: int, tool: str, evidence: dict) -> bool:
+        """Atomically persist encrypted output evidence and mark one write as returned."""
+        from ..remote.file_action_graph import decode_resume_payload, encode_resume_payload
+
+        if type(step) is not int or step < 1 or not isinstance(evidence, dict):
+            return False
+        security = self._memory_security
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            run = con.execute(
+                "SELECT session_id FROM desktop_runs WHERE id=? AND kind='file_action_graph' AND state='running'",
+                (int(run_id),),
+            ).fetchone()
+            if run is None:
+                return False
+            payload_row = con.execute(
+                "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (int(run_id),)
+            ).fetchone()
+            encrypted = None
+            if payload_row is not None:
+                if security is None or not security.unlocked:
+                    return False
+                try:
+                    decoded = security.decrypt(
+                        payload_row["payload"],
+                        self._file_action_resume_aad(run_id, run["session_id"]),
+                    ).decode("utf-8")
+                    nodes, evidence_map = decode_resume_payload(decoded)
+                    if step > len(nodes) or nodes[step - 1].tool != tool:
+                        return False
+                    evidence_map[nodes[step - 1].key] = evidence
+                    encrypted = security.encrypt(
+                        encode_resume_payload(nodes, evidence_map).encode("utf-8"),
+                        self._file_action_resume_aad(run_id, run["session_id"]),
+                    )
+                except (SecurityError, UnicodeError, ValueError, TypeError):
+                    return False
+            cursor = con.execute(
+                "UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=? "
+                "AND tool=? AND state IN ('planned','pending')",
+                (int(run_id), step, tool),
+            )
+            if not cursor.rowcount:
+                return False
+            if encrypted is not None:
+                con.execute(
+                    "UPDATE desktop_run_payloads SET payload=? WHERE run_id=?",
+                    (encrypted, int(run_id)),
+                )
+            return True
+
+    def get_file_action_graph_resume(self, session_id: int, run_id: int) -> dict | None:
+        """Return decrypted resume data only for an unlocked, non-private memory-enabled session."""
+        from ..remote.file_action_graph import decode_resume_payload, encode_graph
+
+        security = self._memory_security
+        if security is None or not security.unlocked:
+            return None
+        with self._lock, self._connect() as con:
+            row = con.execute(
+                "SELECT r.state,r.kind,r.graph_json,r.source_run_id,s.is_private,s.memory_enabled "
+                "FROM desktop_runs r JOIN sessions s ON s.id=r.session_id "
+                "WHERE r.id=? AND r.session_id=?",
+                (int(run_id), int(session_id)),
+            ).fetchone()
+            if (row is None or row["kind"] != "file_action_graph"
+                    or row["is_private"] or not row["memory_enabled"]):
+                return None
+            payload_row = con.execute(
+                "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (int(run_id),)
+            ).fetchone()
+            if payload_row is None:
+                return None
+            steps = con.execute(
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                (int(run_id),),
+            ).fetchall()
+        try:
+            decoded = security.decrypt(
+                payload_row["payload"], self._file_action_resume_aad(run_id, session_id)
+            ).decode("utf-8")
+            nodes, evidence = decode_resume_payload(decoded)
+            if encode_graph(nodes) != row["graph_json"]:
+                return None
+        except (SecurityError, UnicodeError, ValueError, TypeError):
+            return None
+        return {
+            "state": row["state"], "source_run_id": row["source_run_id"],
+            "nodes": nodes, "evidence": evidence,
+            "steps": [dict(step) for step in steps],
+        }
 
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> bool:
         if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:

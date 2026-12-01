@@ -607,6 +607,83 @@ class RemoteAssistant:
         except (ValueError, TypeError):
             return ()
 
+
+    def _offer_file_action_resume(self, text):
+        command, _, argument = text.partition(" ")
+        if command.casefold() != "/resume_file_plan":
+            return False
+        if not re.fullmatch(r"[0-9]{1,18}", argument.strip()):
+            self._reply("أرسل /resume_file_plan ثم رقم سجل خطة الملفات.")
+            return True
+
+        from .file_action_graph import preview_graph, remaining_file_action_graph
+
+        source_id = int(argument.strip())
+        with self._lock:
+            session_id = self.session_id
+            if source_id in self._active_file_action_runs:
+                self._reply("خطة الملفات ما زالت قيد التنفيذ. انتظر نتيجتها قبل طلب الاستئناف.")
+                return True
+            run = self.db.get_desktop_run(session_id, source_id)
+            if (not run or run["kind"] != "file_action_graph"
+                    or run["continuation_id"] is not None
+                    or run["state"] not in {"running", "stopped", "failed", "unverified"}):
+                self._reply("لا توجد خطة ملفات قابلة للاستئناف بهذا الرقم.")
+                return True
+            unresolved = self.db.unresolved_desktop_mutation(session_id)
+            if unresolved:
+                self._reply(
+                    f"هناك كتابة غير محسومة في السجل {unresolved['run_id']}، "
+                    f"الخطوة {unresolved['step']}. افحص النتيجة ثم استخدم "
+                    f"/resolve_action {unresolved['run_id']} {unresolved['step']} completed أو not_done."
+                )
+                return True
+            saved = self.db.get_file_action_graph_resume(session_id, source_id)
+            if not saved:
+                self._reply(
+                    "لا تتوفر نسخة استئناف مشفّرة لهذه الخطة. يلزم تفعيل ذاكرة المحادثة "
+                    "وفتح قفل الأمان عند إنشاء الخطة؛ لم أعد تنفيذ أي خطوة."
+                )
+                return True
+            try:
+                remaining = remaining_file_action_graph(
+                    saved["nodes"], saved["steps"], self.files, saved["evidence"]
+                )
+                if not remaining:
+                    self._reply("كل خطوات الخطة مسجلة كمكتملة ولا توجد عمليات متبقية لإعادة تنفيذها.")
+                    return True
+                preview = preview_graph(remaining, self.files)
+            except Exception as exc:
+                self.activity("desktop_file_action_resume_rejected", type(exc).__name__)
+                self._reply(
+                    "لم أستأنف الخطة لأن التحقق من مخرجات الخطوات السابقة أو من مساراتها لم ينجح. "
+                    "افحص الملفات وأنشئ خطة جديدة بعد مراجعة النتيجة."
+                )
+                return True
+
+            session = self.db.get_session(session_id)
+            if (not session or session.get("is_private")
+                    or not getattr(self.settings, "remote_ai_enabled", False)
+                    or not getattr(self.settings, "remote_desktop_enabled", False)):
+                self._reply("فعّل مساعد الكمبيوتر والتحكم، وتأكد أن المحادثة ليست خاصة.")
+                return True
+            if self._active_file_action_runs:
+                self._reply("هناك خطة ملفات أخرى قيد التنفيذ. لم أبدأ هذه المتابعة.")
+                return True
+            signature = json.dumps(
+                {"source_run_id": source_id,
+                 "nodes": [{"key": node.key, "tool": node.tool, "arguments": node.arguments,
+                            "dependencies": list(node.dependencies)} for node in remaining]},
+                ensure_ascii=False, sort_keys=True,
+            )
+            self.desktop.cancel.clear()
+            self._offer(
+                "run_file_action_graph", (session_id, remaining, source_id), signature,
+                f"معاينة استئناف خطة الملفات {source_id} — ستُنفذ الخطوات المتبقية فقط:\n"
+                + preview + "\nهل توافق؟",
+            )
+        return True
+
     def _offer_read_graph(self, text):
         from .read_graph import parse_graph
         from .desktop_intent import INVENTORY_LABELS
@@ -932,7 +1009,8 @@ class RemoteAssistant:
     def _run_file_action_graph(self, approval, generation):
         from .file_action_graph import execute_graph, preview_graph
 
-        session_id, nodes = approval.payload
+        session_id, nodes = approval.payload[:2]
+        source_run_id = approval.payload[2] if len(approval.payload) > 2 else None
         with self._lock:
             if (self._closed or self.session_id != session_id
                     or self._reply_generation != generation or self.desktop.cancel.is_set()):
@@ -946,6 +1024,21 @@ class RemoteAssistant:
             if self._active_file_action_runs:
                 self._reply("هناك خطة ملفات أخرى قيد التنفيذ. لم أبدأ هذه الخطة.")
                 return
+            if source_run_id is not None:
+                saved = self.db.get_file_action_graph_resume(session_id, source_run_id)
+                if not saved:
+                    self._reply("تعذر استعادة بيانات الخطة المشفّرة. لم أبدأ أي تغيير.")
+                    return
+                try:
+                    from .file_action_graph import remaining_file_action_graph
+                    expected = remaining_file_action_graph(
+                        saved["nodes"], saved["steps"], self.files, saved["evidence"]
+                    )
+                    if expected != nodes:
+                        raise ValueError("The reviewed continuation no longer matches the source run")
+                except Exception:
+                    self._reply("تغيّرت مخرجات الخطة السابقة منذ المعاينة. لم أبدأ أي تغيير؛ أعد فحص الملفات.")
+                    return
             unresolved = self.db.unresolved_desktop_mutation(session_id)
             if unresolved:
                 self._reply("يوجد إجراء كتابة سابق غير محسوم. افحصه وسوِّ سجله قبل بدء أي تغيير جديد.")
@@ -955,7 +1048,9 @@ class RemoteAssistant:
             except Exception:
                 self._reply("تغيّرت حالة أحد الملفات منذ المعاينة. لم أبدأ التنفيذ؛ أعد إرسال الطلب لمعاينة جديدة.")
                 return
-            run_id = self.db.start_file_action_graph_run(session_id, nodes)
+            run_id = self.db.start_file_action_graph_run(
+                session_id, nodes, source_run_id=source_run_id
+            )
             if run_id is None:
                 self._reply("تعذر تسجيل خطة الملفات أو يوجد إجراء سابق غير محسوم. لم أبدأ أي تغيير.")
                 return
@@ -976,6 +1071,9 @@ class RemoteAssistant:
         def checkpoint(ordinal, tool, state):
             return self.db.checkpoint_desktop_step(run_id, ordinal, tool, state)
 
+        def record_result(ordinal, tool, evidence):
+            return self.db.checkpoint_file_action_step(run_id, ordinal, tool, evidence)
+
         labels = {
             "create_folder": "إنشاء مجلد",
             "copy_file": "نسخ ملف",
@@ -992,6 +1090,7 @@ class RemoteAssistant:
             state, result = execute_graph(
                 nodes, self.files, publish_step, checkpoint,
                 permitted=permitted, cancelled=self.desktop.cancel.is_set,
+                record_result=record_result,
             )
         except Exception as exc:
             self.activity("desktop_file_action_graph_error", type(exc).__name__)
@@ -1319,9 +1418,9 @@ class RemoteAssistant:
         if active_file_plan and not text.casefold().startswith("/task_status"):
             self._reply("هناك خطة ملفات قيد التنفيذ. أرسل /task_status لمراجعة حالتها أو /stop_file_plan لإيقاف الخطوات التالية.")
             return
-        if (self._offer_read_graph(text) or self._offer_read_plan(text)
-                or self._offer_move_reconciliation(text) or self._offer_action_reconciliation(text)
-                or self._offer_image_read(text)):
+        if (self._offer_file_action_resume(text) or self._offer_read_graph(text)
+                or self._offer_read_plan(text) or self._offer_move_reconciliation(text)
+                or self._offer_action_reconciliation(text) or self._offer_image_read(text)):
             return
         if text.lower() in {'/diagnostics', '/diagnose', 'تشخيص الاتصال'}:
             self._reply(self.diagnostics())
@@ -1341,11 +1440,23 @@ class RemoteAssistant:
                 lines.extend(f"{step['step']}. {step['tool']} — {step_states[step['state']]}" for step in run['steps'][-8:])
                 lines.append('راجع النتيجة الحالية قبل إعادة أي خطوة غير مؤكدة.')
                 if run["kind"] == "file_action_graph":
-                    lines.append("سجل خطة الملفات لا يخزن المسارات أو محتويات الملفات؛ راجع معاينة المحادثة السابقة.")
+                    lines.append("المسارات ومعلومات الملفات لا تظهر في سجل المهمة.")
                     if any(step["state"] in {"pending", "unknown"} for step in run["steps"]):
                         lines.append(f'بعد فحص الوجهة استخدم /resolve_action {run["id"]} STEP completed أو not_done.')
                     else:
-                        lines.append("لا تعاد خطوات الكتابة تلقائياً. أرسل الطلب مجدداً لإنشاء معاينة جديدة بعد مراجعة النتيجة.")
+                        saved = self.db.get_file_action_graph_resume(self.session_id, run["id"])
+                        if saved:
+                            from .file_action_graph import remaining_file_action_graph
+                            try:
+                                remaining = remaining_file_action_graph(saved["nodes"], saved["steps"], evidence=saved["evidence"])
+                            except (ValueError, TypeError):
+                                remaining = ()
+                            if remaining and run["continuation_id"] is None:
+                                lines.append(f'بعد التحقق من مخرجات الخطوات السابقة يمكنك طلب معاينة الاستئناف: /resume_file_plan {run["id"]}.')
+                            else:
+                                lines.append("لا توجد خطوات متبقية قابلة للاستئناف في هذا السجل.")
+                        else:
+                            lines.append("لا تتوفر بيانات استئناف مشفّرة؛ راجع الملفات ثم أرسل طلباً جديداً.")
                 if any(step['tool'] in {'list_windows', 'list_applications', 'observe_desktop'} for step in run['steps'][-8:]):
                     lines.append(f'لإعادة فحص خطوة حصر، أرسل /recheck_task {run["id"]} ثم رقم الخطوة.')
                 if run['continuation_id'] is not None:

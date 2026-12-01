@@ -198,3 +198,19 @@ Next ready work includes validating advertised argument values and final provide
 | typed output-to-input dataflow | Cognitive / Orchestrator | NEXT — يدعم حالياً مراجع مجلدات محدودة؛ مطلوب مراجع ملفات/مجلدات typed بين الأدوات |
 | التخطيط الهرمي العام والذاكرة الدلالية | Cognitive | OPEN |
 | القبول على الأجهزة الفعلية والتوقيع ومراجعة الأمان | المنسّق | BLOCKED — Windows وهاتف Android ومفاتيح توقيع ومراجع مستقل مطلوبون |
+
+
+## Typed file-action graph continuation — 2026-12-01
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Typed directory outputs from folder creation and ZIP extraction | Orchestrator | Existing bounded file-action graph | IMPLEMENTED — regression coverage added; latest CI pending |
+| Typed file outputs from copy/move into later copy/move/ZIP source inputs | Orchestrator | Typed output validation and encrypted resume payload | IMPLEMENTED — copy-to-copy and copied-ZIP-to-extract tests added; latest CI pending |
+| Verify completed typed file outputs and resolve remaining steps on resume | Orchestrator | Encrypted evidence and explicit fresh approval | IMPLEMENTED — copy-to-copy resume regression added; latest CI pending |
+| General hierarchical workflow engine spanning read and write tools | Orchestrator / Cognitive | Typed file graph, read graph, provider contracts, shared durable ledger | READY — architecture and implementation remain open |
+| Expand semantic/episodic memory and evaluate relevance | Memory / Cognitive | Existing consent, provenance and correction boundaries | READY |
+| Whole-database encryption and deletion/rollback review | Security / Storage | Existing owner-note and resume-payload encryption | BLOCKED — requires dedicated migration and recovery review |
+| Fresh Windows and Android CI for latest head | Orchestrator | Current PR head `4890fb9` | RUNNING — Windows `46604478474`, Android `46604478184` |
+| Physical-device pairing, multi-network, voice and browser acceptance | Orchestrator / Android / Multimodal | Supported Windows host and physical Android device | BLOCKED — requires owner hardware |
+
+No workflow result is marked VERIFIED until both current CI jobs complete successfully. The pull request remains draft and no merge/release is authorized.

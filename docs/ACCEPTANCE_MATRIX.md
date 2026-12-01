@@ -154,3 +154,13 @@
 | Windows Setup artifact | Setup v6.0.0 uploaded; ZIP SHA-256 b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778) |
 | Android CI | Unit tests, lint and Debug build passed. | VERIFIED — [run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756) |
 | Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379) |
+
+
+## Typed file-action dataflow — CI pending — 2026-12-01
+
+- Directory outputs: `create_folder` and `extract_zip` may feed later `parent_from` and `destination_from` references.
+- File outputs: `copy_file` and `move_file` may feed later `source_from` and `path_from` references.
+- Every typed reference must point to a declared dependency; a file output cannot satisfy a directory input and vice versa.
+- Plan preview resolves the actual source paths and destinations before owner approval. Resume verifies previously completed outputs and substitutes verified paths into only the remaining steps.
+- Regression coverage includes extracted-directory chaining, copy-to-copy, copied-ZIP-to-extract, wrong-type rejection and tamper detection during resume.
+- Latest regression commit: `4779302`. Windows/Android CI for the latest head has not been confirmed. This does not yet establish a general mixed read/write workflow engine.

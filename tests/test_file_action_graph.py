@@ -662,3 +662,49 @@ def test_copying_a_zip_archive_is_recognized_as_a_file_action():
     assert requested_tools("copy the ZIP archive to staging and extract it") == (
         "copy_file", "extract_zip"
     )
+
+
+def test_extract_zip_directory_output_can_feed_typed_folder_and_destination_inputs(tmp_path):
+    import zipfile
+
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("owner-approved report", encoding="utf-8")
+    with zipfile.ZipFile(files.root / "bundle.zip", "w") as archive:
+        archive.writestr("existing.txt", "from archive")
+
+    nodes = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "report.txt",
+         "destination_from": "unpack", "depends_on": ["unpack"]},
+        {"key": "nested", "tool": "create_folder", "parent_from": "unpack",
+         "name": "nested", "depends_on": ["unpack"]},
+        {"key": "unpack", "tool": "extract_zip", "path": "bundle.zip",
+         "destination_folder": "", "new_name": "unpacked"},
+    ]})
+
+    plan = validate_file_plan(nodes, files)
+    assert plan["sources"] == {"unpack": "bundle.zip", "copy": "report.txt"}
+    assert plan["folder_outputs"]["unpack"] == "unpacked"
+    preview = preview_graph(nodes, files)
+    assert "فك ZIP bundle.zip داخل unpacked" in preview
+    assert "نسخ report.txt إلى unpacked/report.txt" in preview
+
+    state, _ = execute_graph(
+        nodes, files, lambda *_: None, lambda *_: True,
+        permitted=lambda: True, cancelled=lambda: False,
+    )
+    assert state == "done"
+    assert (files.root / "unpacked" / "existing.txt").read_text(encoding="utf-8") == "from archive"
+    assert (files.root / "unpacked" / "report.txt").read_text(encoding="utf-8") == "owner-approved report"
+    assert (files.root / "unpacked" / "nested").is_dir()
+
+
+def test_file_output_cannot_be_used_as_a_typed_directory(tmp_path):
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("report", encoding="utf-8")
+    nodes = parse_model_graph({"nodes": [
+        {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": ""},
+        {"key": "folder", "tool": "create_folder", "parent_from": "copy",
+         "name": "nested", "depends_on": ["copy"]},
+    ]})
+    with pytest.raises(ValueError, match="Directory references"):
+        validate_file_plan(nodes, files)

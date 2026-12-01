@@ -67,7 +67,7 @@ def validate_workflow_graph(nodes):
             raise ValueError("Unknown, self-referential or invalid workflow dependency")
 
     # Check typed references before delegating file-argument validation. A read
-    # step can gate a write step, but its free-form result can never become a path.
+    # step can gate a write step, but its free-form observations are opaque.
     reference_fields = {
         "parent_from": "directory",
         "destination_from": "directory",
@@ -79,6 +79,10 @@ def validate_workflow_graph(nodes):
             producer_key = node.arguments.get(field)
             if producer_key is None:
                 continue
+            # Validate the key before dictionary lookup: model proposals may
+            # contain arrays/objects here, which are unhashable in Python.
+            if not _valid_id(producer_key):
+                raise ValueError("Typed file references must name a file-write dependency")
             producer = by_key.get(producer_key)
             if producer_key not in node.dependencies or producer is None or producer.kind != "file_write":
                 raise ValueError("Typed file references must name a file-write dependency")

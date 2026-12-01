@@ -45,6 +45,18 @@ def test_typed_reference_must_be_declared_and_have_compatible_output_type():
         ]})
 
 
+@pytest.mark.parametrize("reference", [
+    [],
+    {"key": "folder"},
+])
+def test_unhashable_typed_references_fail_closed_with_value_error(reference):
+    with pytest.raises(ValueError, match="Typed file references must name a file-write dependency"):
+        parse_workflow_graph({"nodes": [
+            {"key": "copy", "kind": "file_write", "tool": "copy_file",
+             "arguments": {"source": "report.txt", "destination_from": reference}},
+        ]})
+
+
 @pytest.mark.parametrize("payload", [
     None,
     {},

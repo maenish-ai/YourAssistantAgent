@@ -701,10 +701,9 @@ def test_extract_zip_directory_output_can_feed_typed_folder_and_destination_inpu
 def test_file_output_cannot_be_used_as_a_typed_directory(tmp_path):
     files = _files(tmp_path)
     (files.root / "report.txt").write_text("report", encoding="utf-8")
-    nodes = parse_model_graph({"nodes": [
-        {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": ""},
-        {"key": "folder", "tool": "create_folder", "parent_from": "copy",
-         "name": "nested", "depends_on": ["copy"]},
-    ]})
     with pytest.raises(ValueError, match="Directory references"):
-        validate_file_plan(nodes, files)
+        parse_model_graph({"nodes": [
+            {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": ""},
+            {"key": "folder", "tool": "create_folder", "parent_from": "copy",
+             "name": "nested", "depends_on": ["copy"]},
+        ]})

@@ -58,7 +58,7 @@ jobs:
           YAA_ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_ALIAS || '' }}
           YAA_ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
-          if [ -n "$YAA_ANDROID_KEYSTORE" ] || [ "$GITHUB_REF" = "refs/heads/codex/cognitive-development" ]; then
+          if [ -n "$YAA_ANDROID_KEYSTORE" ] || [ "$GITHUB_HEAD_REF" = "codex/cognitive-development" ] || [ "$GITHUB_REF" = "refs/heads/codex/cognitive-development" ]; then
             gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
           else
             gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
@@ -81,7 +81,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/codex/cognitive-development'
+        if: github.ref == 'refs/heads/codex/cognitive-development' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development')
         with:
           name: YourAssistantAgent-Android-Unsigned-v1.8.10
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk

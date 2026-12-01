@@ -778,7 +778,12 @@ class RemoteAssistant:
                 self._reply(f'سجل الخطة {run_id}\n{result}', persist=False)
 
     def _model_file_action_graph(self, text, session_id):
-        """Build a bounded file-write DAG from metadata only; never dispatch here."""
+        """Build a bounded file-write DAG from metadata only; never dispatch here.
+
+        An empty tuple means no constrained plan was returned, so the caller may
+        use the existing reviewed desktop-task path. None means the model did
+        return this tool but its proposal failed validation, which must fail closed.
+        """
         from ..agent.intent import normalized_command
         from .file_action_graph import (
             parse_model_graph, planner_tool_schema, requested_tools,
@@ -844,10 +849,15 @@ class RemoteAssistant:
             turn = self.runtime.native_turn(
                 QWEN, messages, tools=[planner_tool_schema()], max_tokens=700, timeout=15
             )
-            calls = turn.get("tool_calls", []) if isinstance(turn, dict) else []
-            if (not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict)
-                    or calls[0].get("name") != "prepare_file_action_graph"):
-                return ()
+        except Exception as exc:
+            self.activity("desktop_file_action_graph_planner_error", type(exc).__name__)
+            return ()
+
+        calls = turn.get("tool_calls", []) if isinstance(turn, dict) else []
+        if (not isinstance(calls, list) or len(calls) != 1 or not isinstance(calls[0], dict)
+                or calls[0].get("name") != "prepare_file_action_graph"):
+            return ()
+        try:
             arguments = calls[0].get("arguments")
             if isinstance(arguments, str):
                 arguments = json.loads(arguments)
@@ -857,7 +867,7 @@ class RemoteAssistant:
             return nodes
         except Exception as exc:
             self.activity("desktop_file_action_graph_planner_error", type(exc).__name__)
-            return ()
+            return None
 
     def _offer_model_file_action_graph(self, text, session_id, generation):
         from .file_action_graph import is_file_action_candidate, preview_graph
@@ -888,9 +898,12 @@ class RemoteAssistant:
             )
             return True
         nodes = self._model_file_action_graph(text, session_id)
+        if nodes is None:
+            self._reply("رفضت خطة الملفات المقترحة لأنها لا تطابق طلبك أو لم تجتز التحقق. لم أبدأ أي تغيير.")
+            return True
         if not nodes:
-            # Fall back to the existing reviewed desktop-task path when the
-            # constrained file planner cannot safely represent the full request.
+            # No constrained graph was returned; use the existing reviewed
+            # desktop-task path, which still requires a separate owner approval.
             return False
         try:
             preview = preview_graph(nodes, self.files)

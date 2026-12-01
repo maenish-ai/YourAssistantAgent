@@ -46,11 +46,12 @@ def validate_workflow_graph(nodes):
     file_nodes = {}
     for node in nodes:
         if (not isinstance(node, WorkflowNode) or not _valid_id(node.key)
-                or node.key in by_key or node.kind not in {"read", "file_write"}
+                or node.key in by_key or not isinstance(node.kind, str)
+                or node.kind not in {"read", "file_write"}
                 or not isinstance(node.tool, str) or not isinstance(node.arguments, dict)
                 or not isinstance(node.dependencies, tuple)
-                or len(set(node.dependencies)) != len(node.dependencies)
-                or any(not _valid_id(dep) for dep in node.dependencies)):
+                or any(not _valid_id(dep) for dep in node.dependencies)
+                or len(set(node.dependencies)) != len(node.dependencies)):
             raise ValueError("Invalid mixed workflow node")
         if node.kind == "read":
             if node.tool not in READ_TOOLS or node.arguments:

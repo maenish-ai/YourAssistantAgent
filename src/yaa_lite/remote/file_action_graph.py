@@ -41,24 +41,23 @@ def _fields(arguments, required, optional):
 
 
 def validate_graph(nodes):
-    if not isinstance(nodes, (list, tuple)) or not 1 <= len(nodes) <= MAX_NODES:
+    if not isinstance(nodes, (list, tuple)) or not 1 <= len(nodes) <= _MAX_NODES:
         raise ValueError("A file action graph must contain between one and eight nodes")
     by_key = {}
     for node in nodes:
-        if not isinstance(node, FileActionNode) or not _KEY.fullmatch(node.key) or node.key in by_key:
+        if not isinstance(node, FileActionNode) or not _ID.fullmatch(node.key) or node.key in by_key:
             raise ValueError("Invalid or duplicate file action key")
-        if node.tool not in TOOLS or not isinstance(node.arguments, dict):
+        if node.tool not in WRITE_TOOLS or not isinstance(node.arguments, dict):
             raise ValueError("Unsupported file action")
         args = node.arguments
         if node.tool == "create_folder":
             _fields(args, {"name"}, {"parent", "parent_from"})
             if ("parent" in args) == ("parent_from" in args):
                 raise ValueError("A folder needs exactly one literal or referenced parent")
-            if "parent" in args:
-                _string(args["parent"], "parent", maximum=500)
-            if "parent_from" in args:
-                _string(args["parent_from"], "parent_from", maximum=32)
-            _string(args["name"], "name", maximum=180)
+            if "parent_from" in args and len(args["parent_from"]) > 32:
+                raise ValueError("Invalid parent reference")
+            if len(args["name"]) > 180:
+                raise ValueError("Invalid folder name")
         elif node.tool in {"copy_file", "move_file"}:
             _fields(args, set(), {"source", "source_from", "destination_folder",
                                   "destination_from", "new_name"})
@@ -66,16 +65,12 @@ def validate_graph(nodes):
                 raise ValueError("A file action needs exactly one literal or referenced source")
             if ("destination_folder" in args) == ("destination_from" in args):
                 raise ValueError("A file action needs exactly one literal or referenced destination")
-            if "source" in args:
-                _string(args["source"], "source", maximum=500)
-            if "source_from" in args:
-                _string(args["source_from"], "source_from", maximum=32)
-            if "destination_folder" in args:
-                _string(args["destination_folder"], "destination_folder", maximum=500)
-            if "destination_from" in args:
-                _string(args["destination_from"], "destination_from", maximum=32)
-            if "new_name" in args:
-                _string(args["new_name"], "new_name", maximum=180)
+            if "source_from" in args and len(args["source_from"]) > 32:
+                raise ValueError("Invalid source reference")
+            if "destination_from" in args and len(args["destination_from"]) > 32:
+                raise ValueError("Invalid destination reference")
+            if "new_name" in args and len(args["new_name"]) > 180:
+                raise ValueError("Invalid file name")
         else:
             _fields(args, {"new_name"}, {"path", "path_from", "destination_folder",
                                          "destination_from"})
@@ -83,18 +78,15 @@ def validate_graph(nodes):
                 raise ValueError("ZIP extraction needs exactly one literal or referenced archive")
             if ("destination_folder" in args) == ("destination_from" in args):
                 raise ValueError("ZIP extraction needs exactly one literal or referenced destination")
-            if "path" in args:
-                _string(args["path"], "path", maximum=500)
-            if "path_from" in args:
-                _string(args["path_from"], "path_from", maximum=32)
-            if "destination_folder" in args:
-                _string(args["destination_folder"], "destination_folder", maximum=500)
-            if "destination_from" in args:
-                _string(args["destination_from"], "destination_from", maximum=32)
-            _string(args["new_name"], "new_name", maximum=180)
+            if "path_from" in args and len(args["path_from"]) > 32:
+                raise ValueError("Invalid archive reference")
+            if "destination_from" in args and len(args["destination_from"]) > 32:
+                raise ValueError("Invalid destination reference")
+            if len(args["new_name"]) > 180:
+                raise ValueError("Invalid extraction folder name")
         if not isinstance(node.dependencies, tuple) or len(set(node.dependencies)) != len(node.dependencies):
             raise ValueError("Invalid file action dependencies")
-        if any(not isinstance(dep, str) or not _KEY.fullmatch(dep) for dep in node.dependencies):
+        if any(not isinstance(dep, str) or not _ID.fullmatch(dep) for dep in node.dependencies):
             raise ValueError("Invalid file action dependency")
         by_key[node.key] = node
 

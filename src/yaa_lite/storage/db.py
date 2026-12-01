@@ -973,15 +973,18 @@ class ChatDB:
         except (SecurityError, ValueError, TypeError):
             return None
 
-    def start_mixed_workflow_run(self, session_id: int, nodes) -> int | None:
-        """Persist a mixed workflow's redacted ledger and optional encrypted resume payload."""
+    def start_mixed_workflow_run(self, session_id: int, nodes, *, source_run_id=None) -> int | None:
+        """Persist a redacted mixed ledger and validate any approved continuation."""
         from ..agent.workflow_graph import (
-            encode_workflow_graph, validate_workflow_graph,
+            decode_workflow_resume_payload, encode_workflow_graph,
+            remaining_workflow_graph, validate_workflow_graph,
         )
         from ..remote.read_graph import READ_TOOLS
 
         nodes = validate_workflow_graph(nodes)
         graph_json = encode_workflow_graph(nodes)
+        if source_run_id is not None and (type(source_run_id) is not int or source_run_id < 1):
+            return None
         read_only = tuple(READ_TOOLS.values())
         placeholders = ",".join("?" for _ in read_only)
         with self._lock, self._connect() as con:
@@ -1001,19 +1004,71 @@ class ChatDB:
             ).fetchone()
             if unresolved:
                 return None
+
+            if source_run_id is not None:
+                security = self._memory_security
+                if not session["memory_enabled"] or security is None or not security.unlocked:
+                    return None
+                source = con.execute(
+                    "SELECT id,state,kind,graph_json FROM desktop_runs "
+                    "WHERE id=? AND session_id=?",
+                    (int(source_run_id), int(session_id)),
+                ).fetchone()
+                if (source is None or source["kind"] != "mixed_workflow"
+                        or source["state"] not in {"running", "stopped", "failed", "unverified"}):
+                    return None
+                if con.execute(
+                    "SELECT 1 FROM desktop_runs WHERE source_run_id=? LIMIT 1",
+                    (int(source_run_id),),
+                ).fetchone():
+                    return None
+                payload_row = con.execute(
+                    "SELECT payload FROM desktop_run_payloads WHERE run_id=?",
+                    (int(source_run_id),),
+                ).fetchone()
+                if payload_row is None:
+                    return None
+                try:
+                    decoded = security.decrypt(
+                        payload_row["payload"],
+                        self._mixed_workflow_resume_aad(source_run_id, session_id),
+                    ).decode("utf-8")
+                    source_nodes, evidence = decode_workflow_resume_payload(decoded)
+                    if encode_workflow_graph(source_nodes) != source["graph_json"]:
+                        return None
+                    source_steps = [dict(step) for step in con.execute(
+                        "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                        (int(source_run_id),),
+                    ).fetchall()]
+                    expected = remaining_workflow_graph(
+                        source_nodes, source_steps, evidence=evidence
+                    )
+                except (SecurityError, UnicodeError, ValueError, TypeError, KeyError):
+                    return None
+                if expected != nodes:
+                    return None
+                con.execute(
+                    "UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP "
+                    "WHERE id=? AND state='running'",
+                    (int(source_run_id),),
+                )
+
             active = con.execute(
                 "SELECT 1 FROM desktop_runs WHERE session_id=? AND state='running' "
-                "AND kind IN ('mixed_workflow','file_action_graph') LIMIT 1",
-                (int(session_id),),
+                "AND kind IN ('mixed_workflow','file_action_graph') "
+                "AND (? IS NULL OR id<>?) LIMIT 1",
+                (int(session_id), source_run_id, source_run_id),
             ).fetchone()
             if active:
                 return None
 
             cursor = con.execute(
-                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
-                "VALUES(?,'mixed_workflow',CURRENT_TIMESTAMP,?)",
-                (int(session_id), graph_json),
+                "INSERT OR IGNORE INTO desktop_runs(session_id,kind,source_run_id,started_at,graph_json) "
+                "VALUES(?,'mixed_workflow',?,CURRENT_TIMESTAMP,?)",
+                (int(session_id), source_run_id, graph_json),
             )
+            if not cursor.rowcount:
+                return None
             run_id = int(cursor.lastrowid)
             con.executemany(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
@@ -1086,7 +1141,7 @@ class ChatDB:
 
             cursor = con.execute(
                 "UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=? "
-                "AND tool=? AND state IN ('planned','pending')",
+                "AND tool=? AND state IN ('pending','unknown')",
                 (int(run_id), step, tool),
             )
             if not cursor.rowcount:

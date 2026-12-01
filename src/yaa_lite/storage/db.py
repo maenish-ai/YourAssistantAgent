@@ -957,6 +957,189 @@ class ChatDB:
             "steps": [dict(step) for step in steps],
         }
 
+
+    @staticmethod
+    def _mixed_workflow_resume_aad(run_id: int, session_id: int) -> bytes:
+        return f"yaa-mixed-workflow-resume:v1:{int(run_id)}:{int(session_id)}".encode("ascii")
+
+    def _encrypt_mixed_workflow_resume(self, run_id, session_id, nodes, evidence=None):
+        security = self._memory_security
+        if security is None or not security.unlocked:
+            return None
+        from ..agent.workflow_graph import encode_workflow_resume_payload
+        try:
+            payload = encode_workflow_resume_payload(nodes, evidence).encode("utf-8")
+            return security.encrypt(payload, self._mixed_workflow_resume_aad(run_id, session_id))
+        except (SecurityError, ValueError, TypeError):
+            return None
+
+    def start_mixed_workflow_run(self, session_id: int, nodes) -> int | None:
+        """Persist a mixed workflow's redacted ledger and optional encrypted resume payload."""
+        from ..agent.workflow_graph import (
+            encode_workflow_graph, validate_workflow_graph,
+        )
+        from ..remote.read_graph import READ_TOOLS
+
+        nodes = validate_workflow_graph(nodes)
+        graph_json = encode_workflow_graph(nodes)
+        read_only = tuple(READ_TOOLS.values())
+        placeholders = ",".join("?" for _ in read_only)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            session = con.execute(
+                "SELECT is_private,memory_enabled FROM sessions WHERE id=?", (int(session_id),)
+            ).fetchone()
+            if not session or session["is_private"]:
+                return None
+
+            unresolved = con.execute(
+                "SELECT s.tool FROM desktop_runs r "
+                "JOIN desktop_run_steps s ON s.run_id=r.id "
+                f"WHERE r.session_id=? AND s.state IN ('pending','unknown') "
+                f"AND s.tool NOT IN ({placeholders}) LIMIT 1",
+                (int(session_id), *read_only),
+            ).fetchone()
+            if unresolved:
+                return None
+            active = con.execute(
+                "SELECT 1 FROM desktop_runs WHERE session_id=? AND state='running' "
+                "AND kind IN ('mixed_workflow','file_action_graph') LIMIT 1",
+                (int(session_id),),
+            ).fetchone()
+            if active:
+                return None
+
+            cursor = con.execute(
+                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
+                "VALUES(?,'mixed_workflow',CURRENT_TIMESTAMP,?)",
+                (int(session_id), graph_json),
+            )
+            run_id = int(cursor.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((run_id, ordinal, READ_TOOLS[node.tool] if node.kind == "read" else node.tool)
+                 for ordinal, node in enumerate(nodes, 1)),
+            )
+            if session["memory_enabled"]:
+                encrypted = self._encrypt_mixed_workflow_resume(run_id, session_id, nodes)
+                if encrypted is not None:
+                    con.execute(
+                        "INSERT INTO desktop_run_payloads(run_id,payload) VALUES(?,?)",
+                        (run_id, encrypted),
+                    )
+            return run_id
+
+    def checkpoint_mixed_workflow_step(
+        self, run_id: int, step: int, tool: str, evidence: dict
+    ) -> bool:
+        """Atomically store encrypted write evidence and mark one mixed write returned."""
+        from ..agent.workflow_graph import (
+            decode_workflow_resume_payload, encode_workflow_graph,
+            encode_workflow_resume_payload,
+        )
+
+        if type(step) is not int or step < 1 or not isinstance(evidence, dict):
+            return False
+        security = self._memory_security
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            run = con.execute(
+                "SELECT session_id,graph_json FROM desktop_runs "
+                "WHERE id=? AND kind='mixed_workflow' AND state='running'",
+                (int(run_id),),
+            ).fetchone()
+            if run is None:
+                return False
+            try:
+                metadata = json.loads(run["graph_json"])
+                item = metadata[step - 1]
+                if (not isinstance(item, dict) or item.get("kind") != "file_write"
+                        or item.get("tool") != tool):
+                    return False
+            except (IndexError, TypeError, ValueError, json.JSONDecodeError):
+                return False
+
+            payload_row = con.execute(
+                "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (int(run_id),)
+            ).fetchone()
+            encrypted = None
+            if payload_row is not None:
+                if security is None or not security.unlocked:
+                    return False
+                try:
+                    decoded = security.decrypt(
+                        payload_row["payload"],
+                        self._mixed_workflow_resume_aad(run_id, run["session_id"]),
+                    ).decode("utf-8")
+                    nodes, evidence_map = decode_workflow_resume_payload(decoded)
+                    if (encode_workflow_graph(nodes) != run["graph_json"]
+                            or step > len(nodes) or nodes[step - 1].kind != "file_write"
+                            or nodes[step - 1].tool != tool):
+                        return False
+                    evidence_map[nodes[step - 1].key] = evidence
+                    encrypted = security.encrypt(
+                        encode_workflow_resume_payload(nodes, evidence_map).encode("utf-8"),
+                        self._mixed_workflow_resume_aad(run_id, run["session_id"]),
+                    )
+                except (SecurityError, UnicodeError, ValueError, TypeError, KeyError):
+                    return False
+
+            cursor = con.execute(
+                "UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=? "
+                "AND tool=? AND state IN ('planned','pending')",
+                (int(run_id), step, tool),
+            )
+            if not cursor.rowcount:
+                return False
+            if encrypted is not None:
+                con.execute(
+                    "UPDATE desktop_run_payloads SET payload=? WHERE run_id=?",
+                    (encrypted, int(run_id)),
+                )
+            return True
+
+    def get_mixed_workflow_resume(self, session_id: int, run_id: int) -> dict | None:
+        """Decrypt a mixed plan only for an unlocked, memory-enabled non-private session."""
+        from ..agent.workflow_graph import decode_workflow_resume_payload, encode_workflow_graph
+
+        security = self._memory_security
+        if security is None or not security.unlocked:
+            return None
+        with self._lock, self._connect() as con:
+            row = con.execute(
+                "SELECT r.state,r.kind,r.graph_json,r.source_run_id,s.is_private,s.memory_enabled "
+                "FROM desktop_runs r JOIN sessions s ON s.id=r.session_id "
+                "WHERE r.id=? AND r.session_id=?",
+                (int(run_id), int(session_id)),
+            ).fetchone()
+            if (row is None or row["kind"] != "mixed_workflow"
+                    or row["is_private"] or not row["memory_enabled"]):
+                return None
+            payload_row = con.execute(
+                "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (int(run_id),)
+            ).fetchone()
+            if payload_row is None:
+                return None
+            steps = con.execute(
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step",
+                (int(run_id),),
+            ).fetchall()
+        try:
+            decoded = security.decrypt(
+                payload_row["payload"],
+                self._mixed_workflow_resume_aad(run_id, session_id),
+            ).decode("utf-8")
+            nodes, evidence = decode_workflow_resume_payload(decoded)
+            if encode_workflow_graph(nodes) != row["graph_json"]:
+                return None
+        except (SecurityError, UnicodeError, ValueError, TypeError):
+            return None
+        return {
+            "state": row["state"], "source_run_id": row["source_run_id"],
+            "nodes": nodes, "evidence": evidence,
+            "steps": [dict(step) for step in steps],
+        }
+
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> bool:
         if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
             return False
@@ -983,7 +1166,7 @@ class ChatDB:
                 run = con.execute(
                     "SELECT kind FROM desktop_runs WHERE id=?", (int(run_id),)
                 ).fetchone()
-                if run and run["kind"] == "file_action_graph":
+                if run and run["kind"] in {"file_action_graph", "mixed_workflow"}:
                     # A successful continuation completes the whole lineage.
                     # Remove encrypted paths/arguments once they are no longer needed.
                     con.execute(

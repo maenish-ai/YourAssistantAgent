@@ -840,3 +840,101 @@ def test_resume_resolves_verified_copy_output_as_remaining_file_source(tmp_path)
     )
     assert state == "done"
     assert (files.root / "final" / "source.txt").read_text(encoding="utf-8") == "resume typed chain"
+
+
+def _mixed_workflow_nodes():
+    from yaa_lite.agent.workflow_graph import parse_workflow_graph
+
+    return parse_workflow_graph({"nodes": [
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "report.txt", "destination_from": "folder"},
+         "depends_on": ["inventory", "folder"]},
+        {"key": "inventory", "kind": "read", "tool": "windows", "arguments": {}},
+        {"key": "folder", "kind": "file_write", "tool": "create_folder",
+         "arguments": {"parent": "", "name": "archive"}},
+    ]})
+
+
+def test_mixed_workflow_run_ledger_redacts_arguments_and_blocks_unresolved_writes(tmp_path):
+    from yaa_lite.storage.db import ChatDB
+
+    db = ChatDB(tmp_path / "mixed.sqlite3")
+    session_id = db.create_session("hammer")
+    nodes = _mixed_workflow_nodes()
+    run_id = db.start_mixed_workflow_run(session_id, nodes)
+
+    assert run_id is not None
+    run = db.get_desktop_run(session_id, run_id)
+    assert run["kind"] == "mixed_workflow"
+    assert "report.txt" not in run["graph_json"]
+    assert "archive" not in run["graph_json"]
+    assert [step["tool"] for step in run["steps"]] == [
+        "list_windows", "create_folder", "copy_file"
+    ]
+    assert db.checkpoint_desktop_step(run_id, 2, "create_folder", "pending")
+    unresolved = db.unresolved_desktop_mutation(session_id)
+    assert unresolved == {
+        "run_id": run_id, "step": 2, "tool": "create_folder", "state": "pending"
+    }
+    assert db.start_file_action_graph_run(session_id, _copy_into_created_folder()) is None
+    assert db.resolve_desktop_step(session_id, run_id, 2, "not_done")
+    assert db.unresolved_desktop_mutation(session_id) is None
+    db.finish_desktop_run(run_id, "stopped")
+
+
+def test_mixed_workflow_resume_payload_is_encrypted_and_survives_reopen(tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+    from yaa_lite.storage.db import ChatDB
+
+    security = SecurityManager(tmp_path / "security")
+    security.setup("synthetic test passphrase")
+    db_path = tmp_path / "mixed-secure.sqlite3"
+    db = ChatDB(db_path, memory_security=security)
+    session_id = db.create_session("hammer")
+    nodes = _mixed_workflow_nodes()
+    run_id = db.start_mixed_workflow_run(session_id, nodes)
+    assert run_id is not None
+
+    with sqlite3.connect(db_path) as connection:
+        payload = connection.execute(
+            "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (run_id,)
+        ).fetchone()[0]
+        graph_json = connection.execute(
+            "SELECT graph_json FROM desktop_runs WHERE id=?", (run_id,)
+        ).fetchone()[0]
+    assert b"report.txt" not in payload
+    assert b"archive" not in payload
+    assert "report.txt" not in graph_json
+    assert "archive" not in graph_json
+
+    assert db.checkpoint_desktop_step(run_id, 2, "create_folder", "pending")
+    assert not db.checkpoint_mixed_workflow_step(
+        run_id, 2, "create_folder", {"kind": "file", "size": 12, "sha256": "a" * 64}
+    )
+    evidence = {"kind": "directory", "device": 1, "inode": 2}
+    assert db.checkpoint_mixed_workflow_step(run_id, 2, "create_folder", evidence)
+    db.finish_desktop_run(run_id, "stopped")
+
+    reopened = ChatDB(db_path, memory_security=security)
+    saved = reopened.get_mixed_workflow_resume(session_id, run_id)
+    assert saved is not None
+    assert saved["nodes"] == nodes
+    assert saved["evidence"] == {"folder": evidence}
+    assert saved["steps"][1]["state"] == "returned"
+
+    reopened.update_session(session_id, memory_enabled=False)
+    assert reopened.get_mixed_workflow_resume(session_id, run_id) is None
+    with sqlite3.connect(db_path) as connection:
+        assert connection.execute(
+            "SELECT 1 FROM desktop_run_payloads WHERE run_id=?", (run_id,)
+        ).fetchone() is None
+
+
+def test_mixed_workflow_run_rejects_private_sessions(tmp_path):
+    from yaa_lite.storage.db import ChatDB
+
+    db = ChatDB(tmp_path / "mixed-private.sqlite3")
+    session_id = db.create_session("hammer")
+    db.update_session(session_id, is_private=True)
+    assert db.start_mixed_workflow_run(session_id, _mixed_workflow_nodes()) is None
+

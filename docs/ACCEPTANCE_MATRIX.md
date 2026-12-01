@@ -193,3 +193,19 @@ The first CI pass after typed file-output repairs completed 1,040 tests, 4 faile
 ## Android release CI condition — 2026-12-01 — pending verification
 
 The previous PR workflow run `46616512139` passed unit tests, lint and Debug assembly, but logs confirmed the PR condition selected the Debug-only branch. It did not execute `assembleRelease` and did not upload an unsigned Release APK. Workflow condition and artifact upload were corrected in commit `d773533`; fresh CI and an actual unsigned Release artifact are required before marking the Release build verified.
+
+
+## Mixed-workflow validation hardening — 2026-12-01 — head `418c201`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Malformed typed-reference handling | Array/object reference values are rejected as invalid IDs before lookup; regression tests assert `ValueError` instead of an unhandled `TypeError`. | VERIFIED |
+| Windows regression suite | 1,058 passed, 3 skipped in 201.59 seconds. | VERIFIED — [run 46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764) |
+| Windows source and packaged startup | Source self-test, packaged EXE `--self-test`, cloud-only payload and extension syntax succeeded. | VERIFIED — run 46623826764 |
+| Windows installer | Inno Setup compile, SHA-256 generation and artifact upload succeeded. Setup remains unsigned. | VERIFIED — [artifact 15474342407](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764/artifacts/15474342407) |
+| Android Debug and unsigned Release | Unit tests, lint, `:app:assembleDebug` and `:app:assembleRelease` succeeded. | VERIFIED — [run 46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759) |
+| Android artifacts | Debug artifact 15473563064 and unsigned Release artifact 15473877605 uploaded. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473563064) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473877605) |
+| Workflow-run retention | Both cleanup jobs succeeded; exactly one current Windows run and one Android run remain. | VERIFIED |
+| Shared mixed workflow execution/recovery | Current contract validates proposals only; no shared executor or durable mixed-plan recovery is active. | OPEN |
+| Physical device, browser, external-network and live-audio acceptance | Hosted CI does not provide these observations. | BLOCKED |
+| Production signing and independent security review | Windows Setup and Android Release are unsigned; no independent review has been completed. | BLOCKED |

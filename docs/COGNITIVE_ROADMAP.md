@@ -93,3 +93,20 @@ Do not infer Phase completion from code or hosted CI alone. Record physical obse
 ## Android Release CI follow-up — 2026-12-01
 
 The prior green Android PR run proves Debug only, not Release. The workflow now detects the PR source branch and builds/uploads an unsigned Release APK for review (commit `d773533`). Treat Release as pending until fresh CI verifies the task and artifact.
+
+
+## Latest verification — mixed-workflow validation hardening — 2026-12-01 — `418c201`
+
+The shared mixed-workflow contract's malformed typed-reference handling is now regression-covered and verified in hosted CI.
+
+| Area | Current status | Evidence / remaining boundary |
+| --- | --- | --- |
+| Mixed-workflow graph validation | VERIFIED in hosted CI | Arrays/objects used as typed output references fail closed with `ValueError`; Windows suite passed 1,058 tests (3 skipped). |
+| Windows candidate packaging | VERIFIED in hosted CI | Source startup, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed. Setup remains unsigned. |
+| Android Debug and unsigned Release | VERIFIED in hosted CI | Unit tests, lint, Debug assembly and unsigned Release assembly passed; both APK artifacts uploaded. |
+| Shared mixed-workflow execution and durable ledger | OPEN | Current mixed graph is validation-only. Unified execution, encrypted persistence, per-step evidence, cancellation and safe recovery still need implementation and tests. |
+| Semantic memory and whole-database encryption | OPEN | Lexical retrieval remains current; embedding policy, deletion contract, database migration and rollback are still required. |
+| Physical-device and external-network acceptance | BLOCKED | Requires actual Windows host, Android phone, supported browsers and test network. |
+| Production signing / independent security review | BLOCKED | Requires authorized signing credentials and an independent reviewer. |
+
+Windows run [46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764) completed with 1,058 passed and 3 skipped. Android run [46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759) passed unit tests, lint, Debug and unsigned Release assembly. The cleanup jobs retained one Windows and one Android run. These are hosted CI results only; no physical-device or production-signing claim is made.

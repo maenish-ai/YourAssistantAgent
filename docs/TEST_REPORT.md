@@ -350,3 +350,15 @@ A successful tool call or mock test is not proof of task completion on a real ac
 ## Android PR Release gate correction — 2026-12-01
 
 Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its logs showed `GITHUB_REF` was the pull-request merge ref, so the workflow took its Debug-only branch; no Release APK was built. Commit `d773533` now uses `GITHUB_HEAD_REF` for the development PR and enables the unsigned Release artifact upload. Verification is pending a fresh run.
+
+
+## Latest PR CI — mixed-workflow validation hardening — 2026-12-01 — head `418c201`
+
+- Hardened typed output-reference validation so unhashable model values (arrays and objects) are rejected as invalid node IDs before dictionary lookup. Added regression tests asserting a controlled `ValueError`.
+- **Windows:** [run 46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764) completed successfully: **1,058 passed, 3 skipped** in 201.59 seconds. Source startup, browser extension syntax, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all succeeded.
+- **Windows Setup artifact:** [artifact 15474342407](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764/artifacts/15474342407). Setup is unsigned.
+- **Android:** [run 46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759) completed successfully. Gradle unit tests, lint, `:app:assembleDebug` and `:app:assembleRelease` passed.
+- **Android Debug artifact:** [15473563064](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473563064).
+- **Android unsigned Release artifact:** [15473877605](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473877605).
+- Both cleanup jobs succeeded and retained one Windows and one Android run.
+- This verifies hosted CI only. The mixed workflow remains a validation-only foundation; unified execution, encrypted mixed-run persistence and safe recovery are still open. No physical device, browser, external-network, production-signing or independent-security acceptance is claimed.

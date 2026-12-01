@@ -510,3 +510,17 @@
 - Found that the Android PR job tested and assembled Debug only: on pull_request events `GITHUB_REF` is `refs/pull/<n>/merge`, so the branch-only shell condition did not select `assembleRelease`, and the branch-only unsigned artifact condition skipped the unsigned Release APK.
 - Updated `.github/workflows/build-android.yml` to recognize `GITHUB_HEAD_REF=codex/cognitive-development` for pull requests, build `:app:assembleRelease`, and upload the unsigned Release APK artifact for this PR. Signed Release upload remains restricted to a configured private keystore on `main`.
 - Commit `d773533`. Fresh Android and Windows PR CI is required for this workflow change; no Release APK is considered verified until its artifact exists and its build step succeeds.
+
+
+## Mixed-workflow validation hardening — CI verified — 2026-12-01 — `418c201`
+
+- Hardened `src/yaa_lite/agent/workflow_graph.py`: typed output references are validated as bounded node IDs before dictionary lookup. Malformed model values such as arrays and objects now fail closed with `ValueError`, rather than leaking an unhandled `TypeError`.
+- Added parameterized regression coverage in `tests/test_workflow_graph.py` for both unhashable reference shapes.
+- Windows PR CI run [46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764): **1,058 passed, 3 skipped** in 201.59 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all passed.
+- Windows Setup artifact: [15474342407](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764/artifacts/15474342407). The installer remains unsigned.
+- Android PR CI run [46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759): unit tests, lint, Debug assembly and unsigned Release assembly passed. Artifacts: [Debug 15473563064](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473563064) and [Unsigned Release 15473877605](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473877605).
+- Both workflow cleanup jobs passed and retained exactly one current Windows run and one Android run.
+- This verifies the mixed-graph validator and hosted CI only. The shared graph remains validation-only: a unified executor, encrypted mixed-plan ledger, cancellation and safe mixed-plan resume are still not implemented. Physical device acceptance, production signing, whole-database encryption and independent security review remain open.
+- Repository remains Public. PR #2 remains Draft. `main` remains at `4940b44d03fe2ba33a896911609443a5bca517c5`.
+
+**Next implementation slice:** design the shared mixed-workflow executor and durable ledger, reusing the existing approval, encrypted payload, evidence and unknown-write reconciliation boundaries. Do not enable mixed execution until those tests exist.

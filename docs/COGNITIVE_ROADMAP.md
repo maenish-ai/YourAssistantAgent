@@ -167,3 +167,8 @@ The mixed-run ledger and encrypted payload persistence passed the latest hosted 
 | Physical-device/browser acceptance and production signing | BLOCKED | Requires owner hardware, test network and authorized signing credentials. |
 
 Windows [46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612) passed 1,071 tests with 2 skipped. Android [46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548) passed unit tests, lint, Debug and unsigned Release assembly. These are hosted CI results only.
+
+
+## CI path-filter behavior — 2026-12-01
+
+The latest documentation-only commit still triggered Windows and Android CI because this pull request's aggregate diff contains source and workflow changes. GitHub evaluates PR path filters against the full PR diff, not just the latest commit. The configured ignore rules are still useful for PRs/pushes whose entire changed-file set is documentation/Markdown. Latest verification remains green: Windows 1,071 passed / 2 skipped and Android Debug plus unsigned Release passed.

@@ -258,3 +258,8 @@ The previous PR workflow run `46616512139` passed unit tests, lint and Debug ass
 | Documentation-only workflow filtering | `paths-ignore` excludes `docs/**` and Markdown files on push/PR; code and workflow changes still run CI. | IMPLEMENTED |
 | Unified mixed execution and safe resume | Service-level planner/preview/approval/executor and deterministic continuation are not connected yet. | OPEN |
 | Physical device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |
+
+
+## CI path-filter behavior — 2026-12-01
+
+The workflows include `paths-ignore` for documentation and Markdown. GitHub evaluates this against the full PR diff: a documentation-only commit added to an existing code-bearing PR still triggers CI. A PR/push whose entire changed-file set is documentation/Markdown is the case expected to be skipped. Do not interpret the filter as commit-level suppression inside a code-bearing PR.

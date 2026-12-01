@@ -398,3 +398,14 @@ Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its 
 - **Android unsigned Release artifact:** [15478205530](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15478205530).
 - Both cleanup jobs succeeded and retained one Windows and one Android run.
 - The mixed-workflow ledger remains a persistence foundation only; service-level execution, deterministic continuation, cancellation and uncertain-write reconciliation remain open. No physical-device, production-signing or independent-security acceptance is claimed.
+
+
+## Latest PR verification after documentation update — 2026-12-01 — head `d86ba70`
+
+- **Windows:** [run 46629104618](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104618) completed successfully: **1,071 passed, 2 skipped** in 173.01 seconds. Source tests, packaged EXE startup, Inno Setup, SHA-256 and upload passed.
+- **Windows Setup artifact:** [15478447383](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104618/artifacts/15478447383). Setup remains unsigned.
+- **Android:** [run 46629104556](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556) completed successfully. Unit tests, lint, Debug and unsigned Release assembly passed.
+- **Android Debug artifact:** [15479411662](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479411662).
+- **Android unsigned Release artifact:** [15479321773](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479321773).
+- Both cleanup jobs succeeded and retained one Windows and one Android run.
+- Path-filter note: GitHub evaluates PR path filters against the aggregate PR diff. A docs-only commit in this existing code-bearing PR still triggers CI; a docs-only PR/push is the scenario excluded by the configured patterns.

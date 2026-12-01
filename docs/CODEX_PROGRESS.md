@@ -571,3 +571,11 @@
 - Repository remains Public; PR #2 remains Draft; `main` remains untouched at `4940b44d03fe2ba33a896911609443a5bca517c5`.
 
 **Next engineering step:** deterministic mixed-graph recovery calculation, followed by the service-level preview/approval and unified executor. Do not enable mixed execution before uncertain-write reconciliation and resume tests are complete.
+
+
+## CI path-filter behavior and latest PR run — 2026-12-01 — `d86ba70`
+
+- Verified the latest head after documentation updates: Windows PR run [46629104618](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104618) passed **1,071 tests, 2 skipped** in 173.01 seconds. Packaged startup, Inno Setup, SHA-256 and artifact upload passed. [Windows Setup artifact 15478447383](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104618/artifacts/15478447383).
+- Android PR run [46629104556](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556) passed unit tests, lint, Debug and unsigned Release assembly. [Debug 15479411662](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479411662) and [Unsigned Release 15479321773](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479321773).
+- Both cleanup jobs passed and retained one Windows and one Android run.
+- **Path-filter caveat:** GitHub evaluates `paths-ignore` against the full PR diff, not only the latest commit. Therefore a docs-only commit added to this existing code-bearing PR still triggered CI. The filter skips a PR/push only when its entire changed-file set is documentation/Markdown. Keep this distinction explicit; do not claim that every docs-only commit in an existing code PR is skipped.

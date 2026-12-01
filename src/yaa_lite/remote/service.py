@@ -93,24 +93,30 @@ def _mixed_workflow_request(text):
         value, re.I,
     ):
         return None
-    read_verb = re.search(
-        r"(?:ورجيني|فرجيني|اعرض|اظهر|افحص|شيك|تحقق|قائمة|"
-        r"\b(?:list|show|inspect|check|display)\b)",
-        value, re.I,
+    read_pattern = r"(?:ورجيني|فرجيني|اعرض|اظهر|افحص|شيك|تحقق|قائمة|\b(?:list|show|inspect|check|display)\b)"
+    write_verbs = (
+        r"\b(?:create|make|copy|move|extract|unzip)\b|"
+        r"(?:انشئ|انشي|اعمل|سوي|جهز|انسخ|انسخي|انقل|انقلي|فك|فكي|استخرج|استخرجي)"
     )
-    if not read_verb:
+    read_segments = []
+    for segment in re.split(write_verbs, value, flags=re.I):
+        match = re.search(read_pattern, segment, re.I)
+        if match:
+            read_segments.append(segment[match.start():])
+    read_text = " ".join(read_segments)
+    if not read_text:
         return None
 
     reads = []
     patterns = (
-        ("windows", r"(?:نافذ|windows?|window)"),
+        ("windows", r"(?:نوافذ|النوافذ|\bwindows?\b)"),
         ("apps", r"(?:برامج|برنامج|تطبيقات|تطبيق|\bapps?\b|\bapplications?\b|\bprograms?\b)"),
-        ("active", r"(?:واجهة|عناصر الواجهة|\bactive\b|\bvisible elements\b|\bui elements\b)"),
+        ("active", r"(?:واجهة|عناصر الواجهة|النافذة النشطة|نافذة نشطة|\bactive\b|\bvisible elements\b|\bui elements\b)"),
         ("tabs", r"(?:تبويبات|تبويب|\btabs?\b)"),
         ("files", r"(?:ملفات|ملف|مجلدات|مجلد|فولدرات|\bfiles?\b|\bfolders?\b)"),
     )
     for alias, pattern in patterns:
-        if re.search(pattern, value, re.I):
+        if re.search(pattern, read_text, re.I):
             reads.append(alias)
     if not reads or len(set(reads)) != len(reads):
         return None
@@ -1009,6 +1015,8 @@ class RemoteAssistant:
                 )
             if node.dependencies:
                 lines.append("   بعد نجاح: " + "، ".join(node.dependencies))
+        if any(node.kind == "read" and node.tool == "tabs" for node in nodes):
+            lines.append("قد تنتقل نافذة المتصفح إلى المقدمة مؤقتاً لقراءة عناوين التبويبات.")
         lines.append(
             "نتائج القراءة لا تتحول إلى مسارات أو أوامر. لن أستبدل عنصراً موجوداً. "
             "عند أي كتابة غير مؤكدة سأتوقف ولن أعيدها تلقائياً. هل توافق؟"

@@ -2270,6 +2270,10 @@ def test_mixed_workflow_request_requires_both_explicit_read_and_supported_write(
     }
     assert _mixed_workflow_request("show me the files") is None
     assert _mixed_workflow_request("copy file report.txt into archive") is None
+    windows_only = _mixed_workflow_request(
+        "show open windows, create folder archive and copy file report.txt"
+    )
+    assert windows_only["reads"] == ("windows",)
     rejected = _mixed_workflow_request("show files and copy file report.txt then delete the source")
     assert rejected is not None and rejected["unsupported"] is True
     assert _mixed_workflow_request("don't show files and copy a file") is None

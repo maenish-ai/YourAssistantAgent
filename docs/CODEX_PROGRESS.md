@@ -454,3 +454,11 @@
 - Added a negative type test proving a create_folder directory output cannot be used as a file source.
 - Test commit: 4779302. This extends the previous ZIP-directory-output tests (2741064, 5b1cf68, e57cd50, e0073eb, 1e836c5).
 - CI has not yet been confirmed for this newest test commit. Do not mark this checkpoint verified until fresh Windows and Android runs complete. General mixed read/write hierarchical planning, semantic memory, whole-database encryption, physical-device acceptance, signing and independent security review remain open.
+
+
+## Typed file-output recovery — 2026-12-01 — CI pending
+
+- Added an end-to-end regression for interrupted copy-to-copy plans: after the first copy is recorded as returned, resume verifies its SHA-256/size evidence, resolves the completed copy output into the remaining step's literal source path, removes the completed dependency, and copies only the remaining file.
+- The test also confirms the dependent write is not replayed and the final destination contains the expected content.
+- Test commit: `997d965`. This extends typed dataflow coverage from `4779302` and earlier commits.
+- Latest Windows/Android CI status is not yet confirmed for this new head. Do not mark the typed-dataflow milestone verified until both fresh jobs pass.

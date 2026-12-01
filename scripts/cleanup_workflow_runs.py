@@ -101,7 +101,9 @@ def select_runs_to_delete(runs):
     keep_ids = select_runs_to_keep(runs)
     return [
         run for run in runs
-        if run.get("status") == "completed" and int(run["id"]) not in keep_ids
+        if run.get("path") in REQUIRED_WORKFLOW_PATHS
+        and run.get("status") == "completed"
+        and int(run["id"]) not in keep_ids
     ]
 
 

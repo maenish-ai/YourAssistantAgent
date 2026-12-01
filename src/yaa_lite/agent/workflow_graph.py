@@ -1,12 +1,13 @@
-"""Shared typed contract for mixed read and file-write workflow plans.
+"""Shared typed contract and persistence codecs for mixed read/write plans.
 
-This module validates a plan only. Existing read-graph and file-action executors
-remain the execution boundary until a shared durable ledger and recovery model
-are implemented. Read results are deliberately opaque: plans cannot interpolate
-arbitrary observations into write arguments.
+The contract validates a plan and separates its public metadata from the exact
+arguments/evidence that must be encrypted. Execution remains disabled until a
+shared durable ledger and recovery path are implemented.
 """
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass
 
 from ..remote.read_graph import READ_TOOLS
@@ -16,6 +17,7 @@ MAX_WORKFLOW_NODES = 8
 _READ_ALIASES = frozenset(READ_TOOLS)
 _FILE_TOOLS = frozenset(WRITE_TOOLS)
 _ID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,8 @@ def _valid_id(value):
 
 def validate_workflow_graph(nodes):
     """Validate mixed read/write nodes, dependency order and typed file edges."""
+    if not isinstance(nodes, (list, tuple)):
+        raise ValueError("A mixed workflow must be a list or tuple")
     nodes = tuple(nodes)
     if not 1 <= len(nodes) <= MAX_WORKFLOW_NODES:
         raise ValueError("A mixed workflow needs 1 to 8 nodes")
@@ -137,6 +141,91 @@ def parse_workflow_graph(arguments):
             raw["key"], raw["kind"], raw["tool"], dict(args), tuple(dependencies)
         ))
     return validate_workflow_graph(nodes)
+
+
+def encode_workflow_graph(nodes):
+    """Encode metadata only; paths, names and exact arguments are excluded."""
+    nodes = validate_workflow_graph(nodes)
+    return json.dumps(
+        [{"key": node.key, "kind": node.kind, "tool": node.tool,
+          "dependencies": list(node.dependencies)} for node in nodes],
+        ensure_ascii=False, separators=(",", ":"),
+    )
+
+
+def _validate_workflow_evidence(nodes, evidence):
+    if not isinstance(evidence, dict):
+        raise ValueError("Invalid mixed workflow evidence")
+    by_key = {node.key: node for node in nodes}
+    for key, item in evidence.items():
+        if not isinstance(key, str) or key not in by_key:
+            raise ValueError("Mixed workflow evidence references an unknown node")
+        node = by_key[key]
+        if node.kind != "file_write" or not isinstance(item, dict):
+            raise ValueError("Only file-write nodes can have output evidence")
+        if node.tool in {"copy_file", "move_file"}:
+            if (set(item) != {"kind", "size", "sha256"} or item.get("kind") != "file"
+                    or type(item.get("size")) is not int or item["size"] < 0
+                    or not isinstance(item.get("sha256"), str) or not _SHA256.fullmatch(item["sha256"])):
+                raise ValueError("Invalid file output evidence")
+        elif node.tool == "create_folder":
+            if (set(item) != {"kind", "device", "inode"} or item.get("kind") != "directory"
+                    or type(item.get("device")) is not int or item["device"] < 0
+                    or type(item.get("inode")) is not int or item["inode"] < 0):
+                raise ValueError("Invalid directory output evidence")
+        else:
+            if (set(item) != {"kind", "entries", "bytes", "sha256"} or item.get("kind") != "tree"
+                    or type(item.get("entries")) is not int or item["entries"] < 0
+                    or type(item.get("bytes")) is not int or item["bytes"] < 0
+                    or not isinstance(item.get("sha256"), str) or not _SHA256.fullmatch(item["sha256"])):
+                raise ValueError("Invalid extracted-tree output evidence")
+    return evidence
+
+
+def encode_workflow_resume_payload(nodes, evidence=None):
+    """Encode exact plan arguments and typed output evidence for encrypted storage."""
+    nodes = validate_workflow_graph(nodes)
+    evidence = _validate_workflow_evidence(nodes, {} if evidence is None else evidence)
+    payload = {
+        "version": 1,
+        "nodes": [
+            {"key": node.key, "kind": node.kind, "tool": node.tool,
+             "arguments": node.arguments, "dependencies": list(node.dependencies)}
+            for node in nodes
+        ],
+        "evidence": evidence,
+    }
+    try:
+        return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Mixed workflow payload is not JSON serializable") from exc
+
+
+def decode_workflow_resume_payload(raw):
+    """Decode and strictly validate an encrypted mixed-workflow resume payload."""
+    try:
+        payload = json.loads(raw)
+        if (not isinstance(payload, dict) or set(payload) != {"version", "nodes", "evidence"}
+                or type(payload["version"]) is not int or payload["version"] != 1
+                or not isinstance(payload["nodes"], list) or not isinstance(payload["evidence"], dict)):
+            raise ValueError
+        nodes = []
+        for item in payload["nodes"]:
+            if (not isinstance(item, dict)
+                    or set(item) != {"key", "kind", "tool", "arguments", "dependencies"}
+                    or not isinstance(item["arguments"], dict)
+                    or not isinstance(item["dependencies"], list)
+                    or not all(isinstance(dep, str) for dep in item["dependencies"])):
+                raise ValueError
+            nodes.append(WorkflowNode(
+                item["key"], item["kind"], item["tool"], dict(item["arguments"]),
+                tuple(item["dependencies"]),
+            ))
+        nodes = validate_workflow_graph(nodes)
+        evidence = _validate_workflow_evidence(nodes, payload["evidence"])
+        return nodes, evidence
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid encrypted mixed workflow resume payload") from exc
 
 
 def planner_tool_schema():

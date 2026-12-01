@@ -1,12 +1,16 @@
+import json
+
 import pytest
 
 from yaa_lite.agent.workflow_graph import (
-    WorkflowNode, parse_workflow_graph, planner_tool_schema, validate_workflow_graph,
+    WorkflowNode, decode_workflow_resume_payload, encode_workflow_graph,
+    encode_workflow_resume_payload, parse_workflow_graph, planner_tool_schema,
+    validate_workflow_graph,
 )
 
 
-def test_mixed_graph_orders_read_gate_and_typed_file_outputs():
-    nodes = parse_workflow_graph({"nodes": [
+def _mixed_nodes():
+    return parse_workflow_graph({"nodes": [
         {"key": "copy", "kind": "file_write", "tool": "copy_file",
          "arguments": {"source": "report.txt", "destination_from": "folder"},
          "depends_on": ["inventory", "folder"]},
@@ -14,6 +18,10 @@ def test_mixed_graph_orders_read_gate_and_typed_file_outputs():
         {"key": "folder", "kind": "file_write", "tool": "create_folder",
          "arguments": {"parent": "", "name": "archive"}},
     ]})
+
+
+def test_mixed_graph_orders_read_gate_and_typed_file_outputs():
+    nodes = _mixed_nodes()
     assert [node.key for node in nodes] == ["inventory", "folder", "copy"]
     assert nodes[-1].dependencies == ("inventory", "folder")
 
@@ -55,6 +63,52 @@ def test_unhashable_typed_references_fail_closed_with_value_error(reference):
             {"key": "copy", "kind": "file_write", "tool": "copy_file",
              "arguments": {"source": "report.txt", "destination_from": reference}},
         ]})
+
+
+def test_mixed_graph_metadata_excludes_paths_and_arguments():
+    nodes = _mixed_nodes()
+    metadata = encode_workflow_graph(nodes)
+    assert "report.txt" not in metadata
+    assert "archive" not in metadata
+    decoded = json.loads(metadata)
+    assert [item["key"] for item in decoded] == ["inventory", "folder", "copy"]
+    assert all(set(item) == {"key", "kind", "tool", "dependencies"} for item in decoded)
+
+
+def test_mixed_resume_payload_round_trips_typed_evidence():
+    nodes = _mixed_nodes()
+    evidence = {
+        "folder": {"kind": "directory", "device": 1, "inode": 2},
+        "copy": {"kind": "file", "size": 12, "sha256": "a" * 64},
+    }
+    encoded = encode_workflow_resume_payload(nodes, evidence)
+    decoded_nodes, decoded_evidence = decode_workflow_resume_payload(encoded)
+    assert decoded_nodes == nodes
+    assert decoded_evidence == evidence
+
+
+@pytest.mark.parametrize("key,evidence", [
+    ("folder", {"kind": "file", "size": 12, "sha256": "a" * 64}),
+    ("copy", {"kind": "directory", "device": 1, "inode": 2}),
+    ("inventory", {"kind": "directory", "device": 1, "inode": 2}),
+])
+def test_mixed_resume_payload_rejects_wrong_evidence_type(key, evidence):
+    with pytest.raises(ValueError):
+        encode_workflow_resume_payload(_mixed_nodes(), {key: evidence})
+
+
+def test_mixed_resume_payload_rejects_tampered_or_unknown_node():
+    nodes = _mixed_nodes()
+    payload = json.loads(encode_workflow_resume_payload(nodes))
+    payload["nodes"][1]["tool"] = "shell"
+    with pytest.raises(ValueError, match="Invalid encrypted mixed workflow resume payload"):
+        decode_workflow_resume_payload(json.dumps(payload))
+
+
+@pytest.mark.parametrize("nodes", [None, {}, "invalid"])
+def test_mixed_graph_validator_rejects_non_sequences(nodes):
+    with pytest.raises(ValueError):
+        validate_workflow_graph(nodes)
 
 
 @pytest.mark.parametrize("payload", [

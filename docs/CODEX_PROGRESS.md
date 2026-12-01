@@ -443,5 +443,5 @@
 - Kept file outputs typed separately: only copy_file and move_file may feed source_from or path_from. A file output cannot be used where a directory is required.
 - Updated plan validation and preview rendering to resolve typed source references consistently, including model-generated references rather than only literal source paths.
 - Added regression tests for extracting a ZIP and using its output directory as the destination/parent of later operations, plus rejection of a file-to-directory type mismatch.
-- Code commits: 2741064, 5b1cf68, e57cd50, e0073eb.
+- Code/test commits: 2741064, 5b1cf68, e57cd50, e0073eb, 1e836c5.
 - CI status: not yet reported for these commits. Do not mark this milestone VERIFIED until the Windows and Android PR checks complete. Physical-device acceptance, general hierarchical planning across read/write tools, semantic memory, whole-database encryption, signing and independent security review remain open.

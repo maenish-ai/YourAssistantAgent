@@ -169,3 +169,8 @@
 ### Verified-copy resume regression — CI pending
 
 A copy-to-copy plan is interrupted after its first step. Resume verifies the completed output using its recorded size and SHA-256 evidence, resolves the typed file reference into a concrete source path for the remaining step, removes the completed dependency and executes only the unfinished copy. Regression test: `997d965`. Fresh Windows and Android CI remains required.
+
+
+## Windows follow-up — 2026-12-01
+
+The first CI pass after typed file-output repairs completed 1,040 tests, 4 failed and 2 skipped. Failures were in success receipt detail (three assertions expected the completed paths) and ZIP preview metadata (missing archive source size). Both code defects were fixed in `51ed380`; fresh CI is required. Do not claim the Windows build is green until the new run completes.

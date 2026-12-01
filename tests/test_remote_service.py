@@ -2083,23 +2083,24 @@ def test_natural_language_read_graph_is_previewed_and_runs_only_after_approval(c
     assert "private.invalid" not in result and "private/report.txt" not in result
 
 
-def test_natural_language_read_graph_rejects_model_write_tool_and_falls_back_to_reviewed_desktop_task(conversation):
+def test_mixed_workflow_rejects_a_read_only_model_proposal_without_fallback(conversation):
     assistant = conversation.assistant
     conversation.settings.remote_desktop_enabled = True
     conversation.settings.remote_ai_enabled = True
 
     class PlannerRuntime:
         def native_turn(self, profile, messages, **kwargs):
+            schema = kwargs["tools"][0]["function"]
+            assert schema["name"] == "prepare_mixed_workflow"
             return {"tool_calls": [{
                 "name": "prepare_read_graph",
-                "arguments": {"nodes": [{"key": "write", "tool": "copy_file"}]},
+                "arguments": {"nodes": [{"key": "files", "tool": "files"}]},
             }]}
 
     assistant.runtime = PlannerRuntime()
     assistant.text("اعرض الملفات ثم انسخ ملفاً إلى مجلد آخر")
-    assert assistant._approval is not None
-    assert assistant._approval.kind == "desktop_ai"
-    assert assistant._approval.kind != "run_read_graph"
+    assert assistant._approval is None
+    assert "لم أبدأ أي قراءة أو كتابة" in conversation.events[-1]["text"]
 
 
 def test_read_graph_candidate_requires_clear_current_state_intent():
@@ -2254,3 +2255,225 @@ def test_file_action_resume_previews_only_remaining_steps_and_cleans_payload_on_
     assert conversation.db.get_desktop_run(session_id, source_id)["continuation_id"] == child["id"]
     assert conversation.db.get_file_action_graph_resume(session_id, source_id) is None
     assert conversation.db.get_file_action_graph_resume(session_id, child["id"]) is None
+
+
+def test_mixed_workflow_request_requires_both_explicit_read_and_supported_write():
+    from yaa_lite.remote.service import _mixed_workflow_request
+
+    request = _mixed_workflow_request(
+        "show me the files, create a folder named archive and copy file report.txt into it"
+    )
+    assert request == {
+        "reads": ("files",),
+        "writes": ("create_folder", "copy_file"),
+        "unsupported": False,
+    }
+    assert _mixed_workflow_request("show me the files") is None
+    assert _mixed_workflow_request("copy file report.txt into archive") is None
+    rejected = _mixed_workflow_request("show files and copy file report.txt then delete the source")
+    assert rejected is not None and rejected["unsupported"] is True
+    assert _mixed_workflow_request("don't show files and copy a file") is None
+
+
+def test_natural_mixed_workflow_is_previewed_and_executes_only_after_approval(
+    conversation, tmp_path
+):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared-mixed"
+    root.mkdir()
+    (root / "report.txt").write_text("approved mixed source", encoding="utf-8")
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    listing_calls = []
+    original_listing = assistant.files.listing
+
+    def listing(relative=""):
+        listing_calls.append(relative)
+        return original_listing(relative)
+
+    assistant.files.listing = listing
+    plan = {"nodes": [
+        {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+        {"key": "archive", "kind": "file_write", "tool": "create_folder",
+         "arguments": {"parent": "", "name": "archive"}, "depends_on": ["inventory"]},
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "report.txt", "destination_from": "archive"},
+         "depends_on": ["archive"]},
+    ]}
+
+    class PlannerRuntime:
+        using_local_model = True
+
+        def native_turn(self, profile, messages, **kwargs):
+            schema = kwargs["tools"][0]["function"]
+            assert schema["name"] == "prepare_mixed_workflow"
+            context = json.loads(messages[-1]["content"])
+            assert context["requested_observations"] == ["files"]
+            assert context["requested_file_operations"] == ["create_folder", "copy_file"]
+            assert any(entry["name"] == "report.txt" for entry in context["inventory"])
+            return {"tool_calls": [{
+                "name": "prepare_mixed_workflow",
+                "arguments": plan,
+            }]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text(
+        "show me the files, create a folder named archive and copy file report.txt into it"
+    )
+
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_mixed_workflow_graph"
+    assert listing_calls == [""]
+    assert not (root / "archive").exists()
+    assert "خطة مختلطة مترابطة" in conversation.events[-1]["text"]
+    assert "archive/report.txt" in conversation.events[-1]["text"]
+
+    assistant.callback("approve:" + approval.token)
+
+    assert listing_calls == ["", ""]
+    assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "approved mixed source"
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["kind"] == "mixed_workflow" and run["state"] == "done"
+    assert [step["tool"] for step in run["steps"]] == [
+        "list_files", "create_folder", "copy_file"
+    ]
+    assert [step["state"] for step in run["steps"]] == ["returned", "returned", "returned"]
+    assert "report.txt" not in run["graph_json"]
+    assert "archive" not in run["graph_json"]
+    assert assistant._active_mixed_workflow_runs == set()
+    assert "اكتملت الكتابة" in conversation.events[-1]["text"] or "اكتملت الخطة" in conversation.events[-1]["text"]
+
+
+def test_mixed_workflow_resume_reconciles_completed_write_and_runs_only_remaining_steps(
+    conversation, tmp_path
+):
+    from yaa_lite.agent.workflow_graph import parse_workflow_graph
+    from yaa_lite.remote.files import RemoteFiles
+    from yaa_lite.security.manager import SecurityManager
+
+    root = tmp_path / "shared-mixed-resume"
+    root.mkdir()
+    (root / "report.txt").write_text("resume source", encoding="utf-8")
+    (root / "archive").mkdir()
+    security = SecurityManager(tmp_path / "mixed-security")
+    security.setup("synthetic mixed workflow passphrase")
+    conversation.db._memory_security = security
+
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    session_id = assistant.session_id
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "report.txt", "destination_from": "archive"},
+         "depends_on": ["inventory", "archive"]},
+        {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+        {"key": "archive", "kind": "file_write", "tool": "create_folder",
+         "arguments": {"parent": "", "name": "archive"}},
+    ]})
+    source_id = conversation.db.start_mixed_workflow_run(session_id, nodes)
+    assert source_id is not None
+    assert conversation.db.checkpoint_desktop_step(source_id, 1, "list_files", "pending")
+    assert conversation.db.checkpoint_desktop_step(source_id, 1, "list_files", "returned")
+    assert conversation.db.checkpoint_desktop_step(source_id, 2, "create_folder", "pending")
+    assert conversation.db.checkpoint_desktop_step(source_id, 2, "create_folder", "unknown")
+    conversation.db.finish_desktop_run(source_id, "stopped")
+
+    assistant.text(f"/resolve_action {source_id} 2 completed")
+    reconciliation = assistant._approval
+    assert reconciliation is not None and reconciliation.kind == "resolve_desktop_action"
+    assistant.callback("approve:" + reconciliation.token)
+    stored = conversation.db.get_desktop_run(session_id, source_id)
+    assert stored["steps"][1]["state"] == "returned"
+    assert conversation.db.unresolved_desktop_mutation(session_id) is None
+    saved = conversation.db.get_mixed_workflow_resume(session_id, source_id)
+    assert saved is not None and "archive" in saved["evidence"]
+
+    actions = []
+    original_copy = assistant.files.copy_file
+
+    def copy_file(*args, **kwargs):
+        actions.append("copy")
+        return original_copy(*args, **kwargs)
+
+    def unexpected_folder(*args, **kwargs):
+        actions.append("create_folder")
+        raise AssertionError("A completed folder must not be replayed")
+
+    assistant.files.copy_file = copy_file
+    assistant.files.create_folder = unexpected_folder
+    assistant.text(f"/resume_mixed {source_id}")
+
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_mixed_workflow_graph"
+    assert approval.payload[2] == source_id
+    remaining = approval.payload[1]
+    assert len(remaining) == 1
+    assert remaining[0].key == "copy"
+    assert remaining[0].arguments["destination_folder"] == "archive"
+    assert "destination_from" not in remaining[0].arguments
+    assert actions == []
+    assert not (root / "archive" / "report.txt").exists()
+
+    assistant.callback("approve:" + approval.token)
+
+    assert actions == ["copy"]
+    assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "resume source"
+    child = conversation.db.latest_desktop_run(session_id)
+    assert child["kind"] == "mixed_workflow"
+    assert child["source_run_id"] == source_id
+    assert child["state"] == "done"
+    assert conversation.db.get_desktop_run(session_id, source_id)["continuation_id"] == child["id"]
+    assert conversation.db.get_mixed_workflow_resume(session_id, source_id) is None
+    assert conversation.db.get_mixed_workflow_resume(session_id, child["id"]) is None
+
+
+def test_mixed_workflow_cancellation_prevents_next_step_after_current_checkpoint(
+    conversation, tmp_path
+):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared-mixed-cancel"
+    root.mkdir()
+    (root / "report.txt").write_text("source", encoding="utf-8")
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    plan = {"nodes": [
+        {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+        {"key": "folder", "kind": "file_write", "tool": "create_folder",
+         "arguments": {"parent": "", "name": "archive"}, "depends_on": ["inventory"]},
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "report.txt", "destination_from": "folder"},
+         "depends_on": ["folder"]},
+    ]}
+
+    class PlannerRuntime:
+        def native_turn(self, *args, **kwargs):
+            return {"tool_calls": [{"name": "prepare_mixed_workflow", "arguments": plan}]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text("show files, create folder archive and copy file report.txt into it")
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_mixed_workflow_graph"
+
+    original_publish = assistant.publish
+
+    def stop_after_first_step(text, **kwargs):
+        original_publish(text, **kwargs)
+        if (kwargs.get("progress") or {}).get("step") == 1:
+            assistant.desktop.cancel.set()
+
+    assistant.publish = stop_after_first_step
+    assistant.callback("approve:" + approval.token)
+
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["kind"] == "mixed_workflow" and run["state"] == "stopped"
+    assert [step["state"] for step in run["steps"]] == ["skipped", "skipped", "skipped"]
+    assert not (root / "archive").exists()
+    assert not (root / "archive" / "report.txt").exists()

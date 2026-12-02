@@ -380,9 +380,9 @@ Full local regression suite (2026-12-02): **1,121 passed, 12 skipped, 0 failed**
 | --- | --- | --- |
 | Android CI | Run [46910857385](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) completed successfully: unit tests, lint, Debug and unsigned Release builds, and artifact upload. | VERIFIED |
 | Android artifacts | Debug [15622251208](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) and unsigned Release [15622571004](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) uploaded. | VERIFIED |
-| Windows CI | Run [46910857321](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857321): **1,176 passed, 2 skipped, 3 failed**. All three failures are test doubles that returned tool calls without the newly required `finish_reason=tool_calls`, or expected the downstream second turn after the first mock response was rejected. | FAILED — fixture compatibility correction prepared |
+| Windows CI | Run [46910857321](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857321): **1,176 passed, 2 skipped, 3 failed** on parent `a3a88c0`. All three failures were test doubles missing the required `finish_reason=tool_calls`. Fixtures were corrected and pushed in `46f7136` / `48ec9c2`; exact-correction-head CI is not yet recorded. | FAILED on tested parent; correction committed, re-test pending |
 | Windows packaging | Installer, packaged EXE self-test and SHA-256 steps were skipped because the test step failed first. | NOT RUN |
 | Render | Render check suite remained queued at the latest check. | PENDING |
 | Production signing / physical acceptance / independent security review | Credentials, target devices and independent reviewer remain external prerequisites. | BLOCKED |
 
-The runtime's strict completion gate is retained. The failing mocks are being corrected to match the provider protocol rather than weakening the runtime safety check. This exact-head CI is not green yet.
+The runtime's strict completion gate is retained. The three mocks now match the provider protocol; the safety check was not weakened. The connected GitHub controls have not produced a new hosted run for the corrected head, so exact-head CI is still pending.

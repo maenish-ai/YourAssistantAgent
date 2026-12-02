@@ -5,6 +5,20 @@ from yaa_lite.storage.db import ChatDB
 from yaa_lite.storage import encrypted_sqlite
 
 
+def test_plaintext_connections_release_file_handles_after_each_operation(tmp_path):
+    path = tmp_path / "assistant.sqlite3"
+    db = ChatDB(path)
+    db.create_session("hammer", "legacy title")
+
+    # The ChatDB object itself does not own a live plaintext SQLite handle.
+    # This matters on Windows, where an unclosed connection prevents atomic
+    # replacement during the encryption migration.
+    moved = tmp_path / "assistant-legacy.sqlite3"
+    path.replace(moved)
+    assert moved.exists()
+    db.close()
+
+
 def test_primary_profile_database_is_encrypted_at_rest_and_key_gated(tmp_path):
     path = tmp_path / "assistant.sqlite3"
     security = SecurityManager(tmp_path / "security")

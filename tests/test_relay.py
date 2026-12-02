@@ -1,5 +1,5 @@
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import io
 import json
@@ -410,7 +410,7 @@ def test_legacy_plaintext_relay_replay_database_is_migrated_and_removed(tmp_path
     legacy = root / 'relay-replay.sqlite3'
     keys = RelayKeys(token)
     identifier = secrets.token_urlsafe(16)
-    with sqlite3.connect(legacy) as db:
+    with closing(sqlite3.connect(legacy)) as db, db:
         db.execute('CREATE TABLE seen(channel TEXT,id TEXT,created REAL,PRIMARY KEY(channel,id))')
         db.execute('INSERT INTO seen VALUES(?,?,?)', (keys.channel, identifier, time.time()))
     bridge = RelayBridge('http://127.0.0.1:12345', enrollment, token, SimpleNamespace(port=1), root, local_test=True)

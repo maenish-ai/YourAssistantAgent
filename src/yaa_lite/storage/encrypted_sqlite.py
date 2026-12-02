@@ -310,10 +310,19 @@ class EncryptedSQLiteStore:
                 self.connection.execute("VACUUM")
             # A busy reader must not be silently discarded during conversion.
             checkpoint = source.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-            if checkpoint and int(checkpoint[0]) != 0:
-                raise SecurityError("Close other database readers before enabling database encryption")
+            if checkpoint:
+                busy, log_frames, checkpointed_frames = (int(value) for value in checkpoint)
+                if busy or (log_frames >= 0 and checkpointed_frames >= 0
+                            and checkpointed_frames < log_frames):
+                    raise SecurityError("Close other database readers before enabling database encryption")
         finally:
             source.close()
+        # A TRUNCATE checkpoint must leave no uncheckpointed plaintext frames.
+        # Check the file as well as SQLite's busy flag: a live reader can keep
+        # the WAL pinned even when SQLite reports that the checkpoint ran.
+        wal_path = self.path.with_name(self.path.name + "-wal")
+        if wal_path.exists() and wal_path.stat().st_size:
+            raise SecurityError("Close other database readers before enabling database encryption")
         for suffix in ("-wal", "-shm", "-journal"):
             sidecar = self.path.with_name(self.path.name + suffix)
             if sidecar.exists():

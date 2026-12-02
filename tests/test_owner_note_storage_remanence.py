@@ -14,18 +14,22 @@ def test_migration_clears_old_record_bytes_in_database_and_unpinned_wal(tmp_path
     session = db.create_session("hammer")
     note_id, _ = db.remember_owner_note(old_note, session)
 
-    with closing(sqlite3.connect(path)) as idle_connection:
-        idle_connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    db.close()
+    with closing(sqlite3.connect(path)) as checkpoint_connection:
+        checkpoint_connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
         assert old_note.encode() in path.read_bytes()
-        security = SecurityManager(tmp_path / "security")
-        security.setup("synthetic test passphrase")
-        protected = ChatDB(path, memory_security=security)
 
-        [note] = protected.list_memory_items(kind="owner_note")
-        assert note["id"] == note_id and note["content"] == old_note
-        assert old_note.encode() not in path.read_bytes()
-        wal = path.with_name(path.name + "-wal")
-        assert not wal.exists() or wal.stat().st_size == 0
+    # Windows cannot replace or unlink SQLite files while an external handle
+    # still owns them. Complete the checkpoint, close that handle, then migrate.
+    security = SecurityManager(tmp_path / "security")
+    security.setup("synthetic test passphrase")
+    protected = ChatDB(path, memory_security=security)
+
+    [note] = protected.list_memory_items(kind="owner_note")
+    assert note["id"] == note_id and note["content"] == old_note
+    assert old_note.encode() not in path.read_bytes()
+    wal = path.with_name(path.name + "-wal")
+    assert not wal.exists() or wal.stat().st_size == 0
 
 
 def test_busy_reader_keeps_its_snapshot_and_does_not_break_note_migration(tmp_path):

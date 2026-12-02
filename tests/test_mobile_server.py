@@ -1,5 +1,6 @@
 """Exercise the real Android companion HTTP boundary without accounts/network."""
 from io import BytesIO
+from contextlib import closing
 import json
 import queue
 import threading
@@ -411,7 +412,7 @@ def test_legacy_plaintext_desktop_receipts_are_migrated_and_removed(tmp_path):
     token = TOKEN.encode('utf-8')
     scope = hmac.digest(token, b'yaa-desktop-receipts-v1', hashlib.sha256)
     fingerprint = hmac.digest(token, b'old-fingerprint', hashlib.sha256)
-    with sqlite3.connect(legacy) as db:
+    with closing(sqlite3.connect(legacy)) as db, db:
         db.execute('CREATE TABLE desktop_text_receipts(scope BLOB NOT NULL, operation_id TEXT NOT NULL, fingerprint BLOB NOT NULL, state TEXT NOT NULL, PRIMARY KEY(scope,operation_id))')
         db.execute('INSERT INTO desktop_text_receipts VALUES(?,?,?,?)', (scope, 'old-operation', fingerprint, 'unknown'))
     receipts = DesktopTextReceipts(legacy, TOKEN)

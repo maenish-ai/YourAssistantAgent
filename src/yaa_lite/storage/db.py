@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from contextlib import contextmanager
 import threading
 import uuid
 from datetime import datetime, timedelta
@@ -12,6 +13,16 @@ from typing import Any
 from ..config import data_dir
 from ..security.manager import SecurityError, SecurityManager
 from .encrypted_sqlite import get_encrypted_store, is_encrypted_database, release_encrypted_store
+
+
+@contextmanager
+def _closing_sqlite_connection(connection: sqlite3.Connection):
+    """Preserve sqlite transaction semantics and always release OS file handles."""
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 
 class ChatDB:
@@ -100,10 +111,14 @@ class ChatDB:
             con = sqlite3.connect(uri, uri=True, timeout=5)
         else:
             con = sqlite3.connect(self.path, timeout=5)
-        con.row_factory = sqlite3.Row
-        # SQLite clears deleted/overwritten record bytes in pages it rewrites.
-        con.execute("PRAGMA secure_delete=ON")
-        return con
+        try:
+            con.row_factory = sqlite3.Row
+            # SQLite clears deleted/overwritten record bytes in pages it rewrites.
+            con.execute("PRAGMA secure_delete=ON")
+        except Exception:
+            con.close()
+            raise
+        return _closing_sqlite_connection(con)
 
     def close(self) -> None:
         if self._closed:

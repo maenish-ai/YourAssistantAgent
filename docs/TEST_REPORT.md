@@ -508,3 +508,11 @@ The same-chat context test now asserts the exact JSON-array framing of retrieved
 - Android run [46938669649](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669649), on the same head: unit tests, lint, Debug and unsigned Release builds passed; Debug and unsigned Release APK artifacts were uploaded.
 - Follow-up commit [`bcf37c8`](https://github.com/maenish-ai/YourAssistantAgent/commit/bcf37c8edcc1397f555e5c7cbe6eb3771ab564c7) imports `FileOperationCancelled` in the file-action graph. The exact follow-up commit does not yet have a recorded hosted CI run; do not claim the Windows fix or installer build is verified until a fresh run completes.
 - The development PR remains Draft. `main` is unchanged. No production release or signing is claimed.
+
+## Latest hosted verification — 2026-12-02 — code head `00117a4`
+
+- Windows [run 46954762734](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762734) completed successfully. The Python test step, packaged EXE startup, Inno Setup installer, checksum and artifact upload succeeded. Setup artifact: `15645907138`, 53,433,017 bytes, SHA-256 `a3c189b1cb10bc68b6c58bd9bed43c2df8c0c5e45d2e1fb518492f8246c9f7ad`.
+- Android [run 46954762762](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762762) completed successfully: unit tests, lint, Debug and unsigned Release builds passed. Debug artifact `15646206407`; unsigned Release artifact `15645527050`.
+- The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
+- Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
+- Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.

@@ -119,3 +119,15 @@ Consent validation is now shared by both lexical owner-note ranking and opt-in l
 ## Same-chat owner-note context integration — 2026-12-02
 
 Owner-note retrieval is now connected to the text-first chat context. The query is restricted by `source_session_id` to the active chat, and the database applies its unlock, enabled-note and source-visibility filters. An explicitly configured loopback embedding provider is tried first; on provider unavailability, bounded bilingual lexical ranking is used locally. No cloud embedding fallback is present. Retrieved note text is framed as reference data, not executable instructions. Real model behavior with adversarial note content still needs evaluation.
+
+## Android startup cleanup and temporary-upload permissions — 2026-12-02
+
+A failed Android companion bind/TLS initialization now closes the encrypted desktop-receipt store and permits a later retry; partial worker startup also signals shutdown and releases resources after workers exit. A regression exercises a port conflict followed by a successful restart. Temporary uploads are created with random confined names and are chmodded to POSIX mode `0600` before their first byte is written, including archives and documents, not only audio. The hosted Windows CI run verifies the code path and regression suite, but the POSIX mode assertion is not exercised on Windows. Windows file ACL inheritance, native startup failure and process-termination behavior still require target-device acceptance; this is not an independent security audit.
+
+## Latest hosted verification — 2026-12-02 — code head `00117a4`
+
+- Windows [run 46954762734](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762734) completed successfully. The Python test step, packaged EXE startup, Inno Setup installer, checksum and artifact upload succeeded. Setup artifact: `15645907138`, 53,433,017 bytes, SHA-256 `a3c189b1cb10bc68b6c58bd9bed43c2df8c0c5e45d2e1fb518492f8246c9f7ad`.
+- Android [run 46954762762](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762762) completed successfully: unit tests, lint, Debug and unsigned Release builds passed. Debug artifact `15646206407`; unsigned Release artifact `15645527050`.
+- The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
+- Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
+- Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.

@@ -26,7 +26,7 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed sequential and dependency-graph procedures support five fixed read-only observations (windows, apps, active UI, browser tabs and file metadata), exact run evidence and fresh approval. Parameterized and write procedures remain disabled. |
 | 7 — Security and performance | IN PROGRESS | Primary and auxiliary SQLite files are encrypted at rest with authenticated snapshots, atomic publication, process locks, migration/restore regressions and an external master-key-authenticated marker that rejects database-only plaintext downgrade and missing-file recreation. A bounded 500-commit benchmark measured 1.75 ms per commit on this Linux container. Independent review, target-platform security tests, OS pagefile/crash-dump threat assessment and broader performance measurements remain. |
-| 8 — Release candidate | PARTIAL / CI PENDING | Android CI passed on parent `a3a88c0` and uploaded Debug plus unsigned Release APKs. Windows CI on that parent reported 1,176 passed, 2 skipped and 3 failed provider-mock fixtures; all three fixtures were corrected in commits `46f7136` and `48ec9c2`. Cooperative file-operation cancellation and three additional regression tests were then added in `a14f9c9`. No hosted workflow run has yet been recorded for the current head, so Windows packaging and exact-head CI are not verified. Artifacts remain unsigned; physical acceptance and independent review remain. |
+| 8 — Release candidate | PARTIAL / CODE HEAD `00117a4` VERIFIED; RETENTION FOLLOW-UP CI PENDING | Windows run `46954762734` passed source tests, packaged EXE startup, Inno Setup, checksum and artifact upload. Android run `46954762762` passed unit tests, lint, Debug and unsigned Release builds. CI-retention hardening at `110a1aa` is undergoing exact-head CI. Artifacts remain unsigned; physical Windows/Android acceptance, trusted local-model relevance, external relay verification and independent security review remain. |
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
 
@@ -266,3 +266,12 @@ Lexical note ranking and local embedding retrieval now share a single fail-close
 ## Same-chat owner-note retrieval integration — 2026-12-02 — implementation, CI pending
 
 Owner notes are now retrieved into the model context from the active chat only. The context path uses the configured loopback embedding provider when explicitly set, then falls back to bounded local bilingual lexical ranking. It preserves the current-chat memory switch and does not load notes from other chats. Regression coverage was added; real model quality and hosted CI remain unverified.
+
+
+## Latest hosted verification — 2026-12-02 — code head `00117a4`
+
+- Windows [run 46954762734](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762734) completed successfully. The Python test step, packaged EXE startup, Inno Setup installer, checksum and artifact upload succeeded. Setup artifact: `15645907138`, 53,433,017 bytes, SHA-256 `a3c189b1cb10bc68b6c58bd9bed43c2df8c0c5e45d2e1fb518492f8246c9f7ad`.
+- Android [run 46954762762](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762762) completed successfully: unit tests, lint, Debug and unsigned Release builds passed. Debug artifact `15646206407`; unsigned Release artifact `15645527050`.
+- The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
+- Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
+- Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.

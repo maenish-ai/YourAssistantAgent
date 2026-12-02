@@ -21,6 +21,77 @@ def _mixed_nodes():
     ]})
 
 
+def test_nested_mixed_groups_flatten_to_one_barriered_dag():
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "prep", "kind": "group", "steps": [
+            {"key": "win", "kind": "read", "tool": "windows", "arguments": {}},
+            {"key": "apps", "kind": "read", "tool": "apps", "arguments": {}},
+        ]},
+        {"key": "work", "kind": "group", "depends_on": ["prep"], "steps": [
+            {"key": "folder", "kind": "file_write", "tool": "create_folder",
+             "arguments": {"parent": "", "name": "archive"}},
+            {"key": "copy", "kind": "file_write", "tool": "copy_file",
+             "arguments": {"source": "report.txt", "destination_from": "folder"},
+             "depends_on": ["folder"]},
+        ]},
+    ]})
+
+    by_key = {node.key: node for node in nodes}
+    assert list(by_key) == ["prep_win", "prep_apps", "work_folder", "work_copy"]
+    assert set(by_key["work_folder"].dependencies) == {"prep_win", "prep_apps"}
+    assert by_key["work_copy"].dependencies == ("work_folder",)
+    assert by_key["work_copy"].arguments["destination_from"] == "work_folder"
+
+
+def test_nested_mixed_groups_support_one_nested_subplan_level():
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "prep", "kind": "group", "steps": [
+            {"key": "windows", "kind": "read", "tool": "windows", "arguments": {}},
+            {"key": "files", "kind": "group", "depends_on": ["windows"], "steps": [
+                {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+            ]},
+        ]},
+    ]})
+    assert [node.key for node in nodes] == ["prep_windows", "prep_files_inventory"]
+    assert nodes[1].dependencies == ("prep_windows",)
+
+
+@pytest.mark.parametrize("nodes", [
+    [{"key": "prep", "kind": "group", "steps": []}],
+    [{"key": "prep", "kind": "group", "steps": [
+        {"key": "a", "kind": "read", "tool": "windows", "arguments": {}, "depends_on": ["missing"]},
+    ]}],
+    [{"key": "prep", "kind": "group", "steps": [
+        {"key": "a", "kind": "read", "tool": "windows", "arguments": {}, "depends_on": ["b"]},
+        {"key": "b", "kind": "read", "tool": "apps", "arguments": {}, "depends_on": ["a"]},
+    ]}],
+    [{"key": "prep", "kind": "group", "steps": [
+        {"key": "sub", "kind": "group", "steps": [
+            {"key": "deep", "kind": "group", "steps": [
+                {"key": "read", "kind": "read", "tool": "windows", "arguments": {}},
+            ]},
+        ]},
+    ]}],
+])
+def test_invalid_nested_mixed_groups_fail_closed(nodes):
+    with pytest.raises(ValueError):
+        parse_workflow_graph({"nodes": nodes})
+
+
+def test_nested_group_typed_reference_cannot_escape_its_scope():
+    with pytest.raises(ValueError, match="sibling file-write"):
+        parse_workflow_graph({"nodes": [
+            {"key": "prep", "kind": "group", "steps": [
+                {"key": "folder", "kind": "file_write", "tool": "create_folder",
+                 "arguments": {"parent": "", "name": "archive"}},
+            ]},
+            {"key": "work", "kind": "group", "depends_on": ["prep"], "steps": [
+                {"key": "copy", "kind": "file_write", "tool": "copy_file",
+                 "arguments": {"source": "report.txt", "destination_from": "folder"}},
+            ]},
+        ]})
+
+
 def test_mixed_graph_orders_read_gate_and_typed_file_outputs():
     nodes = _mixed_nodes()
     assert [node.key for node in nodes] == ["inventory", "folder", "copy"]
@@ -135,9 +206,12 @@ def test_workflow_schema_exposes_only_bounded_tools_and_no_execution_controls():
     schema = planner_tool_schema()["function"]
     assert schema["name"] == "prepare_mixed_workflow"
     item = schema["parameters"]["properties"]["nodes"]["items"]
-    assert item["properties"]["kind"]["enum"] == ["read", "file_write"]
-    assert "shell" not in item["properties"]["tool"]["enum"]
-    assert "delete" not in item["properties"]["tool"]["enum"]
+    flat_node, group = item["anyOf"]
+    assert flat_node["properties"]["kind"]["enum"] == ["read", "file_write"]
+    assert group["properties"]["kind"]["enum"] == ["group"]
+    assert "steps" in group["properties"]
+    assert "shell" not in flat_node["properties"]["tool"]["enum"]
+    assert "delete" not in flat_node["properties"]["tool"]["enum"]
 
 
 def test_remaining_mixed_graph_skips_completed_read_and_write_and_resolves_file_output(tmp_path):

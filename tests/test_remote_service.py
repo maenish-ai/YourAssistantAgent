@@ -2353,6 +2353,60 @@ def test_natural_mixed_workflow_is_previewed_and_executes_only_after_approval(
     assert "اكتملت الكتابة" in conversation.events[-1]["text"] or "اكتملت الخطة" in conversation.events[-1]["text"]
 
 
+def test_nested_mixed_workflow_is_previewed_and_runs_after_one_approval(conversation, tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared-nested"
+    root.mkdir()
+    (root / "report.txt").write_text("nested approved source", encoding="utf-8")
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    plan = {"nodes": [
+        {"key": "prep", "kind": "group", "steps": [
+            {"key": "scan", "kind": "read", "tool": "files", "arguments": {}},
+        ]},
+        {"key": "work", "kind": "group", "depends_on": ["prep"], "steps": [
+            {"key": "folder", "kind": "file_write", "tool": "create_folder",
+             "arguments": {"parent": "", "name": "archive"}},
+            {"key": "copy", "kind": "file_write", "tool": "copy_file",
+             "arguments": {"source": "report.txt", "destination_from": "folder"},
+             "depends_on": ["folder"]},
+        ]},
+    ]}
+
+    class PlannerRuntime:
+        using_local_model = True
+
+        def native_turn(self, profile, messages, **kwargs):
+            context = json.loads(messages[-1]["content"])
+            assert context["requested_observations"] == ["files"]
+            assert context["requested_file_operations"] == ["create_folder", "copy_file"]
+            return {"tool_calls": [{"name": "prepare_mixed_workflow", "arguments": plan}]}
+
+    assistant.runtime = PlannerRuntime()
+    assistant.text(
+        "show me the files, create a folder named archive and copy file report.txt into it"
+    )
+
+    approval = assistant._approval
+    assert approval is not None and approval.kind == "run_mixed_workflow_graph"
+    assert not (root / "archive").exists()
+    preview = conversation.events[-1]["text"]
+    assert "[prep_scan]" in preview and "[work_folder]" in preview
+    assert "archive/report.txt" in preview
+
+    assistant.callback("approve:" + approval.token)
+
+    assert (root / "archive" / "report.txt").read_text(encoding="utf-8") == "nested approved source"
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["kind"] == "mixed_workflow" and run["state"] == "done"
+    assert [step["tool"] for step in run["steps"]] == ["list_files", "create_folder", "copy_file"]
+    assert [step["state"] for step in run["steps"]] == ["returned", "returned", "returned"]
+    assert assistant._active_mixed_workflow_runs == set()
+
+
 def test_mixed_workflow_resume_reconciles_completed_write_and_runs_only_remaining_steps(
     conversation, tmp_path
 ):

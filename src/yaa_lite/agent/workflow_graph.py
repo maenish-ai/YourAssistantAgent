@@ -1,8 +1,8 @@
 """Shared typed contract and persistence codecs for mixed read/write plans.
 
-The contract validates a plan and separates its public metadata from the exact
-arguments/evidence that must be encrypted. Execution remains disabled until a
-shared durable ledger and recovery path are implemented.
+Flat and bounded nested plans compile to the same validated DAG. Public
+metadata is separated from exact arguments/evidence stored in encrypted
+payloads; execution uses the service approval gate and durable run ledger.
 """
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from ..remote.file_action_graph import (
 )
 
 MAX_WORKFLOW_NODES = 8
+MAX_WORKFLOW_GROUP_DEPTH = 2
+_GROUP_SEGMENT = re.compile(r"^[a-z][a-z0-9]{0,3}$")
 _READ_ALIASES = frozenset(READ_TOOLS)
 _FILE_TOOLS = frozenset(WRITE_TOOLS)
 _ID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
@@ -122,6 +124,146 @@ def validate_workflow_graph(nodes):
     return tuple(ordered)
 
 
+def _parse_hierarchical_workflow_nodes(raw_nodes):
+    """Flatten nested groups into the same bounded, typed DAG used by execution.
+
+    Group dependencies are barriers: every node in a dependent group waits for
+    every terminal node in each prerequisite group. Typed file outputs may be
+    referenced only between sibling file-write nodes, never across group
+    boundaries or from opaque read observations.
+    """
+    total_nodes = 0
+    reference_fields = ("parent_from", "destination_from", "source_from", "path_from")
+
+    def compile_scope(elements, path=(), inherited=(), depth=0):
+        nonlocal total_nodes
+        if not isinstance(elements, list) or not 1 <= len(elements) <= MAX_WORKFLOW_NODES:
+            raise ValueError("A workflow group needs 1 to 8 child steps")
+
+        parsed = []
+        by_key = {}
+        for raw in elements:
+            if not isinstance(raw, dict):
+                raise ValueError("Invalid hierarchical workflow step")
+            key = raw.get("key")
+            kind = raw.get("kind")
+            key_valid = (
+                isinstance(key, str)
+                and (_GROUP_SEGMENT.fullmatch(key) if depth > 0 or kind == "group" else _valid_id(key))
+            )
+            if not key_valid or key in by_key:
+                raise ValueError("Invalid or duplicate hierarchical step key")
+            dependencies = raw.get("depends_on", [])
+            dependency_valid = _GROUP_SEGMENT.fullmatch if depth > 0 else _valid_id
+            if (not isinstance(dependencies, list)
+                    or len(dependencies) > MAX_WORKFLOW_NODES - 1
+                    or not all(isinstance(dep, str) and dependency_valid(dep)
+                               for dep in dependencies)
+                    or len(set(dependencies)) != len(dependencies)):
+                raise ValueError("Invalid hierarchical workflow dependencies")
+
+            if kind == "group":
+                if (depth >= MAX_WORKFLOW_GROUP_DEPTH
+                        or set(raw) - {"key", "kind", "steps", "depends_on"}
+                        or not {"key", "kind", "steps"} <= set(raw)
+                        or not isinstance(raw["steps"], list)
+                        or not 1 <= len(raw["steps"]) <= MAX_WORKFLOW_NODES):
+                    raise ValueError("Invalid or over-nested workflow group")
+                item = {"key": key, "kind": kind, "steps": raw["steps"],
+                        "depends_on": tuple(dependencies)}
+            elif kind in {"read", "file_write"}:
+                if (set(raw) - {"key", "kind", "tool", "arguments", "depends_on"}
+                        or not {"key", "kind", "tool", "arguments"} <= set(raw)
+                        or not isinstance(raw["tool"], str)
+                        or not isinstance(raw["arguments"], dict)):
+                    raise ValueError("Invalid hierarchical workflow node")
+                item = {"key": key, "kind": kind, "tool": raw["tool"],
+                        "arguments": dict(raw["arguments"]),
+                        "depends_on": tuple(dependencies)}
+            else:
+                raise ValueError("Unsupported hierarchical workflow kind")
+
+            parsed.append(item)
+            by_key[key] = item
+
+        for item in parsed:
+            if any(dep == item["key"] or dep not in by_key for dep in item["depends_on"]):
+                raise ValueError("Unknown or self-referential hierarchical dependency")
+
+        ordered = []
+        pending = list(parsed)
+        completed = set()
+        while pending:
+            ready = next((item for item in pending
+                          if all(dep in completed for dep in item["depends_on"])), None)
+            if ready is None:
+                raise ValueError("Hierarchical workflow contains a dependency cycle")
+            pending.remove(ready)
+            ordered.append(ready)
+            completed.add(ready["key"])
+
+        terminals_by_key = {}
+        flattened = []
+        for item in ordered:
+            dependencies = list(inherited)
+            for dependency in item["depends_on"]:
+                dependencies.extend(terminals_by_key[dependency])
+            dependencies = tuple(dict.fromkeys(dependencies))
+
+            if item["kind"] == "group":
+                child_nodes, child_terminals = compile_scope(
+                    item["steps"], path + (item["key"],), dependencies, depth + 1
+                )
+                flattened.extend(child_nodes)
+                terminals_by_key[item["key"]] = child_terminals
+                continue
+
+            total_nodes += 1
+            if total_nodes > MAX_WORKFLOW_NODES:
+                raise ValueError("A hierarchical workflow exceeds the 8-step limit")
+            full_key = "_".join(path + (item["key"],))
+            if not _valid_id(full_key):
+                raise ValueError("Hierarchical workflow step key is too long")
+
+            arguments = dict(item["arguments"])
+            if item["kind"] == "file_write":
+                for field in reference_fields:
+                    reference = arguments.get(field)
+                    if reference is None:
+                        continue
+                    reference_valid = (
+                        isinstance(reference, str)
+                        and (_GROUP_SEGMENT.fullmatch(reference) if depth > 0 else _valid_id(reference))
+                    )
+                    if not reference_valid:
+                        raise ValueError("Typed file references must name a sibling file-write step")
+                    producer = by_key.get(reference)
+                    if (producer is None or producer["kind"] != "file_write"
+                            or reference not in item["depends_on"]):
+                        raise ValueError("Typed file references must name a sibling file-write dependency")
+                    arguments[field] = "_".join(path + (reference,))
+
+            flattened.append(WorkflowNode(
+                full_key, item["kind"], item.get("tool", ""), arguments, dependencies
+            ))
+            terminals_by_key[item["key"]] = (full_key,)
+
+        used_as_dependency = {
+            dependency for item in parsed for dependency in item["depends_on"]
+        }
+        terminals = tuple(
+            key
+            for item in ordered if item["key"] not in used_as_dependency
+            for key in terminals_by_key[item["key"]]
+        )
+        return flattened, terminals
+
+    flattened, _ = compile_scope(raw_nodes)
+    if not flattened:
+        raise ValueError("A hierarchical workflow must contain executable steps")
+    return validate_workflow_graph(flattened)
+
+
 def parse_workflow_graph(arguments):
     """Parse a strict model proposal. No execution or filesystem access occurs."""
     if not isinstance(arguments, dict) or set(arguments) != {"nodes"}:
@@ -129,6 +271,8 @@ def parse_workflow_graph(arguments):
     raw_nodes = arguments["nodes"]
     if not isinstance(raw_nodes, list) or not 1 <= len(raw_nodes) <= MAX_WORKFLOW_NODES:
         raise ValueError("A mixed workflow needs 1 to 8 nodes")
+    if any(isinstance(raw, dict) and raw.get("kind") == "group" for raw in raw_nodes):
+        return _parse_hierarchical_workflow_nodes(raw_nodes)
 
     nodes = []
     for raw in raw_nodes:
@@ -464,22 +608,73 @@ def execute_mixed_workflow_graph(
     return state, result
 
 
+def _workflow_node_schema(*, grouped=False):
+    key_pattern = r"^[a-z][a-z0-9]{0,3}$" if grouped else r"^[a-z][a-z0-9_]{0,15}$"
+    dependency_pattern = r"^[a-z][a-z0-9]{0,3}$" if grouped else r"^[a-z][a-z0-9_]{0,15}$"
+    return {
+        "type": "object",
+        "properties": {
+            "key": {"type": "string", "pattern": key_pattern},
+            "kind": {"type": "string", "enum": ["read", "file_write"]},
+            "tool": {"type": "string", "enum": sorted(_READ_ALIASES) + sorted(_FILE_TOOLS)},
+            "arguments": {"type": "object"},
+            "depends_on": {
+                "type": "array", "maxItems": MAX_WORKFLOW_NODES - 1,
+                "items": {"type": "string", "pattern": dependency_pattern},
+            },
+        },
+        "required": ["key", "kind", "tool", "arguments"],
+        "additionalProperties": False,
+    }
+
+
+def _workflow_group_schema(depth):
+    dependency_pattern = r"^[a-z][a-z0-9_]{0,15}$" if depth == 0 else r"^[a-z][a-z0-9]{0,3}$"
+    return {
+        "type": "object",
+        "properties": {
+            "key": {"type": "string", "pattern": r"^[a-z][a-z0-9]{0,3}$"},
+            "kind": {"type": "string", "enum": ["group"]},
+            "depends_on": {
+                "type": "array", "maxItems": MAX_WORKFLOW_NODES - 1,
+                "items": {"type": "string", "pattern": dependency_pattern},
+            },
+            "steps": {
+                "type": "array", "minItems": 1, "maxItems": MAX_WORKFLOW_NODES,
+                "items": _workflow_element_schema(depth + 1, grouped=True),
+            },
+        },
+        "required": ["key", "kind", "steps"],
+        "additionalProperties": False,
+    }
+
+
+def _workflow_element_schema(depth, *, grouped=False):
+    node_schema = _workflow_node_schema(grouped=grouped)
+    if depth >= MAX_WORKFLOW_GROUP_DEPTH:
+        return node_schema
+    return {"anyOf": [node_schema, _workflow_group_schema(depth)]}
+
+
 def planner_tool_schema():
-    """Constrain planning to read observations and the existing safe file-write allowlist."""
-    read_aliases = list(_READ_ALIASES)
+    """Expose flat or bounded nested DAGs; the service still owns preview and approval."""
     return {
         "type": "function",
         "function": {
             "name": "prepare_mixed_workflow",
             "description": (
-                "Propose a bounded dependency graph only. Kinds: read or file_write. "
-                "Read tools are fixed no-argument observations. File-write tools are "
-                "create_folder, copy_file, move_file and extract_zip with their existing "
-                "strict arguments. Read results are opaque and must never be copied into "
-                "write paths or arguments. Typed references may point only to compatible "
-                "file_write outputs and must also appear in depends_on. Never propose "
-                "delete, overwrite, shell, arbitrary code, browser writes or publishing. "
-                "The application must preview and obtain owner approval before execution."
+                "Propose a bounded dependency graph only. Use flat nodes for simple plans or "
+                "kind=group with steps for up to two nested planning levels. A group dependency "
+                "is a barrier: every step in that group waits for every terminal step in its "
+                "prerequisite groups. Node dependencies are local to their immediate group. "
+                "Kinds are read, file_write and group. Read tools are fixed no-argument "
+                "observations. File-write tools are create_folder, copy_file, move_file and "
+                "extract_zip with their strict arguments. Typed file references may connect "
+                "only sibling file_write nodes in the same group and must also appear in "
+                "depends_on. Read results are opaque. Never propose delete, overwrite, shell, "
+                "arbitrary code, browser writes or publishing. The application flattens the "
+                "plan into at most eight steps, previews the complete plan and obtains one "
+                "owner approval before execution."
             ),
             "parameters": {
                 "type": "object",
@@ -488,21 +683,7 @@ def planner_tool_schema():
                         "type": "array",
                         "minItems": 1,
                         "maxItems": MAX_WORKFLOW_NODES,
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
-                                "kind": {"type": "string", "enum": ["read", "file_write"]},
-                                "tool": {"type": "string", "enum": sorted(read_aliases) + sorted(_FILE_TOOLS)},
-                                "arguments": {"type": "object"},
-                                "depends_on": {
-                                    "type": "array", "maxItems": MAX_WORKFLOW_NODES - 1,
-                                    "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
-                                },
-                            },
-                            "required": ["key", "kind", "tool", "arguments"],
-                            "additionalProperties": False,
-                        },
+                        "items": _workflow_element_schema(0),
                     },
                 },
                 "required": ["nodes"],

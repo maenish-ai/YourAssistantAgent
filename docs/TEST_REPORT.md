@@ -493,7 +493,7 @@ Added integration coverage proving that relevant owner notes from the active cha
 Added tests for retrieving relevant owner notes from the active chat only, excluding unrelated notes and notes from other sessions, respecting the chat memory-disabled switch, and preferring the explicitly configured semantic ranker when available. The lexical fallback remains local. These tests are committed but have not been executed on the current head; real embedding-model relevance is not verified.
 
 
-## Current-head hosted CI status — 2026-12-02 — `77ae009`
+## Current-head hosted CI status — 2026-12-02 — `5874955`
 
 The current head contains new file-cancellation and memory-context regressions, but no hosted test run is recorded for it. The last Windows run `46910857321` on parent `a3a88c0` reported 1,176 passed, 2 skipped and 3 provider-mock failures; the corresponding fixtures were corrected in later commits. Android run `46910857385` on the same parent passed and uploaded Debug and unsigned Release APKs. These historical results do not verify the current head. No current pass count is claimed.
 

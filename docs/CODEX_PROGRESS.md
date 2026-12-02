@@ -748,7 +748,7 @@ Owner notes now feed the bounded model context from the active chat only. `ChatD
 Owner notes now feed bounded model context from the active chat only. A source-session filter was added to `ChatDB.list_memory_items`; the text-first path tries the explicitly configured loopback semantic ranker first and falls back to local bilingual lexical ranking when no trusted embedding server is configured. The existing memory-disabled switch is preserved and no cross-chat notes are loaded. Same-chat relevance, disabled-memory and mocked semantic-path regressions were added. Exact-head hosted CI and real embedding relevance remain pending.
 
 
-## Current integration checkpoint — 2026-12-02 — source head `77ae009`
+## Current integration checkpoint — 2026-12-02 — source head `5874955`
 
 The latest source batch includes cooperative cancellation through staged copy/move and both workflow executors, cancellation-aware output hashing, shared fail-closed consent validation, same-chat owner-note context retrieval, opt-in loopback semantic ranking with local lexical fallback, and JSON framing of retrieved notes as untrusted data. Corresponding regressions are committed. The latest recorded hosted runs remain Windows failure / Android success on parent `a3a88c0`; the current head has no new hosted CI result. `main` remains unchanged and PR #2 remains Draft.
 

@@ -613,16 +613,51 @@ class MobileServer:
             if self.tls_context:
                 self._server.socket=self.tls_context.wrap_socket(self._server.socket,server_side=True,do_handshake_on_connect=False)
         except OSError as exc:
+            if self._server is not None:
+                try:
+                    self._server.server_close()
+                except OSError:
+                    pass
+                self._server = None
+            self._close_desktop_receipts()
             raise MobileServerError('Android companion port is unavailable') from exc
+        except Exception:
+            if self._server is not None:
+                try:
+                    self._server.server_close()
+                except OSError:
+                    pass
+                self._server = None
+            self._close_desktop_receipts()
+            raise
         self.port = self._server.server_address[1]
         self._accepting.set()
         self._worker = threading.Thread(target=self._run_jobs, daemon=True, name='yaa-android-tasks')
         self._audio_worker=threading.Thread(target=self._run_jobs,args=(self._audio_jobs,),daemon=True,name='yaa-android-dictation')
         self._http_thread = threading.Thread(target=self._server.serve_forever, daemon=True, name='yaa-android-api')
-        self._worker.start()
-        self._audio_worker.start()
-        self._http_thread.start()
-        self._power.start()
+        try:
+            self._worker.start()
+            self._audio_worker.start()
+            self._http_thread.start()
+            self._power.start()
+        except Exception:
+            self._accepting.clear()
+            self._stopping.set()
+            try:
+                self._power.stop()
+            except Exception:
+                pass
+            if self._server is not None:
+                if self._http_thread.is_alive():
+                    self._server.shutdown()
+                self._server.server_close()
+                self._server = None
+            for worker in (self._worker, self._audio_worker):
+                if worker.is_alive():
+                    worker.join(timeout=.5)
+            if not any(worker.is_alive() for worker in (self._worker, self._audio_worker)):
+                self._close_desktop_receipts()
+            raise
         self.activity('remote_started', f'Android companion port:{self.port}, TLS:{self.tls_context is not None}')
         return True
 

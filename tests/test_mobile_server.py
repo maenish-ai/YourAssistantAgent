@@ -3,6 +3,7 @@ from io import BytesIO
 from contextlib import closing
 import json
 import queue
+import socket
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -419,3 +420,22 @@ def test_legacy_plaintext_desktop_receipts_are_migrated_and_removed(tmp_path):
     assert receipts.lookup('old-operation') == {'state': 'unknown'}
     assert receipts.path.read_bytes().startswith(DATABASE_MAGIC)
     assert not legacy.exists()
+
+
+def test_failed_start_releases_receipts_and_allows_retry(tmp_path):
+    handler = Assistant()
+    with socket.socket() as occupied:
+        occupied.bind(("127.0.0.1", 0))
+        occupied.listen(1)
+        server = MobileServer(TOKEN, handler, tmp_path / "inbox", port=occupied.getsockname()[1])
+        with pytest.raises(MobileServerError):
+            server.start()
+
+    assert server._server is None
+    assert server._desktop_receipts is None
+    server.port = 0
+    try:
+        assert server.start()
+        assert server._desktop_receipts is not None
+    finally:
+        server.stop()

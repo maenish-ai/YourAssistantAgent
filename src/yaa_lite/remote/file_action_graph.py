@@ -16,7 +16,13 @@ from pathlib import Path
 from dataclasses import dataclass
 
 from .desktop import AmbiguousDesktopAction
-from .files import MAX_TRANSFER, MAX_ZIP_ENTRIES, MAX_ZIP_UNPACKED, _check_cancelled
+from .files import (
+    FileOperationCancelled,
+    MAX_TRANSFER,
+    MAX_ZIP_ENTRIES,
+    MAX_ZIP_UNPACKED,
+    _check_cancelled,
+)
 
 WRITE_TOOLS = ("create_folder", "copy_file", "move_file", "extract_zip")
 _ID = re.compile(r"[a-z][a-z0-9_]{0,15}")

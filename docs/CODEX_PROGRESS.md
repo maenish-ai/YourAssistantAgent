@@ -737,3 +737,7 @@ Semantic retrieval now embeds only notes whose consent flag is the canonical int
 ## Shared memory consent boundary — 2026-12-02 — commit `c600341`
 
 Both lexical owner-note retrieval and opt-in semantic embedding retrieval now use one shared fail-closed consent validator. Only canonical integer 1 or boolean true values are considered enabled; malformed flags never reach ranking or the local embedding request. Regressions were added for both paths. Hosted CI and real embedding relevance remain pending.
+
+## Same-chat owner-note retrieval integration — 2026-12-02 — commit `c663bc1`
+
+Owner notes now feed the bounded model context from the active chat only. `ChatDB.list_memory_items` accepts a source-session filter, the app prefers the explicitly configured loopback semantic ranker, and falls back to local bilingual lexical ranking when no trusted local embedding provider is configured. The memory-disabled switch and no-cross-chat boundary remain enforced. Regression tests cover same-chat relevance and the opt-in semantic path. Hosted CI and real embedding-model quality remain pending.

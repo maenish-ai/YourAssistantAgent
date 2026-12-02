@@ -273,3 +273,10 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Task | Owner | Depends on | Status |
 | --- | --- | --- | --- |
 | Apply canonical consent validation to lexical and embedding memory retrieval | Memory / Security | Shared owner-note consent model | IMPLEMENTED — regressions added; exact-head CI pending |
+
+## Owner-note retrieval integration — 2026-12-02
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Feed relevant owner notes into bounded context from the active chat only | Memory / Cognitive | Source-session filter, consent and retrieval rankers | IMPLEMENTED — same-chat and memory-disabled regressions added; exact-head CI pending |
+| Prefer explicitly configured loopback semantic ranking with local lexical fallback | Cognitive / Security | Trusted local embedding endpoint and no-cloud policy | IMPLEMENTED — mocked integration regression added; real model relevance pending |

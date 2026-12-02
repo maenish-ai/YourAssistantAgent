@@ -20,7 +20,7 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | --- | --- | --- |
 | 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
 | 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform model evaluation remain. |
-| 2 — Memory | PARTIAL | Consent-gated episodic memory, bilingual lexical retrieval and an opt-in loopback embedding API exist. Primary profile and auxiliary receipt/replay SQLite stores use AES-GCM encrypted-at-rest storage with migration and encrypted backup/restore. A trusted embedding model/relevance evaluation and broader cross-session controls remain. |
+| 2 — Memory | PARTIAL | Consent-gated owner notes now enter bounded context only from the current source chat. The app tries an explicitly configured loopback embedding model first, then falls back to local bilingual lexical ranking; no cloud embedding fallback or cross-chat note loading is used. Shared canonical consent validation, source-session filtering, encrypted primary/auxiliary storage and migration/backup/restore regressions exist. A trusted embedding model/relevance evaluation and broader cross-session controls remain. |
 | 3 — Planning and recovery | PARTIAL | A bounded mixed read/write DAG executor supports typed outputs, encrypted checkpoints, fresh approval and safe resume. Hierarchical groups now flatten into the same DAG with inherited group barriers and up to two group levels; general loops, broader tool coverage and target-platform recovery acceptance remain open. |
 | 4 — Cross-device state | PARTIAL | Android companion protocol, token-scoped encrypted desktop-text receipts and encrypted relay replay stores are implemented. Real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
@@ -262,3 +262,7 @@ Semantic retrieval now rejects malformed or noncanonical enabled flags before co
 ## Shared memory consent validation — 2026-12-02 — implementation, CI pending
 
 Lexical note ranking and local embedding retrieval now share a single fail-closed consent check. Noncanonical values (including strings, floats, `null`, collections and unexpected integers) are excluded before retrieval or embedding. Regressions cover both paths; real model relevance and hosted CI remain unverified.
+
+## Same-chat owner-note retrieval integration — 2026-12-02 — implementation, CI pending
+
+Owner notes are now retrieved into the model context from the active chat only. The context path uses the configured loopback embedding provider when explicitly set, then falls back to bounded local bilingual lexical ranking. It preserves the current-chat memory switch and does not load notes from other chats. Regression coverage was added; real model quality and hosted CI remain unverified.

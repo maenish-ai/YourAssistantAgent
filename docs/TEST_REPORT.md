@@ -482,3 +482,7 @@ Added parameterized cases proving malformed consent values never reach the local
 ## Shared memory consent regressions — 2026-12-02 — commit `c600341`
 
 Added regression coverage to both lexical and embedding-based memory retrieval for malformed consent flags, including truthy strings and unexpected numeric values. Positive boolean-true cases are also covered. These tests have not yet been executed by hosted CI; no new pass count is claimed.
+
+## Same-chat memory context regressions — 2026-12-02 — commit `c663bc1`
+
+Added integration coverage proving that relevant owner notes from the active chat enter bounded context, unrelated notes are excluded, other chats' notes are not loaded, and disabling memory removes the context. A mocked opt-in semantic ranker path is also covered. These tests have not yet run in hosted CI; real embedding-model relevance is unverified.

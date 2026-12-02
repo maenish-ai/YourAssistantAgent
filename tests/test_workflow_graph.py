@@ -13,10 +13,10 @@ from yaa_lite.agent.workflow_graph import (
 def _mixed_nodes():
     return parse_workflow_graph({"nodes": [
         {"key": "copy", "kind": "file_write", "tool": "copy_file",
-         "arguments": {"source": "report.txt", "destination_from": "fldr"},
+         "arguments": {"source": "report.txt", "destination_from": "folder"},
          "depends_on": ["inventory", "folder"]},
         {"key": "inventory", "kind": "read", "tool": "windows", "arguments": {}},
-        {"key": "fldr", "kind": "file_write", "tool": "create_folder",
+        {"key": "folder", "kind": "file_write", "tool": "create_folder",
          "arguments": {"parent": "", "name": "archive"}},
     ]})
 

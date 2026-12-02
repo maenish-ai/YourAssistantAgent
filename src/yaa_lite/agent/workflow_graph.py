@@ -202,10 +202,16 @@ def _parse_hierarchical_workflow_nodes(raw_nodes):
             ordered.append(ready)
             completed.add(ready["key"])
 
+        used_as_dependency = {
+            dependency for item in parsed for dependency in item["depends_on"]
+        }
         terminals_by_key = {}
         flattened = []
         for item in ordered:
-            dependencies = list(inherited)
+            # Only roots of a group inherit its external barrier. Descendants
+            # wait through their declared local dependencies, keeping the DAG
+            # minimal while preserving the group-complete-before-next-group rule.
+            dependencies = list(inherited) if item["key"] not in used_as_dependency else []
             for dependency in item["depends_on"]:
                 dependencies.extend(terminals_by_key[dependency])
             dependencies = tuple(dict.fromkeys(dependencies))
@@ -248,9 +254,6 @@ def _parse_hierarchical_workflow_nodes(raw_nodes):
             ))
             terminals_by_key[item["key"]] = (full_key,)
 
-        used_as_dependency = {
-            dependency for item in parsed for dependency in item["depends_on"]
-        }
         terminals = tuple(
             key
             for item in ordered if item["key"] not in used_as_dependency

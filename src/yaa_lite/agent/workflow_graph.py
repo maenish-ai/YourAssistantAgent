@@ -572,7 +572,12 @@ def execute_mixed_workflow_graph(
             outputs[node.key] = action_result["path"]
         except FileOperationCancelled:
             # The staging copy was stopped before its atomic destination publish.
-            checkpoint_step(ordinal, tool, "rejected")
+            if not checkpoint_step(ordinal, tool, "rejected"):
+                skip_suffix(ordinal)
+                return "unverified", (
+                    "أُوقفت عملية الملف قبل النشر، لكن تعذر تثبيت سجل الإيقاف. "
+                    "راجع المهمة قبل أي متابعة."
+                )
             skip_suffix(ordinal)
             return "stopped", (
                 f"أُوقفت عملية الملف عند الخطوة {ordinal} قبل نشر الوجهة. "

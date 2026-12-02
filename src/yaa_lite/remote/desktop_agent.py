@@ -103,6 +103,7 @@ _ACTION_LABELS = {
     'type_text': 'كتابة نص في النافذة',
     'press_keys': 'استخدام اختصار لوحة المفاتيح',
     'list_files': 'فحص الملفات المتاحة',
+    'list_browser_tabs': 'قراءة عناوين تبويبات المتصفح',
     'extract_zip': 'فك الملف المضغوط',
     'find_recent_uploads': 'البحث عن الملفات القادمة من الهاتف',
     'send_file_to_phone': 'تجهيز ملف للهاتف',
@@ -363,7 +364,7 @@ def _inventory_result(desktop, name, files=None):
     raise ValueError('Unsupported read-plan tool')
 
 
-def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None):
+def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None, files=None):
     state = 'done'
     results = []
     for number, name in enumerate(steps, 1):
@@ -384,7 +385,7 @@ def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None):
             state = 'stopped'
             continue
         try:
-            result = _inventory_result(desktop, name)
+            result = _inventory_result(desktop, name, files)
         except Exception:
             if checkpoint:
                 checkpoint(number, name, 'rejected')

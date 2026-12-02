@@ -634,3 +634,64 @@ Still open: semantic/embedding memory; whole-database encryption with migration/
 - Previous backup publication checkpoint `567398e` passed Windows CI (1,098 passed, 4 skipped) and Android CI: [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46734325731), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46734325750).
 - Pending approval arguments and summary now use authenticated encryption in protected profiles, with a separate AAD domain bound to session ID and tool name. Locked/wrong-key and malformed payloads fail closed. Legacy plaintext pending previews are cleared when migrating with the matching key; a fresh approval is required rather than preserving stale authority.
 - Four regression tests cover encrypted storage, session/tool substitution, fresh preview after migration and malformed JSON. Fresh CI required. Tool/session metadata, chat transcripts and other tables remain plaintext; this is not full-database encryption.
+
+## Consolidated local development batch — 2026-12-01
+
+Base source archive corresponds to remote head `622f8b69935157125e65e96cb11feef3734a8598`; both hosted builds for that base succeeded. No subsequent remote push, merge, privacy change or release was performed. A single maintainer worked in a local checkout.
+
+- Added authenticated field encryption for chat messages, session title/category, activity and task-event details, with transactional migration, key-gated access, in-memory search and rollback/backup tests. Fixed UI database sharing and late security attachment. The two pre-existing recovery integration tests initially failed because they injected a key without migrating the DB; they retain their original assertions and now exercise the public authenticated attach-and-migrate path. Both pass.
+- Added explicit loopback-only `/memory_semantic` API integration, response bounds, privacy recheck and no persistent vectors. Mock HTTP contract tests pass; actual embedding model and relevance evaluation remain outstanding.
+- Added versioned named read-only procedures with explicit save/run approvals, stale revision rejection, session permission checks and exact run/step evidence binding.
+- Fixed every-launch password mode to refuse session cache unlock and remove stale cached material on a best-effort basis. Raw prompt/reply text no longer duplicated by direct chat request/reply activity logging.
+- Full post-fix Python suite on Linux in five isolated shards: **1,115 passed, 12 skipped, 0 failed** (170 + 218 + 266 + 221 + 240 passed; skips 2 + 10). Launcher `--self-test`, Python compilation, browser extension JavaScript syntax and `git diff --check` succeeded. Windows/Android CI for this local batch not run. No real embedding model, physical devices, Android SDK, Windows installer compiler, production signing or independent review available here.
+- Outstanding: whole-page database encryption, remaining general hierarchical planning and procedure capabilities, provider/dialect evaluation, real cross-network Windows/Android/browser/audio acceptance, migration/rollback on target platforms, performance and independent security review, signing. Do not claim 100% or publish before acceptance. See `LOCAL_COGNITIVE_BATCH_AR.md`.
+
+## Consolidated local continuation — 2026-12-02
+
+- Preserved the previous local batch and remote base `622f8b6`; latest matching hosted Windows and Android runs [46736554941](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46736554941) and [46736554802](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46736554802) completed successfully for that base, not for local changes. No remote write.
+- Scheduled rule names, commands, source URLs, group keywords, weekdays, post URLs and selected group lists now use authenticated field encryption bound to rule ID and field name. Legacy data migrates transactionally; protected rule reads/search/due selection fail closed on a missing/mismatched key or damaged content. Four regressions cover migration, rollback, substitution, scheduled selection and portable restore. Immutable numeric policy/timing/status metadata and other pages remain outside field protection. Whole-page encryption is not implemented.
+- Added `tools/evaluate_semantic_memory.py`: 12 synthetic bilingual cases, separate top-one and abstention metrics, latency and provider errors, nonzero exit unless all cases pass. Two evaluation contract tests pass. The actual local probe returned 12 provider errors because the embedding server/model is not configured; no real relevance score is claimed.
+- Focused scheduling, planning and encrypted chat regression run: 52 passed. Added portable-rule backup and benchmark tests. Full Linux suite after correction of initial harness import/time-limit issues: **1,121 passed, 12 skipped, 0 failed** in five isolated shards (176 + 218 + 266 + 221 + 240 passed). All five exit codes 0. Python compile and `git diff --check` succeeded. No target builds for this batch.
+- Remaining at that checkpoint: whole-file primary database encryption had not yet been implemented. This item is superseded by the following 2026-12-02 checkpoint, which adds the custom AES-GCM snapshot layer; target-Windows migration/rollback acceptance, independent review and ancillary OS-memory threat review remain open.
+
+
+## Consolidated encrypted storage and reusable procedures — 2026-12-02 — local only
+
+- Added `src/yaa_lite/storage/encrypted_sqlite.py`: authenticated AES-GCM snapshot format (`YAADB1`), in-memory SQLite, memory temp store, per-transaction atomic ciphertext publication, per-file OS locks, symlink rejection, fail-closed wrong-key/tamper behavior and legacy plaintext migration with integrity/WAL checks. The production app closes the shared store on full shutdown.
+- Protected backup creation reads the encrypted primary database into memory, sanitizes the snapshot and includes it only inside the encrypted backup container. Restore validates archive/database integrity and security metadata, rejects wrong-key restores before writing other files, prevents plaintext downgrade, re-encrypts protected profiles, and updates an already-open store instead of leaving stale state. Failed security attachment leaves legacy DB access read-only rather than allowing plaintext writes. Unprotected legacy backup snapshots remain plaintext for compatibility when no security metadata/key marker exists.
+- Android desktop-text receipts and relay replay stores now use separate token/channel-derived keys and distinct AAD domains. Their database filenames are pairing/channel scoped; legacy plaintext databases migrate and are removed after successful encrypted publication.
+- Reusable procedures now support both ordered read-only steps and bounded dependency graphs over windows, installed apps, active UI counts, browser-tab titles and file metadata. Every run needs fresh owner approval and exact revision/graph/ledger evidence. A second procedure cannot clear cancellation for an active task. No write-capable or arbitrary-argument procedures are enabled.
+- Focused verification: **48 DB/backup**, **45 mobile/relay**, **146 remote-service**, **56 file-action graph**, and **97 read-graph/workflow/semantic tests** passed (392 focused passes). The complete collection of 1,151 tests then ran in 10 isolated shards: **1,139 passed, 12 skipped, 0 failed**. `compileall`, launcher `--self-test` and browser-extension `node --check` passed.
+- Synthetic encrypted DB performance sample: initialization 8.41 ms; 500 ~500-byte message commits into a ~450 KB database took 0.877 s (1.75 ms mean/commit on this Linux container). Not a target-Windows performance guarantee.
+- No GitHub changes pushed in this local checkpoint. Hosted Windows/Android CI for this batch, physical devices, Android SDK/Gradle, Windows installer toolchain, authorized signing and independent security review remain unavailable here. The local changes must not be labeled production accepted until those gates pass.
+
+## Encrypted-store concurrency hardening — 2026-12-02 — local, not uploaded
+
+- Fixed a lock-order inversion between the encrypted-store registry and per-store lock. Final reference release now follows the same registry-to-store order as retain/reopen, preventing a close/reopen deadlock.
+- Restore preflight and snapshot replacement now hold a temporary store reference across the operation, so a concurrent UI shutdown cannot close the in-memory SQLite connection midway through restore.
+- Failed encrypted connection-context entry now releases its lock and poisons the store when the SQLite connection cannot be safely inspected; it no longer strands a re-entrant lock after an entry exception.
+- Added deterministic lock-order, failed-entry and close-during-restore regressions. `tests/test_encrypted_sqlite.py`: 9 passed; combined encrypted SQLite/chat/backup tests: 30 passed; relay/mobile tests: 45 passed; remote service: 146 passed. `compileall`, launcher `--self-test` and JavaScript syntax checks passed.
+- Full suite was not rerun after this latest concurrency-only change. The preceding consolidated checkpoint reported 1,139 passed / 12 skipped; it is not evidence for the new tests or a hosted Windows/Android build.
+- Real embedding evaluation still returns 0/12 because no local model server is configured. Physical target acceptance, production signing and independent security review remain blocked.
+
+## Mobile worker shutdown and receipt-store lifecycle — 2026-12-02 — local, not uploaded
+
+- Fixed delayed encrypted desktop-receipt cleanup when `MobileServer.stop()` reaches its bounded worker-join timeout while an in-flight handler is still finishing. The primary task worker now releases its receipt-store reference in `finally` after it exits; `stop()` and worker finalization share one locked detach/close path.
+- Added an assertion to the graceful-shutdown regression proving the receipt store is released after the blocked worker exits, before a restarted server reopens the same pairing-scoped database.
+- Combined local integration run covering encrypted SQLite, chat migration, backup/restore, relay and mobile HTTP lifecycle: 76 passed. The test process completed in 34.95 seconds.
+- This is a local Linux result only; Windows thread shutdown and physical Android reconnect remain part of hosted/native acceptance.
+
+## Complete local regression after concurrency and mobile cleanup fixes — 2026-12-02
+
+- Full suite executed in one process with the Windows CI import mode: `PYTHONPATH=src python -m pytest -q tests --import-mode=importlib --disable-warnings`.
+- Result: **1,143 passed, 12 skipped, 0 failed** out of 1,155 collected; exit code 0; 318.40 seconds. This includes the new encrypted-store lock-order, connection-entry, restore-reference, lock-symlink and mobile delayed-worker cleanup regressions.
+- `compileall`, launcher `--self-test`, browser-extension `node --check`, and `git diff --cached --check` passed in the local Linux environment. The exact final patch was also applied to a clean reconstruction of base `622f8b6` and matched the consolidated source tree.
+- This remains Linux source-test evidence only. Fresh hosted Windows/Android CI for this candidate, real local embedding model quality, physical devices/browser/network/audio, production signing and independent security review remain open.
+
+
+## Authenticated primary-database downgrade guard — 2026-12-02 — local, hosted CI pending
+
+- Review identified that a valid plaintext SQLite file placed at the protected database path could be mistaken for a legacy profile and re-migrated. A missing protected database could also be treated as a new empty database.
+- Added a `YAADB1` marker and master-key HMAC in the external `security.json` state, written after the encrypted snapshot has been atomically published. If present, the marker rejects a plaintext replacement and refuses silent recreation of a missing protected database. Previously encrypted files without the marker are authenticated and marked on open; legacy plaintext profiles without a marker retain the explicit one-time migration path. Password rotation preserves the marker.
+- Added six regressions: valid plaintext downgrade, missing database, marker authentication, encrypted-file compatibility re-marking, legacy plaintext migration, and password rotation. Focused encrypted SQLite/chat/backup selection: **77 passed**.
+- `compileall`, launcher `--self-test`, browser-extension JavaScript syntax and `git diff --check` pass locally. This does not prevent rollback of both the database and the entire security-state file to a pre-migration backup. Full suite, target Windows/Android CI, physical acceptance, signing and independent review remain outstanding for this latest change.

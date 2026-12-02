@@ -23,14 +23,13 @@ def test_protected_pending_action_is_encrypted_and_key_gated(tmp_path):
     db = ChatDB(path, memory_security=security)
     sid = db.create_session("hammer")
     db.set_pending_action(sid, "example_tool", {"text": "private argument"}, "private summary")
-    with closing(sqlite3.connect(path)) as raw:
+    from yaa_lite.storage.encrypted_sqlite import open_database_snapshot
+    with closing(open_database_snapshot(path, security.master_key())) as raw:
         blob, summary = raw.execute("SELECT arguments_json,summary FROM pending_actions").fetchone()
         assert isinstance(blob, bytes) and b"private argument" not in blob
         assert b"private summary" not in blob and summary == ""
-    locked = ChatDB(path)
-    assert locked.get_pending_action(sid) is None
     with pytest.raises(SecurityError):
-        locked.set_pending_action(sid, "example_tool", {}, "replacement")
+        ChatDB(path)
     pending = db.get_pending_action(sid)
     assert pending["arguments"] == {"text": "private argument"}
     assert pending["summary"] == "private summary"
@@ -52,7 +51,7 @@ def test_pending_ciphertext_is_bound_to_session_and_tool(tmp_path):
     second = db.create_session("hammer")
     db.set_pending_action(first, "tool_a", {"x": 1}, "first")
     db.set_pending_action(second, "tool_a", {"x": 2}, "second")
-    with closing(sqlite3.connect(path)) as raw, raw:
+    with db._lock, db._connect() as raw:
         blob = raw.execute("SELECT arguments_json FROM pending_actions WHERE session_id=?", (first,)).fetchone()[0]
         raw.execute("UPDATE pending_actions SET arguments_json=? WHERE session_id=?", (blob, second))
         raw.execute("UPDATE pending_actions SET tool_name='tool_b' WHERE session_id=?", (first,))

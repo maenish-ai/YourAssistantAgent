@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import ctypes
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -163,6 +164,8 @@ class SecurityManager:
         if not self.configured:
             return False
         mode = self.mode()
+        if mode != "windows_session":
+            self._clear_session_unlock()
         if mode == "none":
             self.unlock_without_password()
             return False
@@ -191,10 +194,23 @@ class SecurityManager:
             pass
         return secret
 
+    def _clear_session_unlock(self) -> None:
+        # Old versions wrote reusable session credentials even in every-launch
+        # mode. Remove them whenever the configured mode does not allow caching.
+        for path in (self.session_path, self.root / ".session-device-key"):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                # Mode checks below still reject use if a file cannot be removed.
+                pass
+
     def mark_session_unlocked(self) -> None:
         if self._master_key is None:
             return
         try:
+            if self.mode() != "windows_session":
+                self._clear_session_unlock()
+                return
             boot = _boot_marker()
             salt = secrets.token_bytes(16)
             derived = _derive(self._session_device_secret() + boot, salt)
@@ -205,6 +221,9 @@ class SecurityManager:
             pass
 
     def unlock_from_session(self) -> bytes:
+        if self.mode() != "windows_session":
+            self._clear_session_unlock()
+            raise SecurityError("Session unlock is not enabled")
         payload = json.loads(self.session_path.read_text(encoding="utf-8"))
         boot = _boot_marker()
         if payload.get("boot") != boot:
@@ -250,6 +269,8 @@ class SecurityManager:
         return master
 
     def change_password(self, new_password: str, new_mode: str, recovery_key: str | None = None) -> None:
+        if new_mode not in {"every_launch", "windows_session", "none"}:
+            raise SecurityError("Invalid password mode")
         if self._master_key is None:
             if recovery_key:
                 self.unlock_with_recovery(recovery_key)
@@ -263,6 +284,10 @@ class SecurityManager:
             device_secret = secrets.token_urlsafe(48)
             device_path = self.root / ".device-key"
             device_path.write_text(device_secret, encoding="utf-8")
+            try:
+                os.chmod(device_path, 0o600)
+            except OSError:
+                pass
             device_salt = secrets.token_bytes(16)
             derived = _derive(device_secret, device_salt)
             state["device_salt"] = _b64(device_salt)
@@ -313,6 +338,48 @@ class SecurityManager:
         if not secrets.compare_digest(_verifier(derived), str(envelope.get(verifier_key, ""))):
             raise SecurityError("Incorrect backup password or recovery key")
         return _unwrap(envelope[wrapped_key], derived, label)
+
+    DATABASE_ENCRYPTION_FORMAT = "YAADB1"
+    DATABASE_ENCRYPTION_CHECK_LABEL = b"YAA-database-encryption-ready:v1"
+
+    def database_encryption_status(self) -> str | None:
+        """Return the authenticated at-rest database format marker, if present.
+
+        Older installations have no marker and are eligible for one-time legacy
+        migration. Once a marker exists, a plaintext or missing database must
+        never be silently treated as a fresh/legacy profile.
+        """
+        state = self._load()
+        marker = state.get("database_encryption")
+        check = state.get("database_encryption_check")
+        if marker is None and check is None:
+            return None
+        if marker != self.DATABASE_ENCRYPTION_FORMAT or not isinstance(check, str):
+            raise SecurityError("Database encryption state is damaged")
+        expected = hmac.new(
+            self.master_key(), self.DATABASE_ENCRYPTION_CHECK_LABEL, hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(check, expected):
+            raise SecurityError("Database encryption state does not match this profile key")
+        return marker
+
+    def mark_database_encrypted(self) -> None:
+        """Persist a key-authenticated marker after an encrypted snapshot is durable."""
+        key = self.master_key()
+        state = self._load()
+        current = state.get("database_encryption")
+        check = state.get("database_encryption_check")
+        if current is not None or check is not None:
+            # Never silently repair or replace an existing, invalid marker.
+            self.database_encryption_status()
+            if current != self.DATABASE_ENCRYPTION_FORMAT:
+                raise SecurityError("Unsupported database encryption state")
+            return
+        state["database_encryption"] = self.DATABASE_ENCRYPTION_FORMAT
+        state["database_encryption_check"] = hmac.new(
+            key, self.DATABASE_ENCRYPTION_CHECK_LABEL, hashlib.sha256
+        ).hexdigest()
+        self._save(state)
 
     def master_key(self) -> bytes:
         if self._master_key is None:

@@ -169,6 +169,7 @@ def test_foreign_note_key_and_legacy_duplicate_cannot_overwrite_good_restore(tmp
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("data/assistant.sqlite3", snapshot)
+        archive.writestr("config/security.json", b"synthetic protected-profile metadata")
         archive.writestr("config/assistant.sqlite3", b"legacy raw duplicate")
     wrong_key = b"Z" * 32
     foreign = crypto_backup._write_container(tmp_path / "foreign.yaa-backup", wrong_key, buffer.getvalue())
@@ -178,7 +179,8 @@ def test_foreign_note_key_and_legacy_duplicate_cannot_overwrite_good_restore(tmp
 
     portable = crypto_backup._write_container(tmp_path / "portable.yaa-backup", security.master_key(), buffer.getvalue())
     crypto_backup.restore_backup_with_key(portable, security.master_key())
-    assert old_file.read_bytes() == snapshot
+    from yaa_lite.storage.encrypted_sqlite import decrypt_database_file
+    assert decrypt_database_file(security.master_key(), old_file.read_bytes()) == snapshot
 
 
 def test_restore_rejects_conflicting_aliases_before_writing(tmp_path, monkeypatch):
@@ -253,3 +255,110 @@ def test_restore_validates_legacy_shared_root_database_alias(tmp_path, monkeypat
     with pytest.raises(ValueError, match="Damaged SQLite database"):
         crypto_backup._restore_plain(buffer.getvalue(), b"K" * 32)
     assert not data.exists()
+
+
+def test_restore_replaces_an_already_open_encrypted_database_store(tmp_path, monkeypatch):
+    from yaa_lite.security.manager import SecurityManager
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    monkeypatch.setattr(crypto_backup, "data_dir", lambda: profile)
+    monkeypatch.setattr(crypto_backup, "config_dir", lambda: profile)
+    security = SecurityManager(profile)
+    recovery = security.setup("synthetic restore passphrase")
+    db = ChatDB(profile / "assistant.sqlite3", memory_security=security)
+    session = db.create_session("hammer", "restored session")
+    db.add_message("user", "before backup", "hammer", session)
+    backup = crypto_backup.create_backup_with_security(tmp_path / "live.yaa-backup", security)
+    db.add_message("assistant", "after backup only", "hammer", session)
+    assert len(db.recent_messages("hammer", session_id=session)) == 2
+
+    crypto_backup.restore_backup_with_secret(backup, recovery, use_recovery=True)
+
+    assert db.recent_messages("hammer", session_id=session) == [
+        {"role": "user", "content": "before backup"}
+    ]
+    raw = (profile / "assistant.sqlite3").read_bytes()
+    assert raw.startswith(DATABASE_MAGIC)
+    assert b"before backup" not in raw and b"after backup only" not in raw
+
+
+def test_restore_preflight_rejects_wrong_key_before_writing_other_files(tmp_path, monkeypatch):
+    import pytest
+    from yaa_lite.security.manager import SecurityError, SecurityManager
+
+    target = tmp_path / 'target'
+    target.mkdir()
+    source = tmp_path / 'source'
+    source.mkdir()
+    monkeypatch.setattr(crypto_backup, 'data_dir', lambda: target)
+    monkeypatch.setattr(crypto_backup, 'config_dir', lambda: target)
+    target_security = SecurityManager(target / 'security')
+    target_security.setup('target database passphrase')
+    target_db = ChatDB(target / 'assistant.sqlite3', memory_security=target_security)
+    target_db.create_session('hammer', 'target profile')
+    source_security = SecurityManager(source / 'security')
+    source_security.setup('source database passphrase')
+    source_db = ChatDB(source / 'assistant.sqlite3', memory_security=source_security)
+    source_db.create_session('hammer', 'source profile')
+    snapshot = crypto_backup._assistant_database_snapshot(source / 'assistant.sqlite3', source_security.master_key())
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('data/other.txt', b'must not be written')
+        archive.writestr('data/assistant.sqlite3', snapshot)
+        archive.writestr('config/security.json', b'synthetic protected-profile metadata')
+    with pytest.raises(SecurityError, match='Restore key or encryption domain'):
+        crypto_backup._restore_plain(buffer.getvalue(), source_security.master_key())
+    assert not (target / 'other.txt').exists()
+    assert target_db.get_session(1)['title'] == 'target profile'
+
+
+def test_restore_refuses_to_downgrade_an_encrypted_profile_to_plaintext(tmp_path, monkeypatch):
+    import pytest
+    from yaa_lite.security.manager import SecurityManager
+
+    target = tmp_path / 'target'
+    target.mkdir()
+    source = tmp_path / 'source.sqlite3'
+    monkeypatch.setattr(crypto_backup, 'data_dir', lambda: target)
+    monkeypatch.setattr(crypto_backup, 'config_dir', lambda: target)
+    security = SecurityManager(target / 'security')
+    security.setup('target database passphrase')
+    target_db = ChatDB(target / 'assistant.sqlite3', memory_security=security)
+    target_db.create_session('hammer', 'protected target')
+    plain_db = ChatDB(source)
+    plain_db.create_session('hammer', 'unprotected source')
+    snapshot = crypto_backup._assistant_database_snapshot(source, b'K' * 32)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('data/other.txt', b'must not be written')
+        archive.writestr('data/assistant.sqlite3', snapshot)
+    with pytest.raises(ValueError, match='downgrade'):
+        crypto_backup._restore_plain(buffer.getvalue(), b'K' * 32)
+    assert not (target / 'other.txt').exists()
+    assert target_db.get_session(1)['title'] == 'protected target'
+
+
+def test_restore_rejects_protected_database_without_security_metadata(tmp_path, monkeypatch):
+    import pytest
+    from yaa_lite.security.manager import SecurityManager
+
+    target = tmp_path / 'target'
+    source = tmp_path / 'source'
+    target.mkdir(); source.mkdir()
+    monkeypatch.setattr(crypto_backup, 'data_dir', lambda: target)
+    monkeypatch.setattr(crypto_backup, 'config_dir', lambda: target)
+    security = SecurityManager(source / 'security')
+    security.setup('synthetic source passphrase')
+    db = ChatDB(source / 'assistant.sqlite3', memory_security=security)
+    db.create_session('hammer', 'protected source')
+    snapshot = crypto_backup._assistant_database_snapshot(source / 'assistant.sqlite3', security.master_key())
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        archive.writestr('data/other.txt', b'must not be written')
+        archive.writestr('data/assistant.sqlite3', snapshot)
+    with pytest.raises(ValueError, match='missing its security metadata'):
+        crypto_backup._restore_plain(buffer.getvalue(), security.master_key())
+    assert not (target / 'other.txt').exists()
+    assert not (target / 'assistant.sqlite3').exists()

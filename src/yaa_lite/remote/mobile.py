@@ -219,51 +219,68 @@ class MobileServer:
             with self._lock:
                 self._desktop_text_status[job_id] = {'state': 'cancelled'}
 
+    def _close_desktop_receipts(self):
+        # Detach under the server lock so stop() and the worker's finalizer may
+        # race safely without double-releasing the shared encrypted store.
+        with self._lock:
+            receipts, self._desktop_receipts = self._desktop_receipts, None
+        if receipts is not None:
+            try:
+                receipts.close()
+            except Exception:
+                self.activity('remote_receipt_error', 'Could not close encrypted desktop receipts')
+
     def _run_jobs(self,jobs=None):
         jobs=self._jobs if jobs is None else jobs
-        while not self._stopping.is_set():
-            try:
-                job_id, task = jobs.get(timeout=.2)
-            except queue.Empty:
-                continue
-            try:
-                if self._stopping.is_set():
-                    self._discard_queued_job(job_id, task)
+        try:
+            while not self._stopping.is_set():
+                try:
+                    job_id, task = jobs.get(timeout=.2)
+                except queue.Empty:
                     continue
-                kind, value = task
-                if kind == 'text':
-                    self.handler.text(value)
-                elif kind == 'document':
-                    self.handler.document(value, '')
-                elif kind == 'desktop_input':
-                    self.handler.desktop_input(value)
-                elif kind == 'desktop_text':
-                    with self._lock:
-                        self._desktop_text_status[job_id] = {'state': 'working'}
-                    result = self.handler.desktop_text(value)
-                    self._desktop_receipts.finish(job_id, result.get('state'))
-                    with self._lock:
-                        self._desktop_text_status[job_id] = result
-                elif kind == 'file_import':
-                    self.handler.file_import(*value)
-                elif kind=='dictation':self.handler.dictation(*value)
-                elif kind=='desktop_control':self.handler.desktop_control(value)
-                else:
-                    self.handler.callback(value)
-            except Exception:
-                # Exceptions from HTTP libraries can contain credentials/URLs.
-                # Never forward their text to the phone or activity log.
-                self.publish('تعذر إكمال المهمة. افحص حالة البرنامج على الكمبيوتر قبل إعادة المحاولة.')
-                self.activity('remote_task_error', f'job={job_id}; operation failed')
-                if task[0] == 'desktop_text':
-                    with self._lock:
-                        self._desktop_text_status[job_id] = {'state': 'unknown'}
-                if task[0] == 'document':
-                    task[1].unlink(missing_ok=True)
-                elif task[0] in {'file_import','dictation'}:
-                    task[1][0].unlink(missing_ok=True)
-            finally:
-                jobs.task_done()
+                try:
+                    if self._stopping.is_set():
+                        self._discard_queued_job(job_id, task)
+                        continue
+                    kind, value = task
+                    if kind == 'text':
+                        self.handler.text(value)
+                    elif kind == 'document':
+                        self.handler.document(value, '')
+                    elif kind == 'desktop_input':
+                        self.handler.desktop_input(value)
+                    elif kind == 'desktop_text':
+                        with self._lock:
+                            self._desktop_text_status[job_id] = {'state': 'working'}
+                        result = self.handler.desktop_text(value)
+                        self._desktop_receipts.finish(job_id, result.get('state'))
+                        with self._lock:
+                            self._desktop_text_status[job_id] = result
+                    elif kind == 'file_import':
+                        self.handler.file_import(*value)
+                    elif kind=='dictation':self.handler.dictation(*value)
+                    elif kind=='desktop_control':self.handler.desktop_control(value)
+                    else:
+                        self.handler.callback(value)
+                except Exception:
+                    # Exceptions from HTTP libraries can contain credentials/URLs.
+                    # Never forward their text to the phone or activity log.
+                    self.publish('تعذر إكمال المهمة. افحص حالة البرنامج على الكمبيوتر قبل إعادة المحاولة.')
+                    self.activity('remote_task_error', f'job={job_id}; operation failed')
+                    if task[0] == 'desktop_text':
+                        with self._lock:
+                            self._desktop_text_status[job_id] = {'state': 'unknown'}
+                    if task[0] == 'document':
+                        task[1].unlink(missing_ok=True)
+                    elif task[0] in {'file_import','dictation'}:
+                        task[1][0].unlink(missing_ok=True)
+                finally:
+                    jobs.task_done()
+        finally:
+            # Only the primary job worker touches desktop-text receipts. If it
+            # outlives stop()'s bounded join, it releases the store on exit.
+            if jobs is self._jobs and self._stopping.is_set():
+                self._close_desktop_receipts()
 
     def start(self) -> bool:
         if self._accepting.is_set():
@@ -634,3 +651,8 @@ class MobileServer:
         if self._worker and self._worker is not threading.current_thread():
             self._worker.join(timeout=.5)
         if self._audio_worker and self._audio_worker is not threading.current_thread():self._audio_worker.join(timeout=.5)
+        workers_alive = any(
+            thread and thread.is_alive() for thread in (self._worker, self._audio_worker)
+        )
+        if self._desktop_receipts is not None and not workers_alive:
+            self._close_desktop_receipts()

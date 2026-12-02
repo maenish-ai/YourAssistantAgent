@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import secrets
+import sqlite3
 import threading
 import time
 from types import SimpleNamespace
@@ -373,3 +374,49 @@ def test_relay_audio_revocation_aborts_before_the_next_write(relay, monkeypatch)
     wait_for(lambda: relay.rpc('audio_status', target)[0]['state'] == 'stopped')
     assert writes == [bytes(1920)]
     assert aborted == [True]
+
+
+def test_relay_replay_database_is_encrypted_and_pairing_scoped(tmp_path):
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    token = secrets.token_urlsafe(32)
+    enrollment = secrets.token_urlsafe(48)
+    root = tmp_path / 'bridge'
+    server = SimpleNamespace(port=1)
+    first = RelayBridge('http://127.0.0.1:12345', enrollment, token, server, root, local_test=True)
+    assert first.database.read_bytes().startswith(DATABASE_MAGIC)
+    identifier = secrets.token_urlsafe(16)
+    request = first.keys.seal('request', identifier, {'time': time.time(), 'op': 'http', 'args': http_args('GET', '/v1/capabilities')})
+    first.handle(request)
+    first.stop()
+    second = RelayBridge('http://127.0.0.1:12345', enrollment, token, server, root, local_test=True)
+    result = second.keys.open('response', second.handle(request))
+    assert 'already_processed' in result['error']
+    assert second.database.read_bytes().startswith(DATABASE_MAGIC)
+    other = RelayBridge('http://127.0.0.1:12345', enrollment, secrets.token_urlsafe(32), server, root, local_test=True)
+    assert other.database != second.database
+    assert other.database.read_bytes().startswith(DATABASE_MAGIC)
+    second.stop()
+    other.stop()
+
+
+def test_legacy_plaintext_relay_replay_database_is_migrated_and_removed(tmp_path):
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    token = secrets.token_urlsafe(32)
+    enrollment = secrets.token_urlsafe(48)
+    root = tmp_path / 'bridge'
+    root.mkdir()
+    legacy = root / 'relay-replay.sqlite3'
+    keys = RelayKeys(token)
+    identifier = secrets.token_urlsafe(16)
+    with sqlite3.connect(legacy) as db:
+        db.execute('CREATE TABLE seen(channel TEXT,id TEXT,created REAL,PRIMARY KEY(channel,id))')
+        db.execute('INSERT INTO seen VALUES(?,?,?)', (keys.channel, identifier, time.time()))
+    bridge = RelayBridge('http://127.0.0.1:12345', enrollment, token, SimpleNamespace(port=1), root, local_test=True)
+    assert not legacy.exists()
+    assert bridge.database.read_bytes().startswith(DATABASE_MAGIC)
+    request = keys.seal('request', identifier, {'time': time.time(), 'op': 'http', 'args': http_args('GET', '/v1/capabilities')})
+    result = keys.open('response', bridge.handle(request))
+    assert 'already_processed' in result['error']
+    bridge.stop()

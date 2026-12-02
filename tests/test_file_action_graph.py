@@ -413,7 +413,9 @@ def test_encrypted_file_action_resume_survives_reopen_and_rejects_changed_plan(t
     run_id = db.start_file_action_graph_run(session_id, nodes)
     assert run_id is not None
 
-    with sqlite3.connect(db_path) as connection:
+    from contextlib import closing
+    from yaa_lite.storage.encrypted_sqlite import open_database_snapshot
+    with closing(open_database_snapshot(db_path, security.master_key())) as connection:
         payload = connection.execute(
             "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (run_id,)
         ).fetchone()[0]
@@ -471,7 +473,9 @@ def test_disabling_session_memory_deletes_encrypted_file_action_resume_payload(t
     db.update_session(session_id, memory_enabled=False)
 
     assert db.get_file_action_graph_resume(session_id, run_id) is None
-    with sqlite3.connect(db.path) as connection:
+    from contextlib import closing
+    from yaa_lite.storage.encrypted_sqlite import open_database_snapshot
+    with closing(open_database_snapshot(db.path, security.master_key())) as connection:
         assert connection.execute(
             "SELECT 1 FROM desktop_run_payloads WHERE run_id=?", (run_id,)
         ).fetchone() is None
@@ -895,7 +899,9 @@ def test_mixed_workflow_resume_payload_is_encrypted_and_survives_reopen(tmp_path
     run_id = db.start_mixed_workflow_run(session_id, nodes)
     assert run_id is not None
 
-    with sqlite3.connect(db_path) as connection:
+    from contextlib import closing
+    from yaa_lite.storage.encrypted_sqlite import open_database_snapshot
+    with closing(open_database_snapshot(db_path, security.master_key())) as connection:
         payload = connection.execute(
             "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (run_id,)
         ).fetchone()[0]
@@ -924,7 +930,9 @@ def test_mixed_workflow_resume_payload_is_encrypted_and_survives_reopen(tmp_path
 
     reopened.update_session(session_id, memory_enabled=False)
     assert reopened.get_mixed_workflow_resume(session_id, run_id) is None
-    with sqlite3.connect(db_path) as connection:
+    from contextlib import closing
+    from yaa_lite.storage.encrypted_sqlite import open_database_snapshot
+    with closing(open_database_snapshot(db_path, security.master_key())) as connection:
         assert connection.execute(
             "SELECT 1 FROM desktop_run_payloads WHERE run_id=?", (run_id,)
         ).fetchone() is None

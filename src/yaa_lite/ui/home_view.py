@@ -26,7 +26,7 @@ class HomeView(ttk.Frame):
         self.on_new_chat = on_new_chat or (lambda: None)
         self.on_pair_phone=on_pair_phone or (lambda:self.on_navigate("settings"))
         self.remote_status=remote_status or (lambda: "")
-        self.db = ChatDB()
+        self.db = getattr(facebook, "db", None) or ChatDB()
         self.language = settings.interface_language
         self._build()
         self.refresh()

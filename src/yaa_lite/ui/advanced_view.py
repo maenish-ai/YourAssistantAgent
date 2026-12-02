@@ -35,7 +35,7 @@ class AdvancedView(ttk.Frame):
         self.settings = settings
         self.language = settings.interface_language
         self.on_activity = on_activity
-        self.db = ChatDB()
+        self.db = getattr(facebook, "db", None) or ChatDB()
         self._busy = False
         self._build()
         self.refresh()

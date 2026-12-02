@@ -18,8 +18,13 @@ from urllib.parse import urlsplit,parse_qs
 import requests
 from .relay_protocol import RelayKeys,origin,b64,unb64
 from .files import MAX_TRANSFER
+from ..storage.encrypted_sqlite import (
+    get_encrypted_store_with_key, is_encrypted_database, release_encrypted_store,
+)
+from ..security.manager import SecurityError
 
 CHUNK=512*1024
+RELAY_REPLAY_AAD=b"yaa-relay-replay-database:v1"
 
 
 def _retry_delay(failures, *, jitter=None):
@@ -44,8 +49,45 @@ class RelayBridge:
         self._audio_stream = None
         self._audio_output = (os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '').strip()
                               if sys.platform == 'win32' and os.environ.get('YAA_RELAY_AUDIO_PREVIEW') == '1' else '')
-        self.database=self.root/'relay-replay.sqlite3'
-        with sqlite3.connect(self.database) as db:db.execute('CREATE TABLE IF NOT EXISTS seen(channel TEXT,id TEXT,created REAL,PRIMARY KEY(channel,id))')
+        legacy_database=self.root/'relay-replay.sqlite3'
+        self.database=self.root/f'relay-replay-{self.keys.channel}.sqlite3'
+        self._replay_store=get_encrypted_store_with_key(
+            self.database,self.keys.key,aad=RELAY_REPLAY_AAD
+        )
+        with self._replay_store.context() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS seen(channel TEXT,id TEXT,created REAL,PRIMARY KEY(channel,id))')
+        self._migrate_legacy_replay_database(legacy_database)
+
+    def _migrate_legacy_replay_database(self, legacy_database):
+        if not legacy_database.exists():
+            return
+        if legacy_database.is_symlink():
+            raise SecurityError('Refusing to migrate a symlink relay replay database')
+        if is_encrypted_database(legacy_database):
+            return
+        rows=[]
+        source=sqlite3.connect(str(legacy_database),timeout=5)
+        try:
+            tables={row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if 'seen' in tables:
+                rows=source.execute('SELECT channel,id,created FROM seen WHERE channel=?',(self.keys.channel,)).fetchall()
+            checkpoint=source.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+            if checkpoint and int(checkpoint[0])!=0:
+                raise SecurityError('Close other relay replay readers before encryption migration')
+        except sqlite3.Error as exc:
+            raise SecurityError('Could not safely migrate legacy relay replay database') from exc
+        finally:
+            source.close()
+        with self._replay_store.context() as db:
+            db.executemany('INSERT OR IGNORE INTO seen(channel,id,created) VALUES(?,?,?)',rows)
+        for suffix in ('-wal','-shm','-journal'):
+            sidecar=legacy_database.with_name(legacy_database.name+suffix)
+            if sidecar.exists():
+                if sidecar.is_symlink():raise SecurityError('Unsafe legacy relay replay sidecar')
+                try:sidecar.unlink()
+                except OSError as exc:raise SecurityError('Could not remove legacy relay replay sidecar') from exc
+        try:legacy_database.unlink()
+        except OSError as exc:raise SecurityError('Could not remove legacy plaintext relay replay database') from exc
 
     def start(self):
         if self.thread and self.thread.is_alive():return
@@ -91,6 +133,8 @@ class RelayBridge:
         self.connected=False;self._state='stopped'
         self._cleanup(all_transfers=True)
         self.remote.close();self.local.close()
+        release_encrypted_store(self._replay_store)
+        self._replay_store=None
 
     def handle(self,envelope):
         # Authentication/decryption comes before any parsing or local action.
@@ -99,7 +143,7 @@ class RelayBridge:
         if isinstance(stamp,bool) or not isinstance(stamp,(int,float)) or not now-300<=stamp<=now+120:
             return self.keys.seal('response',identifier,{'ok':False,'error':'request_expired_check_phone_clock'})
         if identifier in self.cache:return self.cache[identifier]
-        with sqlite3.connect(self.database) as db:
+        with self._replay_store.context() as db:
             db.execute('DELETE FROM seen WHERE created<?',(now-700,))
             try:db.execute('INSERT INTO seen VALUES(?,?,?)',(self.keys.channel,identifier,now))
             except sqlite3.IntegrityError:
@@ -315,6 +359,9 @@ class RelayBridge:
     def stop(self):
         self.stop_event.set();self.connected=False;self._state='stopped'
         self._cancel_audio_preview()
+        if not self.thread or not self.thread.is_alive():
+            release_encrypted_store(self._replay_store)
+            self._replay_store=None
 
 
 class RelayWorker:

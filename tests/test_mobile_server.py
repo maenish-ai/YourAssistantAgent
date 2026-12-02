@@ -305,6 +305,7 @@ def test_desktop_text_receipt_prevents_duplicate_write_after_server_restarts(tmp
     handler = DesktopHandler()
     first = MobileServer(TOKEN, handler, tmp_path/'inbox', port=0)
     first.start()
+    receipt_path = first._desktop_receipts.path
     payload = dict(operation_id='persistent_draft_1', frame_id='known', text='مسودة عربية', chatgpt=True)
     try:
         assert request(first, '/v1/desktop/text', payload)[0] == 202
@@ -324,14 +325,20 @@ def test_desktop_text_receipt_prevents_duplicate_write_after_server_restarts(tmp
         assert next_handler.calls.empty()
     finally:
         restarted.stop()
-    assert 'مسودة عربية'.encode() not in (tmp_path/'desktop-receipts.sqlite3').read_bytes()
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+    assert receipt_path.read_bytes().startswith(DATABASE_MAGIC)
+    assert 'مسودة عربية'.encode() not in receipt_path.read_bytes()
 
 
 def test_interrupted_receipt_is_unknown_and_cannot_be_reserved_again(tmp_path):
     from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
 
     path = tmp_path / 'receipts.sqlite3'
-    assert DesktopTextReceipts(path, TOKEN).reserve('operation', 'fingerprint') == 'new'
+    first = DesktopTextReceipts(path, TOKEN)
+    assert first.reserve('operation', 'fingerprint') == 'new'
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+    assert first.path.read_bytes().startswith(DATABASE_MAGIC)
+    assert b'fingerprint' not in first.path.read_bytes()
     reopened = DesktopTextReceipts(path, TOKEN)
     assert reopened.lookup('operation') == {'state': 'unknown'}
     assert reopened.reserve('operation', 'fingerprint') == 'duplicate'
@@ -365,6 +372,9 @@ def test_graceful_shutdown_marks_queued_desktop_write_cancelled_without_replay(t
         first.stop()
     finally:
         release.set()
+    first._worker.join(timeout=2)
+    assert first._worker is not None and not first._worker.is_alive()
+    assert first._desktop_receipts is None
     restarted = MobileServer(TOKEN, handler, tmp_path / 'inbox', port=0)
     restarted.start()
     try:
@@ -388,3 +398,23 @@ def test_completed_text_receipt_survives_late_updates_after_reconnect(tmp_path):
     reopened.finish('operation', 'unknown')
     assert reopened.lookup('operation') == {'state': 'cancelled'}
     assert reopened.reserve('operation', 'fingerprint') == 'duplicate'
+
+
+def test_legacy_plaintext_desktop_receipts_are_migrated_and_removed(tmp_path):
+    import hashlib
+    import hmac
+    import sqlite3
+    from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    legacy = tmp_path / 'desktop-receipts.sqlite3'
+    token = TOKEN.encode('utf-8')
+    scope = hmac.digest(token, b'yaa-desktop-receipts-v1', hashlib.sha256)
+    fingerprint = hmac.digest(token, b'old-fingerprint', hashlib.sha256)
+    with sqlite3.connect(legacy) as db:
+        db.execute('CREATE TABLE desktop_text_receipts(scope BLOB NOT NULL, operation_id TEXT NOT NULL, fingerprint BLOB NOT NULL, state TEXT NOT NULL, PRIMARY KEY(scope,operation_id))')
+        db.execute('INSERT INTO desktop_text_receipts VALUES(?,?,?,?)', (scope, 'old-operation', fingerprint, 'unknown'))
+    receipts = DesktopTextReceipts(legacy, TOKEN)
+    assert receipts.lookup('old-operation') == {'state': 'unknown'}
+    assert receipts.path.read_bytes().startswith(DATABASE_MAGIC)
+    assert not legacy.exists()

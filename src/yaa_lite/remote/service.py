@@ -361,6 +361,31 @@ class RemoteAssistant:
             self._reply('الذاكرة المحفوظة:\n' + '\n'.join(f"{r['id']}: {r['content']}" for r in rows)
                         if rows else 'لا توجد ملاحظات متاحة في الذاكرة، أو أن التعلم معطل.', persist=False)
             return True
+        if text.split(maxsplit=1)[0].casefold() == '/memory_semantic':
+            from ..agent.semantic_memory import SemanticMemoryError, rank_semantic_notes
+            parts = text.strip().split(maxsplit=1)
+            if len(parts) != 2 or not 1 <= len(parts[1]) <= 300:
+                self._reply('أرسل /memory_semantic ثم عبارة بحث من 1 إلى 300 حرف. يتطلب مزود تضمين محلياً موثوقاً.', persist=False)
+                return True
+            with self._lock:
+                session_id = self.session_id
+                rows = self._memory_rows()
+                if not rows:
+                    self._reply('لا توجد ملاحظات متاحة للبحث الدلالي.', persist=False)
+                    return True
+            try:
+                matches = rank_semantic_notes(parts[1], rows)
+            except SemanticMemoryError:
+                self._reply('البحث الدلالي المحلي غير متاح. استخدم /memory للبحث العادي. لم يُستخدم مزود سحابي.', persist=False)
+                return True
+            with self._lock:
+                # Consent, session and note visibility can change during inference.
+                if self.session_id != session_id or self._memory_rows() != rows:
+                    return True
+                self._reply('نتائج البحث الدلالي التقريبية:\n' + '\n'.join(
+                    f"{row['id']}: {row['content']}" for row in matches)
+                    if matches else 'لم أجد ملاحظات مطابقة دلالياً.', persist=False)
+            return True
         search = re.fullmatch(r'/memory\s+(.+)', text.strip(), re.I)
         if search:
             from ..agent.memory_retrieval import rank_owner_notes
@@ -425,6 +450,7 @@ class RemoteAssistant:
     _INVENTORY_SKILL = 'inventory'
     _READ_PLAN_SKILL = 'read_plan'
     _READ_PLAN_TOOLS = {'windows': 'list_windows', 'apps': 'list_applications', 'active': 'observe_desktop'}
+    _PROCEDURE_TOOLS = {**_READ_PLAN_TOOLS, 'tabs': 'list_browser_tabs', 'files': 'list_files'}
     _INVENTORY_STEPS = ('list_windows', 'list_applications')
 
     def _skill_versions(self):
@@ -434,6 +460,206 @@ class RemoteAssistant:
         session = self.db.get_session(session_id)
         return bool(getattr(self.settings, 'learning_enabled', False) and session
                     and session.get('memory_enabled') and not session.get('is_private'))
+
+    def _procedure_record(self, session_id, name):
+        return next((row for row in self.db.reviewed_procedures(session_id) if row['name'] == name), None)
+
+    def _procedure_command(self, text):
+        parts = text.casefold().split()
+        action = parts[0]
+        if action not in {'/procedures', '/save_procedure', '/run_procedure', '/forget_procedure'}:
+            return False
+        from ..agent.procedures import validate_procedure, validate_procedure_graph
+        from .desktop_intent import INVENTORY_LABELS
+
+        with self._lock:
+            session_id = self.session_id
+            if action == '/forget_procedure' and len(parts) == 2:
+                self._invalidate()
+                self._reply('حذفت الإجراء.' if self.db.delete_reviewed_procedure(session_id, parts[1]) else 'الإجراء غير موجود.')
+                return True
+            if not self._skills_enabled(session_id):
+                self._reply('الإجراءات غير متاحة في هذه المحادثة أو أن التعلم معطل.', persist=False)
+                return True
+            if action == '/procedures' and len(parts) == 1:
+                records = self.db.reviewed_procedures(session_id)
+                self._reply('\n'.join(
+                    f"{r['name']} v{r['version']} — {'خطة مترابطة' if r.get('definition_kind') == 'graph' else 'خطة مرتبة'} — نجاحات مؤكدة: {r['successful_runs']}"
+                    for r in records
+                ) or 'لا توجد إجراءات محفوظة. أرسل /save_procedure NAME windows apps أو استخدم صيغة الرسم المترابط.', persist=False)
+                return True
+            if action == '/save_procedure' and len(parts) >= 4:
+                name = parts[1]
+                try:
+                    if all(token in self._PROCEDURE_TOOLS for token in parts[2:]):
+                        definition_kind = 'sequence'
+                        definition = validate_procedure(
+                            name, tuple(self._PROCEDURE_TOOLS[token] for token in parts[2:])
+                        )
+                    else:
+                        from .read_graph import parse_graph
+                        definition_kind = 'graph'
+                        definition = validate_procedure_graph(name, parse_graph(' '.join(parts[2:])))
+                except (ValueError, TypeError):
+                    self._reply(
+                        'أرسل /save_procedure NAME windows apps tabs files، أو خطة مترابطة مثل '
+                        '/save_procedure NAME a:windows b:tabs:a c:files:b. القراءة فقط، من 2 إلى 8 خطوات.',
+                        persist=False,
+                    )
+                    return True
+                current = self._procedure_record(session_id, name)
+                revision = current['revision'] if current else None
+                version = current['version'] + 1 if current else 1
+                kind = 'save_procedure'
+            elif action == '/run_procedure' and len(parts) == 2:
+                name = parts[1]
+                current = self._procedure_record(session_id, name)
+                if not current:
+                    self._reply('لا يوجد إجراء محفوظ بهذا الاسم.', persist=False)
+                    return True
+                if self._active_inventory_runs or self._active_file_action_runs or self._active_mixed_workflow_runs:
+                    self._reply('هناك مهمة كمبيوتر قيد التنفيذ. انتظر انتهائها قبل تشغيل إجراء محفوظ.', persist=False)
+                    return True
+                definition_kind = current.get('definition_kind', 'sequence')
+                definition = current.get('nodes') if definition_kind == 'graph' else current['steps']
+                revision, version = current['revision'], current['version']
+                kind = 'run_procedure'
+                self.desktop.cancel.clear()
+            else:
+                self._reply(
+                    'أرسل /procedures أو /save_procedure NAME windows apps أو '
+                    '/save_procedure NAME a:windows b:tabs:a أو /run_procedure NAME أو /forget_procedure NAME.',
+                    persist=False,
+                )
+                return True
+
+            if definition_kind == 'graph':
+                preview_lines = ['خطة قراءة مترابطة:']
+                for node in definition:
+                    line = f"{node.key}: {INVENTORY_LABELS[node.tool]}"
+                    if node.dependencies:
+                        line += ' بعد ' + '، '.join(node.dependencies)
+                    preview_lines.append(line)
+                if any(node.tool == 'list_browser_tabs' for node in definition):
+                    preview_lines.append('قد تظهر نافذة المتصفح في المقدمة لقراءة عناوين التبويبات.')
+                preview_lines.append('القراءة فقط: أسماء النوافذ والتبويبات والملفات وبياناتها الوصفية، دون قراءة محتوى الملفات. لا توجد كتابة أو نقر أو إرسال. هل توافق؟')
+                preview = '\n'.join(preview_lines)
+            else:
+                preview = '، ثم '.join(INVENTORY_LABELS[step] for step in definition)
+                preview += '. القراءة فقط، والموافقة مطلوبة لكل تشغيل. هل توافق؟'
+            self._offer(
+                kind, (session_id, name, revision, definition_kind, definition), name,
+                f"{'حفظ' if kind == 'save_procedure' else 'تشغيل'} الإجراء {name} v{version}: {preview}",
+            )
+        return True
+
+    def _execute_reviewed_procedure_graph(self, session_id, run_id, nodes, *, allowed):
+        from .desktop_agent import _inventory_result
+        from .read_graph import execute_graph
+        from .desktop_intent import INVENTORY_LABELS
+
+        def permitted():
+            with self._lock:
+                session = self.db.get_session(session_id)
+                return bool(
+                    not self._closed and self.session_id == session_id and session
+                    and not session.get('is_private') and session.get('memory_enabled')
+                    and self._skills_enabled(session_id)
+                    and getattr(self.settings, 'remote_desktop_enabled', False)
+                    and allowed() and not self.desktop.cancel.is_set()
+                )
+
+        def publish_step(ordinal, node):
+            if permitted():
+                self.publish(
+                    f"خطوة {ordinal}: {INVENTORY_LABELS[node.tool]}",
+                    progress={'state': 'working', 'step': ordinal},
+                )
+
+        state = 'unverified'
+        result = 'تعذر التحقق من نتيجة الإجراء. راجع سجل المهمة.'
+        try:
+            state, result = execute_graph(
+                nodes, lambda tool: _inventory_result(self.desktop, tool, self.files),
+                publish_step,
+                lambda ordinal, tool, status: self.db.checkpoint_desktop_step(run_id, ordinal, tool, status),
+                permitted=permitted, cancelled=self.desktop.cancel.is_set,
+            )
+        except Exception:
+            state, result = 'unverified', 'تعذر اعتماد الإجراء. راجع سجل المهمة.'
+        finally:
+            try:
+                self.db.finish_desktop_run(run_id, state)
+            finally:
+                with self._lock:
+                    self._active_inventory_runs.discard(run_id)
+        return state, result
+
+    def _approved_procedure(self, approval):
+        session_id, name, revision, definition_kind, definition = approval.payload
+        with self._lock:
+            if self._closed or self.session_id != session_id or not self._skills_enabled(session_id):
+                return
+            if approval.kind == 'save_procedure':
+                if definition_kind == 'graph':
+                    saved = self.db.save_reviewed_graph_procedure(session_id, name, definition, revision)
+                else:
+                    saved = self.db.save_reviewed_procedure(session_id, name, definition, revision)
+                self._reply('حُفظ الإجراء. أرسل /run_procedure ' + name if saved else 'تغيّر الإجراء أو تعذر حفظه. أعد المعاينة.')
+                return
+
+            def allowed():
+                record = self._procedure_record(session_id, name)
+                current = record.get('nodes') if record and record.get('definition_kind') == 'graph' else (record or {}).get('steps')
+                return bool(
+                    self._skills_enabled(session_id) and record is not None
+                    and record['revision'] == revision
+                    and record.get('definition_kind', 'sequence') == definition_kind
+                    and current == definition
+                    and getattr(self.settings, 'remote_desktop_enabled', False)
+                )
+
+            if not allowed():
+                self._reply('تغيّر الإجراء المحفوظ أو إعدادات الوصول. أعد المعاينة.')
+                return
+            if self._active_inventory_runs or self._active_file_action_runs or self._active_mixed_workflow_runs:
+                self._reply('هناك مهمة كمبيوتر قيد التنفيذ. لم أبدأ الإجراء المحفوظ.')
+                return
+            try:
+                self.check_desktop()
+            except Exception:
+                self._reply('التحكم بسطح المكتب غير متاح.')
+                return
+            if self.desktop.cancel.is_set():
+                return
+            if definition_kind == 'graph':
+                run_id = self.db.start_reviewed_graph_procedure_run(
+                    session_id, name, revision, definition
+                )
+            else:
+                run_id = self.db.start_reviewed_procedure_run(
+                    session_id, name, revision, definition
+                )
+            if run_id is None:
+                self._reply('تعذر إنشاء سجل الإجراء.')
+                return
+            self._active_inventory_runs.add(run_id)
+
+        if definition_kind == 'graph':
+            state, result = self._execute_reviewed_procedure_graph(
+                session_id, run_id, definition, allowed=allowed
+            )
+        else:
+            state, result = self._execute_logged_inventory(
+                session_id, run_id, definition, allowed=allowed
+            )
+        with self._lock:
+            if (self._closed or self.session_id != session_id or not allowed()
+                    or not getattr(self.settings, 'remote_desktop_enabled', False)):
+                return
+            if state == 'done' and not self.desktop.cancel.is_set():
+                self.db.record_reviewed_procedure_success(session_id, name, revision, run_id)
+            self.publish(f'سجل الإجراء {run_id}\n{result}')
 
     def _skill_command(self, text):
         parts = text.casefold().split()
@@ -1678,7 +1904,7 @@ class RemoteAssistant:
             state, result = run_inventory_plan(
                 self.desktop, steps, publish_step,
                 lambda step, tool, status: self.db.checkpoint_desktop_step(run_id, step, tool, status),
-                permitted=permitted,
+                permitted=permitted, files=self.files,
             )
         except Exception:
             state, result = 'unverified', 'توقفت متابعة القراءة. افحص سجل المهمة.'
@@ -2032,7 +2258,7 @@ class RemoteAssistant:
         # commands handled by early-return branches below.
         if not _desktop_choice(text):
             self._desktop_clarification = None
-        if self._skill_command(text) or self._memory_command(text):
+        if self._procedure_command(text) or self._skill_command(text) or self._memory_command(text):
             return
         from ..agent.intent import explicit_example_only
         if explicit_example_only(text):
@@ -2395,6 +2621,8 @@ class RemoteAssistant:
             self._run_reviewed_file_action(approval, approval_session, approval_generation)
         elif approval.kind in {'save_skill', 'run_skill'}:
             self._approved_skill(approval)
+        elif approval.kind in {'save_procedure', 'run_procedure'}:
+            self._approved_procedure(approval)
         elif approval.kind == 'run_read_graph':
             self._run_read_graph(approval, approval_generation)
         elif approval.kind == 'run_file_action_graph':

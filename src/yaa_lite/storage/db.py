@@ -4,12 +4,14 @@ import json
 import re
 import sqlite3
 import threading
+import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from ..config import data_dir
 from ..security.manager import SecurityError, SecurityManager
+from .encrypted_sqlite import get_encrypted_store, is_encrypted_database, release_encrypted_store
 
 
 class ChatDB:
@@ -20,17 +22,101 @@ class ChatDB:
     """
 
     def __init__(self, path: Path | None = None, *, memory_security: SecurityManager | None = None):
-        self.path = path or (data_dir() / "assistant.sqlite3")
+        candidate = Path(path or (data_dir() / "assistant.sqlite3")).expanduser()
+        if candidate.is_symlink():
+            raise SecurityError("Refusing to open a symlink as the assistant database")
+        self.path = candidate.resolve()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self._memory_security = memory_security
+        self._encrypted_store = None
+        self._read_only = False
         self._lock = threading.RLock()
-        self._init()
+        if memory_security is not None:
+            self._encrypted_store = get_encrypted_store(self.path, memory_security)
+            self._lock = self._encrypted_store.lock
+        elif is_encrypted_database(self.path):
+            raise SecurityError("Unlock the app before opening its encrypted database")
+        self._closed = False
+        try:
+            if self._encrypted_store is not None:
+                self._verify_existing_security_marker()
+            self._init()
+        except Exception:
+            self.close()
+            raise
+
+    def _verify_existing_security_marker(self):
+        if self._encrypted_store is None:
+            return
+        con = self._encrypted_store.connection
+        try:
+            marker = con.execute("SELECT 1 FROM owner_note_security WHERE id=1").fetchone()
+        except sqlite3.OperationalError:
+            marker = None
+        if marker and not self._owner_note_policy(con)[1]:
+            raise SecurityError("Database security key does not match")
+
+    def attach_security(self, security: SecurityManager) -> None:
+        """Attach an unlocked manager and migrate the entire SQLite file at rest."""
+        if not security.unlocked:
+            self._read_only = True
+            raise SecurityError("Unlock before attaching database security")
+        if self._encrypted_store is not None:
+            if not self._encrypted_store.matches(security):
+                raise SecurityError("Database security key does not match")
+            self._memory_security = security
+            self._init()
+            return
+        previous = self._memory_security
+        previous_lock = self._lock
+        try:
+            store = get_encrypted_store(self.path, security)
+        except Exception:
+            # Preserve read access for recovery, but never permit further
+            # plaintext writes after a failed security upgrade.
+            self._read_only = True
+            raise
+        self._encrypted_store = store
+        self._lock = store.lock
+        self._memory_security = security
+        try:
+            self._verify_existing_security_marker()
+            self._init()
+        except Exception:
+            self._encrypted_store = None
+            self._lock = previous_lock
+            self._memory_security = previous
+            self._read_only = True
+            release_encrypted_store(store)
+            raise
 
     def _connect(self):
-        con = sqlite3.connect(self.path, timeout=5)
+        if self._closed:
+            raise SecurityError("The database has been closed")
+        if self._encrypted_store is not None:
+            return self._encrypted_store.context()
+        if self._read_only:
+            uri = self.path.as_uri() + "?mode=ro"
+            con = sqlite3.connect(uri, uri=True, timeout=5)
+        else:
+            con = sqlite3.connect(self.path, timeout=5)
         con.row_factory = sqlite3.Row
         # SQLite clears deleted/overwritten record bytes in pages it rewrites.
         con.execute("PRAGMA secure_delete=ON")
         return con
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        store, self._encrypted_store = self._encrypted_store, None
+        release_encrypted_store(store)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
 
     @staticmethod
     def _columns(con: sqlite3.Connection, table: str) -> set[str]:
@@ -38,8 +124,8 @@ class ChatDB:
 
     def _init(self):
         with self._lock, self._connect() as con:
-            con.execute("PRAGMA journal_mode=WAL")
-            con.execute("PRAGMA synchronous=NORMAL")
+            con.execute("PRAGMA journal_mode=MEMORY" if self._encrypted_store is not None else "PRAGMA journal_mode=WAL")
+            con.execute("PRAGMA synchronous=FULL" if self._encrypted_store is not None else "PRAGMA synchronous=NORMAL")
             con.execute("PRAGMA foreign_keys=ON")
             con.execute(
                 "CREATE TABLE IF NOT EXISTS sessions ("
@@ -156,6 +242,16 @@ class ChatDB:
                 "run_id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, "
                 "name TEXT NOT NULL, version INTEGER NOT NULL)"
             )
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS reviewed_procedures ("
+                "session_id INTEGER NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, "
+                "revision TEXT NOT NULL, steps_json TEXT NOT NULL, successful_runs INTEGER NOT NULL DEFAULT 0, "
+                "last_verified_at TEXT, PRIMARY KEY(session_id,name))"
+            )
+            con.execute(
+                "CREATE TABLE IF NOT EXISTS reviewed_procedure_runs ("
+                "run_id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, name TEXT NOT NULL, revision TEXT NOT NULL)"
+            )
             con.execute("CREATE INDEX IF NOT EXISTS idx_skill_evidence_session ON reviewed_skill_run_evidence(session_id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_desktop_runs_session ON desktop_runs(session_id,id)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)")
@@ -175,7 +271,10 @@ class ChatDB:
             migrated_owner_notes = self._migrate_owner_note_encryption(con)
             migrated_other_memory = self._migrate_other_memory_encryption(con)
             migrated_pending = self._migrate_pending_action_encryption(con)
-            if migrated_owner_notes or migrated_other_memory or migrated_pending:
+            migrated_chat = self._migrate_chat_content(con)
+            migrated_logs = self._migrate_log_content(con)
+            migrated_rules = self._migrate_rule_content(con)
+            if migrated_owner_notes or migrated_other_memory or migrated_pending or migrated_chat or migrated_logs or migrated_rules:
                 con.commit()
                 # Old frames may contain plaintext from before the migration.
                 # Do not delay startup if another connection still needs them.
@@ -185,11 +284,82 @@ class ChatDB:
                 except sqlite3.OperationalError:
                     pass
 
+    @staticmethod
+    def _chat_aad(kind, *identity):
+        return b"yaa-chat-content:v1:" + json.dumps([kind, *identity], ensure_ascii=False,
+                                                      separators=(",", ":")).encode("utf-8")
+
+    def _chat_encrypt(self, kind, value, *identity):
+        return self._memory_security.encrypt(value.encode("utf-8"), self._chat_aad(kind, *identity))
+
+    def _chat_decode(self, protected, kind, value, *identity):
+        if not protected:
+            return value if isinstance(value, str) else None
+        if not isinstance(value, bytes):
+            return None
+        try:
+            return self._memory_security.decrypt(value, self._chat_aad(kind, *identity)).decode("utf-8")
+        except (SecurityError, UnicodeError):
+            return None
+
+    def _migrate_chat_content(self, con):
+        con.execute("CREATE TABLE IF NOT EXISTS chat_content_migration (version INTEGER PRIMARY KEY)")
+        protected, unlocked = self._owner_note_policy(con)
+        if not protected or not unlocked or con.execute(
+            "SELECT 1 FROM chat_content_migration WHERE version=1"
+        ).fetchone():
+            return False
+        changed = False
+        for row in con.execute("SELECT id,title,category FROM sessions").fetchall():
+            if not isinstance(row["title"], str) or not isinstance(row["category"], str):
+                raise SecurityError("Unrecognized legacy session content")
+            con.execute("UPDATE sessions SET title=?,category=? WHERE id=?", (
+                self._chat_encrypt("title", row["title"], row["id"]),
+                self._chat_encrypt("category", row["category"], row["id"]), row["id"]))
+            changed = True
+        for row in con.execute("SELECT id,session_id,role,agent,content FROM messages").fetchall():
+            if not isinstance(row["content"], str):
+                raise SecurityError("Unrecognized legacy message content")
+            con.execute("UPDATE messages SET content=? WHERE id=?", (
+                self._chat_encrypt("message", row["content"], row["id"], row["session_id"],
+                                   row["role"], row["agent"]), row["id"]))
+            changed = True
+        con.execute("INSERT INTO chat_content_migration(version) VALUES(1)")
+        return changed
+
+    def _session_content(self, row, protected):
+        result = dict(row)
+        for field in ("title", "category"):
+            value = self._chat_decode(protected, field, row[field], row["id"])
+            if value is None:
+                return None
+            result[field] = value
+        return result
+
+    def _chat_search_functions(self, con, protected):
+        # SQLite evaluates LIKE over transient decrypted strings; no plaintext
+        # index, temporary file or persisted search cache is introduced.
+        con.execute("PRAGMA temp_store=MEMORY")
+        con.create_function("yaa_title", 2, lambda value, sid:
+                            self._chat_decode(protected, "title", value, sid))
+        con.create_function("yaa_message", 5, lambda value, mid, sid, role, agent:
+                            self._chat_decode(protected, "message", value, mid, sid, role, agent))
+
     # ---------------- Chat sessions ----------------
     def create_session(self, agent: str, title: str = "محادثة جديدة", category: str = "") -> int:
         with self._lock, self._connect() as con:
-            cur = con.execute("INSERT INTO sessions(title,agent,category) VALUES(?,?,?)", (title[:120], agent, category[:60]))
-            return int(cur.lastrowid)
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                raise SecurityError("Unlock before creating a chat session")
+            cur = con.execute("INSERT INTO sessions(title,agent,category) VALUES(?,?,?)",
+                              ("" if protected else title[:120], agent, "" if protected else category[:60]))
+            sid = int(cur.lastrowid)
+            if protected:
+                con.execute("UPDATE sessions SET title=?,category=? WHERE id=?", (
+                    self._chat_encrypt("title", title[:120], sid),
+                    self._chat_encrypt("category", category[:60], sid), sid))
+            return sid
 
     def ensure_session(self, agent: str) -> int:
         with self._lock, self._connect() as con:
@@ -200,6 +370,9 @@ class ChatDB:
 
     def list_sessions(self, limit: int = 50, include_archived: bool = False) -> list[dict]:
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return []
             if include_archived:
                 rows = con.execute(
                     "SELECT * FROM sessions ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT ?",
@@ -210,19 +383,28 @@ class ChatDB:
                     "SELECT * FROM sessions WHERE archived=0 ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT ?",
                     (max(1, int(limit)),),
                 ).fetchall()
-        return [dict(r) for r in rows]
+            return [item for r in rows if (item := self._session_content(r, protected)) is not None]
 
     def get_session(self, session_id: int) -> dict | None:
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return None
             row = con.execute("SELECT * FROM sessions WHERE id=?", (int(session_id),)).fetchone()
-        return dict(row) if row else None
+            return self._session_content(row, protected) if row else None
 
     def rename_session_from_first_message(self, session_id: int, text: str) -> None:
         title = " ".join((text or "").strip().split())[:48] or "محادثة جديدة"
         with self._lock, self._connect() as con:
-            row = con.execute("SELECT title FROM sessions WHERE id=?", (int(session_id),)).fetchone()
-            if row and str(row["title"]) in {"محادثة جديدة", "New chat"}:
-                con.execute("UPDATE sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (title, int(session_id)))
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                raise SecurityError("Unlock before renaming a chat")
+            sid = int(session_id)
+            row = con.execute("SELECT title FROM sessions WHERE id=?", (sid,)).fetchone()
+            if row and self._chat_decode(protected, "title", row["title"], sid) in {"محادثة جديدة", "New chat"}:
+                stored = self._chat_encrypt("title", title, sid) if protected else title
+                con.execute("UPDATE sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (stored, sid))
 
     def update_session(self, session_id: int, *, title: str | None = None, pinned: bool | None = None,
                        archived: bool | None = None, category: str | None = None,
@@ -237,13 +419,23 @@ class ChatDB:
                 values.append(value)
         if not fields:
             return
-        values.append(int(session_id))
+        sid = int(session_id)
         with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked and (title is not None or category is not None):
+                raise SecurityError("Unlock before changing chat content")
+            if protected:
+                for index, field in enumerate(fields):
+                    if field in {"title=?", "category=?"}:
+                        values[index] = self._chat_encrypt(field[:-2], values[index], sid)
+            values.append(sid)
             con.execute(f"UPDATE sessions SET {', '.join(fields)}, updated_at=CURRENT_TIMESTAMP WHERE id=?", values)
             if is_private:
                 con.execute("DELETE FROM memory_items WHERE source_session_id=?", (int(session_id),))
                 self._delete_desktop_runs(con, int(session_id))
                 con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
+                con.execute("DELETE FROM reviewed_procedures WHERE session_id=?", (int(session_id),))
             if memory_enabled is False:
                 con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
                             "(SELECT id FROM desktop_runs WHERE session_id=?)", (int(session_id),))
@@ -253,6 +445,7 @@ class ChatDB:
         con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
                     "(SELECT id FROM desktop_runs WHERE session_id=?)", (session_id,))
         con.execute("DELETE FROM reviewed_skill_run_evidence WHERE session_id=?", (session_id,))
+        con.execute("DELETE FROM reviewed_procedure_runs WHERE session_id=?", (session_id,))
         con.execute("DELETE FROM desktop_run_steps WHERE run_id IN "
                     "(SELECT id FROM desktop_runs WHERE session_id=?)", (session_id,))
         con.execute("DELETE FROM desktop_runs WHERE session_id=?", (session_id,))
@@ -264,18 +457,24 @@ class ChatDB:
             con.execute("DELETE FROM memory_items WHERE source_session_id=?", (int(session_id),))
             self._delete_desktop_runs(con, int(session_id))
             con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
+            con.execute("DELETE FROM reviewed_procedures WHERE session_id=?", (int(session_id),))
             con.execute("DELETE FROM sessions WHERE id=?", (int(session_id),))
 
     def search_sessions(self, query: str, limit: int = 50) -> list[dict]:
         q = f"%{query.strip()}%"
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return []
+            self._chat_search_functions(con, protected)
             rows = con.execute(
                 "SELECT DISTINCT s.* FROM sessions s LEFT JOIN messages m ON m.session_id=s.id "
-                "WHERE s.archived=0 AND (s.title LIKE ? OR m.content LIKE ?) "
+                "WHERE s.archived=0 AND (yaa_title(s.title,s.id) LIKE ? OR "
+                "yaa_message(m.content,m.id,m.session_id,m.role,m.agent) LIKE ?) "
                 "ORDER BY s.pinned DESC,s.updated_at DESC LIMIT ?",
                 (q, q, max(1, int(limit))),
             ).fetchall()
-        return [dict(r) for r in rows]
+            return [item for r in rows if (item := self._session_content(r, protected)) is not None]
 
     def touch_session(self, session_id: int) -> None:
         with self._lock, self._connect() as con:
@@ -283,26 +482,43 @@ class ChatDB:
 
     def add_message(self, role: str, content: str, agent: str, session_id: int | None = None):
         with self._lock, self._connect() as con:
-            con.execute(
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                raise SecurityError("Unlock before storing chat messages")
+            cur = con.execute(
                 "INSERT INTO messages(role,content,agent,session_id) VALUES(?,?,?,?)",
-                (role, content, agent, session_id),
+                (role, "" if protected else content, agent, session_id),
             )
+            if protected:
+                mid = int(cur.lastrowid)
+                con.execute("UPDATE messages SET content=? WHERE id=?", (
+                    self._chat_encrypt("message", content, mid, session_id, role, agent), mid))
             if session_id:
                 con.execute("UPDATE sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=?", (int(session_id),))
 
     def recent_messages(self, agent: str, limit: int = 30, session_id: int | None = None) -> list[dict]:
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return []
             if session_id:
                 rows = con.execute(
-                    "SELECT role,content FROM messages WHERE session_id=? ORDER BY id DESC LIMIT ?",
+                    "SELECT * FROM messages WHERE session_id=? ORDER BY id DESC LIMIT ?",
                     (int(session_id), limit),
                 ).fetchall()
             else:
                 rows = con.execute(
-                    "SELECT role,content FROM messages WHERE agent=? ORDER BY id DESC LIMIT ?",
+                    "SELECT * FROM messages WHERE agent=? ORDER BY id DESC LIMIT ?",
                     (agent, limit),
                 ).fetchall()
-        return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+            result = []
+            for row in reversed(rows):
+                content = self._chat_decode(protected, "message", row["content"], row["id"],
+                                            row["session_id"], row["role"], row["agent"])
+                if content is not None:
+                    result.append({"role": row["role"], "content": content})
+            return result
 
     def clear_messages(self, agent: str | None = None, session_id: int | None = None) -> None:
         with self._lock, self._connect() as con:
@@ -313,17 +529,47 @@ class ChatDB:
             else:
                 con.execute("DELETE FROM messages")
 
+    def _migrate_log_content(self, con):
+        protected, unlocked = self._owner_note_policy(con)
+        if not protected or not unlocked:
+            return False
+        changed = False
+        # Fixed table/column names only. Preserve timestamps and identifiers.
+        for table, identity in (("activity", "kind"), ("task_events", "event")):
+            for row in con.execute(f"SELECT id,{identity},detail FROM {table} WHERE typeof(detail)='text'").fetchall():
+                stored = self._chat_encrypt(table, row["detail"], row["id"], row[identity])
+                con.execute(f"UPDATE {table} SET detail=? WHERE id=?", (stored, row["id"]))
+                changed = True
+        return changed
+
     # ---------------- Activity ----------------
     def add_activity(self, kind: str, detail: str):
         with self._lock, self._connect() as con:
-            con.execute("INSERT INTO activity(kind,detail) VALUES(?,?)", (kind, (detail or "")[:8000]))
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return
+            content = (detail or "")[:8000]
+            cur = con.execute("INSERT INTO activity(kind,detail) VALUES(?,?)", (kind, "" if protected else content))
+            if protected:
+                rid = int(cur.lastrowid)
+                con.execute("UPDATE activity SET detail=? WHERE id=?", (
+                    self._chat_encrypt("activity", content, rid, kind), rid))
 
     def recent_activity(self, limit: int = 200) -> list[dict]:
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return []
             rows = con.execute(
                 "SELECT id,created_at,kind,detail FROM activity ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
-        return [dict(row) for row in rows]
+            result = []
+            for row in rows:
+                detail = self._chat_decode(protected, "activity", row["detail"], row["id"], row["kind"])
+                if detail is not None:
+                    result.append({**dict(row), "detail": detail})
+            return result
 
     def clear_activity(self) -> None:
         with self._lock, self._connect() as con:
@@ -452,6 +698,55 @@ class ChatDB:
         return len(self.list_groups(keyword=keyword, limit=5000))
 
     # ---------------- Smart rules ----------------
+    _RULE_CONTENT_FIELDS = ("name", "command_text", "source_page_url", "group_keyword",
+                            "weekdays", "post_urls", "selected_groups")
+
+    def _migrate_rule_content(self, con):
+        protected, unlocked = self._owner_note_policy(con)
+        if not protected or not unlocked:
+            return False
+        con.execute("CREATE TABLE IF NOT EXISTS rule_content_migration (version INTEGER PRIMARY KEY)")
+        if con.execute("SELECT 1 FROM rule_content_migration WHERE version=1").fetchone():
+            return False
+        rows = con.execute("SELECT * FROM smart_rules").fetchall()
+        for row in rows:
+            if any(not isinstance(row[field], str) for field in self._RULE_CONTENT_FIELDS):
+                raise SecurityError("Unrecognized legacy rule content")
+            self._encrypt_rule_content(con, row["id"], row)
+        con.execute("INSERT INTO rule_content_migration(version) VALUES(1)")
+        return bool(rows)
+
+    def _encrypt_rule_content(self, con, rule_id, values):
+        fields = self._RULE_CONTENT_FIELDS
+        encrypted = [self._chat_encrypt("rule:" + field, values[field], rule_id) for field in fields]
+        con.execute("UPDATE smart_rules SET " + ",".join(field + "=?" for field in fields) + " WHERE id=?",
+                    (*encrypted, rule_id))
+
+    def _decode_rule(self, row, protected):
+        if row is None:
+            return None
+        result = dict(row)
+        if protected:
+            for field in self._RULE_CONTENT_FIELDS:
+                value = self._chat_decode(True, "rule:" + field, row[field], row["id"])
+                if value is None:
+                    return None
+                result[field] = value
+        elif any(isinstance(row[field], bytes) for field in self._RULE_CONTENT_FIELDS):
+            # Never interpret ciphertext as a legacy plaintext schedule.
+            return None
+        for field in ("weekdays", "post_urls", "selected_groups"):
+            try:
+                value = json.loads(result[field] or "[]")
+                if not isinstance(value, list):
+                    raise ValueError("Expected list")
+                result[field] = value
+            except (ValueError, TypeError):
+                if protected:
+                    return None
+                result[field] = []
+        return result
+
     def add_rule(self, plan: Any) -> int:
         weekdays = list(getattr(plan, "weekdays", []) or [])
         run_once_at = str(getattr(plan, "run_once_at", "") or "")
@@ -460,66 +755,60 @@ class ChatDB:
         else:
             from ..agent.legacy_smart import calculate_next_run
             next_run = calculate_next_run(weekdays, str(getattr(plan, "run_time", "20:00")))
+        fields = {
+            "name": str(plan.name), "command_text": str(plan.command_text),
+            "source_page_url": str(plan.source_page_url), "weekdays": json.dumps(weekdays),
+            "group_keyword": str(plan.group_keyword),
+            "post_urls": json.dumps(getattr(plan, "post_urls", []) or [], ensure_ascii=False),
+            "selected_groups": json.dumps(getattr(plan, "selected_groups", []) or [], ensure_ascii=False),
+        }
         with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                raise SecurityError("Unlock before storing a scheduled rule")
+            stored = {field: "" if protected else value for field, value in fields.items()}
             cur = con.execute(
                 "INSERT INTO smart_rules(name,command_text,source_page_url,weekdays,run_time,run_once_at,post_mode,post_offset,"
                 "group_keyword,max_groups,interval_seconds,no_repeat_days,share_mode,next_run_at,post_count,post_urls,selected_groups,approval_snapshot,enabled) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
-                (
-                    str(plan.name), str(plan.command_text), str(plan.source_page_url), json.dumps(weekdays),
-                    str(plan.run_time), run_once_at, str(plan.post_mode), int(plan.post_offset),
-                    str(plan.group_keyword), int(plan.max_groups), int(plan.interval_seconds), int(plan.no_repeat_days),
-                    str(plan.share_mode), next_run, max(1, min(4, int(getattr(plan, "post_count", 1)))),
-                    json.dumps(getattr(plan, "post_urls", []) or [], ensure_ascii=False),
-                    json.dumps(getattr(plan, "selected_groups", []) or [], ensure_ascii=False),
-                    int(bool(getattr(plan, "approval_snapshot", False))),
-                ),
+                (stored["name"], stored["command_text"], stored["source_page_url"], stored["weekdays"],
+                 str(plan.run_time), run_once_at, str(plan.post_mode), int(plan.post_offset),
+                 stored["group_keyword"], int(plan.max_groups), int(plan.interval_seconds), int(plan.no_repeat_days),
+                 str(plan.share_mode), next_run, max(1, min(4, int(getattr(plan, "post_count", 1)))),
+                 stored["post_urls"], stored["selected_groups"], int(bool(getattr(plan, "approval_snapshot", False)))),
             )
-            return int(cur.lastrowid)
+            rule_id = int(cur.lastrowid)
+            if protected:
+                self._encrypt_rule_content(con, rule_id, fields)
+            return rule_id
 
     def list_rules(self, limit: int = 100) -> list[dict]:
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return []
             rows = con.execute("SELECT * FROM smart_rules ORDER BY id DESC LIMIT ?", (max(1, int(limit)),)).fetchall()
-        out = []
-        for r in rows:
-            d = dict(r)
-            try:
-                d["weekdays"] = json.loads(d.get("weekdays") or "[]")
-            except Exception:
-                d["weekdays"] = []
-            for key in ("post_urls", "selected_groups"):
-                try:
-                    d[key] = json.loads(d.get(key) or "[]")
-                except (ValueError, TypeError):
-                    d[key] = []
-            out.append(d)
-        return out
+            return [item for row in rows if (item := self._decode_rule(row, protected)) is not None]
 
     def get_rule(self, rule_id: int) -> dict | None:
         with self._lock, self._connect() as con:
-            r = con.execute("SELECT * FROM smart_rules WHERE id=?", (int(rule_id),)).fetchone()
-        if not r:
-            return None
-        d = dict(r)
-        try:
-            d["weekdays"] = json.loads(d.get("weekdays") or "[]")
-        except Exception:
-            d["weekdays"] = []
-        for key in ("post_urls", "selected_groups"):
-            try:
-                d[key] = json.loads(d.get(key) or "[]")
-            except (ValueError, TypeError):
-                d[key] = []
-        return d
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return None
+            return self._decode_rule(con.execute("SELECT * FROM smart_rules WHERE id=?", (int(rule_id),)).fetchone(), protected)
 
     def due_rules(self, now_iso: str | None = None) -> list[dict]:
         now_iso = now_iso or datetime.now().replace(microsecond=0).isoformat()
         with self._lock, self._connect() as con:
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return []
             rows = con.execute(
                 "SELECT * FROM smart_rules WHERE enabled=1 AND next_run_at IS NOT NULL AND next_run_at<=? ORDER BY next_run_at,id",
                 (now_iso,),
             ).fetchall()
-        return [self.get_rule(int(r["id"])) for r in rows if r]
+            return [item for row in rows if (item := self._decode_rule(row, protected)) is not None]
 
     def advance_rule(self, rule_id: int) -> None:
         rule = self.get_rule(rule_id)
@@ -545,7 +834,16 @@ class ChatDB:
 
     def add_task_event(self, rule_id: int | None, event: str, detail: str = "") -> None:
         with self._lock, self._connect() as con:
-            con.execute("INSERT INTO task_events(rule_id,event,detail) VALUES(?,?,?)", (rule_id, event, detail[:4000]))
+            con.execute("BEGIN IMMEDIATE")
+            protected, unlocked = self._owner_note_policy(con)
+            if protected and not unlocked:
+                return
+            content = detail[:4000]
+            cur = con.execute("INSERT INTO task_events(rule_id,event,detail) VALUES(?,?,?)", (rule_id, event, "" if protected else content))
+            if protected:
+                rid = int(cur.lastrowid)
+                con.execute("UPDATE task_events SET detail=? WHERE id=?", (
+                    self._chat_encrypt("task_events", content, rid, event), rid))
 
     _MEMORY_SOURCE_VISIBLE = (
         "(source_session_id IS NULL OR EXISTS (SELECT 1 FROM sessions "
@@ -740,6 +1038,217 @@ class ChatDB:
         with self._lock, self._connect() as con:
             cursor = con.execute("DELETE FROM reviewed_skills WHERE session_id=? AND name=?", (session_id, name))
             return bool(cursor.rowcount)
+
+    def reviewed_procedures(self, session_id):
+        from ..agent.procedures import validate_procedure, validate_procedure_graph
+
+        with self._lock, self._connect() as con:
+            rows = con.execute(
+                "SELECT p.* FROM reviewed_procedures p JOIN sessions s ON s.id=p.session_id "
+                "WHERE p.session_id=? AND s.is_private=0 AND s.memory_enabled=1 ORDER BY p.name",
+                (session_id,),
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    definition = json.loads(item.pop("steps_json"))
+                    if isinstance(definition, list):
+                        item["steps"] = validate_procedure(item["name"], definition)
+                        item["definition_kind"] = "sequence"
+                    elif (isinstance(definition, dict) and set(definition) == {"type", "nodes"}
+                          and definition.get("type") == "read_graph_v1"):
+                        from ..remote.read_graph import decode_graph
+                        nodes = validate_procedure_graph(
+                            item["name"], decode_graph(json.dumps(definition["nodes"], ensure_ascii=False))
+                        )
+                        item["nodes"] = nodes
+                        item["steps"] = tuple(node.tool for node in nodes)
+                        item["definition_kind"] = "graph"
+                    else:
+                        continue
+                except (ValueError, TypeError, KeyError):
+                    continue
+                result.append(item)
+            return result
+
+    def save_reviewed_procedure(self, session_id, name, steps, expected_revision):
+        from ..agent.procedures import validate_procedure
+
+        steps = validate_procedure(name, steps)
+        return self._save_reviewed_procedure_definition(
+            session_id, name, list(steps), expected_revision
+        )
+
+    def save_reviewed_graph_procedure(self, session_id, name, nodes, expected_revision):
+        from ..agent.procedures import validate_procedure_graph
+        from ..remote.read_graph import encode_graph
+
+        nodes = validate_procedure_graph(name, nodes)
+        definition = {
+            "type": "read_graph_v1",
+            "nodes": json.loads(encode_graph(nodes)),
+        }
+        return self._save_reviewed_procedure_definition(
+            session_id, name, definition, expected_revision
+        )
+
+    def _save_reviewed_procedure_definition(self, session_id, name, definition, expected_revision):
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not con.execute(self._MEMORY_SOURCE_WRITABLE, (session_id,)).fetchone():
+                return False
+            current = con.execute(
+                "SELECT version,revision FROM reviewed_procedures WHERE session_id=? AND name=?",
+                (session_id, name),
+            ).fetchone()
+            if (current["revision"] if current else None) != expected_revision:
+                return False
+            if current is None and con.execute(
+                "SELECT count(*) FROM reviewed_procedures WHERE session_id=?", (session_id,)
+            ).fetchone()[0] >= 20:
+                return False
+            con.execute(
+                "INSERT INTO reviewed_procedures(session_id,name,version,revision,steps_json) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(session_id,name) DO UPDATE SET version=excluded.version,revision=excluded.revision, "
+                "steps_json=excluded.steps_json,successful_runs=0,last_verified_at=NULL",
+                (session_id, name, current["version"] + 1 if current else 1, uuid.uuid4().hex,
+                 json.dumps(definition, ensure_ascii=False, separators=(",", ":"))),
+            )
+            return True
+
+    def delete_reviewed_procedure(self, session_id, name):
+        with self._lock, self._connect() as con:
+            return bool(con.execute("DELETE FROM reviewed_procedures WHERE session_id=? AND name=?",
+                                    (session_id, name)).rowcount)
+
+    def start_reviewed_procedure_run(self, session_id, name, revision, steps):
+        from ..agent.procedures import validate_procedure
+
+        steps = validate_procedure(name, steps)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not con.execute(self._MEMORY_SOURCE_WRITABLE, (session_id,)).fetchone():
+                return None
+            recipe = con.execute("SELECT steps_json FROM reviewed_procedures WHERE session_id=? AND name=? AND revision=?",
+                                 (session_id, name, revision)).fetchone()
+            try:
+                if not recipe or validate_procedure(name, json.loads(recipe["steps_json"])) != steps:
+                    return None
+            except (TypeError, ValueError):
+                return None
+            run_id = int(con.execute("INSERT INTO desktop_runs(session_id,kind,started_at) "
+                                     "VALUES(?,'inventory',CURRENT_TIMESTAMP)", (session_id,)).lastrowid)
+            con.executemany("INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                            ((run_id, i, tool) for i, tool in enumerate(steps, 1)))
+            con.execute("INSERT INTO reviewed_procedure_runs(run_id,session_id,name,revision) VALUES(?,?,?,?)",
+                        (run_id, session_id, name, revision))
+            return run_id
+
+    def start_reviewed_graph_procedure_run(self, session_id, name, revision, nodes):
+        from ..agent.procedures import validate_procedure_graph
+        from ..remote.read_graph import encode_graph, decode_graph
+
+        nodes = validate_procedure_graph(name, nodes)
+        encoded = encode_graph(nodes)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not con.execute(self._MEMORY_SOURCE_WRITABLE, (session_id,)).fetchone():
+                return None
+            recipe = con.execute(
+                "SELECT steps_json FROM reviewed_procedures WHERE session_id=? AND name=? AND revision=?",
+                (session_id, name, revision),
+            ).fetchone()
+            try:
+                definition = json.loads(recipe["steps_json"]) if recipe else None
+                if (not isinstance(definition, dict) or set(definition) != {"type", "nodes"}
+                        or definition.get("type") != "read_graph_v1"
+                        or encode_graph(validate_procedure_graph(
+                            name, decode_graph(json.dumps(definition["nodes"], ensure_ascii=False))
+                        )) != encoded):
+                    return None
+            except (TypeError, ValueError, KeyError):
+                return None
+            row = con.execute(
+                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
+                "SELECT id,'read_graph',CURRENT_TIMESTAMP,? FROM sessions "
+                "WHERE id=? AND is_private=0 AND memory_enabled=1",
+                (encoded, session_id),
+            )
+            if not row.rowcount:
+                return None
+            run_id = int(row.lastrowid)
+            con.executemany(
+                "INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,'planned')",
+                ((run_id, ordinal, node.tool) for ordinal, node in enumerate(nodes, 1)),
+            )
+            con.execute(
+                "INSERT INTO reviewed_procedure_runs(run_id,session_id,name,revision) VALUES(?,?,?,?)",
+                (run_id, session_id, name, revision),
+            )
+            return run_id
+
+    def record_reviewed_procedure_success(self, session_id, name, revision, run_id):
+        from ..agent.procedures import validate_procedure, validate_procedure_graph
+
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not con.execute(self._MEMORY_SOURCE_WRITABLE, (session_id,)).fetchone():
+                return False
+            procedure = con.execute(
+                "SELECT * FROM reviewed_procedures WHERE session_id=? AND name=? AND revision=?",
+                (session_id, name, revision),
+            ).fetchone()
+            if not procedure:
+                return False
+            try:
+                definition = json.loads(procedure["steps_json"])
+                if isinstance(definition, list):
+                    steps = validate_procedure(name, definition)
+                    run = con.execute(
+                        "SELECT 1 FROM desktop_runs r JOIN reviewed_procedure_runs p ON p.run_id=r.id "
+                        "WHERE r.id=? AND r.session_id=? AND p.session_id=r.session_id "
+                        "AND p.name=? AND p.revision=? AND r.kind='inventory' "
+                        "AND r.state='done' AND r.source_run_id IS NULL",
+                        (run_id, session_id, name, revision),
+                    ).fetchone()
+                    expected = [(i, tool, "returned") for i, tool in enumerate(steps, 1)]
+                elif (isinstance(definition, dict) and set(definition) == {"type", "nodes"}
+                      and definition.get("type") == "read_graph_v1"):
+                    from ..remote.read_graph import encode_graph, decode_graph
+                    nodes = validate_procedure_graph(
+                        name, decode_graph(json.dumps(definition["nodes"], ensure_ascii=False))
+                    )
+                    encoded = encode_graph(nodes)
+                    run = con.execute(
+                        "SELECT 1 FROM desktop_runs r JOIN reviewed_procedure_runs p ON p.run_id=r.id "
+                        "WHERE r.id=? AND r.session_id=? AND p.session_id=r.session_id "
+                        "AND p.name=? AND p.revision=? AND r.kind='read_graph' "
+                        "AND r.graph_json=? AND r.state='done' AND r.source_run_id IS NULL",
+                        (run_id, session_id, name, revision, encoded),
+                    ).fetchone()
+                    expected = [(i, node.tool, "returned") for i, node in enumerate(nodes, 1)]
+                else:
+                    return False
+            except (TypeError, ValueError, KeyError):
+                return False
+            actual = con.execute(
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step", (run_id,)
+            ).fetchall()
+            if not run or [tuple(row) for row in actual] != expected:
+                return False
+            claimed = con.execute(
+                "INSERT OR IGNORE INTO reviewed_skill_run_evidence(run_id,session_id,name,version) VALUES(?,?,?,?)",
+                (run_id, session_id, "procedure:" + name, procedure["version"]),
+            )
+            if not claimed.rowcount:
+                return False
+            con.execute(
+                "UPDATE reviewed_procedures SET successful_runs=successful_runs+1, "
+                "last_verified_at=CURRENT_TIMESTAMP WHERE session_id=? AND name=? AND revision=?",
+                (session_id, name, revision),
+            )
+            return True
 
     def start_desktop_run(self, session_id: int, *, inventory=(), source_run_id=None) -> int | None:
         with self._lock, self._connect() as con:
@@ -1540,10 +2049,21 @@ class ChatDB:
         q = f"%{term}%"
         results: list[dict] = []
         with self._lock, self._connect() as con:
-            for r in con.execute("SELECT id,title,updated_at FROM sessions WHERE title LIKE ? LIMIT ?", (q, limit)).fetchall():
-                results.append({"type": "chat", "id": r["id"], "title": r["title"], "detail": r["updated_at"]})
-            for r in con.execute("SELECT id,name,next_run_at FROM smart_rules WHERE name LIKE ? OR command_text LIKE ? LIMIT ?", (q, q, limit)).fetchall():
-                results.append({"type": "task", "id": r["id"], "title": r["name"], "detail": r["next_run_at"] or ""})
+            chat_protected, chat_unlocked = self._owner_note_policy(con)
+            if not chat_protected or chat_unlocked:
+                self._chat_search_functions(con, chat_protected)
+                for r in con.execute("SELECT id,yaa_title(title,id) AS title,updated_at FROM sessions "
+                                     "WHERE yaa_title(title,id) LIKE ? LIMIT ?", (q, limit)).fetchall():
+                    results.append({"type": "chat", "id": r["id"], "title": r["title"], "detail": r["updated_at"]})
+            if not chat_protected or chat_unlocked:
+                con.create_function("yaa_rule_text", 3, lambda field, value, rid:
+                                    self._chat_decode(chat_protected, "rule:" + field, value, rid))
+                for row in con.execute("SELECT * FROM smart_rules WHERE "
+                                       "yaa_rule_text('name',name,id) LIKE ? OR "
+                                       "yaa_rule_text('command_text',command_text,id) LIKE ? LIMIT ?", (q, q, limit)):
+                    r = self._decode_rule(row, chat_protected)
+                    if r is not None:
+                        results.append({"type": "task", "id": r["id"], "title": r["name"], "detail": r["next_run_at"] or ""})
             for r in con.execute("SELECT id,name,url FROM facebook_groups WHERE name LIKE ? OR tags LIKE ? LIMIT ?", (q, q, limit)).fetchall():
                 results.append({"type": "facebook", "id": r["id"], "title": r["name"], "detail": r["url"]})
             protected, unlocked = self._owner_note_policy(con)

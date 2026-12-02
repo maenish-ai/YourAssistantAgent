@@ -365,7 +365,7 @@ def apply_text_first_v300() -> None:
         self.db.rename_session_from_first_message(self.session_id, text)
         if self.on_session_title_changed:
             self.on_session_title_changed()
-        self.db.add_activity('chat_request', f'session={self.session_id}; {text[:360]}')
+        self.db.add_activity('chat_request', f'session={self.session_id}; input_chars={len(text)}')
         self.detail_btn.pack_forget()
         self.detail_box.pack_forget()
 

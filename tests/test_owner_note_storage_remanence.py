@@ -1,7 +1,9 @@
 import sqlite3
 from contextlib import closing
 
-from yaa_lite.security.manager import SecurityManager
+import pytest
+
+from yaa_lite.security.manager import SecurityError, SecurityManager
 from yaa_lite.storage.db import ChatDB
 
 
@@ -33,12 +35,20 @@ def test_busy_reader_keeps_its_snapshot_and_does_not_break_note_migration(tmp_pa
     session = db.create_session("hammer")
     db.remember_owner_note(old_note, session)
 
-    with closing(sqlite3.connect(path)) as reader:
+    reader = sqlite3.connect(path)
+    security = SecurityManager(tmp_path / "security")
+    security.setup("synthetic test passphrase")
+    try:
         reader.execute("BEGIN")
         assert reader.execute("SELECT content FROM memory_items").fetchone()[0] == old_note
-        security = SecurityManager(tmp_path / "security")
-        security.setup("synthetic test passphrase")
-        protected = ChatDB(path, memory_security=security)
+        with pytest.raises(SecurityError, match="Close other database readers"):
+            ChatDB(path, memory_security=security)
+        # A live legacy reader keeps its original snapshot; migration refuses
+        # to replace the file until that reader has released its transaction.
         assert reader.execute("SELECT content FROM memory_items").fetchone()[0] == old_note
-        assert protected.list_memory_items(kind="owner_note")[0]["content"] == old_note
         reader.rollback()
+    finally:
+        reader.close()
+    protected = ChatDB(path, memory_security=security)
+    assert protected.list_memory_items(kind="owner_note")[0]["content"] == old_note
+    assert old_note.encode() not in path.read_bytes()

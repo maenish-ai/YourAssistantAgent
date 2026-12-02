@@ -32,3 +32,8 @@ SQLite initialization took 7.984 ms and reopening took 2.888 ms. Percentiles use
 ## متابعة خصوصية SQLite
 
 بعد تفعيل `secure_delete`، بلغ وسيط الإدراج 0.864 مللي ثانية والـp95 بلغ 1.703 مللي ثانية على 1000 رسالة اصطناعية في Linux. بلغ وسيط قراءة 30 رسالة 0.204 مللي ثانية. هذه القياسات تصف التشغيل المحلي دون مقارنة مضبوطة قبل وبعد.
+
+
+## Encrypted SQLite snapshot workload — 2026-12-02
+
+A synthetic Linux/Python 3.13.5 run created a protected profile database and inserted 500 messages, each containing approximately 500 bytes, with one encrypted snapshot publication per transaction. Initialization measured 8.41 ms; the 500 commits took 0.877 s total (1.75 ms mean per commit); the final encrypted database file was 450,594 bytes. This is a single bounded sample, not a percentile study or a guarantee for large databases, concurrent workloads, Windows filesystem behavior or physical devices.

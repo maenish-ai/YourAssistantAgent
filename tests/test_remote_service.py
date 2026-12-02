@@ -2214,7 +2214,7 @@ def test_file_action_resume_previews_only_remaining_steps_and_cleans_payload_on_
     (root / "report.txt").write_text("owner-approved content", encoding="utf-8")
     security = SecurityManager(tmp_path / "security")
     security.setup("synthetic test passphrase")
-    conversation.db._memory_security = security
+    conversation.db.attach_security(security)
 
     assistant = conversation.assistant
     assistant.files = RemoteFiles(root)
@@ -2366,7 +2366,7 @@ def test_mixed_workflow_resume_reconciles_completed_write_and_runs_only_remainin
     (root / "archive").mkdir()
     security = SecurityManager(tmp_path / "mixed-security")
     security.setup("synthetic mixed workflow passphrase")
-    conversation.db._memory_security = security
+    conversation.db.attach_security(security)
 
     assistant = conversation.assistant
     assistant.files = RemoteFiles(root)
@@ -2545,3 +2545,233 @@ def test_mixed_workflow_hides_read_results_if_access_is_revoked_mid_run(conversa
     assert "secret-report.txt" not in final_text
 
 
+
+
+def test_named_procedure_persists_exact_steps_and_requires_fresh_approval(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: calls.append('windows') or {'windows': []})
+    monkeypatch.setattr(assistant.desktop, 'list_applications', lambda: calls.append('apps') or {'applications': []})
+    sid = assistant.session_id
+    assistant.text('/save_procedure morning apps windows apps')
+    assert not calls and conversation.db.reviewed_procedures(sid) == []
+    assistant.callback('approve:' + assistant._approval.token)
+    [saved] = ChatDB(conversation.db.path).reviewed_procedures(sid)
+    assert saved['steps'] == ('list_applications', 'list_windows', 'list_applications')
+    assert saved['version'] == 1 and saved['successful_runs'] == 0
+    assistant.text('/run_procedure morning')
+    assert not calls
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == ['apps', 'windows', 'apps']
+    [updated] = conversation.db.reviewed_procedures(sid)
+    assert updated['successful_runs'] == 1
+    assistant.text('/save_procedure morning windows windows')
+    assistant.callback('approve:' + assistant._approval.token)
+    [new] = conversation.db.reviewed_procedures(sid)
+    assert new['version'] == 2 and new['revision'] != saved['revision'] and new['successful_runs'] == 0
+    assistant.text('/forget_procedure morning')
+    assert not conversation.db.reviewed_procedures(sid)
+
+
+
+
+def test_named_sequential_procedure_can_read_browser_tabs_and_shared_file_metadata(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'list_browser_tabs', lambda: calls.append('tabs') or {'tabs': [{'title': 'Work'}]})
+    monkeypatch.setattr(assistant.files, 'listing', lambda path: calls.append('files') or {
+        'entries': [{'name': 'notes.txt', 'directory': False, 'size': 9}]
+    })
+    sid = assistant.session_id
+    assistant.text('/save_procedure review tabs files')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/run_procedure review')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert calls == ['tabs', 'files']
+    [record] = conversation.db.reviewed_procedures(sid)
+    assert record['successful_runs'] == 1
+    assert 'notes.txt' in conversation.events[-1]['text']
+
+def test_named_read_graph_procedure_saves_tabs_and_file_inventory_with_fresh_approval(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    conversation.settings.learning_enabled = True
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: calls.append('windows') or {'windows': [{'title': 'Settings'}]})
+    monkeypatch.setattr(assistant.desktop, 'list_browser_tabs', lambda: calls.append('tabs') or {'tabs': [{'title': 'Documentation'}]})
+    monkeypatch.setattr(assistant.files, 'listing', lambda path: calls.append('files') or {
+        'entries': [{'name': 'reports', 'directory': True}, {'name': 'summary.txt', 'directory': False, 'size': 12}]
+    })
+    sid = assistant.session_id
+
+    assistant.text('/save_procedure audit a:windows b:tabs:a c:files:b')
+    assert not calls and assistant._approval is not None
+    assert 'خطة قراءة مترابطة' in conversation.events[-1]['text']
+    assert 'لا توجد كتابة' in conversation.events[-1]['text']
+    assistant.callback('approve:' + assistant._approval.token)
+    [saved] = conversation.db.reviewed_procedures(sid)
+    assert saved['definition_kind'] == 'graph'
+    assert [(node.key, node.tool, node.dependencies) for node in saved['nodes']] == [
+        ('a', 'list_windows', ()), ('b', 'list_browser_tabs', ('a',)), ('c', 'list_files', ('b',))
+    ]
+    assert not calls
+
+    assistant.text('/run_procedure audit')
+    assert not calls and assistant._approval is not None
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    assistant.callback('approve:' + token)
+    assert calls == ['windows', 'tabs', 'files']
+    [updated] = conversation.db.reviewed_procedures(sid)
+    assert updated['successful_runs'] == 1
+    run = conversation.db.latest_desktop_run(sid)
+    assert run['kind'] == 'read_graph' and run['state'] == 'done'
+    assert [step['state'] for step in run['steps']] == ['returned', 'returned', 'returned']
+    assert 'summary.txt' in conversation.events[-1]['text']
+
+
+def test_named_read_graph_procedure_blocks_dependents_after_failed_read_but_runs_independent_branch(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    conversation.settings.learning_enabled = True
+    calls = []
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: calls.append('windows') or {'ok': False})
+    monkeypatch.setattr(assistant.desktop, 'list_browser_tabs', lambda: calls.append('tabs') or {'tabs': []})
+    monkeypatch.setattr(assistant.files, 'listing', lambda path: calls.append('files') or {'entries': []})
+    sid = assistant.session_id
+    assistant.text('/save_procedure audit a:windows b:tabs:a c:files')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/run_procedure audit')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert calls == ['windows', 'files']
+    [record] = conversation.db.reviewed_procedures(sid)
+    assert record['successful_runs'] == 0
+    run = conversation.db.latest_desktop_run(sid)
+    assert run['state'] == 'failed'
+    assert [step['state'] for step in run['steps']] == ['rejected', 'skipped', 'returned']
+
+
+
+def test_running_saved_procedure_does_not_clear_an_active_task_cancellation(conversation):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    conversation.settings.learning_enabled = True
+    assistant.text('/save_procedure audit windows tabs')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant._active_inventory_runs.add(987654)
+    assistant.desktop.cancel.set()
+    assistant.text('/run_procedure audit')
+    assert assistant.desktop.cancel.is_set()
+    assert assistant._approval is None
+    assert 'قيد التنفيذ' in conversation.events[-1]['text']
+    assistant._active_inventory_runs.discard(987654)
+
+def test_reviewed_graph_procedure_success_requires_exact_graph_ledger(conversation):
+    from yaa_lite.remote.read_graph import parse_graph
+    db = conversation.db
+    sid = conversation.assistant.session_id
+    nodes = parse_graph('a:windows b:tabs:a')
+    assert db.save_reviewed_graph_procedure(sid, 'audit', nodes, None)
+    [record] = db.reviewed_procedures(sid)
+    wrong = db.start_read_graph_run(sid, parse_graph('a:tabs b:windows:a'))
+    for ordinal, tool in enumerate(('list_browser_tabs', 'list_windows'), 1):
+        db.checkpoint_desktop_step(wrong, ordinal, tool, 'returned')
+    db.finish_desktop_run(wrong, 'done')
+    assert not db.record_reviewed_procedure_success(sid, 'audit', record['revision'], wrong)
+    run = db.start_reviewed_graph_procedure_run(sid, 'audit', record['revision'], nodes)
+    assert run is not None
+    for ordinal, node in enumerate(nodes, 1):
+        db.checkpoint_desktop_step(run, ordinal, node.tool, 'returned')
+    db.finish_desktop_run(run, 'done')
+    assert db.record_reviewed_procedure_success(sid, 'audit', record['revision'], run)
+    assert not db.record_reviewed_procedure_success(sid, 'audit', record['revision'], run)
+    assert db.reviewed_procedures(sid)[0]['successful_runs'] == 1
+
+def test_procedure_rejects_stale_preview_and_revoked_memory(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.learning_enabled = True
+    sid = assistant.session_id
+    monkeypatch.setattr(assistant.desktop, 'list_windows', lambda: pytest.fail('stale procedure executed'))
+    assistant.text('/save_procedure morning windows apps')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('/run_procedure morning')
+    token = assistant._approval.token
+    [old] = conversation.db.reviewed_procedures(sid)
+    assert conversation.db.delete_reviewed_procedure(sid, 'morning')
+    assert conversation.db.save_reviewed_procedure(sid, 'morning', old['steps'], None)
+    assistant.callback('approve:' + token)
+    assert conversation.db.reviewed_procedures(sid)[0]['successful_runs'] == 0
+    assistant.text('/run_procedure morning')
+    token = assistant._approval.token
+    conversation.db.update_session(sid, memory_enabled=False)
+    assistant.callback('approve:' + token)
+    assert conversation.db.reviewed_procedures(sid) == []
+    conversation.db.update_session(sid, is_private=True)
+    conversation.db.update_session(sid, is_private=False, memory_enabled=True)
+    assert conversation.db.reviewed_procedures(sid) == []
+
+
+def test_procedure_requires_exact_completed_ledger_and_single_evidence(conversation):
+    db = conversation.db
+    sid = conversation.assistant.session_id
+    steps = ('list_windows', 'list_applications')
+    assert db.save_reviewed_procedure(sid, 'morning', steps, None)
+    [row] = db.reviewed_procedures(sid)
+    wrong = db.start_desktop_run(sid, inventory=tuple(reversed(steps)))
+    for i, tool in enumerate(reversed(steps), 1):
+        db.checkpoint_desktop_step(wrong, i, tool, 'returned')
+    db.finish_desktop_run(wrong, 'done')
+    assert not db.record_reviewed_procedure_success(sid, 'morning', row['revision'], wrong)
+    unrelated = db.start_desktop_run(sid, inventory=steps)
+    for i, tool in enumerate(steps, 1):
+        db.checkpoint_desktop_step(unrelated, i, tool, 'returned')
+    db.finish_desktop_run(unrelated, 'done')
+    assert not db.record_reviewed_procedure_success(sid, 'morning', row['revision'], unrelated)
+    run = db.start_reviewed_procedure_run(sid, 'morning', row['revision'], steps)
+    for i, tool in enumerate(steps, 1):
+        db.checkpoint_desktop_step(run, i, tool, 'returned')
+    db.finish_desktop_run(run, 'done')
+    assert db.record_reviewed_procedure_success(sid, 'morning', row['revision'], run)
+    assert not db.record_reviewed_procedure_success(sid, 'morning', row['revision'], run)
+    assert db.reviewed_procedures(sid)[0]['successful_runs'] == 1
+    with pytest.raises(ValueError):
+        db.save_reviewed_procedure(sid, 'bad', ('list_windows', 'delete_file'), None)
+
+
+def test_semantic_memory_requires_consent_and_rechecks_visibility(conversation, monkeypatch):
+    assistant = conversation.assistant
+    settings = conversation.settings
+    db = conversation.db
+    sid = assistant.session_id
+    settings.learning_enabled = True
+    db.remember_owner_note('university appointment', sid)
+    calls = []
+    def rank(query, rows):
+        calls.append(query)
+        return rows
+    monkeypatch.setattr('yaa_lite.agent.semantic_memory.rank_semantic_notes', rank)
+    settings.learning_enabled = False
+    assistant.text('/memory_semantic موعد الجامعة')
+    assert not calls
+    settings.learning_enabled = True
+    assistant.text('/memory_semantic موعد الجامعة')
+    assert calls == ['موعد الجامعة']
+    assert 'university appointment' in conversation.events[-1]['text']
+    assert 'university appointment' not in repr(db.recent_messages('hammer', session_id=sid))
+    def revoke(query, rows):
+        db.update_session(sid, is_private=True)
+        return rows
+    monkeypatch.setattr('yaa_lite.agent.semantic_memory.rank_semantic_notes', revoke)
+    before = len(conversation.events)
+    assistant.text('/memory_semantic موعد الجامعة')
+    assert all('university appointment' not in r['text'] for r in conversation.events[before:])

@@ -4,20 +4,20 @@
 | --- | --- | --- |
 | Baseline | Startup, browser syntax and existing regression results | Linux baseline passed 585, skipped 12. Launcher and browser syntax passed. |
 | Model and reasoning | Groq compatibility tests, structured evidence and real local-provider probe when configured | Opt-in local text inference verified with llama.cpp on Linux; Groq request regression passes. Qwen3-0.6B missed both Jordanian Arabic inventory prompts. The companion now handles both via approved direct Windows reads in regression tests. Broader dialect recognition and structured planning remain open. |
-| Memory | Consent, relevance, corrections, deletion and persistence after database reopen | Explicit note deduplication, ranked search, correction, reopen and deletion pass. Versioned window count retains one timestamped observation. Source privacy and committed encrypted backup snapshot checks pass. Broader episodic memory and live SQLite encryption remain open. |
-| Task recovery | Restart mid-task and distinguish safe read retry from uncertain write | Desktop receipts and model-step evidence survive SQLite reopen. Read-only DAGs resume with fresh approval. Bounded file-write DAGs store exact arguments only in authenticated encrypted payloads, verify completed outputs, require manual reconciliation for uncertain writes, skip returned steps and preview remaining steps for fresh approval. Memory disable/private/delete and successful completion remove resume payloads. General hierarchical plans and typed output-to-input dataflow remain open. |
-| Cross-device | Authenticated Android/Windows protocol interoperability and physical transfer | Authenticated capability response drives Android desktop control availability. Local relay, event epoch restart and approval catch-up regressions pass. Physical transfer and production relay behavior remain unverified. |
+| Memory | Consent, relevance, corrections, deletion and persistence after database reopen | Explicit note deduplication, ranked search, correction, reopen and deletion pass. Versioned window count retains one timestamped observation. Primary profile and auxiliary SQLite files are AES-GCM encrypted at rest with migration/backup/restore regressions. Real embedding-model relevance and broader cross-session evaluation remain open. |
+| Task recovery | Restart mid-task and distinguish safe read retry from uncertain write | Desktop receipts and model-step evidence survive encrypted SQLite reopen. Read-only and bounded mixed file-write DAGs resume with fresh approval. Typed outputs, manual reconciliation of uncertain writes, and lineage cleanup are covered. General nested/hierarchical plans and broad tool coverage remain open. |
+| Cross-device | Authenticated Android/Windows protocol interoperability and physical transfer | Authenticated capability response drives Android desktop control availability. Local relay, event epoch restart and approval catch-up regressions pass. Android desktop-text receipts and relay replay SQLite stores are encrypted at rest. Physical transfer and production relay behavior remain unverified. |
 | Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Android audio cancellation and editable transcript lifecycle covered by simulated regressions. WASAPI endpoint selection and two-tone capture detection pass with a simulated backend. Direct HTTPS preview tested with simulated WASAPI. Local OCR recognized synthetic Arabic and English images. Physical cable routing, browser audio, latency, relay streaming and application OCR remain open. |
-| Learning | Versioned procedure, verified outcome and owner review | Built-in window inventory count uses per-chat version review, fresh run approval and verified-use evidence. Parameterized and multi-step procedures pending. |
-| Security | Adversarial input, authorization, replay and leakage regressions | Provider tool contracts, browser target validation, source-chat privacy and partial Windows input regressions pass. Broader adversarial evaluation remains open. |
-| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | GitHub built Windows and Android from `683c817` on the development branch. The Windows job verified packaged startup and uploaded the installer. The Android job uploaded the debug and unsigned release builds. |
+| Learning | Versioned procedure, verified outcome and owner review | Versioned sequential and dependency-graph procedures support fixed read-only windows/apps/active UI/browser tabs/file metadata tools. Fresh approval and exact completed ledger evidence are required. Parameterized and write procedures remain disabled. |
+| Security | Adversarial input, authorization, replay and leakage regressions | Primary and auxiliary SQLite files are AES-GCM encrypted at rest; wrong-key, tamper, atomic-publication, process-lock, legacy-migration, authenticated downgrade-marker and missing-database fail-closed tests pass. Provider tool contracts, browser target validation, source-chat privacy and partial Windows input regressions pass. Independent review, memory/pagefile threat review and physical tests remain open. |
+| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | The remote base has successful Windows and Android CI. This consolidated local batch has not yet been pushed or built by hosted CI; do not infer build acceptance from Linux tests. |
 
 ## آخر نتائج القبول بالعربي
 
 | الميزة | المتحقق | المتبقي |
 | --- | --- | --- |
 | متابعة المهام | قراءة متابعة منقطعة بموافقة جديدة؛ الإيقاف يمنع القراءة إذا وصل بين الموافقة والبدء | استئناف الخطط العامة التي تحتوي على كتابة |
-| حماية الذاكرة | رفض صيغ معروفة لبيانات الدخول عند كتابة الذاكرة أو تصحيحها | تشفير قاعدة البيانات الحية والتعامل مع الأرشيفات السابقة |
+| حماية الذاكرة | قاعدة SQLite مشفرة بالكامل أثناء التخزين، مع علامة HMAC خارجية ترفض استبدالها بملف SQLite نصي أو إنشاء قاعدة فارغة بعد فقدانها؛ اختبارات الترحيل وتدوير كلمة المرور والمفتاح الخاطئ ناجحة على Linux | اختبار الترحيل/التراجع على Windows فعلي، مراجعة النسخ التاريخية والذاكرة/pagefile، وتدقيق تشفيري مستقل |
 | Windows | محاكاة تغيّر التركيز أثناء اختصارات المتصفح | تثبيت وتشغيل النسخة والتحقق من المتصفح على Windows |
 | فهم الصور | قراءة منطقة مختارة من صورة اصطناعية باستخدام Tesseract فعلي على Linux | التحقق داخل تطبيقات Windows وAndroid |
 | الربط | اختبار محلي للربط والاسترجاع، وزر حالة المهمة عبر Android | الهاتف والكمبيوتر الفعليان عبر شبكتين، واختبار الصوت في المتصفح |
@@ -29,7 +29,7 @@
 | اختيار أداة فتح موقع | صيغ أردنية إضافية تحافظ على الرابط وتستخدم معاينة موجودة | اختبار متصفح فعلي وتوسيع تقييم النموذج |
 | نتائج جسر المتصفح | اختبارات محلية تؤكد قبول نتيجة واحدة بعد التسليم وقبل انتهاء الصلاحية | اقتران الجسر ببيانات اعتماد واختبار Chrome فعلي |
 | إجراء قراءة قابل لإعادة الاستخدام | حفظ الإصدار، معاينة الخطوات الدقيقة عند كل تشغيل، وعدّ التنفيذ الكامل فقط بالرجوع إلى السجل | تعلّم إجراءات عامة من النتائج ومراجعتها |
-| تشفير ملاحظات المالك | تشفير AES-GCM للمحتوى تحت مفتاح التطبيق وترحيل الصفوف، مع استعادة محمولة وفحص المفتاح قبل الكتابة | تشفير SQLite بالكامل ومحو آثار النص القديم وحماية ردود النموذج التي تكرر الملاحظات |
+| تشفير ملاحظات المالك | تشفير AES-GCM للمحتوى تحت مفتاح التطبيق وترحيل الصفوف، مع استعادة محمولة وفحص المفتاح قبل الكتابة | مراجعة مستقلة لصيغة AES-GCM، وفحص النسخ التاريخية والذاكرة/pagefile، وقبول Windows فعلي |
 | الجرد المحكي | عبارات أردنية متعددة الخطوات تستعمل سجل القراءة المشترك، وتتوقف عند سحب إذن التحكم | تعميم الخطط على أدوات أخرى وإثبات السلوك على جهاز فعلي |
 | حراسة إدخال الرابط | محاكاة تبديل التركيز أثناء كتابة الرابط تثبت توقف الإدخال قبل إرسال بقية النص أو Enter | اختبار متصفح وWindows فعليين |
 | إعادة تفاوض Android | بعد إعادة تشغيل Windows يعاد تطبيق إذن التحكم والملفات والصوت والمهام | اختبار إعادة تشغيل فعلية عبر شبكتين |
@@ -283,3 +283,73 @@ The workflows include `paths-ignore` for documentation and Markdown. GitHub eval
 | Whole-database encryption | Not implemented; encrypted records do not encrypt all SQLite tables. | OPEN |
 | Physical Windows/Android/browser/network acceptance | Owner hardware and test network required. | BLOCKED |
 | Production signing / independent security review | Authorized credentials and independent reviewer required. | BLOCKED |
+
+## Local consolidated batch — 2026-12-01 — not uploaded
+
+| Acceptance item | Result | Boundary |
+| --- | --- | --- |
+| Full Python regression suite, Linux | 1,115 passed, 12 skipped, zero failed, five isolated shards | Automated software checks; not Windows or Android native build |
+| Source startup, compile, JavaScript syntax | Passed | No physical installer or browser acceptance |
+| Chat messages, titles/categories, log details | Verified locally | Authenticated field encryption, key gating, search, transactional legacy migration, rollback on malformed row, portable encrypted backup round-trip |
+| Local semantic memory | API contract and consent tests passed | Mock loopback provider; no real model relevance or latency claim |
+| Named read-only procedures | Verified locally | Fresh save/run approval, exact revision/run binding, ordered evidence, stale approval and privacy rejection |
+| Every-launch password policy | Verified locally | Rejects cached unlock outside windows-session mode; historical copies and OS access not covered |
+| Whole-database encryption | OPEN | Other tables, indexes and metadata remain; no verified native encryption engine |
+| Physical Windows/Android/browser/network/voice | BLOCKED | Real devices and test environment required |
+| Production signing and independent security review | BLOCKED | Authorized credentials and independent reviewer required |
+
+Remote base `622f8b6` Windows run 46736554941 and Android run 46736554802 succeeded; those results do not validate this new local batch. The new batch is not a production release.
+
+## Local continuation — 2026-12-02 (not uploaded)
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Scheduled rule confidentiality | Four new regressions cover field encryption, key-gated due-rule retrieval, tampering, failed migration rollback and portable backup restoration. | VERIFIED in focused Linux tests |
+| Legacy scheduling behavior | Existing smart-agent, Facebook batch/planning and chat encryption tests passed after preserving nullable legacy read behavior. | VERIFIED in focused Linux tests |
+| Semantic evaluation harness | Two new tests verify top-one/abstention and provider-error classification; actual 12-case run returned provider errors because no model is configured. | HARNESS VERIFIED; MODEL QUALITY OPEN |
+| Whole-page encryption, physical devices, independent review, signing | No SQLCipher engine, target devices, signing keys or independent reviewer in this environment. | OPEN / BLOCKED |
+
+Full local regression suite (2026-12-02): **1,121 passed, 12 skipped, 0 failed**, five isolated Linux shards, all exit codes 0. This supersedes the previous local count and is not Windows/Android CI or device acceptance.
+
+
+## Local encrypted-storage and reusable-procedure checkpoint — 2026-12-02 — not yet pushed
+
+| Area | Verified locally | Remaining acceptance |
+| --- | --- | --- |
+| Primary profile SQLite | Entire `assistant.sqlite3` file is AES-GCM encrypted at rest; SQLite runs in memory; wrong-key/tamper fail closed; outer transactions publish atomic ciphertext; process lock and symlink checks pass. | Windows filesystem/lock/migration acceptance; independent cryptographic review; OS pagefile/crash-dump threat assessment. |
+| Auxiliary SQLite | Android desktop-text receipts and relay replay databases use token/channel-derived keys and distinct AAD; legacy plaintext migration and restart/replay tests pass. | Pairing rotation/retention policy, physical Android/relay acceptance. |
+| Backup/restore | Protected database snapshots are decrypted only in memory during backup; restore preflights archive/SQLite integrity and re-encrypts protected profiles; an active store is updated in place. | Multi-file restore is not one atomic transaction; cross-version/rollback acceptance on Windows. |
+| Reusable procedures | Owner-reviewed sequential and dependency-graph read procedures cover windows, apps, active UI, tabs and file metadata; each run needs fresh approval and exact evidence. | Parameterized, write-capable and nested hierarchical procedures remain disabled. |
+| Test evidence | 1,151 collected tests executed in 10 isolated shards: 1,139 passed, 12 skipped, 0 failed. Five focused groups also passed (392 tests). `compileall`, launcher self-test and JS syntax checks passed. | Fresh hosted Windows/Android CI and target-device acceptance are still required. |
+| Release | No local changes pushed, merged or released in this checkpoint. | Fresh hosted CI, physical devices, authorized signing and independent security review. |
+
+## Encrypted-store concurrency follow-up — 2026-12-02 — local, not uploaded
+
+| Check | Result | Boundary |
+| --- | --- | --- |
+| Encrypted SQLite concurrency | 9 tests passed, including registry/store lock-order, failed context entry and restore/close race. | Linux-only regression; Windows process-lock behavior still needs hosted/native acceptance. |
+| Encrypted chat and backup | 30 tests passed in combined focused run. | Does not validate multi-file restore atomicity or historical external copies. |
+| Relay/mobile | 45 tests passed after the shared-store reference changes. | Physical Android, pairing and cross-network acceptance remain open. |
+| Remote service | 146 tests passed. | Model quality and real desktop/device acceptance remain open. |
+| Semantic embedding quality | Actual evaluator: 0/12, all cases `provider_error` because no trusted local embedding server/model is configured. | API contract tests pass; semantic model quality is NOT accepted. |
+| Full suite after latest follow-up | Not rerun; the earlier 1,139 passed / 12 skipped checkpoint predates these 3 concurrency regressions. | Do not carry forward the earlier total as the latest full-suite result. |
+
+## Mobile shutdown lifecycle follow-up — 2026-12-02 — local, not uploaded
+
+| Check | Result | Boundary |
+| --- | --- | --- |
+| Encrypted SQLite + chat + backup + relay + mobile server | 76 passed in one combined `--import-mode=importlib` process. | Linux-only; no physical Android/Windows test. |
+| Delayed worker shutdown | Regression now waits for the in-flight primary worker to exit and verifies its encrypted receipt store is released before restart. | Does not prove device-level reconnect timing or force-stop behavior. |
+
+## Complete local regression — 2026-12-02 — consolidated candidate, not uploaded
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Full Python test suite, CI import mode | 1,143 passed, 12 skipped, 0 failed; 1,155 collected; one-process run, exit 0, 318.40 s. | VERIFIED — Linux source tests only |
+| Encrypted-store concurrency | Lock-order, failed context entry, restore/close race and lock symlink tests included in full run. | VERIFIED — Linux |
+| Mobile delayed-worker cleanup | Graceful shutdown/restart test included in full run and verifies receipt-store release after worker exit. | VERIFIED — Linux |
+| Python compile / launcher self-test / JS syntax | `compileall`, `launcher.py --self-test`, and all browser-extension JavaScript `node --check` passed. | VERIFIED — Linux |
+| Patch reproducibility | Final 44-file patch applies cleanly to reconstructed base `622f8b6` and reproduces the consolidated tree. | VERIFIED — local |
+| Hosted Windows/Android CI | No run exists for this local candidate. | OPEN |
+| Semantic embedding relevance | Real evaluator 0/12 provider errors without a configured local model. | OPEN / BLOCKED |
+| Physical device/browser/network/audio acceptance, signing, independent review | Requires target hardware, signing credentials and independent reviewer. | BLOCKED |

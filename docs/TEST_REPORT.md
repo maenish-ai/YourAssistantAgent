@@ -419,3 +419,40 @@ Run `46616512139` passed unit tests, lint and Debug assembly. Inspection of its 
 - **Android:** [run 46665711981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981): unit tests, lint, Debug and unsigned Release passed. [Debug 15496234810](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981/artifacts/15496234810) · [Unsigned Release 15497360509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981/artifacts/15497360509).
 - Both cleanup jobs passed; only one Windows and one Android run remain for this head.
 - Hosted CI does not establish physical device/browser/network acceptance, whole-database encryption, production signing or independent security review.
+
+## Consolidated local batch — 2026-12-01
+
+Linux / Python 3.13.5, project source from `622f8b6`, isolated HOME/XDG folders and pytest temporary directories. Post-fix test results: shard 0 170 passed; shard 1 218 passed, 2 skipped; shard 2 266 passed; shard 3 221 passed, 10 skipped; shard 4 240 passed. Total **1,115 passed, 12 skipped, 0 failed**. The initial local regression run discovered two failures caused by unauthenticated late key attachment in the recovery test fixtures; explicit migration and matching-key validation resolved them without removing assertions. Launcher source self-test and browser extension syntax passed. This is not Android/Windows build or device acceptance, model-quality certification, or independent security certification.
+
+
+## Consolidated local verification — 2026-12-02 — Linux / Python 3.13.5
+
+| Test group | Result |
+| --- | --- |
+| Encrypted SQLite, sessions, owner notes, remanence, chat content, scheduled rules, backup/restore | 48 passed |
+| Android mobile server and encrypted desktop receipts | Included in 45-pass mobile/relay group |
+| Relay protocol and encrypted replay database | Included in 45-pass mobile/relay group |
+| Remote service, approval, recovery and saved-procedure integration | 146 passed |
+| File-action graph and encrypted resume behavior | 56 passed |
+| Read graph, workflow graph, desktop read evidence, read workflow, inventory continuation and semantic-memory contracts | 97 passed |
+| **Targeted total** | **392 passed** |
+| **Complete collected suite** | **1,139 passed, 12 skipped, 0 failed across 10 isolated shards (1,151 collected)** |
+
+Launcher `--self-test`, Python `compileall`, browser-extension JavaScript syntax checks and all 1,151 collected pytest cases succeeded in 10 isolated shards. Android Gradle could not run locally because the wrapper distribution host was unreachable and no Android SDK was present. PyInstaller and Inno Setup were also unavailable in this Linux environment. Fresh hosted Windows/Android CI remains required for this local batch.
+
+## Latest consolidated local candidate — 2026-12-02 — Linux / Python 3.13.5
+
+The current local candidate adds encrypted-store concurrency and lock-file hardening plus delayed mobile-worker receipt-store cleanup. Full suite was run in one process using the CI import mode:
+
+```sh
+PYTHONPATH=src python -m pytest -q tests --import-mode=importlib --disable-warnings
+```
+
+Result: **1,143 passed, 12 skipped, 0 failed** (1,155 collected), exit code 0, 318.40 seconds. `compileall`, `launcher.py --self-test`, browser-extension JavaScript syntax checks and clean-base patch application passed. The local patch reproduces the source tree from base `622f8b6`. This is not a hosted Windows/Android build, physical-device acceptance, semantic-model quality result, production signing or independent security certification. The real embedding evaluator still returns provider errors because no trusted local model server is configured.
+
+
+## Authenticated database downgrade guard — 2026-12-02 — local Linux
+
+- Focused selection: `tests/test_encrypted_sqlite.py tests/test_chat_content_encryption.py tests/test_backup_memory_snapshot.py` — **77 passed** after adding the external authenticated database marker and fail-closed plaintext downgrade/missing-file handling.
+- Additional checks: Python compileall, launcher `--self-test`, browser extension `node --check` for `background.js` and `options.js`, and `git diff --check` all exited 0.
+- These results are Linux local source tests. Hosted Windows/Android CI for the exact candidate, physical-device acceptance, real embedding-model evaluation, production signing and independent security review remain outstanding.

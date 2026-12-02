@@ -819,4 +819,9 @@ class App(tk.Tk):
                 self.runtime.stop(wait=False)
         except Exception:
             pass
+        try:
+            if self.db:
+                self.db.close()
+        except Exception:
+            pass
         self.destroy()

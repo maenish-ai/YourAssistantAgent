@@ -17,6 +17,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from ..config import config_dir, data_dir
 from ..security.manager import SecurityError, SecurityManager
+from ..storage.encrypted_sqlite import (
+    decrypt_database_file, is_encrypted_database, replace_database_snapshot,
+    validate_database_snapshot_target,
+)
 
 MAGIC = b"YAA3"
 LEGACY_MAGIC = b"YAA2"
@@ -28,10 +32,19 @@ def generate_recovery_key() -> str:
 
 
 def _assistant_database_snapshot(path: Path, key: bytes | None = None) -> bytes:
-    """Capture a fresh SQLite backup and exclude legacy memory without a public source."""
-    uri = path.resolve().as_uri() + "?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as source, closing(sqlite3.connect(":memory:")) as snapshot:
-        source.backup(snapshot)
+    """Capture a fresh SQLite snapshot and exclude legacy memory without a public source."""
+    with closing(sqlite3.connect(":memory:")) as snapshot:
+        if is_encrypted_database(path):
+            if key is None:
+                raise ValueError("Unlock the profile before backing up its encrypted database")
+            plaintext = decrypt_database_file(key, path.read_bytes())
+            with closing(sqlite3.connect(":memory:")) as source:
+                source.deserialize(plaintext)
+                source.backup(snapshot)
+        else:
+            uri = path.resolve().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as source:
+                source.backup(snapshot)
         with snapshot:
             tables = set(row[0] for row in snapshot.execute("SELECT name FROM sqlite_master WHERE type='table'"))
             if {"memory_items", "sessions"} <= tables:
@@ -68,7 +81,7 @@ def _verify_owner_note_database_key(database: sqlite3.Connection, key: bytes | N
     raise ValueError("Backup key does not match protected owner notes")
 
 
-def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> None:
+def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> bool:
     # Legacy backups copied a standalone database image with a WAL header.
     # The archived image has no WAL to recover, so read those pages in rollback mode.
     if snapshot.startswith(b"SQLite format 3\0") and snapshot[18:20] == b"\x02\x02":
@@ -79,6 +92,12 @@ def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> None:
             if database.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
                 raise ValueError("Damaged SQLite database in backup")
             _verify_owner_note_database_key(database, key)
+            has_key_marker = database.execute(
+                "SELECT 1 FROM owner_note_security WHERE id=1"
+            ).fetchone() if database.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_note_security'"
+            ).fetchone() else None
+            return bool(has_key_marker)
     except sqlite3.Error as exc:
         raise ValueError("Damaged SQLite database in backup") from exc
 
@@ -99,7 +118,8 @@ def _zip_payload(include_attachments: bool = True, include_facebook_credentials:
             if not base.exists():
                 continue
             for p in base.rglob("*"):
-                if not p.is_file() or p.name.endswith(("-wal", "-shm", "-journal")):
+                if (not p.is_file() or p.name.endswith(("-wal", "-shm", "-journal"))
+                        or p.name.endswith(".yaa-lock")):
                     continue
                 rel = p.relative_to(base)
                 if contains_data and rel.parts and rel.parts[0] == "backups":
@@ -257,18 +277,41 @@ def _restore_plain(plain: bytes, key: bytes) -> None:
         bad_entry = archive.testzip()
         if bad_entry is not None:
             raise ValueError("Damaged file in backup")
+        database_snapshot = None
+        database_has_security_config = any(
+            name in archive.namelist() for name in ("data/security.json", "config/security.json")
+        )
+        database_requires_encryption = database_has_security_config or is_encrypted_database(live_database)
         if database_entries:
             for suffix in ("-wal", "-shm", "-journal"):
                 sidecar = live_database.with_name(live_database.name + suffix)
                 if sidecar.exists() or sidecar.is_symlink():
                     raise ValueError("Close database connections before restoring SQLite backup")
-            for entry in database_entries:
-                _validate_owner_note_backup(archive.read(entry), key)
+            if len(database_entries) != 1:
+                raise ValueError("Backup contains conflicting SQLite database entries")
+            database_snapshot = archive.read(database_entries[0])
+            protected_marker = _validate_owner_note_backup(database_snapshot, key)
+            if protected_marker and not database_has_security_config:
+                raise ValueError("Protected database backup is missing its security metadata")
+            database_requires_encryption = protected_marker or database_requires_encryption
+            if is_encrypted_database(live_database) and not (protected_marker or database_has_security_config):
+                raise ValueError("Refusing to downgrade an encrypted profile with an unprotected backup")
+            if database_requires_encryption:
+                validate_database_snapshot_target(live_database, key)
         for entries in files.values():
             for entry, destination in entries:
+                if destination == live_database:
+                    continue
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(entry) as source, destination.open("wb") as target:
                     shutil.copyfileobj(source, target)
+        if database_snapshot is not None:
+            if database_requires_encryption:
+                replace_database_snapshot(live_database, key, database_snapshot)
+            else:
+                live_database.parent.mkdir(parents=True, exist_ok=True)
+                with live_database.open("wb") as target:
+                    target.write(database_snapshot)
 
 
 def restore_backup_with_key(source: Path, key: bytes) -> None:

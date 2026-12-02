@@ -14,19 +14,19 @@
 
 See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and dependencies, and the [acceptance matrix](ACCEPTANCE_MATRIX.md) for verified evidence and physical-device gaps.
 
-## Status snapshot — 2026-12-01
+## Status snapshot — 2026-12-02 (supersedes earlier snapshots below)
 
 | Phase | Status | Evidence / remaining boundary |
 | --- | --- | --- |
 | 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
 | 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform evaluation remain. |
-| 2 — Memory | PARTIAL | Consent-gated encrypted owner notes, provenance, correction/deletion, episodic task summaries and lexical BM25 retrieval exist. Semantic embeddings, whole-database encryption and broader cross-session controls remain. |
-| 3 — Planning and recovery | PARTIAL | Read-only and bounded file-write DAGs support durable checkpoints and safe resume. The bounded file-write graph now supports typed directory outputs from folder creation/ZIP extraction and typed file outputs from copy/move as later parents, destinations, sources or ZIP inputs. Regression tests were added; latest test commit still needs fresh CI. General mixed read/write hierarchical planning remains open. |
-| 4 — Cross-device state | PARTIAL | Android companion builds in CI and mirrors task state; real multi-network/device acceptance remains. |
+| 2 — Memory | PARTIAL | Consent-gated episodic memory, bilingual lexical retrieval and an opt-in loopback embedding API exist. The primary profile SQLite file and auxiliary receipt/replay SQLite stores are now AES-GCM encrypted at rest with migration and encrypted backup/restore. A real embedding model/relevance evaluation and broader cross-session controls remain. |
+| 3 — Planning and recovery | PARTIAL | A shared bounded mixed read/write DAG executor supports typed outputs, durable checkpoints, fresh approval and safe resume. General hierarchical/nested plans, loops, broad tool coverage and target-platform recovery acceptance remain open. |
+| 4 — Cross-device state | PARTIAL | Android companion protocol, token-scoped encrypted desktop-text receipts and encrypted relay replay stores are implemented. Real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
-| 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed read plans and execution evidence exist; general procedures are not enabled. |
-| 7 — Security and performance | IN PROGRESS | Windows CI passed 980 tests (2 skipped) and Android unit tests/lint/build passed on 2026-11-30; independent review, penetration tests and performance measurements remain. |
-| 8 — Release candidate | PARTIAL | Windows Setup, Android Debug and Android Unsigned Release artifacts were created by CI on 2026-11-30; Authenticode/Android release signing, migration and rollback validation remain. |
+| 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed sequential and dependency-graph procedures support five fixed read-only observations (windows, apps, active UI, browser tabs and file metadata), exact run evidence and fresh approval. Parameterized and write procedures remain disabled. |
+| 7 — Security and performance | IN PROGRESS | Primary and auxiliary SQLite files are encrypted at rest with authenticated snapshots, atomic publication, process locks, migration/restore regressions and an external master-key-authenticated marker that rejects database-only plaintext downgrade and missing-file recreation. A bounded 500-commit benchmark measured 1.75 ms per commit on this Linux container. Independent review, target-platform security tests and broader performance measurements remain. |
+| 8 — Release candidate | PARTIAL | The remote base has successful unsigned Windows/Android CI artifacts, but the consolidated local changes have not yet passed fresh hosted CI. Authenticode/Android signing, physical acceptance and independent review remain. |
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
 
@@ -194,3 +194,43 @@ Older status snapshots below that label mixed execution as OPEN are historical. 
 | Production signing / independent security review | BLOCKED | Authorized credentials and independent reviewer required. |
 
 Windows [46665712021](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021): 1,086 passed, 2 skipped. Android [46665711981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981): unit tests, lint and both APK builds passed. Hosted CI is not physical acceptance.
+
+## Local consolidated batch — 2026-12-01 (not uploaded)
+
+- Phase 2: opt-in local embedding API and explicit semantic retrieval command implemented; real model and multilingual relevance evaluation still required. Protected chat/message/log fields extend storage confidentiality but do not constitute whole-database encryption.
+- Phase 6: named, owner-reviewed read-only procedures now store the exact ordered steps, revision and verified evidence. Each execution still requires fresh approval; arbitrary actions and general parameterized procedures remain open.
+- Phase 7: corrected every-launch unlock caching policy; field migration and rollback regression tests added. Independent review and physical-device acceptance remain mandatory.
+- No publication, merge or production signing. See `LOCAL_COGNITIVE_BATCH_AR.md` and the latest local acceptance checkpoint.
+
+## Local continuation — 2026-12-02 (not uploaded)
+
+- Phase 2/7: scheduled rule text, URLs and reviewed target lists use authenticated field encryption and key-gated migration/search/due-rule retrieval. Timing, status, numeric policy and other database pages remain outside that protection; no whole-database claim.
+- Phase 2: synthetic bilingual embedding evaluation script now reports top-one accuracy, abstention, latency and provider failures separately; an actual model is still required. The unconfigured local probe correctly reported provider errors, not a relevance score.
+- Full target-device, independent review and signing acceptance remain open; no remote publication.
+
+
+## Latest local engineering checkpoint — 2026-12-02 — not yet pushed
+
+- Primary `assistant.sqlite3` is now an authenticated AES-GCM encrypted snapshot on disk; protected SQLite runs in memory. Successful outer transactions publish encrypted snapshots atomically. Legacy migration checks integrity and active WAL readers, uses a per-process lock, and fails closed on wrong keys, symlinks or storage errors. The app closes the shared store on full shutdown.
+- Backup creation reads protected database snapshots in memory; restore preflights archive/database integrity and re-encrypts protected profiles. Restore updates an already-open protected store rather than leaving a stale in-memory copy. Legacy unprotected backups without security metadata remain plaintext for compatibility; protected snapshots are re-encrypted.
+- Desktop-text receipt and relay replay databases now use domain-separated keys derived from their pairing/relay secrets, token/channel-scoped paths and legacy plaintext migration.
+- Named owner-reviewed procedures now support sequential and dependency-graph read-only plans across windows, installed apps, active UI counts, browser-tab titles and file metadata. Each run requires fresh approval and exact graph/revision/ledger verification. Browser foreground behavior is disclosed; no write or arbitrary-argument tools are allowed. Active-task cancellation cannot be cleared by starting another saved procedure.
+- Targeted validation groups: 48 DB/backup tests, 45 mobile/relay tests, 146 remote-service tests, 56 file-action graph tests and 97 read-graph/workflow/semantic tests passed (392 focused passes). In addition, the complete 1,151-test collection was executed in 10 isolated shards: **1,139 passed, 12 skipped, 0 failed**. `compileall`, launcher `--self-test` and browser-extension `node --check` passed.
+- Linux benchmark: 500 protected message commits into a ~450 KB encrypted database completed in 0.877 s (1.75 ms/commit mean in this synthetic run; not a target-device performance guarantee).
+- Remaining gates: real local embedding model and multilingual relevance score; broader hierarchical/parameterized/write procedures; physical Windows/Android/browser/network/audio acceptance; fresh Windows/Android hosted CI for this local batch; production signing; independent security review; OS pagefile/memory threat assessment.
+
+## Local follow-up — encrypted-store concurrency — 2026-12-02
+
+- The consolidated local candidate now fixes the registry/store lock-order inversion, holds a temporary reference during restore preflight and replacement, and fails closed while releasing locks if connection-context entry cannot inspect SQLite safely.
+- The new concurrency regressions pass in Linux focused tests. The previously recorded 1,139/12 full-suite run predates these three added tests; no updated complete-suite total is claimed.
+- Actual semantic retrieval remains unaccepted: the 12-case evaluator currently reports 0/12 provider errors because no trusted local multilingual embedding model is configured.
+- Remaining external gates are unchanged: fresh hosted Windows/Android builds of this exact candidate, target-device/browser/network/audio acceptance, authorized signing, independent cryptographic review and OS memory/pagefile threat assessment.
+
+## Consolidated candidate verification update — 2026-12-02
+
+The complete 1,155-test Python suite now passes in one Linux process using the CI import mode: 1,143 passed, 12 skipped, 0 failed. This includes the encrypted SQLite lifecycle, lock ordering, backup restore concurrency, lock symlink rejection and delayed mobile-worker receipt cleanup follow-ups. Compileall, launcher self-test and browser JavaScript syntax checks also pass. The local candidate patch applies cleanly to base `622f8b6`. No hosted Windows/Android run has yet tested this candidate. Real local embedding model relevance remains 0/12 due no model service; physical acceptance, production signing and independent review remain blocked.
+
+
+## Authenticated database downgrade guard — 2026-12-02 — local, hosted CI pending
+
+The primary encrypted SQLite store now has an external master-key-authenticated format marker. A database-only plaintext replacement or loss of the protected database fails closed rather than migrating/recreating silently. Existing YAADB1 stores without a marker are reauthenticated and marked; first-time legacy plaintext migration and password rotation are covered. A 77-test focused selection covering encrypted SQLite, chat, backup, security and memory regressions passed. This is not hardware anti-rollback: restoring the old security-state file together with a pre-migration database remains possible. Hosted Windows/Android CI, target Windows migration/rollback, physical-device tests, model-quality evaluation, production signing and independent review remain open.

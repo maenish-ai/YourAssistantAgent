@@ -470,3 +470,7 @@ For commit `a3a88c09093b272d8f93a88820c7991fd9d0dd83`, Windows run [46910857321]
 ## Long-running file-write cancellation — 2026-12-02 — commit `800da7b`
 
 New regression coverage has been added for stopping a staged copy before atomic publication, preserving both source and destination when a move is stopped after destination publication, and retaining an unresolved write when cancellation interrupts output-evidence hashing. These tests are committed as source changes but have not yet been executed by hosted Windows CI; no new pass count is claimed.
+
+## Legacy file-action cancellation regressions — 2026-12-02 — commit `a14f9c9`
+
+Added legacy executor regressions for cancellation before atomic copy publication and cancellation during output-evidence hashing. The earlier mixed-workflow tests cover the corresponding paths and the move-after-publication ambiguity rule. These are test additions only; no new execution result or pass count is claimed.

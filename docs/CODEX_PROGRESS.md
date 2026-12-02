@@ -725,3 +725,7 @@ The exact-head run `46910857321` completed the Windows test step with **1,176 pa
 ## Cooperative cancellation hardening — 2026-12-02 — commit `800da7b`
 
 The mixed workflow now propagates its cancellation callback through staged file copy/move and output-evidence hashing. A pre-publish cancellation removes the temporary copy and leaves the destination absent. A move cancelled after destination publication keeps the source and destination and raises an ambiguous result for reconciliation. Cancellation during post-write hashing preserves the unresolved ledger state. Regression tests were added for these three boundaries. No hosted CI result is claimed for this follow-up yet.
+
+## Legacy file-action cancellation parity — 2026-12-02 — commit `a14f9c9`
+
+The legacy file-action graph now uses the same cooperative cancellation contract as the mixed workflow: staged copy/move receives the stop callback, cancellation before publication is recorded as a safe stop, post-publication move cancellation remains ambiguous, and evidence hashing can be interrupted without marking a published write as rejected. Two legacy-executor regressions were added. Hosted CI remains pending.

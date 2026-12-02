@@ -393,3 +393,7 @@ The runtime's strict completion gate is retained. The three mocks now match the 
 - Mixed-workflow copy and move actions pass the same cancellation callback into the file layer. A move stopped after publishing its destination but before deleting the source is reported as an ambiguous partial move; both paths are preserved for owner reconciliation.
 - File and extracted-tree evidence hashing also checks cancellation. If a destination has already been published but its evidence cannot be completed, the run remains unresolved (`unknown`) rather than being marked as safely rejected or replayable.
 - Regression cases were added for pre-publication copy cancellation, post-publication move cancellation and cancellation during evidence hashing. Exact-head hosted CI and native Windows filesystem behavior remain pending.
+
+## Legacy file-action cancellation — 2026-12-02 — implementation, CI pending
+
+The older file-action graph executor now also passes cancellation into staged copy/move and evidence hashing. It records a safe pre-publication stop as rejected/stopped, preserves ambiguous post-publication moves for reconciliation, and keeps the write unresolved if output hashing is interrupted. Regression tests cover both the legacy executor and the mixed executor. Hosted CI has not yet run on this exact head.

@@ -254,3 +254,10 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Cancel staged copy before atomic publish and preserve source/destination invariants | Windows / Orchestrator | Mixed workflow cancellation gate | IMPLEMENTED — regression added; exact-head hosted CI pending |
 | Preserve both paths and require reconciliation when a move is cancelled after destination publication | Windows / Security | Partial-move ambiguity receipt | IMPLEMENTED — regression added; native Windows acceptance pending |
 | Stop long file/tree evidence hashing without marking a published write as safely rejected | Orchestrator / Storage | Encrypted output evidence ledger | IMPLEMENTED — regression added; exact-head hosted CI pending |
+
+## Legacy executor cancellation parity — 2026-12-02
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Propagate stop through legacy copy/move staging and evidence hashing | Windows / Orchestrator | Shared file cancellation contract | IMPLEMENTED — regressions added; exact-head CI pending |
+| Preserve unresolved state when legacy output evidence is interrupted | Storage / Security | Existing mutation ledger | IMPLEMENTED — regression added; exact-head CI pending |

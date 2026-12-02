@@ -26,9 +26,13 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed sequential and dependency-graph procedures support five fixed read-only observations (windows, apps, active UI, browser tabs and file metadata), exact run evidence and fresh approval. Parameterized and write procedures remain disabled. |
 | 7 — Security and performance | IN PROGRESS | Primary and auxiliary SQLite files are encrypted at rest with authenticated snapshots, atomic publication, process locks, migration/restore regressions and an external master-key-authenticated marker that rejects database-only plaintext downgrade and missing-file recreation. A bounded 500-commit benchmark measured 1.75 ms per commit on this Linux container. Independent review, target-platform security tests, OS pagefile/crash-dump threat assessment and broader performance measurements remain. |
-| 8 — Release candidate | PARTIAL | The current development head has green hosted Windows and Android CI, including Windows installer packaging and Android Debug plus unsigned Release artifacts. Artifacts are unsigned; physical acceptance and independent review remain. |
+| 8 — Release candidate | PARTIAL / CI PENDING | Android CI passed on parent `a3a88c0` and uploaded Debug plus unsigned Release APKs. Windows CI on that parent reported 1,176 passed, 2 skipped and 3 failed provider-mock fixtures; all three fixtures were corrected in commits `46f7136` and `48ec9c2`. No hosted workflow run has yet been recorded for the corrected head `48ec9c2`, so Windows packaging and exact-head CI are not verified. Artifacts remain unsigned; physical acceptance and independent review remain. |
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
+
+## Current branch verification status — 2026-12-02 — `48ec9c2`
+
+The provider-boundary code and three test-fixture corrections are committed on `codex/cognitive-development`. Android run `46910857385` passed on parent `a3a88c0`; Windows run `46910857321` on that parent exposed three test-mock protocol mismatches. The corrected head `48ec9c2` has not yet received a new hosted run through the connected GitHub workflow controls. The Windows strict completion gate remains in place. No exact-head CI or release acceptance is claimed.
 
 ## Latest hosted CI checkpoint — 2026-12-02 — `3bdc490`
 

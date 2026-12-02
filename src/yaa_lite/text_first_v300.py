@@ -87,7 +87,7 @@ def chat_context(db, session_id: int, current_text: str) -> list[dict]:
         note_values = [
             ''.join(
                 character for character in str(note.get('content') or '')
-                if character.isprintable() or character in '\\n\\t'
+                if character.isprintable()
             ).strip()[:180]
             for note in ranked[:2] if str(note.get('content') or '').strip()
         ]

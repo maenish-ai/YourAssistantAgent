@@ -57,6 +57,7 @@ jobs:
 
       - name: Run source startup self-test
         shell: pwsh
+        timeout-minutes: 3
         run: |
           $env:PYTHONPATH = "$PWD\src"
           python launcher.py --self-test
@@ -70,6 +71,7 @@ jobs:
 
       - name: Run current tests
         shell: pwsh
+        timeout-minutes: 15
         run: |
           $env:PYTHONPATH = "$PWD\src"
           $env:PYTHONUTF8 = "1"

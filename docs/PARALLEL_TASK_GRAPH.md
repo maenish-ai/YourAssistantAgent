@@ -24,7 +24,7 @@ The source audit and earlier regression checkpoints remain in the repository. Th
 
 ## Latest status — 2026-12-02
 
-The current branch head `3bdc490` has green Windows and Android hosted CI, including the bounded nested mixed-workflow barrier regression. The red Windows CI state is cleared for this head. The development PR remains a draft. Production signing, physical device/browser/network/audio acceptance, model-quality evaluation and independent security review remain blocked on external prerequisites.
+At the inspected head `091037c`, Windows run `46872516752` and Android run `46872516842` completed successfully, including their cleanup jobs. A separate Render check suite was still `queued` at the latest inspection, so deployment acceptance is not yet verified. PR #2 remains Draft. Production signing, physical device/browser/network/audio acceptance, trusted embedding-model evaluation and independent security review remain external release gates.
 
 
 Next ready work includes validating advertised argument values and final provider status before dispatch, followed by fresh approval for a one-step inventory continuation interrupted by restart. The cognitive review identified both slices and their compatibility boundaries. General plans still require durable dependency and write reconciliation contracts.

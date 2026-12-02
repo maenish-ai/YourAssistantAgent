@@ -139,7 +139,7 @@ def test_file_plan_rejects_duplicate_targets_and_reused_sources(tmp_path):
 
 def test_uncertain_move_stops_graph_and_leaves_later_actions_unstarted(tmp_path):
     class UncertainFiles(RemoteFiles):
-        def move_file(self, source, destination_folder, new_name=""):
+        def move_file(self, source, destination_folder, new_name="", *, cancelled=None):
             raise PartialFileMove("destination may already be published")
 
     files = UncertainFiles(_files(tmp_path).root)

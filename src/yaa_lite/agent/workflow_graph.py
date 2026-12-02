@@ -17,6 +17,7 @@ from ..remote.file_action_graph import (
     remaining_file_action_graph, validate_file_plan,
     validate_graph as validate_file_graph,
 )
+from ..remote.files import FileOperationCancelled
 
 MAX_WORKFLOW_NODES = 8
 MAX_WORKFLOW_GROUP_DEPTH = 2
@@ -548,9 +549,13 @@ def execute_mixed_workflow_graph(
                     if "destination_from" in args else args["destination_folder"]
                 )
                 if node.tool == "copy_file":
-                    action_result = files.copy_file(source, destination, args.get("new_name", ""))
+                    action_result = files.copy_file(
+                        source, destination, args.get("new_name", ""), cancelled=cancelled
+                    )
                 else:
-                    action_result = files.move_file(source, destination, args.get("new_name", ""))
+                    action_result = files.move_file(
+                        source, destination, args.get("new_name", ""), cancelled=cancelled
+                    )
             else:
                 source = outputs[args["path_from"]] if "path_from" in args else args["path"]
                 destination = (
@@ -565,6 +570,14 @@ def execute_mixed_workflow_graph(
                     "A file action returned a path outside its reviewed plan"
                 )
             outputs[node.key] = action_result["path"]
+        except FileOperationCancelled:
+            # The staging copy was stopped before its atomic destination publish.
+            checkpoint_step(ordinal, tool, "rejected")
+            skip_suffix(ordinal)
+            return "stopped", (
+                f"أُوقفت عملية الملف عند الخطوة {ordinal} قبل نشر الوجهة. "
+                "بقي المصدر دون تغيير ولم أبدأ الخطوات التالية."
+            )
         except AmbiguousDesktopAction:
             checkpoint_step(ordinal, tool, "unknown")
             skip_suffix(ordinal)
@@ -583,7 +596,7 @@ def execute_mixed_workflow_graph(
             evidence = capture_output_evidence(
                 files,
                 FileActionNode(node.key, node.tool, node.arguments, ()),
-                expected,
+                expected, cancelled=cancelled,
             )
             recorded = record_result(ordinal, tool, evidence)
         except Exception:

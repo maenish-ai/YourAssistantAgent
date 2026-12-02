@@ -28,6 +28,21 @@ class FileError(ValueError):
     pass
 
 
+class FileOperationCancelled(FileError):
+    """A staged file operation stopped before its destination was published."""
+
+
+def _check_cancelled(cancelled, message):
+    if cancelled is None:
+        return
+    try:
+        stopped = bool(cancelled())
+    except Exception as exc:
+        raise FileOperationCancelled(message) from exc
+    if stopped:
+        raise FileOperationCancelled(message)
+
+
 class PartialFileMove(FileError, AmbiguousDesktopAction):
     """A destination was published, but the move could not be confirmed."""
 
@@ -130,7 +145,8 @@ class RemoteFiles:
             raise FileError('اسم الملف محجوز في Windows.')
         return value
 
-    def import_file(self, source, folder, name, *, _capture_identity=False):
+    def import_file(self, source, folder, name, *, _capture_identity=False, cancelled=None):
+        _check_cancelled(cancelled, 'أُوقفت عملية نسخ الملف قبل النشر.')
         directory = self.resolve(folder)
         target = directory / self.name(name)
         if not directory.is_dir() or target.exists() or target.is_symlink():
@@ -147,7 +163,11 @@ class RemoteFiles:
                 with tempfile.NamedTemporaryFile(dir=directory, prefix='.yaa-upload-', delete=False) as output:
                     temporary = Path(output.name)
                     written = 0
-                    while block := input_file.read(min(65536, before.st_size - written + 1)):
+                    while True:
+                        _check_cancelled(cancelled, 'أُوقفت عملية نسخ الملف قبل النشر.')
+                        block = input_file.read(min(65536, before.st_size - written + 1))
+                        if not block:
+                            break
                         written += len(block)
                         if written > MAX_TRANSFER:
                             raise FileError('حجم الملف أكبر من 256 MiB.')
@@ -165,6 +185,7 @@ class RemoteFiles:
             if (_file_identity(current) != _file_identity(before)
                     or current.st_ctime_ns != before.st_ctime_ns):
                 raise FileError('تغيّر مسار المصدر أثناء النسخ. لم أنشر النسخة.')
+            _check_cancelled(cancelled, 'أُوقفت عملية نسخ الملف قبل النشر.')
             published_identity = _file_identity(temporary.stat())
             # Windows rename refuses an existing destination and works on FAT
             # as well as NTFS. POSIX rename would replace it, so use an atomic
@@ -337,21 +358,24 @@ class RemoteFiles:
             target.mkdir()
             return {'ok': True, 'path': relative, 'result': 'تم إنشاء المجلد: ' + relative}
 
-    def copy_file(self, source, destination_folder, new_name=''):
+    def copy_file(self, source, destination_folder, new_name='', *, cancelled=None):
         with self._mutation_lock:
             original = self._mutation_path(source, file=True)
             target, relative = self._destination(destination_folder, new_name or original.name)
             # import_file stages bytes and publishes the destination exclusively;
-            # a failed copy never overwrites or leaves a partial visible file.
-            self.import_file(original, destination_folder, target.name)
+            # a failed or cancelled copy never overwrites or leaves a partial visible file.
+            self.import_file(original, destination_folder, target.name, cancelled=cancelled)
             return {'ok': True, 'path': relative, 'result': 'تم نسخ الملف إلى: ' + relative}
 
-    def move_file(self, source, destination_folder, new_name=''):
+    def move_file(self, source, destination_folder, new_name='', *, cancelled=None):
         with self._mutation_lock:
             original = self._mutation_path(source, file=True)
             target, relative = self._destination(destination_folder, new_name or original.name)
             before = original.stat(follow_symlinks=False)
-            published = self.import_file(original, destination_folder, target.name, _capture_identity=True)
+            published = self.import_file(
+                original, destination_folder, target.name,
+                _capture_identity=True, cancelled=cancelled,
+            )
             # A source edited during a copy must remain intact. Keep the new
             # destination too so no completed copy is silently discarded.
             try:
@@ -363,6 +387,13 @@ class RemoteFiles:
                 raise PartialFileMove('تغيّر المصدر أثناء النقل. احتفظت بالمصدر والنسخة الجديدة؛ راجعهما قبل المحاولة مجدداً.')
             if _file_identity(destination) != published['_published_identity'] or destination.st_size != before.st_size:
                 raise PartialFileMove('تعذر التحقق من نسخة الوجهة بعد النقل. لم أحذف المصدر؛ افحص الملفين.')
+            try:
+                _check_cancelled(cancelled, 'أُوقفت عملية النقل بعد نشر نسخة الوجهة.')
+            except FileOperationCancelled as exc:
+                raise PartialFileMove(
+                    'نُشرت نسخة الوجهة لكن أُوقفت عملية النقل؛ أبقيت المصدر كما هو. '
+                    'افحص الملفين قبل أي متابعة.'
+                ) from exc
             try:
                 original.unlink()
             except OSError as exc:
@@ -444,8 +475,7 @@ class RemoteFiles:
         """Extract into a new reviewed folder; never execute archive contents."""
         with self._mutation_lock:
             def check_cancelled():
-                if cancelled and cancelled():
-                    raise FileError('أُوقفت مهمة فك ZIP.')
+                _check_cancelled(cancelled, 'أُوقفت مهمة فك ZIP.')
 
             def identity(metadata):
                 return (metadata.st_dev, metadata.st_ino, metadata.st_size,

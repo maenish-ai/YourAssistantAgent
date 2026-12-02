@@ -16,7 +16,10 @@ from pathlib import Path
 from dataclasses import dataclass
 
 from .desktop import AmbiguousDesktopAction
-from .files import MAX_TRANSFER, MAX_ZIP_ENTRIES, MAX_ZIP_UNPACKED
+from .files import (
+    FileOperationCancelled, MAX_TRANSFER, MAX_ZIP_ENTRIES, MAX_ZIP_UNPACKED,
+    _check_cancelled,
+)
 
 WRITE_TOOLS = ("create_folder", "copy_file", "move_file", "extract_zip")
 _ID = re.compile(r"[a-z][a-z0-9_]{0,15}")
@@ -292,7 +295,8 @@ def _node_target(node, outputs, files=None):
     return _child(destination, name)
 
 
-def _hash_regular_file(path):
+def _hash_regular_file(path, *, cancelled=None):
+    _check_cancelled(cancelled, 'أُوقف التحقق من الملف.')
     before = path.stat(follow_symlinks=False)
     if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_TRANSFER:
         raise ValueError("A completed file output is not a supported regular file")
@@ -309,7 +313,11 @@ def _hash_regular_file(path):
         )
         if identity_before != identity_opened or not stat.S_ISREG(opened.st_mode):
             raise ValueError("A completed file changed before it could be verified")
-        while block := stream.read(65536):
+        while True:
+            _check_cancelled(cancelled, 'أُوقف التحقق من الملف.')
+            block = stream.read(65536)
+            if not block:
+                break
             digest.update(block)
         after_open = os.fstat(stream.fileno())
     after_path = path.stat(follow_symlinks=False)
@@ -326,8 +334,9 @@ def _hash_regular_file(path):
     return {"kind": "file", "size": int(before.st_size), "sha256": digest.hexdigest()}
 
 
-def _hash_directory(path):
+def _hash_directory(path, *, cancelled=None):
     """Hash a bounded extracted tree without following links or special files."""
+    _check_cancelled(cancelled, 'أُوقف التحقق من مجلد الملفات.')
     digest = hashlib.sha256()
     entries = 0
     total_bytes = 0
@@ -337,10 +346,12 @@ def _hash_directory(path):
     for current, directories, filenames in os.walk(
         path, topdown=True, followlinks=False, onerror=raise_walk_error
     ):
+        _check_cancelled(cancelled, 'أُوقف التحقق من مجلد الملفات.')
         directories.sort(key=str.casefold)
         filenames.sort(key=str.casefold)
         parent = Path(current)
         for name in directories:
+            _check_cancelled(cancelled, 'أُوقف التحقق من مجلد الملفات.')
             item = parent / name
             if item.is_symlink() or not item.is_dir():
                 raise ValueError("An extracted directory contains an unsafe entry")
@@ -348,6 +359,7 @@ def _hash_directory(path):
             digest.update(b"D\x00" + relative.encode("utf-8") + b"\x00")
             entries += 1
         for name in filenames:
+            _check_cancelled(cancelled, 'أُوقف التحقق من مجلد الملفات.')
             item = parent / name
             if item.is_symlink():
                 raise ValueError("An extracted directory contains a symbolic link")
@@ -359,7 +371,7 @@ def _hash_directory(path):
             if entries > MAX_ZIP_ENTRIES or total_bytes > MAX_ZIP_UNPACKED:
                 raise ValueError("An extracted directory exceeds the verification limit")
             relative = item.relative_to(path).as_posix()
-            evidence = _hash_regular_file(item)
+            evidence = _hash_regular_file(item, cancelled=cancelled)
             digest.update(b"F\x00" + relative.encode("utf-8") + b"\x00")
             digest.update(str(evidence["size"]).encode("ascii") + b"\x00")
             digest.update(bytes.fromhex(evidence["sha256"]))
@@ -367,16 +379,17 @@ def _hash_directory(path):
             "sha256": digest.hexdigest()}
 
 
-def capture_output_evidence(files, node, target):
+def capture_output_evidence(files, node, target, *, cancelled=None):
     """Capture a bounded content identity after a file action has completed."""
+    _check_cancelled(cancelled, 'أُوقف التحقق من ناتج العملية.')
     if node.tool in {"copy_file", "move_file"}:
         path = files._mutation_path(target, file=True)
-        return _hash_regular_file(path)
+        return _hash_regular_file(path, cancelled=cancelled)
     path = files._mutation_path(target)
     if not path.is_dir():
         raise ValueError("A completed directory output is missing")
     if node.tool == "extract_zip":
-        return _hash_directory(path)
+        return _hash_directory(path, cancelled=cancelled)
     metadata = path.stat(follow_symlinks=False)
     return {"kind": "directory", "device": int(metadata.st_dev), "inode": int(metadata.st_ino)}
 

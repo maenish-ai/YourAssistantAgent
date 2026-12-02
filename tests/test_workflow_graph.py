@@ -421,3 +421,72 @@ def test_execute_mixed_workflow_graph_never_dispatches_when_prewrite_checkpoint_
     assert not (root / "archive").exists()
     assert calls == []
 
+
+
+
+def test_mixed_workflow_stops_copy_before_atomic_publish(tmp_path):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "source.txt").write_bytes(b"x" * 131072)
+    (root / "out").mkdir()
+    files = RemoteFiles(root)
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "source.txt", "destination_folder": "out"}},
+    ]})
+    calls = [0]
+    checkpoints = []
+
+    def cancelled():
+        calls[0] += 1
+        return calls[0] >= 4
+
+    state, _ = execute_mixed_workflow_graph(
+        nodes, files, lambda *_: "", lambda *_: None,
+        lambda ordinal, tool, status: checkpoints.append((ordinal, tool, status)) or True,
+        permitted=lambda: True, cancelled=cancelled, record_result=lambda *_: True,
+    )
+
+    assert state == "stopped"
+    assert (root / "source.txt").is_file()
+    assert not (root / "out" / "source.txt").exists()
+    assert checkpoints == [(1, "copy_file", "pending"), (1, "copy_file", "rejected")]
+
+
+def test_mixed_workflow_stop_during_output_hash_keeps_write_unverified(tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    (root / "source.txt").write_text("published output", encoding="utf-8")
+    (root / "out").mkdir()
+    files = RemoteFiles(root)
+    original_copy = files.copy_file
+    stopped = [False]
+
+    def copy_then_stop(source, destination, new_name="", *, cancelled=None):
+        result = original_copy(source, destination, new_name, cancelled=lambda: False)
+        stopped[0] = True
+        return result
+
+    monkeypatch.setattr(files, "copy_file", copy_then_stop)
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "copy", "kind": "file_write", "tool": "copy_file",
+         "arguments": {"source": "source.txt", "destination_folder": "out"}},
+    ]})
+    checkpoints, recorded = [], []
+
+    state, _ = execute_mixed_workflow_graph(
+        nodes, files, lambda *_: "", lambda *_: None,
+        lambda ordinal, tool, status: checkpoints.append((ordinal, tool, status)) or True,
+        permitted=lambda: True, cancelled=lambda: stopped[0],
+        record_result=lambda *args: recorded.append(args) or True,
+    )
+
+    assert state == "unverified"
+    assert (root / "source.txt").is_file()
+    assert (root / "out" / "source.txt").is_file()
+    assert checkpoints == [(1, "copy_file", "pending"), (1, "copy_file", "unknown")]
+    assert recorded == []

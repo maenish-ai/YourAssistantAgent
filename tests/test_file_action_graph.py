@@ -946,3 +946,24 @@ def test_mixed_workflow_run_rejects_private_sessions(tmp_path):
     db.update_session(session_id, is_private=True)
     assert db.start_mixed_workflow_run(session_id, _mixed_workflow_nodes()) is None
 
+
+
+
+def test_move_cancellation_after_destination_publish_preserves_source(tmp_path, monkeypatch):
+    files = _files(tmp_path)
+    (files.root / "source.txt").write_text("keep the original", encoding="utf-8")
+    (files.root / "out").mkdir()
+    stopped = [False]
+    original_import = files.import_file
+
+    def publish_then_stop(*args, **kwargs):
+        result = original_import(*args, **kwargs)
+        stopped[0] = True
+        return result
+
+    monkeypatch.setattr(files, "import_file", publish_then_stop)
+    with pytest.raises(PartialFileMove):
+        files.move_file("source.txt", "out", cancelled=lambda: stopped[0])
+
+    assert (files.root / "source.txt").read_text(encoding="utf-8") == "keep the original"
+    assert (files.root / "out" / "source.txt").read_text(encoding="utf-8") == "keep the original"

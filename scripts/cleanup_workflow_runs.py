@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Keep exactly the newest Windows and Android workflow run in this repository.
+"""Retain useful Windows/Android CI evidence while removing obsolete run history.
 
-All branches are included. Only the two required build workflows are touched.
-The newest run for each workflow is retained; older completed runs are deleted.
+For each workflow, keep the newest successful run, newest completed non-success
+run, and newest active run. Older completed runs are deleted; active runs are
+never deleted. All branches are included, and unrelated workflows are untouched.
 """
 from __future__ import annotations
 
@@ -83,16 +84,27 @@ def list_required_runs(repository: str, token: str):
 
 
 def select_runs_to_keep(runs):
-    """Keep the newest run independently for Windows and Android."""
+    """Keep the latest green baseline, latest failure, and latest active attempt per workflow."""
     keep_ids = set()
     for workflow_path in REQUIRED_WORKFLOW_PATHS:
-        matching = [run for run in runs if run.get("path") == workflow_path and run.get("id") is not None]
-        if matching:
-            newest = max(
-                matching,
-                key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
-            )
-            keep_ids.add(int(newest["id"]))
+        matching = [
+            run for run in runs
+            if run.get("path") == workflow_path and run.get("id") is not None
+        ]
+        categories = (
+            [run for run in matching
+             if run.get("status") == "completed" and run.get("conclusion") == "success"],
+            [run for run in matching
+             if run.get("status") == "completed" and run.get("conclusion") != "success"],
+            [run for run in matching if run.get("status") != "completed"],
+        )
+        for candidates in categories:
+            if candidates:
+                newest = max(
+                    candidates,
+                    key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
+                )
+                keep_ids.add(int(newest["id"]))
     return keep_ids
 
 
@@ -134,8 +146,8 @@ def main() -> int:
             raise
 
     print(
-        f"Retention complete: {len(keep_ids)} newest run(s) retained "
-        f"(one Windows and one Android across all branches); "
+        f"Retention complete: {len(keep_ids)} protected run(s) retained "
+        f"(latest success, latest completed non-success, and latest active per workflow); "
         f"{deleted} older completed run(s) deleted."
     )
     return 0

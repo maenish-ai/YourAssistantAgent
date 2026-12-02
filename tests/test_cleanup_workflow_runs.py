@@ -56,8 +56,8 @@ def test_cancelled_runs_count_as_completed_workflow_runs():
         _run(100, "2026-12-01T00:00:01Z", path=ANDROID, conclusion="cancelled"),
     ]
 
-    assert select_runs_to_keep(runs) == {99, 100}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 2}
+    assert select_runs_to_keep(runs) == {1, 2, 99, 100}
+    assert select_runs_to_delete(runs) == set()
 
 
 def test_newest_active_run_is_kept_and_older_active_runs_are_never_deleted():
@@ -68,6 +68,20 @@ def test_newest_active_run_is_kept_and_older_active_runs_are_never_deleted():
         _run(4, "2026-11-29T00:00:00Z", path=ANDROID, status="in_progress"),
     ]
 
-    assert select_runs_to_keep(runs) == {2, 3}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {1}
-    assert all(run["id"] != 4 for run in select_runs_to_delete(runs))
+    assert select_runs_to_keep(runs) == {1, 2, 3}
+    assert select_runs_to_delete(runs) == set()
+    assert all(run["id"] not in select_runs_to_delete(runs) for run in (3, 4))
+
+
+def test_retention_preserves_success_failure_and_active_attempt_for_each_platform():
+    runs = [
+        _run(1, "2026-11-30T00:00:01Z", path=WINDOWS, conclusion="success"),
+        _run(2, "2026-12-01T00:00:01Z", path=WINDOWS, conclusion="failure"),
+        _run(3, "2026-12-02T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
+        _run(4, "2026-11-29T00:00:01Z", path=WINDOWS, conclusion="failure"),
+        _run(5, "2026-11-30T00:00:02Z", path=ANDROID, conclusion="success"),
+        _run(6, "2026-12-01T00:00:02Z", path=ANDROID, conclusion="cancelled"),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2, 3, 5, 6}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {4}

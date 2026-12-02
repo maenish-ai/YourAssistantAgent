@@ -401,3 +401,7 @@ The older file-action graph executor now also passes cancellation into staged co
 ## Semantic-memory consent filtering — 2026-12-02 — implementation, CI pending
 
 Only canonical enabled values (integer `1` or boolean `true`) are passed to the local embedding endpoint. Malformed or noncanonical consent values fail closed before any request. Regression cases cover string, float, null, collection and unexpected numeric flags, plus the canonical boolean-enabled case. Current-head hosted CI remains pending.
+
+## Shared memory consent boundary — 2026-12-02 — implementation, CI pending
+
+Both lexical and embedding-based retrieval now share one strict consent validator. Only canonical integer `1` or boolean `true` flags are accepted; malformed truthy values cannot cause a disabled note to be returned or embedded. Regressions cover both paths. Exact-head hosted CI remains pending.

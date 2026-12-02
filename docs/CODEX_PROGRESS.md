@@ -733,3 +733,7 @@ The legacy file-action graph now uses the same cooperative cancellation contract
 ## Semantic-memory consent hardening — 2026-12-02 — commit `b7b290a`
 
 Semantic retrieval now embeds only notes whose consent flag is the canonical integer 1 or boolean true. Malformed values (including strings, floats, null, collections and unexpected numbers) are excluded before the local provider request. Regressions assert that disabled/malformed rows cause no embedding request and that boolean true remains enabled. Hosted CI has not yet verified this commit.
+
+## Shared memory consent boundary — 2026-12-02 — commit `c600341`
+
+Both lexical owner-note retrieval and opt-in semantic embedding retrieval now use one shared fail-closed consent validator. Only canonical integer 1 or boolean true values are considered enabled; malformed flags never reach ranking or the local embedding request. Regressions were added for both paths. Hosted CI and real embedding relevance remain pending.

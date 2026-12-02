@@ -111,3 +111,7 @@ This is a database-only rollback guard, not anti-rollback hardware. Restoring bo
 ## Semantic-memory consent flag validation — 2026-12-02
 
 Semantic retrieval now includes a note only when its consent flag is the canonical integer `1` or boolean `true` (with the legacy missing-field default remaining integer `1`). Malformed values such as strings, floats, `null`, collections and other noncanonical truthy values fail closed and are not sent to the local embedding endpoint. Regression coverage verifies that these rows trigger no provider request. This narrows accidental exposure from malformed/corrupted consent metadata; it does not replace the owner-controlled privacy setting or a full storage audit. Hosted CI for the current head remains pending.
+
+## Shared consent validation across memory retrieval — 2026-12-02
+
+Consent validation is now shared by both lexical owner-note ranking and opt-in local embedding retrieval. Only canonical integer `1` or boolean `true` values are eligible; malformed truthy values such as strings and unexpected numbers are treated as disabled before note text is ranked or sent to an embedding endpoint. Regressions cover both retrieval paths. This is a code-level fail-closed guard; hosted CI and the full database/source-provenance audit remain separate acceptance requirements.

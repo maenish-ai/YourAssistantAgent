@@ -267,3 +267,9 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Task | Owner | Depends on | Status |
 | --- | --- | --- | --- |
 | Fail closed on malformed/noncanonical note consent flags before local embedding | Memory / Security | Existing owner-note consent and local embedding boundary | IMPLEMENTED — regressions added; exact-head CI pending |
+
+## Shared memory consent boundary — 2026-12-02
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Apply canonical consent validation to lexical and embedding memory retrieval | Memory / Security | Shared owner-note consent model | IMPLEMENTED — regressions added; exact-head CI pending |

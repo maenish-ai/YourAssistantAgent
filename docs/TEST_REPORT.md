@@ -478,3 +478,7 @@ Added legacy executor regressions for cancellation before atomic copy publicatio
 ## Semantic-memory consent regressions — 2026-12-02 — commit `b7b290a`
 
 Added parameterized cases proving malformed consent values never reach the local embedding provider, plus a positive boolean-true case. These tests are committed but have not yet been run in hosted CI; no pass count is claimed.
+
+## Shared memory consent regressions — 2026-12-02 — commit `c600341`
+
+Added regression coverage to both lexical and embedding-based memory retrieval for malformed consent flags, including truthy strings and unexpected numeric values. Positive boolean-true cases are also covered. These tests have not yet been executed by hosted CI; no new pass count is claimed.

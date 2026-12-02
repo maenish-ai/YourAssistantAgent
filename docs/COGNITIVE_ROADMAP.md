@@ -258,3 +258,7 @@ Mixed workflow copy/move operations now carry the task cancellation callback int
 ## Semantic-memory consent hardening — 2026-12-02 — implementation, CI pending
 
 Semantic retrieval now rejects malformed or noncanonical enabled flags before collecting note text for the local embedding request. Only canonical integer `1` or boolean `true` flags are eligible; tests assert malformed consent rows never reach the provider. This is a privacy-boundary hardening, not evidence that the real embedding model is configured or relevance has passed.
+
+## Shared memory consent validation — 2026-12-02 — implementation, CI pending
+
+Lexical note ranking and local embedding retrieval now share a single fail-closed consent check. Noncanonical values (including strings, floats, `null`, collections and unexpected integers) are excluded before retrieval or embedding. Regressions cover both paths; real model relevance and hosted CI remain unverified.

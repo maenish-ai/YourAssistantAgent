@@ -967,6 +967,7 @@ def test_move_cancellation_after_destination_publish_preserves_source(tmp_path, 
 
     assert (files.root / "source.txt").read_text(encoding="utf-8") == "keep the original"
     assert (files.root / "out" / "source.txt").read_text(encoding="utf-8") == "keep the original"
+    assert not list((files.root / "out").glob(".yaa-upload-*"))
 
 
 

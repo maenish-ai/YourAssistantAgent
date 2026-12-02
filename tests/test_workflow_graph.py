@@ -452,6 +452,7 @@ def test_mixed_workflow_stops_copy_before_atomic_publish(tmp_path):
     assert state == "stopped"
     assert (root / "source.txt").is_file()
     assert not (root / "out" / "source.txt").exists()
+    assert not list((root / "out").glob(".yaa-upload-*"))
     assert checkpoints == [(1, "copy_file", "pending"), (1, "copy_file", "rejected")]
 
 

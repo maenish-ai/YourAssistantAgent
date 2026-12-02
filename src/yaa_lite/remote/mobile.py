@@ -515,9 +515,12 @@ class MobileServer:
                         uploaded = companion.inbox / (secrets.token_hex(16) + ('.m4a' if is_audio else '.bin' if is_file else '.zip'))
                         remaining = length
                         with uploaded.open('xb') as output:
-                            if is_audio:
-                                try:os.chmod(uploaded,0o600)
-                                except OSError:pass
+                            # All transient uploads may contain private owner data.
+                            # Restrict POSIX permissions before writing the first byte.
+                            try:
+                                os.chmod(uploaded, 0o600)
+                            except OSError:
+                                pass
                             while remaining:
                                 block = self.rfile.read(min(65536, remaining))
                                 if not block:

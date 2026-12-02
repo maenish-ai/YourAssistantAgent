@@ -2,8 +2,10 @@
 from io import BytesIO
 from contextlib import closing
 import json
+import os
 import queue
 import socket
+import stat
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -141,6 +143,8 @@ def test_uploaded_zip_has_random_confined_name_and_duplicates_cleaned(companion)
     assert path.parent == server.inbox
     assert path.name != 'evil.zip'
     assert path.read_bytes() == payload
+    if os.name != 'nt':
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert request(server, '/v1/uploads', raw=payload, headers=headers)[1]['duplicate']
     assert list(server.inbox.iterdir()) == [path]
     assert handler.calls.empty()

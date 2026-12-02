@@ -707,3 +707,12 @@ Base source archive corresponds to remote head `622f8b69935157125e65e96cb11feef3
 - No production signing was performed: signing steps were skipped because authorized signing secrets are not configured. Both Android artifacts are unsigned, and Windows Setup is unsigned.
 - This clears the hosted-CI red status for the current development head. It does **not** mean the product is 100% accepted or production-ready. Remaining gates: physical Windows/Android/browser/network/audio acceptance; real embedding-model relevance evaluation (the configured evaluator previously returned provider errors because no trusted model endpoint was available); broader semantic/tool planning; independent cryptographic/security review; Windows migration/rollback testing on a real target; OS pagefile/crash-dump threat assessment; and authorized production signing.
 - The PR remains a draft and the development branch remains separate from `main`. No merge or production release was made.
+
+
+## Provider-boundary contract hardening — 2026-12-02 — consolidated branch batch
+
+- Extended the provider tool-contract validator to recursively check nested object properties and required keys, reject unadvertised nested properties, and enforce array item schemas, item counts and uniqueness, string lengths/patterns, and numeric inclusive/exclusive bounds and multiples. The application-level validators remain the final authority.
+- Tightened non-streaming tool dispatch: a model proposal is accepted only when the provider reports `finish_reason=tool_calls`; a missing or different completion reason is rejected before the application dispatcher receives it. The streaming assembler already enforced this condition and now has an explicit regression for a missing final tool-call status.
+- Updated the local-provider HTTP fixture and provider contract tests to model the required completion status. Added nested-valid and nested-invalid schema regressions.
+- The existing service integration coverage for a one-step inventory continuation after SQLite reopen was rechecked: the completed read is not replayed, the continuation waits for a fresh approval, duplicate approval is ignored, and a continuation cannot be resumed twice.
+- These source/test changes are prepared for one consolidated branch publication. Hosted Windows and Android CI for this exact batch is the next acceptance gate; no physical-device, real-model-quality, signing or independent security result is inferred.

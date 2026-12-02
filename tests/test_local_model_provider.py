@@ -26,7 +26,8 @@ def test_opt_in_local_model_uses_only_loopback_and_validates_completion(monkeypa
                 message = {"content": "", "tool_calls": [{"type": "function", "function": {
                     "name": "list_windows", "arguments": "{}",
                 }}]}
-            encoded = json.dumps({"choices": [{"message": message}]}).encode()
+            finish_reason = "tool_calls" if len(received) == 2 else "stop"
+            encoded = json.dumps({"choices": [{"finish_reason": finish_reason, "message": message}]}).encode()
             self.send_response(200)
             self.end_headers()
             self.wfile.write(encoded)

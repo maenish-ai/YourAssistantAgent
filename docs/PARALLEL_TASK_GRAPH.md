@@ -16,6 +16,8 @@ Status vocabulary is READY, RUNNING, DEPENDENT, BLOCKED, UNDER_REVIEW, VERIFIED 
 | Gate Android approvals while event replay catches up | Android | Defensive epoch review | VERIFIED |
 | Bounded hierarchical mixed workflows (up to two group levels) and dependency barriers | Orchestrator | Shared typed DAG executor and group-scope validation | VERIFIED in hosted Windows CI at `3bdc490` |
 | Broader Arabic tool use and real-model evaluation | Orchestrator | Provider compatibility and a trusted evaluation model | READY |
+| Recursive advertised-schema validation and exact tool-call completion gate | Cognitive / Security | Existing provider tool schemas | IMPLEMENTED — targeted regressions added; hosted CI pending |
+| One-step inventory continuation after SQLite reopen | Orchestrator / Windows | Durable run ledger and fresh owner approval | VERIFIED in service integration tests; physical Windows acceptance remains blocked |
 | Android local-app tool capabilities | Android | Explicit Android permission model and device verification | DEPENDENT |
 | Build Windows installer and Android Debug/unsigned Release artifacts | Orchestrator | Hosted Windows/Android CI | VERIFIED at `3bdc490` |
 | Validate actual Windows, Android, browser, network and audio behavior | Orchestrator / owner | Physical devices and test network | BLOCKED |
@@ -24,10 +26,10 @@ The source audit and earlier regression checkpoints remain in the repository. Th
 
 ## Latest status — 2026-12-02
 
-At the inspected head `091037c`, Windows run `46872516752` and Android run `46872516842` completed successfully, including their cleanup jobs. A separate Render check suite was still `queued` at the latest inspection, so deployment acceptance is not yet verified. PR #2 remains Draft. Production signing, physical device/browser/network/audio acceptance, trusted embedding-model evaluation and independent security review remain external release gates.
+At baseline head `b556bf5`, Windows run `46878427484` and Android run `46878427497` completed successfully. The provider-boundary source batch documented below is awaiting its own hosted CI. Render deployment remains unverified because the Render check suite is queued and the service integration is not connected. PR #2 remains Draft. Production signing, physical device/browser/network/audio acceptance, trusted embedding-model evaluation and independent security review remain external release gates.
 
 
-Next ready work includes validating advertised argument values and final provider status before dispatch, followed by fresh approval for a one-step inventory continuation interrupted by restart. The cognitive review identified both slices and their compatibility boundaries. General plans still require durable dependency and write reconciliation contracts.
+The provider-boundary slice is now implemented: advertised nested object/array/string/numeric constraints are checked before dispatch, and tool calls require the provider's explicit `tool_calls` completion status. Regression coverage also includes the one-step inventory continuation after SQLite reopen, with fresh approval and no replay of completed reads. Hosted CI for the provider-boundary change is pending. Remaining software work depends on a trusted real model endpoint for Arabic/tool-quality evaluation; general procedures still need broader dependency and write-reconciliation contracts.
 
 ## حالة المتابعة بالعربي
 

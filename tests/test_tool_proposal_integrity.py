@@ -47,6 +47,15 @@ def test_stream_rejects_duplicate_keys_after_fragment_assembly():
     assert error.value.code == "tool_call"
 
 
+def test_stream_rejects_tool_calls_without_a_final_tool_calls_status():
+    lines = [
+        event({"index": 0, "delta": {"tool_calls": [proposal('{"path":"report.txt"}')]}}),
+    ]
+    with pytest.raises(LocalAIError) as error:
+        assemble_stream(lines)
+    assert error.value.code == "tool_call"
+
+
 def test_stream_rejects_fragments_from_a_different_choice():
     lines = [
         event({"index": 0, "delta": {"tool_calls": [proposal('{"path":')]}}),

@@ -456,3 +456,8 @@ Result: **1,143 passed, 12 skipped, 0 failed** (1,155 collected), exit code 0, 3
 - Focused selection: `tests/test_encrypted_sqlite.py tests/test_chat_content_encryption.py tests/test_backup_memory_snapshot.py` — **77 passed** after adding the external authenticated database marker and fail-closed plaintext downgrade/missing-file handling.
 - Additional checks: Python compileall, launcher `--self-test`, browser extension `node --check` for `background.js` and `options.js`, and `git diff --check` all exited 0.
 - These results are Linux local source tests. Hosted Windows/Android CI for the exact candidate, physical-device acceptance, real embedding-model evaluation, production signing and independent security review remain outstanding.
+
+
+## Provider tool-contract hardening — 2026-12-02 — implementation pending hosted CI
+
+The provider boundary now recursively checks the JSON-Schema subset used by advertised tool definitions: nested object properties/required keys/additional properties, array item schemas and bounds, uniqueness, string length/pattern constraints, and numeric bounds. Non-streaming dispatch rejects tool proposals unless the provider explicitly finishes with `tool_calls`. Added regression cases for nested valid/invalid arguments and missing/incomplete completion status; updated the local-provider test server to return protocol-compliant finish reasons. The existing inventory-resume integration tests cover process/database reopen, fresh approval and no replay of completed steps. This change remains **IMPLEMENTED / CI PENDING** until the next hosted Windows and Android workflows pass.

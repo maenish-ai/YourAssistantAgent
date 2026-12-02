@@ -94,23 +94,150 @@ def _normalize_tool_calls(calls) -> list[dict]:
     return normalized
 
 
+def _is_finite_json_number(value) -> bool:
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
 def _matches_argument(value, schema: dict) -> bool:
+    """Validate the JSON-Schema subset used by advertised application tools.
+
+    This deliberately validates nested objects and collections before a model
+    proposal can reach an application dispatcher. Application-level validators
+    remain authoritative; this is an additional provider-boundary check.
+    """
+    if not isinstance(schema, dict):
+        return False
+
     expected = schema.get("type")
-    scalar_types = {"integer": int, "string": str, "boolean": bool, "object": dict, "array": list}
-    if expected in scalar_types and type(value) is not scalar_types[expected]:
+    if expected is not None and not isinstance(expected, str):
         return False
-    if expected == "number" and (type(value) not in (int, float) or
-                                 (type(value) is float and not math.isfinite(value))):
-        return False
-    if "enum" in schema and not any(type(value) is type(option) and value == option for option in schema["enum"]):
-        return False
-    if type(value) in (int, float):
-        if "minimum" in schema and not value >= schema["minimum"]:
+    scalar_types = {
+        "integer": int, "string": str, "boolean": bool,
+        "object": dict, "array": list,
+    }
+    if expected == "null":
+        if value is not None:
             return False
-        if "maximum" in schema and not value <= schema["maximum"]:
+    elif expected in scalar_types:
+        if type(value) is not scalar_types[expected]:
             return False
-    if type(value) is list and isinstance(schema.get("items"), dict):
-        return all(_matches_argument(item, schema["items"]) for item in value)
+    elif expected == "number":
+        if not _is_finite_json_number(value):
+            return False
+    elif expected is not None:
+        return False
+
+    if "enum" in schema:
+        choices = schema["enum"]
+        if not isinstance(choices, list) or not any(
+            type(value) is type(option) and value == option for option in choices
+        ):
+            return False
+    if "const" in schema and (type(value) is not type(schema["const"]) or value != schema["const"]):
+        return False
+
+    string_constraints = {"minLength", "maxLength", "pattern"}
+    if string_constraints.intersection(schema):
+        if type(value) is not str:
+            return False
+        minimum, maximum = schema.get("minLength"), schema.get("maxLength")
+        if minimum is not None and (type(minimum) is not int or minimum < 0 or len(value) < minimum):
+            return False
+        if maximum is not None and (type(maximum) is not int or maximum < 0 or len(value) > maximum):
+            return False
+        pattern = schema.get("pattern")
+        if pattern is not None:
+            if not isinstance(pattern, str):
+                return False
+            try:
+                if re.search(pattern, value) is None:
+                    return False
+            except re.error:
+                return False
+
+    numeric_constraints = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"}
+    if numeric_constraints.intersection(schema):
+        if not _is_finite_json_number(value):
+            return False
+        for key, comparison in (("minimum", lambda a, b: a >= b),
+                                ("maximum", lambda a, b: a <= b),
+                                ("exclusiveMinimum", lambda a, b: a > b),
+                                ("exclusiveMaximum", lambda a, b: a < b)):
+            bound = schema.get(key)
+            if bound is not None:
+                if not _is_finite_json_number(bound) or not comparison(value, bound):
+                    return False
+        multiple = schema.get("multipleOf")
+        if multiple is not None:
+            if not _is_finite_json_number(multiple) or multiple <= 0:
+                return False
+            try:
+                quotient = value / multiple
+                if not math.isfinite(quotient) or not math.isclose(
+                    quotient, round(quotient), rel_tol=1e-9, abs_tol=1e-9
+                ):
+                    return False
+            except (OverflowError, ZeroDivisionError):
+                return False
+
+    array_constraints = {"minItems", "maxItems", "uniqueItems", "items"}
+    if array_constraints.intersection(schema):
+        if type(value) is not list:
+            return False
+        minimum, maximum = schema.get("minItems"), schema.get("maxItems")
+        if minimum is not None and (type(minimum) is not int or minimum < 0 or len(value) < minimum):
+            return False
+        if maximum is not None and (type(maximum) is not int or maximum < 0 or len(value) > maximum):
+            return False
+        items = schema.get("items")
+        if items is not None and (
+            not isinstance(items, dict)
+            or not all(_matches_argument(item, items) for item in value)
+        ):
+            return False
+        if schema.get("uniqueItems") is True:
+            try:
+                encoded = [json.dumps(item, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False) for item in value]
+            except (TypeError, ValueError, RecursionError):
+                return False
+            if len(set(encoded)) != len(encoded):
+                return False
+        elif "uniqueItems" in schema and type(schema["uniqueItems"]) is not bool:
+            return False
+
+    object_constraints = {"properties", "required", "additionalProperties", "minProperties", "maxProperties"}
+    if object_constraints.intersection(schema):
+        if type(value) is not dict:
+            return False
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        additional = schema.get("additionalProperties", True)
+        if (not isinstance(properties, dict)
+                or any(not isinstance(key, str) or not isinstance(child, dict)
+                       for key, child in properties.items())
+                or not isinstance(required, list)
+                or not all(isinstance(key, str) for key in required)
+                or len(set(required)) != len(required)
+                or (type(additional) is not bool and not isinstance(additional, dict))):
+            return False
+        if any(key not in value for key in required):
+            return False
+        minimum, maximum = schema.get("minProperties"), schema.get("maxProperties")
+        if minimum is not None and (type(minimum) is not int or minimum < 0 or len(value) < minimum):
+            return False
+        if maximum is not None and (type(maximum) is not int or maximum < 0 or len(value) > maximum):
+            return False
+        for key, item in value.items():
+            if key in properties:
+                if not _matches_argument(item, properties[key]):
+                    return False
+                continue
+            if additional is False:
+                return False
+            if isinstance(additional, dict) and not _matches_argument(item, additional):
+                return False
+
     return True
 
 
@@ -124,13 +251,19 @@ def _validate_tool_contract(calls: list[dict], tools: list[dict] | None, *, code
         if contract is None or call["id"] in seen:
             raise LocalAIError("The model returned a tool proposal outside the current request.", code=code)
         seen.add(call["id"])
+        if not isinstance(contract, dict):
+            raise LocalAIError("The advertised tool schema is invalid.", code=code)
         arguments = call["arguments"]
-        if any(key not in arguments for key in contract.get("required", [])):
-            raise LocalAIError("The model omitted required tool arguments.", code=code)
+        required = contract.get("required", [])
         properties = contract.get("properties", {})
+        if (not isinstance(required, list) or not all(isinstance(key, str) for key in required)
+                or not isinstance(properties, dict)):
+            raise LocalAIError("The advertised tool schema is invalid.", code=code)
+        if any(key not in arguments for key in required):
+            raise LocalAIError("The model omitted required tool arguments.", code=code)
         if contract.get("additionalProperties") is False and set(arguments) - properties.keys():
             raise LocalAIError("The model returned unexpected tool arguments.", code=code)
-        if any(not _matches_argument(arguments[key], properties[key]) for key in arguments.keys() & properties.keys()):
+        if not _matches_argument(arguments, contract):
             raise LocalAIError("The model returned invalid tool argument values.", code=code)
 
 
@@ -702,7 +835,7 @@ class LocalAIRuntime:
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])
             tool_error = "local_response" if self.using_local_model else "tool_call"
-            if normalized_calls and choice.get("finish_reason") not in (None, "tool_calls"):
+            if normalized_calls and choice.get("finish_reason") != "tool_calls":
                 raise LocalAIError("The model did not finish its tool proposal.", code=tool_error)
             _validate_tool_contract(normalized_calls, tools, code=tool_error)
 

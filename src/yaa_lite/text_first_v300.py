@@ -16,6 +16,7 @@ from tkinter import filedialog, ttk
 
 from .agent.memory_retrieval import rank_owner_notes
 from .agent.orchestrator import AgentResponse
+from .agent.semantic_memory import SemanticMemoryError, rank_semantic_notes
 from .ai.profiles import QWEN
 from .ai.runtime import GROQ_MODEL
 from .config import Settings
@@ -75,7 +76,12 @@ def chat_context(db, session_id: int, current_text: str) -> list[dict]:
             limit=200, enabled_only=True, kind='owner_note',
             source_session_id=int(session_id),
         )
-        ranked = rank_owner_notes(current_text, notes, limit=3)
+        try:
+            ranked = rank_semantic_notes(current_text, notes, limit=3)
+        except SemanticMemoryError:
+            ranked = []
+        if not ranked:
+            ranked = rank_owner_notes(current_text, notes, limit=3)
         note_lines = [
             '- ' + str(note.get('content') or '').strip()[:300]
             for note in ranked if str(note.get('content') or '').strip()

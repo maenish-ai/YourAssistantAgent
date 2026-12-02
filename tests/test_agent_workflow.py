@@ -168,7 +168,8 @@ def test_two_turn_selection_draft_edit_and_typed_approval(tmp_path):
 
 
 
-def test_chat_context_uses_only_relevant_owner_notes_from_the_same_chat(tmp_path):
+def test_chat_context_uses_only_relevant_owner_notes_from_the_same_chat(tmp_path, monkeypatch):
+    monkeypatch.delenv("YAA_LOCAL_EMBEDDING_MODEL", raising=False)
     db = ChatDB(tmp_path / "chat.sqlite3")
     session = db.create_session("hammer")
     other = db.create_session("hammer")
@@ -188,3 +189,26 @@ def test_chat_context_uses_only_relevant_owner_notes_from_the_same_chat(tmp_path
 
     db.update_session(session, memory_enabled=False)
     assert chat_context(db, session, "blue appointment") == []
+
+
+
+def test_chat_context_prefers_opt_in_semantic_ranking_when_configured(tmp_path, monkeypatch):
+    from yaa_lite import text_first_v300
+
+    db = ChatDB(tmp_path / "chat.sqlite3")
+    session = db.create_session("hammer")
+    note_id, created = db.remember_owner_note("A note found by semantic similarity", session)
+    assert created and note_id is not None
+
+    def semantic_rank(query, notes, *, limit):
+        assert query == "a paraphrase of the saved idea"
+        assert limit == 3
+        return list(notes)[:1]
+
+    monkeypatch.setattr(text_first_v300, "rank_semantic_notes", semantic_rank)
+    monkeypatch.setattr(text_first_v300, "rank_owner_notes", lambda *_args, **_kwargs: [])
+
+    context = text_first_v300.chat_context(db, session, "a paraphrase of the saved idea")
+    memory_messages = [row for row in context if row["role"] == "system"]
+    assert len(memory_messages) == 1
+    assert "A note found by semantic similarity" in memory_messages[0]["content"]

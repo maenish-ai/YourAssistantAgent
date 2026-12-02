@@ -68,7 +68,7 @@ def test_newest_active_run_is_kept_and_older_active_runs_are_never_deleted():
         _run(4, "2026-11-29T00:00:00Z", path=ANDROID, status="in_progress"),
     ]
 
-    assert select_runs_to_keep(runs) == {1, 2, 3}
+    assert select_runs_to_keep(runs) == {1, 2, 3, 4}
     assert select_runs_to_delete(runs) == set()
     assert all(run["id"] not in select_runs_to_delete(runs) for run in (3, 4))
 

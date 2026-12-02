@@ -12,6 +12,7 @@ import math
 import re
 
 from .intent import normalized_command
+from .memory_consent import note_is_enabled
 
 _TOKEN = re.compile(r"[\w]+", re.UNICODE)
 _STOP = frozenset({
@@ -70,7 +71,7 @@ def rank_owner_notes(query, notes, *, limit=10):
     )
     documents = []
     for note in islice(notes, 200):
-        if not isinstance(note, dict) or not bool(note.get("enabled", 1)):
+        if not note_is_enabled(note):
             continue
         content = note.get("content")
         if not isinstance(content, str):

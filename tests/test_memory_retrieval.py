@@ -78,3 +78,15 @@ def test_concept_fallback_does_not_ignore_unknown_entity_or_constraint():
     assert rank_owner_notes("university appointment Alice", notes) == []
     assert rank_owner_notes("meeting confidential", notes) == []
     assert [row["id"] for row in rank_owner_notes("university appointment", notes)] == [1]
+
+
+
+@pytest.mark.parametrize('enabled', ['0', 'false', 0.0, 2, None, [], {}])
+def test_noncanonical_consent_flags_are_not_returned(enabled):
+    notes = [{'id': 99, 'content': 'blue appointment', 'enabled': enabled}]
+    assert rank_owner_notes('blue appointment', notes) == []
+
+
+def test_boolean_true_is_a_canonical_enabled_note_flag():
+    notes = [{'id': 100, 'content': 'blue appointment', 'enabled': True}]
+    assert [row['id'] for row in rank_owner_notes('blue appointment', notes)] == [100]

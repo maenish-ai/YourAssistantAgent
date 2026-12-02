@@ -2012,7 +2012,8 @@ class ChatDB:
                         (stored, source_session_id, memory_id))
             return 'updated'
 
-    def list_memory_items(self, limit: int = 200, enabled_only: bool = True, *, kind: str | None = None) -> list[dict]:
+    def list_memory_items(self, limit: int = 200, enabled_only: bool = True, *, kind: str | None = None,
+                          source_session_id: int | None = None) -> list[dict]:
         with self._lock, self._connect() as con:
             filters = [self._MEMORY_SOURCE_VISIBLE]
             args = []
@@ -2024,6 +2025,9 @@ class ChatDB:
             if kind is not None:
                 filters.append("kind=?")
                 args.append(kind)
+            if source_session_id is not None:
+                filters.append("source_session_id=?")
+                args.append(int(source_session_id))
             sql = "SELECT * FROM memory_items WHERE " + " AND ".join(filters) + " ORDER BY updated_at DESC,id DESC LIMIT ?"
             args.append(max(1, int(limit)))
             rows = con.execute(sql, args).fetchall()

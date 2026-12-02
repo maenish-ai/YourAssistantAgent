@@ -165,3 +165,26 @@ def test_two_turn_selection_draft_edit_and_typed_approval(tmp_path):
         cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=15,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+
+def test_chat_context_uses_only_relevant_owner_notes_from_the_same_chat(tmp_path):
+    db = ChatDB(tmp_path / "chat.sqlite3")
+    session = db.create_session("hammer")
+    other = db.create_session("hammer")
+    own_note, created = db.remember_owner_note("Blue appointment is on Tuesday", session)
+    assert created and own_note is not None
+    other_note, created = db.remember_owner_note("Blue appointment from another chat", other)
+    assert created and other_note is not None
+    unrelated, created = db.remember_owner_note("Green school preference", session)
+    assert created and unrelated is not None
+
+    context = chat_context(db, session, "blue appointment")
+    memory_messages = [row for row in context if row["role"] == "system"]
+    assert len(memory_messages) == 1
+    assert "Blue appointment is on Tuesday" in memory_messages[0]["content"]
+    assert "another chat" not in memory_messages[0]["content"]
+    assert "Green school preference" not in memory_messages[0]["content"]
+
+    db.update_session(session, memory_enabled=False)
+    assert chat_context(db, session, "blue appointment") == []

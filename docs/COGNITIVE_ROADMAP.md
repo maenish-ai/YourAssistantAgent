@@ -30,9 +30,9 @@ See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and 
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
 
-## Current branch verification status — 2026-12-02 — `b2d5815`
+## Current branch verification status — 2026-12-02 — `77ae009`
 
-The current branch includes the provider-boundary corrections, three Windows fixture fixes, cooperative cancellation in mixed and legacy file workflows, shared fail-closed memory consent validation, and same-chat owner-note retrieval with optional local semantic ranking and lexical fallback. The latest memory integration source is in `c663bc1`; the current documentation snapshot is `b2d5815`. Android run `46910857385` passed on parent `a3a88c0`; Windows run `46910857321` on that parent reported three provider-mock fixture failures, which were corrected in later commits. No hosted run has verified the current branch head. Exact-head CI, Windows packaging and release acceptance remain pending.
+The current branch includes provider-boundary corrections, the three Windows fixture fixes, cancellation-aware staging and output hashing in mixed and legacy file workflows, shared fail-closed memory consent, and same-chat owner-note retrieval. The text-first context tries the explicitly configured local semantic ranker, falls back to local lexical ranking, restricts retrieval to the active source session, and serializes notes as bounded JSON reference data. Regression coverage has been added for these paths. Android run `46910857385` passed on parent `a3a88c0`; Windows run `46910857321` on that parent reported three provider-mock fixture failures, corrected in later commits. No hosted run has verified current head `77ae009`. Exact-head CI, Windows packaging and release acceptance remain pending.
 
 ## Latest hosted CI checkpoint — 2026-12-02 — `3bdc490`
 

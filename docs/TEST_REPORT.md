@@ -14,7 +14,7 @@ Date 2026-11-05; base `fce07d0` plus this branch's changes. These are local resu
 | Relay reconnect and transport | Passed / partial | After adding backoff: `tests/test_relay.py tests/test_mobile_server.py tests/test_home_hosting.py`: **36 passed, 3 skipped**. Includes local broker restart/replay tests; does not verify external networks. |
 | Device/network/account/performance acceptance | Not tested | No physical Android, Windows host, external relay, real social/GitHub account actions or target 4 GB performance measurements. See `FEATURE_GAP_ANALYSIS.md` for all 15 acceptance scenarios. |
 
-A successful tool call or mock test is not proof of task completion on a real account. No actual GitHub Actions run or release has been triggered from this branch.
+A successful tool call or mock test is not proof of task completion on a real account. Hosted GitHub Actions have run on earlier commits in this branch; the latest recorded Windows and Android runs are listed below. No release has been created, and the current head has no recorded hosted run.
 
 ## Cognitive development baseline and first checkpoint
 
@@ -491,3 +491,8 @@ Added integration coverage proving that relevant owner notes from the active cha
 ## Same-chat owner-note context integration — 2026-12-02 — commit `c663bc1`
 
 Added tests for retrieving relevant owner notes from the active chat only, excluding unrelated notes and notes from other sessions, respecting the chat memory-disabled switch, and preferring the explicitly configured semantic ranker when available. The lexical fallback remains local. These tests are committed but have not been executed on the current head; real embedding-model relevance is not verified.
+
+
+## Current-head hosted CI status — 2026-12-02 — `77ae009`
+
+The current head contains new file-cancellation and memory-context regressions, but no hosted test run is recorded for it. The last Windows run `46910857321` on parent `a3a88c0` reported 1,176 passed, 2 skipped and 3 provider-mock failures; the corresponding fixtures were corrected in later commits. Android run `46910857385` on the same parent passed and uploaded Debug and unsigned Release APKs. These historical results do not verify the current head. No current pass count is claimed.

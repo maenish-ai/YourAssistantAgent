@@ -486,3 +486,8 @@ Added regression coverage to both lexical and embedding-based memory retrieval f
 ## Same-chat memory context regressions — 2026-12-02 — commit `c663bc1`
 
 Added integration coverage proving that relevant owner notes from the active chat enter bounded context, unrelated notes are excluded, other chats' notes are not loaded, and disabling memory removes the context. A mocked opt-in semantic ranker path is also covered. These tests have not yet run in hosted CI; real embedding-model relevance is unverified.
+
+
+## Same-chat owner-note context integration — 2026-12-02 — commit `c663bc1`
+
+Added tests for retrieving relevant owner notes from the active chat only, excluding unrelated notes and notes from other sessions, respecting the chat memory-disabled switch, and preferring the explicitly configured semantic ranker when available. The lexical fallback remains local. These tests are committed but have not been executed on the current head; real embedding-model relevance is not verified.

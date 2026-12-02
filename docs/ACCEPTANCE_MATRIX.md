@@ -409,3 +409,8 @@ Both lexical and embedding-based retrieval now share one strict consent validato
 ## Same-chat memory context integration — 2026-12-02 — implementation, CI pending
 
 Relevant owner notes are now included in bounded text-chat context only when sourced from the active session. Opt-in loopback semantic ranking is preferred when configured; local bilingual lexical ranking is the fallback. Regression coverage checks relevance, same-chat isolation and the memory-disabled boundary. Real embedding-model relevance and exact-head hosted CI remain pending.
+
+
+## Current branch note — 2026-12-02
+
+Same-chat owner-note context integration, strict shared consent validation and cooperative cancellation changes have been committed after the last recorded hosted CI runs. These additions have regression coverage in source, but the current head has not yet received a new hosted Windows/Android workflow result. Do not infer a current pass count from the historical green checkpoint.

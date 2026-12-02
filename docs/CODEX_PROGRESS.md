@@ -741,3 +741,8 @@ Both lexical owner-note retrieval and opt-in semantic embedding retrieval now us
 ## Same-chat owner-note retrieval integration — 2026-12-02 — commit `c663bc1`
 
 Owner notes now feed the bounded model context from the active chat only. `ChatDB.list_memory_items` accepts a source-session filter, the app prefers the explicitly configured loopback semantic ranker, and falls back to local bilingual lexical ranking when no trusted local embedding provider is configured. The memory-disabled switch and no-cross-chat boundary remain enforced. Regression tests cover same-chat relevance and the opt-in semantic path. Hosted CI and real embedding-model quality remain pending.
+
+
+## Same-chat owner-note retrieval integration — 2026-12-02 — commit `c663bc1`
+
+Owner notes now feed bounded model context from the active chat only. A source-session filter was added to `ChatDB.list_memory_items`; the text-first path tries the explicitly configured loopback semantic ranker first and falls back to local bilingual lexical ranking when no trusted embedding server is configured. The existing memory-disabled switch is preserved and no cross-chat notes are loaded. Same-chat relevance, disabled-memory and mocked semantic-path regressions were added. Exact-head hosted CI and real embedding relevance remain pending.

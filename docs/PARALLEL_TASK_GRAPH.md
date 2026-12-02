@@ -14,11 +14,18 @@ Status vocabulary is READY, RUNNING, DEPENDENT, BLOCKED, UNDER_REVIEW, VERIFIED 
 | Review interfaces and run combined Linux and Android checks | Orchestrator | Agent checkpoints and toolchains | VERIFIED |
 | Defensive review of event epoch transition | Security | Integrated Android event checkpoint | COMPLETED |
 | Gate Android approvals while event replay catches up | Android | Defensive epoch review | VERIFIED |
-| General hierarchical plans and broader Arabic tool use | Orchestrator | Current tool contracts and evaluation results | READY |
+| Bounded hierarchical mixed workflows (up to two group levels) and dependency barriers | Orchestrator | Shared typed DAG executor and group-scope validation | VERIFIED in hosted Windows CI at `3bdc490` |
+| Broader Arabic tool use and real-model evaluation | Orchestrator | Provider compatibility and a trusted evaluation model | READY |
 | Android local-app tool capabilities | Android | Explicit Android permission model and device verification | DEPENDENT |
-| Build Windows installer and validate actual Android and Windows behavior | Orchestrator | Supported Windows environment and physical Android and Windows devices | BLOCKED |
+| Build Windows installer and Android Debug/unsigned Release artifacts | Orchestrator | Hosted Windows/Android CI | VERIFIED at `3bdc490` |
+| Validate actual Windows, Android, browser, network and audio behavior | Orchestrator / owner | Physical devices and test network | BLOCKED |
 
 The source audit and earlier regression checkpoints remain in the repository. This graph covers the current parallel batch. [Progress](CODEX_PROGRESS.md) · [Acceptance](ACCEPTANCE_MATRIX.md)
+
+## Latest status — 2026-12-02
+
+The current branch head `3bdc490` has green Windows and Android hosted CI, including the bounded nested mixed-workflow barrier regression. The red Windows CI state is cleared for this head. The development PR remains a draft. Production signing, physical device/browser/network/audio acceptance, model-quality evaluation and independent security review remain blocked on external prerequisites.
+
 
 Next ready work includes validating advertised argument values and final provider status before dispatch, followed by fresh approval for a one-step inventory continuation interrupted by restart. The cognitive review identified both slices and their compatibility boundaries. General plans still require durable dependency and write reconciliation contracts.
 

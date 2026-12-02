@@ -10,7 +10,7 @@
 | Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Android audio cancellation and editable transcript lifecycle covered by simulated regressions. WASAPI endpoint selection and two-tone capture detection pass with a simulated backend. Direct HTTPS preview tested with simulated WASAPI. Local OCR recognized synthetic Arabic and English images. Physical cable routing, browser audio, latency, relay streaming and application OCR remain open. |
 | Learning | Versioned procedure, verified outcome and owner review | Versioned sequential and dependency-graph procedures support fixed read-only windows/apps/active UI/browser tabs/file metadata tools. Fresh approval and exact completed ledger evidence are required. Parameterized and write procedures remain disabled. |
 | Security | Adversarial input, authorization, replay and leakage regressions | Primary and auxiliary SQLite files are AES-GCM encrypted at rest; wrong-key, tamper, atomic-publication, process-lock, legacy-migration, authenticated downgrade-marker and missing-database fail-closed tests pass. Provider tool contracts, browser target validation, source-chat privacy and partial Windows input regressions pass. Independent review, memory/pagefile threat review and physical tests remain open. |
-| Builds | Fresh test-signed Android and supported Windows artifacts for the development revision | The remote base has successful Windows and Android CI. This consolidated local batch has not yet been pushed or built by hosted CI; do not infer build acceptance from Linux tests. |
+| Builds | Fresh supported Windows and Android artifacts for the exact development revision | VERIFIED in hosted CI at `3bdc490`: Windows tests/startup/packaging/installer/checksum/upload passed; Android unit tests/lint/Debug/unsigned Release/upload passed. All current PR checks are green. Artifacts remain unsigned; physical-device acceptance is separate. |
 
 ## آخر نتائج القبول بالعربي
 
@@ -353,3 +353,21 @@ Full local regression suite (2026-12-02): **1,121 passed, 12 skipped, 0 failed**
 | Hosted Windows/Android CI | No run exists for this local candidate. | OPEN |
 | Semantic embedding relevance | Real evaluator 0/12 provider errors without a configured local model. | OPEN / BLOCKED |
 | Physical device/browser/network/audio acceptance, signing, independent review | Requires target hardware, signing credentials and independent reviewer. | BLOCKED |
+
+
+## Current hosted acceptance — 2026-12-02 — head `3bdc4905577a1341dc86700ca5567a9517b4783d`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Windows source tests and startup | The Windows CI test step, launcher self-test and browser-extension syntax check completed successfully. | VERIFIED — [run 46850477565](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477565) |
+| Windows installer | PyInstaller build, packaged EXE self-test, Inno Setup compilation, SHA-256 generation and artifact upload passed. | VERIFIED — unsigned Setup artifact [15588232835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477565) |
+| Android | Unit tests, lint, Debug assembly and unsigned Release assembly passed. | VERIFIED — [run 46850477555](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) |
+| Android artifacts | Debug [15588102945](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) and unsigned Release [15589470775](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) uploaded. | VERIFIED |
+| PR status | Four checks (Windows, Android and both cleanup jobs) completed successfully; PR remains draft and mergeable. | VERIFIED — [PR #2](https://github.com/maenish-ai/YourAssistantAgent/pull/2) |
+| Nested mixed-workflow group barriers | Dependent child-group root steps inherit all prerequisite-group terminal dependencies; nested regression tests are included in the passing Windows suite. | VERIFIED in hosted CI |
+| Production signing | Windows Authenticode and Android signing steps were skipped because signing secrets are not configured. | BLOCKED — owner credentials required |
+| Physical acceptance | Real Windows host, Android phone, browser, external network and microphone/audio route are not exercised by hosted CI. | BLOCKED — owner hardware/test network required |
+| Semantic memory relevance | A real trusted embedding model/endpoint has not been configured; previous 12-case evaluation produced provider errors. | OPEN / BLOCKED |
+| Independent security review | No independent cryptographic/security reviewer has completed the review. | BLOCKED |
+
+**Interpretation:** hosted CI for this exact head is 100% green. Overall product acceptance is not 100%; the blocked external gates above remain explicit and must not be marked complete based on CI alone.

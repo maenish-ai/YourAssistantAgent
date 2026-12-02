@@ -261,3 +261,9 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | --- | --- | --- | --- |
 | Propagate stop through legacy copy/move staging and evidence hashing | Windows / Orchestrator | Shared file cancellation contract | IMPLEMENTED — regressions added; exact-head CI pending |
 | Preserve unresolved state when legacy output evidence is interrupted | Storage / Security | Existing mutation ledger | IMPLEMENTED — regression added; exact-head CI pending |
+
+## Semantic-memory consent hardening — 2026-12-02
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Fail closed on malformed/noncanonical note consent flags before local embedding | Memory / Security | Existing owner-note consent and local embedding boundary | IMPLEMENTED — regressions added; exact-head CI pending |

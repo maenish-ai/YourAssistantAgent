@@ -474,3 +474,7 @@ New regression coverage has been added for stopping a staged copy before atomic 
 ## Legacy file-action cancellation regressions — 2026-12-02 — commit `a14f9c9`
 
 Added legacy executor regressions for cancellation before atomic copy publication and cancellation during output-evidence hashing. The earlier mixed-workflow tests cover the corresponding paths and the move-after-publication ambiguity rule. These are test additions only; no new execution result or pass count is claimed.
+
+## Semantic-memory consent regressions — 2026-12-02 — commit `b7b290a`
+
+Added parameterized cases proving malformed consent values never reach the local embedding provider, plus a positive boolean-true case. These tests are committed but have not yet been run in hosted CI; no pass count is claimed.

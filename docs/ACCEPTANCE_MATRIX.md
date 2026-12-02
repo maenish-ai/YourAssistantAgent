@@ -397,3 +397,7 @@ The runtime's strict completion gate is retained. The three mocks now match the 
 ## Legacy file-action cancellation — 2026-12-02 — implementation, CI pending
 
 The older file-action graph executor now also passes cancellation into staged copy/move and evidence hashing. It records a safe pre-publication stop as rejected/stopped, preserves ambiguous post-publication moves for reconciliation, and keeps the write unresolved if output hashing is interrupted. Regression tests cover both the legacy executor and the mixed executor. Hosted CI has not yet run on this exact head.
+
+## Semantic-memory consent filtering — 2026-12-02 — implementation, CI pending
+
+Only canonical enabled values (integer `1` or boolean `true`) are passed to the local embedding endpoint. Malformed or noncanonical consent values fail closed before any request. Regression cases cover string, float, null, collection and unexpected numeric flags, plus the canonical boolean-enabled case. Current-head hosted CI remains pending.

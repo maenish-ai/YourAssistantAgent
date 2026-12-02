@@ -729,3 +729,7 @@ The mixed workflow now propagates its cancellation callback through staged file 
 ## Legacy file-action cancellation parity — 2026-12-02 — commit `a14f9c9`
 
 The legacy file-action graph now uses the same cooperative cancellation contract as the mixed workflow: staged copy/move receives the stop callback, cancellation before publication is recorded as a safe stop, post-publication move cancellation remains ambiguous, and evidence hashing can be interrupted without marking a published write as rejected. Two legacy-executor regressions were added. Hosted CI remains pending.
+
+## Semantic-memory consent hardening — 2026-12-02 — commit `b7b290a`
+
+Semantic retrieval now embeds only notes whose consent flag is the canonical integer 1 or boolean true. Malformed values (including strings, floats, null, collections and unexpected numbers) are excluded before the local provider request. Regressions assert that disabled/malformed rows cause no embedding request and that boolean true remains enabled. Hosted CI has not yet verified this commit.

@@ -254,3 +254,7 @@ The tool proposal boundary now recursively enforces the schema constraints used 
 ## Long-running file-write cancellation — 2026-12-02 — implementation, CI pending
 
 Mixed workflow copy/move operations now carry the task cancellation callback into staged file I/O. Cancellation before atomic publication cleans the temporary file and leaves the destination untouched. If a move is stopped after its destination copy has been published but before source removal, the operation is marked ambiguous and both paths are preserved for manual reconciliation. File and extracted-tree evidence hashing also observes cancellation; interrupted post-write verification keeps the run unresolved instead of claiming safe completion. Regression coverage has been added; hosted Windows/Android CI and native Windows acceptance are not yet verified.
+
+## Semantic-memory consent hardening — 2026-12-02 — implementation, CI pending
+
+Semantic retrieval now rejects malformed or noncanonical enabled flags before collecting note text for the local embedding request. Only canonical integer `1` or boolean `true` flags are eligible; tests assert malformed consent rows never reach the provider. This is a privacy-boundary hardening, not evidence that the real embedding model is configured or relevance has passed.

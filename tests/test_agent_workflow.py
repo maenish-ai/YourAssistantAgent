@@ -184,6 +184,7 @@ def test_chat_context_uses_only_relevant_owner_notes_from_the_same_chat(tmp_path
     memory_messages = [row for row in context if row["role"] == "system"]
     assert len(memory_messages) == 1
     assert "Blue appointment is on Tuesday" in memory_messages[0]["content"]
+    assert '["Blue appointment is on Tuesday"]' in memory_messages[0]["content"]
     assert "another chat" not in memory_messages[0]["content"]
     assert "Green school preference" not in memory_messages[0]["content"]
 

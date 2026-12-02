@@ -496,3 +496,8 @@ Added tests for retrieving relevant owner notes from the active chat only, exclu
 ## Current-head hosted CI status — 2026-12-02 — `77ae009`
 
 The current head contains new file-cancellation and memory-context regressions, but no hosted test run is recorded for it. The last Windows run `46910857321` on parent `a3a88c0` reported 1,176 passed, 2 skipped and 3 provider-mock failures; the corresponding fixtures were corrected in later commits. Android run `46910857385` on the same parent passed and uploaded Debug and unsigned Release APKs. These historical results do not verify the current head. No current pass count is claimed.
+
+
+## Owner-note JSON framing regression — 2026-12-02 — commit `5874955`
+
+The same-chat context test now asserts the exact JSON-array framing of retrieved owner-note content. This is source-level regression coverage only; it has not run on the current hosted CI head.

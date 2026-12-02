@@ -57,7 +57,7 @@ def test_cancelled_runs_count_as_completed_workflow_runs():
     ]
 
     assert select_runs_to_keep(runs) == {1, 2, 99, 100}
-    assert select_runs_to_delete(runs) == set()
+    assert select_runs_to_delete(runs) == []
 
 
 def test_newest_active_run_is_kept_and_older_active_runs_are_never_deleted():
@@ -69,7 +69,7 @@ def test_newest_active_run_is_kept_and_older_active_runs_are_never_deleted():
     ]
 
     assert select_runs_to_keep(runs) == {1, 2, 3, 4}
-    assert select_runs_to_delete(runs) == set()
+    assert select_runs_to_delete(runs) == []
     assert all(run["id"] not in select_runs_to_delete(runs) for run in (3, 4))
 
 

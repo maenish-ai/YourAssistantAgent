@@ -211,7 +211,7 @@ def _parse_hierarchical_workflow_nodes(raw_nodes):
             # Only roots of a group inherit its external barrier. Descendants
             # wait through their declared local dependencies, keeping the DAG
             # minimal while preserving the group-complete-before-next-group rule.
-            dependencies = list(inherited) if item["key"] not in used_as_dependency else []
+            dependencies = list(inherited) if not item["depends_on"] else []
             for dependency in item["depends_on"]:
                 dependencies.extend(terminals_by_key[dependency])
             dependencies = tuple(dict.fromkeys(dependencies))

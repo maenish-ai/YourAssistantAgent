@@ -661,12 +661,16 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
                 source = outputs[args["source_from"]] if "source_from" in args else args["source"]
                 destination = (outputs[args["destination_from"]] if "destination_from" in args
                                else args["destination_folder"])
-                result = files.copy_file(source, destination, args.get("new_name", ""))
+                result = files.copy_file(
+                    source, destination, args.get("new_name", ""), cancelled=cancelled
+                )
             elif node.tool == "move_file":
                 source = outputs[args["source_from"]] if "source_from" in args else args["source"]
                 destination = (outputs[args["destination_from"]] if "destination_from" in args
                                else args["destination_folder"])
-                result = files.move_file(source, destination, args.get("new_name", ""))
+                result = files.move_file(
+                    source, destination, args.get("new_name", ""), cancelled=cancelled
+                )
             else:
                 path = outputs[args["path_from"]] if "path_from" in args else args["path"]
                 destination = (outputs[args["destination_from"]] if "destination_from" in args
@@ -677,6 +681,10 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
                 # post-write receipt as uncertain, never as a safe rejection.
                 raise AmbiguousDesktopAction("A file action returned a path outside its reviewed plan")
             outputs[node.key] = result["path"]
+        except FileOperationCancelled:
+            if not _record_checkpoint(checkpoint, ordinal, node.tool, "rejected"):
+                return "unverified", "أُوقفت عملية الملف قبل النشر، لكن تعذر تثبيت سجل الإيقاف."
+            return "stopped", "أُوقفت عملية الملف قبل نشر الوجهة؛ بقي المصدر دون تغيير."
         except AmbiguousDesktopAction as exc:
             checkpoint(ordinal, node.tool, "unknown")
             return "unverified", f"توقفت الخطة عند الخطوة {ordinal} والنتيجة غير مؤكدة: {exc}"
@@ -686,7 +694,7 @@ def execute_graph(nodes, files, publish, checkpoint, *, permitted, cancelled, re
 
         if record_result is not None:
             try:
-                evidence = capture_output_evidence(files, node, expected)
+                evidence = capture_output_evidence(files, node, expected, cancelled=cancelled)
             except Exception:
                 _record_checkpoint(checkpoint, ordinal, node.tool, "unknown")
                 return "unverified", f"اكتملت الخطوة {ordinal} لكن تعذر تثبيت بصمة آمنة لنتيجتها. افحص الوجهة قبل أي متابعة."

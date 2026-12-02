@@ -9,7 +9,7 @@ on:
       - '*.md'
       - '**/*.md'
   push:
-    branches: [ main, codex/cognitive-development ]
+    branches: [ main ]
     paths-ignore:
       - 'docs/**'
       - '*.md'

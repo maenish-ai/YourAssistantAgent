@@ -56,10 +56,11 @@ def requires_local_tools(text: str) -> bool:
 
 
 def chat_context(db, session_id: int, current_text: str) -> list[dict]:
-    """Use bounded context from this chat when its memory is enabled.
+    """Use bounded same-chat history and owner notes when memory is enabled.
 
     The current user message has already been persisted by send(); remove that
-    one copy so the request adds it only once. Nothing from other chats is read.
+    one copy so the request adds it only once. Owner-note retrieval is restricted
+    to this exact source session; no content from other chats is loaded.
     """
     session = db.get_session(session_id)
     if not session or not int(session.get('memory_enabled', 1)):

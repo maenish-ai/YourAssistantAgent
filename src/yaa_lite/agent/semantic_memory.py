@@ -70,13 +70,19 @@ def _local_vectors(texts):
     return [by_index[i] for i in range(len(texts))]
 
 
+def _note_is_enabled(row):
+    """Fail closed unless the stored consent flag has a canonical enabled value."""
+    value = row.get('enabled', 1)
+    return value is True or (type(value) is int and value == 1)
+
+
 def rank_semantic_notes(query, notes, *, limit=5):
     """Rank only active, caller-authorized notes; never fall back to cloud."""
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ValueError('Invalid result limit')
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 300:
         return []
-    rows = [row for row in islice(notes, 20) if isinstance(row, dict) and row.get('enabled', 1)
+    rows = [row for row in islice(notes, 20) if isinstance(row, dict) and _note_is_enabled(row)
             and isinstance(row.get('content'), str) and 1 <= len(row['content']) <= 300]
     if not rows:
         return []

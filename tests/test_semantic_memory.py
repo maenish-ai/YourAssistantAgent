@@ -66,3 +66,23 @@ def test_no_provider_or_visible_notes(monkeypatch):
     assert rank_semantic_notes('query', [{'content': 'disabled', 'enabled': 0}]) == []
     with pytest.raises(SemanticMemoryError):
         rank_semantic_notes('query', [{'content': 'active'}])
+
+
+
+@pytest.mark.parametrize('enabled', ['0', 'false', 0.0, 2, None, [], {}])
+def test_noncanonical_consent_flags_never_reach_the_embedding_provider(provider, enabled):
+    requests, _ = provider
+    notes = [{'id': 99, 'content': 'private disabled note', 'enabled': enabled}]
+
+    assert rank_semantic_notes('find this note', notes) == []
+    assert requests == []
+
+
+def test_boolean_true_is_a_canonical_enabled_consent_flag(provider):
+    requests, replies = provider
+    replies.append((200, {'data': [{'index': 0, 'embedding': [1, 0]},
+                                  {'index': 1, 'embedding': [1, 0]}]}))
+    notes = [{'id': 1, 'content': 'enabled note', 'enabled': True}]
+
+    assert [row['id'] for row in rank_semantic_notes('find enabled note', notes)] == [1]
+    assert len(requests) == 1

@@ -246,3 +246,11 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Align Groq, personal-assistant and local-service tool-call mocks with explicit provider completion status | Cognitive / QA | Runtime requires `finish_reason=tool_calls` before dispatch | IMPLEMENTED — three failing test fixtures corrected; new hosted CI pending |
 | Re-run Windows tests, installer packaging and Android build on the correction commit | Orchestrator | Updated test fixtures and docs | PENDING — do not mark verified until exact-head runs complete |
 | Render deployment check | Release / Infrastructure | Render service integration | QUEUED / NOT VERIFIED |
+
+## Cooperative cancellation for file writes — 2026-12-02
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Cancel staged copy before atomic publish and preserve source/destination invariants | Windows / Orchestrator | Mixed workflow cancellation gate | IMPLEMENTED — regression added; exact-head hosted CI pending |
+| Preserve both paths and require reconciliation when a move is cancelled after destination publication | Windows / Security | Partial-move ambiguity receipt | IMPLEMENTED — regression added; native Windows acceptance pending |
+| Stop long file/tree evidence hashing without marking a published write as safely rejected | Orchestrator / Storage | Encrypted output evidence ledger | IMPLEMENTED — regression added; exact-head hosted CI pending |

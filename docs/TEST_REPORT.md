@@ -466,3 +466,7 @@ The provider boundary now recursively checks the JSON-Schema subset used by adve
 ## Exact-head hosted CI and fixture correction — 2026-12-02
 
 For commit `a3a88c09093b272d8f93a88820c7991fd9d0dd83`, Windows run [46910857321](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857321) reported **1,176 passed, 2 skipped, 3 failed**. The three failures were fixture compatibility issues: two OpenAI-compatible mocked responses and one local-provider service response contained tool calls but omitted the now-required `finish_reason=tool_calls`. The local service test then observed one request instead of two because the incomplete first response was correctly rejected before dispatch. The runtime completion gate is unchanged; all three fixtures have been updated to return protocol-compliant completion reasons. Android run [46910857385](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) passed and uploaded Debug and unsigned Release artifacts. Windows packaging was skipped after the test failure. The correction commit's exact-head CI remains pending.
+
+## Long-running file-write cancellation — 2026-12-02 — commit `800da7b`
+
+New regression coverage has been added for stopping a staged copy before atomic publication, preserving both source and destination when a move is stopped after destination publication, and retaining an unresolved write when cancellation interrupts output-evidence hashing. These tests are committed as source changes but have not yet been executed by hosted Windows CI; no new pass count is claimed.

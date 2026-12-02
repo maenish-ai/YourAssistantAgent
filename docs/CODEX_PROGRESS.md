@@ -721,3 +721,7 @@ Base source archive corresponds to remote head `622f8b69935157125e65e96cb11feef3
 ## Windows CI fixture correction — 2026-12-02 — follow-up batch
 
 The exact-head run `46910857321` completed the Windows test step with **1,176 passed, 2 skipped and 3 failed**. Log inspection isolated all three failures to provider mocks that omitted `finish_reason=tool_calls`: the Groq cloud compatibility fixture, the personal-assistant OpenAI-style fixture, and the local-provider owner-approval fixture. The latter's second downstream request did not occur because its first tool proposal was correctly rejected. The runtime's strict provider-completion gate remains unchanged. These three fixtures now return the correct protocol status; the updated test suite and documentation are being published together. Windows CI must pass again before packaging acceptance can be claimed. Android CI for the preceding commit passed and both Android artifacts were uploaded.
+
+## Cooperative cancellation hardening — 2026-12-02 — commit `800da7b`
+
+The mixed workflow now propagates its cancellation callback through staged file copy/move and output-evidence hashing. A pre-publish cancellation removes the temporary copy and leaves the destination absent. A move cancelled after destination publication keeps the source and destination and raises an ambiguous result for reconciliation. Cancellation during post-write hashing preserves the unresolved ledger state. Regression tests were added for these three boundaries. No hosted CI result is claimed for this follow-up yet.

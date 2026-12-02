@@ -386,3 +386,10 @@ Full local regression suite (2026-12-02): **1,121 passed, 12 skipped, 0 failed**
 | Production signing / physical acceptance / independent security review | Credentials, target devices and independent reviewer remain external prerequisites. | BLOCKED |
 
 The runtime's strict completion gate is retained. The three mocks now match the provider protocol; the safety check was not weakened. The connected GitHub controls have not produced a new hosted run for the corrected head, so exact-head CI is still pending.
+
+## Cooperative cancellation for long-running file writes — 2026-12-02
+
+- File staging copies check the active cancellation callback between bounded read blocks and immediately before atomic publication. A pre-publication stop removes the temporary file and leaves the destination absent.
+- Mixed-workflow copy and move actions pass the same cancellation callback into the file layer. A move stopped after publishing its destination but before deleting the source is reported as an ambiguous partial move; both paths are preserved for owner reconciliation.
+- File and extracted-tree evidence hashing also checks cancellation. If a destination has already been published but its evidence cannot be completed, the run remains unresolved (`unknown`) rather than being marked as safely rejected or replayable.
+- Regression cases were added for pre-publication copy cancellation, post-publication move cancellation and cancellation during evidence hashing. Exact-head hosted CI and native Windows filesystem behavior remain pending.

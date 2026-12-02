@@ -13,10 +13,10 @@ from yaa_lite.agent.workflow_graph import (
 def _mixed_nodes():
     return parse_workflow_graph({"nodes": [
         {"key": "copy", "kind": "file_write", "tool": "copy_file",
-         "arguments": {"source": "report.txt", "destination_from": "folder"},
+         "arguments": {"source": "report.txt", "destination_from": "fldr"},
          "depends_on": ["inventory", "folder"]},
         {"key": "inventory", "kind": "read", "tool": "windows", "arguments": {}},
-        {"key": "folder", "kind": "file_write", "tool": "create_folder",
+        {"key": "fldr", "kind": "file_write", "tool": "create_folder",
          "arguments": {"parent": "", "name": "archive"}},
     ]})
 
@@ -28,32 +28,32 @@ def test_nested_mixed_groups_flatten_to_one_barriered_dag():
             {"key": "apps", "kind": "read", "tool": "apps", "arguments": {}},
         ]},
         {"key": "work", "kind": "group", "depends_on": ["prep"], "steps": [
-            {"key": "folder", "kind": "file_write", "tool": "create_folder",
+            {"key": "fldr", "kind": "file_write", "tool": "create_folder",
              "arguments": {"parent": "", "name": "archive"}},
             {"key": "copy", "kind": "file_write", "tool": "copy_file",
-             "arguments": {"source": "report.txt", "destination_from": "folder"},
-             "depends_on": ["folder"]},
+             "arguments": {"source": "report.txt", "destination_from": "fldr"},
+             "depends_on": ["fldr"]},
         ]},
     ]})
 
     by_key = {node.key: node for node in nodes}
-    assert list(by_key) == ["prep_win", "prep_apps", "work_folder", "work_copy"]
-    assert set(by_key["work_folder"].dependencies) == {"prep_win", "prep_apps"}
-    assert by_key["work_copy"].dependencies == ("work_folder",)
-    assert by_key["work_copy"].arguments["destination_from"] == "work_folder"
+    assert list(by_key) == ["prep_win", "prep_apps", "work_fldr", "work_copy"]
+    assert set(by_key["work_fldr"].dependencies) == {"prep_win", "prep_apps"}
+    assert by_key["work_copy"].dependencies == ("work_fldr",)
+    assert by_key["work_copy"].arguments["destination_from"] == "work_fldr"
 
 
 def test_nested_mixed_groups_support_one_nested_subplan_level():
     nodes = parse_workflow_graph({"nodes": [
         {"key": "prep", "kind": "group", "steps": [
-            {"key": "windows", "kind": "read", "tool": "windows", "arguments": {}},
-            {"key": "files", "kind": "group", "depends_on": ["windows"], "steps": [
-                {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+            {"key": "win", "kind": "read", "tool": "windows", "arguments": {}},
+            {"key": "file", "kind": "group", "depends_on": ["win"], "steps": [
+                {"key": "inv", "kind": "read", "tool": "files", "arguments": {}},
             ]},
         ]},
     ]})
-    assert [node.key for node in nodes] == ["prep_windows", "prep_files_inventory"]
-    assert nodes[1].dependencies == ("prep_windows",)
+    assert [node.key for node in nodes] == ["prep_win", "prep_file_inv"]
+    assert nodes[1].dependencies == ("prep_win",)
 
 
 @pytest.mark.parametrize("nodes", [
@@ -72,6 +72,9 @@ def test_nested_mixed_groups_support_one_nested_subplan_level():
             ]},
         ]},
     ]}],
+    [{"key": "prep", "kind": "group", "steps": [
+        {"key": "bad", "kind": [], "tool": "windows", "arguments": {}},
+    ]}],
 ])
 def test_invalid_nested_mixed_groups_fail_closed(nodes):
     with pytest.raises(ValueError):
@@ -82,12 +85,12 @@ def test_nested_group_typed_reference_cannot_escape_its_scope():
     with pytest.raises(ValueError, match="sibling file-write"):
         parse_workflow_graph({"nodes": [
             {"key": "prep", "kind": "group", "steps": [
-                {"key": "folder", "kind": "file_write", "tool": "create_folder",
+                {"key": "fldr", "kind": "file_write", "tool": "create_folder",
                  "arguments": {"parent": "", "name": "archive"}},
             ]},
             {"key": "work", "kind": "group", "depends_on": ["prep"], "steps": [
                 {"key": "copy", "kind": "file_write", "tool": "copy_file",
-                 "arguments": {"source": "report.txt", "destination_from": "folder"}},
+                 "arguments": {"source": "report.txt", "destination_from": "fldr"}},
             ]},
         ]})
 

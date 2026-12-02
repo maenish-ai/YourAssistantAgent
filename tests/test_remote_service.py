@@ -2368,11 +2368,11 @@ def test_nested_mixed_workflow_is_previewed_and_runs_after_one_approval(conversa
             {"key": "scan", "kind": "read", "tool": "files", "arguments": {}},
         ]},
         {"key": "work", "kind": "group", "depends_on": ["prep"], "steps": [
-            {"key": "folder", "kind": "file_write", "tool": "create_folder",
+            {"key": "fldr", "kind": "file_write", "tool": "create_folder",
              "arguments": {"parent": "", "name": "archive"}},
             {"key": "copy", "kind": "file_write", "tool": "copy_file",
-             "arguments": {"source": "report.txt", "destination_from": "folder"},
-             "depends_on": ["folder"]},
+             "arguments": {"source": "report.txt", "destination_from": "fldr"},
+             "depends_on": ["fldr"]},
         ]},
     ]}
 
@@ -2394,7 +2394,7 @@ def test_nested_mixed_workflow_is_previewed_and_runs_after_one_approval(conversa
     assert approval is not None and approval.kind == "run_mixed_workflow_graph"
     assert not (root / "archive").exists()
     preview = conversation.events[-1]["text"]
-    assert "[prep_scan]" in preview and "[work_folder]" in preview
+    assert "[prep_scan]" in preview and "[work_fldr]" in preview
     assert "archive/report.txt" in preview
 
     assistant.callback("approve:" + approval.token)

@@ -1159,7 +1159,7 @@ class RemoteAssistant:
                     "kind=group with nested steps, up to two group levels; every group dependency is a barrier that "
                     "must finish before its dependent group starts. Node dependencies and typed file references are "
                     "local to the immediate group; typed references may connect only compatible sibling file-write "
-                    "outputs and must also be declared in depends_on. Use short unique keys inside groups. The "
+                    "outputs and must also be declared in depends_on. Use unique lowercase keys of 1–4 characters inside groups. The "
                     "application flattens groups into one bounded plan and obtains one approval. Preserve the "
                     "owner's requested order where dependencies require it. Do not add any operation "
                     "not explicitly requested. Never propose delete, overwrite, rename, shell, code, browser actions, "

@@ -171,7 +171,7 @@ def _parse_hierarchical_workflow_nodes(raw_nodes):
                     raise ValueError("Invalid or over-nested workflow group")
                 item = {"key": key, "kind": kind, "steps": raw["steps"],
                         "depends_on": tuple(dependencies)}
-            elif kind in {"read", "file_write"}:
+            elif isinstance(kind, str) and kind in {"read", "file_write"}:
                 if (set(raw) - {"key", "kind", "tool", "arguments", "depends_on"}
                         or not {"key", "kind", "tool", "arguments"} <= set(raw)
                         or not isinstance(raw["tool"], str)

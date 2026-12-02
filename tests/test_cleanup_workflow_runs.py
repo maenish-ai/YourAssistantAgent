@@ -70,7 +70,6 @@ def test_newest_active_run_is_kept_and_older_active_runs_are_never_deleted():
 
     assert select_runs_to_keep(runs) == {1, 2, 3, 4}
     assert select_runs_to_delete(runs) == []
-    assert all(run["id"] not in select_runs_to_delete(runs) for run in (3, 4))
 
 
 def test_retention_preserves_success_failure_and_active_attempt_for_each_platform():

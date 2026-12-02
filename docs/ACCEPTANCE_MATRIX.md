@@ -414,3 +414,10 @@ Relevant owner notes are now included in bounded text-chat context only when sou
 ## Current branch note — 2026-12-02
 
 Same-chat owner-note context integration, strict shared consent validation and cooperative cancellation changes have been committed after the last recorded hosted CI runs. These additions have regression coverage in source, but the current head has not yet received a new hosted Windows/Android workflow result. Do not infer a current pass count from the historical green checkpoint.
+
+## Latest exact-head CI and follow-up — 2026-12-02
+
+- Windows run [46938669837](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669837), on head `2a8eaf28150a2e8fa673ba9dddf9e0dc73e166c0`: **1,198 passed, 3 skipped, 3 failed**. All three failures shared one root cause: `FileOperationCancelled` was referenced in `src/yaa_lite/remote/file_action_graph.py` but was not imported. The test step stopped the Windows packaging jobs.
+- Android run [46938669649](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669649), on the same head: unit tests, lint, Debug and unsigned Release builds passed; Debug and unsigned Release APK artifacts were uploaded.
+- Follow-up commit [`bcf37c8`](https://github.com/maenish-ai/YourAssistantAgent/commit/bcf37c8edcc1397f555e5c7cbe6eb3771ab564c7) imports `FileOperationCancelled` in the file-action graph. The exact follow-up commit does not yet have a recorded hosted CI run; do not claim the Windows fix or installer build is verified until a fresh run completes.
+- The development PR remains Draft. `main` is unchanged. No production release or signing is claimed.

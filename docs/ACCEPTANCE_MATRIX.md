@@ -372,3 +372,17 @@ Full local regression suite (2026-12-02): **1,121 passed, 12 skipped, 0 failed**
 | Independent security review | No independent cryptographic/security reviewer has completed the review. | BLOCKED |
 
 **Interpretation:** hosted CI for this exact head is 100% green. Overall product acceptance is not 100%; the blocked external gates above remain explicit and must not be marked complete based on CI alone.
+
+
+## Provider-boundary hardening — exact-head hosted CI — 2026-12-02 — `a3a88c0`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Android CI | Run [46910857385](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) completed successfully: unit tests, lint, Debug and unsigned Release builds, and artifact upload. | VERIFIED |
+| Android artifacts | Debug [15622251208](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) and unsigned Release [15622571004](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) uploaded. | VERIFIED |
+| Windows CI | Run [46910857321](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857321): **1,176 passed, 2 skipped, 3 failed**. All three failures are test doubles that returned tool calls without the newly required `finish_reason=tool_calls`, or expected the downstream second turn after the first mock response was rejected. | FAILED — fixture compatibility correction prepared |
+| Windows packaging | Installer, packaged EXE self-test and SHA-256 steps were skipped because the test step failed first. | NOT RUN |
+| Render | Render check suite remained queued at the latest check. | PENDING |
+| Production signing / physical acceptance / independent security review | Credentials, target devices and independent reviewer remain external prerequisites. | BLOCKED |
+
+The runtime's strict completion gate is retained. The failing mocks are being corrected to match the provider protocol rather than weakening the runtime safety check. This exact-head CI is not green yet.

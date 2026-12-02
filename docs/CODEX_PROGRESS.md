@@ -716,3 +716,8 @@ Base source archive corresponds to remote head `622f8b69935157125e65e96cb11feef3
 - Updated the local-provider HTTP fixture and provider contract tests to model the required completion status. Added nested-valid and nested-invalid schema regressions.
 - The existing service integration coverage for a one-step inventory continuation after SQLite reopen was rechecked: the completed read is not replayed, the continuation waits for a fresh approval, duplicate approval is ignored, and a continuation cannot be resumed twice.
 - These source/test changes are prepared for one consolidated branch publication. Hosted Windows and Android CI for this exact batch is the next acceptance gate; no physical-device, real-model-quality, signing or independent security result is inferred.
+
+
+## Windows CI fixture correction — 2026-12-02 — follow-up batch
+
+The exact-head run `46910857321` completed the Windows test step with **1,176 passed, 2 skipped and 3 failed**. Log inspection isolated all three failures to provider mocks that omitted `finish_reason=tool_calls`: the Groq cloud compatibility fixture, the personal-assistant OpenAI-style fixture, and the local-provider owner-approval fixture. The latter's second downstream request did not occur because its first tool proposal was correctly rejected. The runtime's strict provider-completion gate remains unchanged. These three fixtures now return the correct protocol status; the updated test suite and documentation are being published together. Windows CI must pass again before packaging acceptance can be claimed. Android CI for the preceding commit passed and both Android artifacts were uploaded.

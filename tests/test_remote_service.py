@@ -1082,7 +1082,10 @@ def test_configured_local_provider_needs_owner_approval_to_dispatch_tools(conver
                 message = {'tool_calls': [{'type': 'function', 'function': {
                     'name': 'list_windows', 'arguments': '{"offset": 0}',
                 }}]}
-            return SimpleNamespace(status_code=200, json=lambda: {'choices': [{'message': message}]})
+            finish_reason = 'tool_calls' if len(sent) == 1 else 'stop'
+            return SimpleNamespace(status_code=200, json=lambda: {
+                'choices': [{'finish_reason': finish_reason, 'message': message}],
+            })
 
     def list_windows():
         accesses.append('observed')

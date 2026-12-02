@@ -237,3 +237,12 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Semantic memory and retrieval evaluation | Memory / Cognitive | Consent, provenance, retention and local/remote embedding decision | READY — current BM25 lexical retrieval remains baseline |
 | Whole-database encryption migration and rollback | Storage / Security | Backup compatibility and recovery design | BLOCKED — requires dedicated migration review |
 | Physical Windows/Android/browser/audio acceptance | Orchestrator / Android / Multimodal | Real host, phone, browser and network | BLOCKED — hardware required |
+
+
+## Provider-boundary hosted-CI correction — 2026-12-02
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Align Groq, personal-assistant and local-service tool-call mocks with explicit provider completion status | Cognitive / QA | Runtime requires `finish_reason=tool_calls` before dispatch | IMPLEMENTED — three failing test fixtures corrected; new hosted CI pending |
+| Re-run Windows tests, installer packaging and Android build on the correction commit | Orchestrator | Updated test fixtures and docs | PENDING — do not mark verified until exact-head runs complete |
+| Render deployment check | Release / Infrastructure | Render service integration | QUEUED / NOT VERIFIED |

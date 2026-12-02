@@ -317,21 +317,33 @@ class EncryptedSQLiteStore:
                     raise SecurityError("Close other database readers before enabling database encryption")
         finally:
             source.close()
-        # A TRUNCATE checkpoint must leave no uncheckpointed plaintext frames.
-        # Check the file as well as SQLite's busy flag: a live reader can keep
-        # the WAL pinned even when SQLite reports that the checkpoint ran.
-        wal_path = self.path.with_name(self.path.name + "-wal")
+        # A TRUNCATE checkpoint can report success when a reader has no
+        # outstanding WAL frames. The reader still holds the WAL-index shared
+        # memory file open, however, so replacing the database at this point
+        # would invalidate its snapshot (and Windows refuses to unlink -shm).
+        # The last SQLite connection removes -shm on close; its presence here
+        # therefore means another connection still owns the legacy database.
+        sidecars = {
+            suffix: self.path.with_name(self.path.name + suffix)
+            for suffix in ("-wal", "-shm", "-journal")
+        }
+        for sidecar in sidecars.values():
+            if sidecar.is_symlink():
+                raise SecurityError("Legacy database sidecar is unsafe; close the app and retry migration")
+        wal_path = sidecars["-wal"]
+        shm_path = sidecars["-shm"]
+        if shm_path.exists():
+            raise SecurityError("Close other database readers before enabling database encryption")
         if wal_path.exists() and wal_path.stat().st_size:
             raise SecurityError("Close other database readers before enabling database encryption")
-        for suffix in ("-wal", "-shm", "-journal"):
-            sidecar = self.path.with_name(self.path.name + suffix)
+        for sidecar in sidecars.values():
             if sidecar.exists():
-                if sidecar.is_symlink():
-                    raise SecurityError("Legacy database sidecar is unsafe; close the app and retry migration")
                 try:
                     sidecar.unlink()
                 except OSError as exc:
-                    raise SecurityError("Close other database connections before enabling encryption") from exc
+                    raise SecurityError(
+                        "Close other database readers or connections before enabling encryption"
+                    ) from exc
 
     def _configure_connection(self):
         assert self.connection is not None

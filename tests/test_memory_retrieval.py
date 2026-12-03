@@ -90,3 +90,20 @@ def test_noncanonical_consent_flags_are_not_returned(enabled):
 def test_boolean_true_is_a_canonical_enabled_note_flag():
     notes = [{'id': 100, 'content': 'blue appointment', 'enabled': True}]
     assert [row['id'] for row in rank_owner_notes('blue appointment', notes)] == [100]
+
+
+def test_jordanian_prefixes_and_articles_match_cross_language_concepts():
+    notes = [
+        {"id": 1, "content": "موعد طبيب الأسنان الثلاثاء"},
+        {"id": 2, "content": "University registration starts next week."},
+    ]
+    assert [row["id"] for row in rank_owner_notes("للطبيب موعد", notes)] == [1]
+    assert [row["id"] for row in rank_owner_notes("امتى ببلش التسجيل بالجامعة؟", notes)] == [2]
+
+
+def test_unrelated_known_concepts_do_not_match_a_single_note():
+    notes = [
+        {"id": 1, "content": "The passport is in the drawer."},
+        {"id": 2, "content": "The spare car key is in the kitchen."},
+    ]
+    assert rank_owner_notes("passport car key", notes) == []

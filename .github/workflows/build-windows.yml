@@ -77,6 +77,12 @@ jobs:
           $env:PYTHONUTF8 = "1"
           python -m pytest -q tests --import-mode=importlib
 
+      - name: Run bilingual lexical-memory acceptance probe
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$PWD\src"
+          python tools/evaluate_lexical_memory.py
+
       - name: Verify cloud-only runtime payload
         shell: pwsh
         run: |

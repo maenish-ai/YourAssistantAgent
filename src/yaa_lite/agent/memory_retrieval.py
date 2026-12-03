@@ -16,8 +16,18 @@ from .memory_consent import note_is_enabled
 
 _TOKEN = re.compile(r"[\w]+", re.UNICODE)
 _STOP = frozenset({
+    # Arabic question framing and common Jordanian conversational fillers.
     "من", "في", "على", "عن", "الى", "إلى", "شو", "ما", "بدي", "اريد", "أريد",
-    "the", "a", "an", "and", "to", "of", "in", "on", "my", "is", "are",
+    "وين", "وينه", "وينها", "ايمتى", "امتى", "متى", "اي", "أي", "يوم", "ايام", "أيام",
+    "كيف", "مين", "هل", "حاطط", "حاط", "حطيت", "اللي", "رح", "ببلش", "ببدأ", "بتبدأ",
+    "عندي", "عندنا", "انا", "احنا", "انت", "انتي", "هو", "هي", "هم", "الشغل", "السفر",
+    "مع", "بدون", "من دون",
+    # English question framing and grammatical filler.
+    "the", "a", "an", "and", "to", "of", "in", "on", "my", "me", "is", "are",
+    "when", "where", "what", "who", "which", "why", "do", "does", "did", "i", "we",
+    "you", "your", "our", "should", "put", "take", "see", "was", "were", "have",
+    "has", "had", "for", "at", "this", "that", "it", "there", "tell", "find",
+    "next", "starts", "start",
 })
 
 
@@ -29,9 +39,11 @@ def _tokens(value):
 # Deliberately small, fixed bilingual concept vocabulary. No model calls,
 # persistent index, inferred personal facts or changes to original note text.
 _CONCEPT_GROUPS = (
-    ("appointment", "appointments", "موعد", "الموعد", "مواعيد", "المواعيد"),
+    ("appointment", "appointments", "موعد", "الموعد", "مواعيد", "المواعيد",
+     "dentist", "doctor", "طبيب", "الطبيب", "طبيبة", "الطبيبة", "اسنان", "الاسنان"),
     ("meeting", "meetings", "اجتماع", "الاجتماع", "اجتماعات", "الاجتماعات"),
-    ("travel", "trip", "trips", "سفر", "السفر", "رحلة", "الرحلة", "رحلات"),
+    ("travel", "trip", "trips", "سفر", "رحلة", "الرحلة", "رحلات", "flight", "flights",
+     "plane", "airplane", "طيارة", "الطيارة", "طياره", "طائرة", "الطائرة", "طيارتنا", "نسافر"),
     ("birthday", "birthdays", "ميلاد", "الميلاد"),
     ("color", "colour", "colors", "colours", "لون", "اللون", "الوان", "الالوان"),
     ("blue", "ازرق", "الازرق", "زرقاء", "الزرقاء"),
@@ -39,6 +51,20 @@ _CONCEPT_GROUPS = (
     ("red", "احمر", "الاحمر", "حمراء", "الحمراء"),
     ("school", "schools", "مدرسة", "المدرسة", "مدارس", "المدارس"),
     ("university", "universities", "جامعة", "الجامعة", "جامعات", "الجامعات"),
+    ("passport", "passports", "جواز", "الجواز", "جوازات", "جوازنا"),
+    ("coffee", "قهوة", "القهوة", "قهوه"),
+    ("sugar", "سكر", "السكر"),
+    ("tea", "شاي", "الشاي"),
+    ("milk", "حليب", "الحليب"),
+    ("key", "keys", "مفتاح", "المفتاح", "مفاتيح"),
+    ("car", "cars", "سيارة", "السيارة", "سيارات"),
+    ("spare", "احتياطي", "الاحتياطي", "احتياطية"),
+    ("weekly", "week", "weekly", "اسبوعي", "الاسبوعي", "اسبوعية", "الاسبوعية"),
+    ("desk", "table", "office", "مكتب", "المكتب", "طاولة", "الطاولة"),
+    ("registration", "register", "registration", "enrollment", "enrolment",
+     "تسجيل", "التسجيل", "تسجل", "يسجل"),
+    ("amman", "عمان"),
+    ("beirut", "بيروت"),
 )
 _CONCEPT_BY_TOKEN = {
     token: group_id
@@ -47,8 +73,32 @@ _CONCEPT_BY_TOKEN = {
 }
 
 
+def _concept_forms(token):
+    """Return conservative Arabic clitic/article variants for vocabulary lookup only."""
+    forms = {token}
+    pending = [token]
+    while pending:
+        value = pending.pop()
+        candidates = []
+        if value.startswith("ال") and len(value) > 4:
+            candidates.append(value[2:])
+        if value.startswith(("و", "ف", "ب", "ك", "ل")) and len(value) > 4:
+            candidates.append(value[1:])
+        for candidate in candidates:
+            if candidate not in forms:
+                forms.add(candidate)
+                pending.append(candidate)
+    return forms
+
+
 def _concepts(tokens):
-    return {_CONCEPT_BY_TOKEN[token] for token in tokens if token in _CONCEPT_BY_TOKEN}
+    concepts = set()
+    for token in tokens:
+        for form in _concept_forms(token):
+            group_id = _CONCEPT_BY_TOKEN.get(form)
+            if group_id is not None:
+                concepts.add(group_id)
+    return concepts
 
 
 def rank_owner_notes(query, notes, *, limit=10):
@@ -67,7 +117,7 @@ def rank_owner_notes(query, notes, *, limit=10):
     # Do not disclose an unrelated note based on a familiar word when the
     # query also specifies an unknown entity or other unrecognized constraint.
     allow_concept_only = bool(query_concepts) and all(
-        token in _CONCEPT_BY_TOKEN for token in unique_query
+        _concepts((token,)) for token in unique_query
     )
     documents = []
     for note in islice(notes, 200):

@@ -361,3 +361,23 @@ def test_runtime_reconfigure_refreshes_encrypted_provider_key(monkeypatch, tmp_p
         refresh_provider=True,
     )
     assert engine._provider.api_key == "second-synthetic-key"
+
+
+
+def test_runtime_can_switch_from_groq_to_anthropic(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    security.save_secret("ai-provider-anthropic", "synthetic-anthropic-key")
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required=False: "synthetic-groq-key")
+    engine = runtime.LocalAIRuntime(retry_count=0, security=security, provider_id="groq")
+    assert engine.provider_id == "groq"
+
+    engine.reconfigure(
+        3072, 2, retry_count=0, provider_id="anthropic",
+        provider_model="claude-test-model", refresh_provider=True,
+    )
+    assert engine.provider_id == "anthropic"
+    assert engine._provider.name == "Anthropic Claude"
+    assert engine._provider.api_key == "synthetic-anthropic-key"

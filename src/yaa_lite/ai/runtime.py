@@ -1023,7 +1023,7 @@ class LocalAIRuntime:
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else self.performance_mode
         changed = False
         if provider_id is not None and provider_id != self.provider_id:
-            self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "local"} else "groq"
+            self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "anthropic", "local"} else "groq"
             changed = True
         if provider_model is not None and provider_model != self.provider_model:
             self.provider_model = provider_model.strip()

@@ -107,7 +107,7 @@ jobs:
           nohup emulator -avd yaa-ci-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/yaa-emulator.log" 2>&1 &
           adb wait-for-device
           booted=false
-          for attempt in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
               booted=true
               break

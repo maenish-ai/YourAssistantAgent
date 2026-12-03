@@ -103,7 +103,15 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          echo "no" | avdmanager create avd -f -n yaa-ci-api35 -k "system-images;android-35;google_apis;x86_64" -d pixel_2
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "no" | avdmanager create avd -f -n yaa-ci-api35 -k "system-images;android-35;google_apis;x86_64" -d pixel_2 -p "$ANDROID_AVD_HOME/yaa-ci-api35.avd"
+          if [ ! -f "$ANDROID_AVD_HOME/yaa-ci-api35.ini" ]; then
+            avdmanager list avd || true
+            emulator -list-avds || true
+            find "$HOME/.android" -maxdepth 3 -type f -name '*.ini' -print
+            exit 1
+          fi
           nohup emulator -avd yaa-ci-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/yaa-emulator.log" 2>&1 &
           if ! timeout 180s adb wait-for-device; then
             cat "$RUNNER_TEMP/yaa-emulator.log"

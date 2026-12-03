@@ -39,7 +39,7 @@ jobs:
       - name: Install audit tools
         run: python -m pip install --disable-pip-version-check pip-audit bandit
       - name: Install project and Android build-time dependencies
-        run: python -m pip install -r requirements-dev.txt 'onnx==1.17.0'
+        run: python -m pip install -r requirements-dev.txt 'onnx==1.22.0'
       - name: Audit installed Python dependency tree
         run: pip-audit --strict
       - name: Scan high-severity, high-confidence Python findings

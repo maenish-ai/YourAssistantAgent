@@ -8,7 +8,7 @@ version = "6.0.0.dev0"
 description = "Lightweight Windows desktop assistant with GroqCloud and opt-in local tools."
 requires-python = ">=3.11"
 dependencies = [
-  "cryptography>=43,<46",
+  "cryptography>=50,<51",
   "platformdirs>=4.3,<5",
   "requests>=2.32,<3",
   "playwright>=1.49,<2",

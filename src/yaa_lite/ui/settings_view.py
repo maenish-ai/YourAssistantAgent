@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
+
+
+def _resolve_combo_choice(combo_maps: dict, name: str, value):
+    """Convert a localized combobox label back to its stable settings value."""
+    return combo_maps.get(name, {}).get(str(value), value)
 from dataclasses import replace
 from pathlib import Path
 
@@ -719,7 +724,8 @@ class SettingsView(ttk.Frame):
             if not self.security or not self.security.unlocked:
                 raise SecurityError(self.t("افتح قفل البرنامج أولاً لإعداد مزود الذكاء.", "Unlock the app before configuring an AI provider."))
             updated=replace(self.settings)
-            updated.ai_provider=str(self._value("ai_provider","groq")).strip()
+            selected_provider=self._value("ai_provider","groq")
+            updated.ai_provider=str(_resolve_combo_choice(self.combo_maps,"ai_provider",selected_provider)).strip()
             if updated.ai_provider not in {"groq","openai_compatible","anthropic","local"}:
                 raise ValueError(self.t("مزود غير مدعوم.", "Unsupported provider."))
             updated.ai_model=str(self._value("ai_model","")).strip()[:160]

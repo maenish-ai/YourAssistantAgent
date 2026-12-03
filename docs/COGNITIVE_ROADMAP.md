@@ -306,3 +306,12 @@ Owner notes are now retrieved into the model context from the active chat only. 
 | 12. Production readiness | NOT ACCEPTED | Signing credentials and independent acceptance evidence absent. |
 
 The V3.0 roadmap is not complete. Continue from the exact source baseline in `docs/DEVELOPMENT_CHECKPOINT.md`; do not restart verified work or mark blocked gates complete from CI alone.
+
+
+## V3.0 architecture audit findings — 2026-12-03
+
+- The current cloud runtime is Groq-first with one optional loopback OpenAI-compatible model; provider abstraction and model discovery/selection are next architecture priorities.
+- Memory currently has an opt-in local embedding endpoint and a small fixed bilingual lexical fallback; a trusted real model and measured Arabic relevance are required before semantic-memory acceptance.
+- The current workflow graph is a bounded approval-gated task/file executor, not a general software factory. Project generation, isolated builds, generated-project tests and artifact delivery need a separate design and implementation.
+- Existing PyInstaller/Gradle workflows package the current assistant/Android companion; they do not prove arbitrary user-requested software generation.
+- Remote code review is complete for this checkpoint; local call-graph, full tests and safe implementation await a current checkout.

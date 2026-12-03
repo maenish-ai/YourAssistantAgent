@@ -7,6 +7,7 @@ from scripts.cleanup_workflow_runs import (
 
 WINDOWS = ".github/workflows/build-windows.yml"
 ANDROID = ".github/workflows/build-android.yml"
+SECURITY = ".github/workflows/security-audit.yml"
 
 
 def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-development",
@@ -15,6 +16,7 @@ def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-deve
         name = {
             WINDOWS: "Build Windows Setup",
             ANDROID: "Build Android Companion",
+            SECURITY: "Security and Workflow Validation",
         }.get(path, "Unrelated workflow")
     return {
         "id": run_id,
@@ -100,6 +102,19 @@ def test_malformed_workflow_file_runs_are_deleted_not_retained_as_failures():
         # no jobs. It must not occupy the one retained diagnostic-failure slot.
         _run(3, "2026-12-03T00:00:01Z", path=WINDOWS, conclusion="failure", name=WINDOWS),
         _run(4, "2026-12-03T00:00:02Z", path=ANDROID, conclusion="failure", name=ANDROID),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {3, 4}
+
+
+def test_retired_security_workflow_runs_are_removed_after_checks_move_to_windows():
+    runs = [
+        _run(1, "2026-12-02T00:00:01Z", path=WINDOWS, conclusion="success"),
+        _run(2, "2026-12-02T00:00:02Z", path=ANDROID, conclusion="success"),
+        _run(3, "2026-12-03T00:00:01Z", path=SECURITY, conclusion="success"),
+        _run(4, "2026-12-03T00:00:02Z", path=SECURITY, conclusion="failure"),
+        _run(5, "2026-12-03T00:00:03Z", path=SECURITY, status="in_progress", conclusion=""),
     ]
 
     assert select_runs_to_keep(runs) == {1, 2}

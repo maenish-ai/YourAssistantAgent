@@ -98,7 +98,7 @@ def test_normalized_ocr_excludes_hidden_pixels_and_color_profile(monkeypatch, mo
     def run(args, **kwargs):
         with Image.open(io.BytesIO(kwargs["input"])) as image:
             assert image.mode == "RGB"
-            assert list(image.getdata()) == [(255, 255, 255), (15, 30, 45)]
+            assert list(image.get_flattened_data()) == [(255, 255, 255), (15, 30, 45)]
             assert "icc_profile" not in image.info
         return subprocess.CompletedProcess(args, 0, stdout=b"visible")
 

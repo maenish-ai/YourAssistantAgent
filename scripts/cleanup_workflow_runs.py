@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Retain useful Windows/Android CI evidence while removing obsolete run history.
+"""Retain Windows/Android CI evidence and remove obsolete security workflow history.
 
-For each workflow, keep the newest successful run, newest valid completed
-non-success run, and newest active run. Workflow-parse failures (whose GitHub
-run name is the workflow path) are not useful diagnostic evidence and are deleted.
-Older completed runs are deleted; active runs are never deleted. All branches
-are included, and unrelated workflows are untouched.
+For each required platform workflow, keep the newest successful run, newest
+valid completed non-success run, and newest active run. Workflow-parse failures
+are deleted. Completed runs from the retired standalone security workflow are
+also deleted now that its checks run inside the Windows workflow. Active runs
+are never deleted; unrelated workflows are untouched.
 """
 from __future__ import annotations
 
@@ -21,6 +21,10 @@ REQUIRED_WORKFLOW_PATHS = {
     ".github/workflows/build-windows.yml",
     ".github/workflows/build-android.yml",
 }
+OBSOLETE_WORKFLOW_PATHS = {
+    ".github/workflows/security-audit.yml",
+}
+TRACKED_WORKFLOW_PATHS = REQUIRED_WORKFLOW_PATHS | OBSOLETE_WORKFLOW_PATHS
 EXPECTED_WORKFLOW_NAMES = {
     ".github/workflows/build-windows.yml": "Build Windows Setup",
     ".github/workflows/build-android.yml": "Build Android Companion",
@@ -81,7 +85,7 @@ def list_required_runs(repository: str, token: str):
         batch = payload.get("workflow_runs", []) if isinstance(payload, dict) else []
         runs.extend(
             run for run in batch
-            if run.get("path") in REQUIRED_WORKFLOW_PATHS and run.get("id") is not None
+            if run.get("path") in TRACKED_WORKFLOW_PATHS and run.get("id") is not None
         )
         if len(batch) < 100:
             break
@@ -121,9 +125,14 @@ def select_runs_to_delete(runs):
     keep_ids = select_runs_to_keep(runs)
     return [
         run for run in runs
-        if run.get("path") in REQUIRED_WORKFLOW_PATHS
-        and run.get("status") == "completed"
-        and int(run["id"]) not in keep_ids
+        if run.get("status") == "completed"
+        and (
+            run.get("path") in OBSOLETE_WORKFLOW_PATHS
+            or (
+                run.get("path") in REQUIRED_WORKFLOW_PATHS
+                and int(run["id"]) not in keep_ids
+            )
+        )
     ]
 
 

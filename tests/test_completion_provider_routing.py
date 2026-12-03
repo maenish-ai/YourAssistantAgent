@@ -44,3 +44,97 @@ def test_local_provider_does_not_query_groq_credentials_on_failure(monkeypatch):
         engine.native_turn(QWEN, [], None, 512, 12)
     assert exc.value.code == "local_configuration"
     assert engine.using_local_model
+
+
+
+@pytest.mark.parametrize("status_code", [408, 429, 503])
+def test_groq_retries_transient_http_errors_and_honors_retry_after(monkeypatch, status_code):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-groq-key")
+    responses = [
+        SimpleNamespace(ok=False, status_code=status_code, headers={"Retry-After": "0"}),
+        SimpleNamespace(
+            ok=True,
+            json=lambda: {"choices": [{"message": {"content": "Recovered."}}]},
+        ),
+    ]
+    requests_made = []
+    sleeps = []
+
+    def post(url, **options):
+        requests_made.append((url, options))
+        return responses.pop(0)
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    monkeypatch.setattr(runtime.time, "sleep", lambda delay: sleeps.append(delay))
+    engine = runtime.LocalAIRuntime(retry_count=1)
+    engine._write_log = lambda _message: None
+
+    assert engine.chat(QWEN, [], 128, 12) == "Recovered."
+    assert len(requests_made) == 2
+    assert requests_made[0][0] == runtime.GROQ_API_URL
+    assert sleeps == [0.0]
+
+
+def test_groq_does_not_retry_authentication_errors(monkeypatch):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-groq-key")
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append(url)
+        return SimpleNamespace(ok=False, status_code=401, headers={})
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    engine = runtime.LocalAIRuntime(retry_count=2)
+    engine._write_log = lambda _message: None
+
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.chat(QWEN, [], 128, 12)
+
+    assert exc.value.code == "auth"
+    assert exc.value.retryable is False
+    assert requests_made == [runtime.GROQ_API_URL]
+
+
+def test_local_provider_retries_temporary_http_errors_without_cloud_fallback(monkeypatch):
+    monkeypatch.setenv("YAA_LOCAL_MODEL", "test-local-model")
+    monkeypatch.setenv("YAA_LOCAL_PORT", "8080")
+    monkeypatch.setattr(
+        runtime,
+        "get_groq_api_key",
+        lambda **_kwargs: pytest.fail("Local inference must not request Groq credentials"),
+    )
+    requests_made = []
+    sleeps = []
+
+    class FakeSession:
+        trust_env = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def post(self, url, **_options):
+            requests_made.append(url)
+            if len(requests_made) == 1:
+                return SimpleNamespace(status_code=503, headers={"Retry-After": "0"})
+            return SimpleNamespace(
+                status_code=200,
+                json=lambda: {"choices": [{"message": {"content": "Local recovered."}}]},
+            )
+
+    monkeypatch.setattr(runtime.requests, "Session", FakeSession)
+    monkeypatch.setattr(runtime.time, "sleep", lambda delay: sleeps.append(delay))
+    engine = runtime.LocalAIRuntime(retry_count=1)
+    engine._write_log = lambda _message: None
+
+    assert engine.chat(QWEN, [], 128, 12) == "Local recovered."
+    assert requests_made == [
+        "http://127.0.0.1:8080/v1/chat/completions",
+        "http://127.0.0.1:8080/v1/chat/completions",
+    ]
+    assert sleeps == [0.0]
+    assert engine.using_local_model

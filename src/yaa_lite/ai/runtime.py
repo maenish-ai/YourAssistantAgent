@@ -27,20 +27,62 @@ class LocalAIError(RuntimeError):
     migration.
     """
 
-    def __init__(self, message: str, *, code: str = "invalid_response"):
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str = "invalid_response",
+        retryable: bool = False,
+        retry_after: float | None = None,
+    ):
         super().__init__(message)
         self.code = code
+        self.retryable = retryable is True
+        self.retry_after = (
+            min(10.0, max(0.0, float(retry_after)))
+            if type(retry_after) in {int, float} and math.isfinite(retry_after)
+            else None
+        )
+
+
+def _retry_after_seconds(response) -> float | None:
+    """Read a bounded numeric Retry-After value without trusting response text."""
+    try:
+        value = float(response.headers.get("Retry-After"))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if not math.isfinite(value):
+        return None
+    return min(10.0, max(0.0, value))
 
 
 def _groq_http_error(response) -> LocalAIError:
     """Classify a failed response without exposing its body or generated text."""
     status = int(response.status_code)
+    retry_after = _retry_after_seconds(response)
     if status in {401, 403}:
         return LocalAIError("GroqCloud rejected the API credentials.", code="auth")
+    if status == 408:
+        return LocalAIError(
+            "GroqCloud request timed out. Please retry shortly.",
+            code="timeout",
+            retryable=True,
+            retry_after=retry_after,
+        )
     if status == 429:
-        return LocalAIError("GroqCloud rate limit reached. Please retry shortly.", code="rate_limit")
+        return LocalAIError(
+            "GroqCloud rate limit reached. Please retry shortly.",
+            code="rate_limit",
+            retryable=True,
+            retry_after=retry_after,
+        )
     if status >= 500:
-        return LocalAIError("GroqCloud is temporarily unavailable.", code="service_unavailable")
+        return LocalAIError(
+            "GroqCloud is temporarily unavailable.",
+            code="service_unavailable",
+            retryable=True,
+            retry_after=retry_after,
+        )
     try:
         data = response.json()
         error = data.get("error") if isinstance(data, dict) else None
@@ -584,7 +626,14 @@ class _LoopbackProvider:
                 response = client.post(url, json=local_payload, timeout=(3, min(120, max(5, timeout))),
                                        allow_redirects=False)
                 if response.status_code != 200:
-                    raise LocalAIError("The local model rejected the request.", code="local_unavailable")
+                    temporary = response.status_code in {408, 429} or response.status_code >= 500
+                    raise LocalAIError(
+                        "The local model server is temporarily unavailable."
+                        if temporary else "The local model rejected the request.",
+                        code="local_unavailable",
+                        retryable=temporary,
+                        retry_after=_retry_after_seconds(response),
+                    )
                 data = response.json()
         except requests.RequestException as exc:
             if isinstance(exc, requests.exceptions.JSONDecodeError):
@@ -735,20 +784,31 @@ class LocalAIRuntime:
             safe_mode = attempt
             try:
                 return fn(safe_mode)
-            except LocalAIError:
-                raise
+            except LocalAIError as exc:
+                if not exc.retryable or attempt + 1 >= attempts:
+                    raise
+                last_error = exc
+                self._write_log(
+                    f"{self._provider.name} transient HTTP failure; "
+                    f"attempt {attempt + 1}/{attempts}; code={exc.code}"
+                )
+                self.stop(wait=True)
+                if status:
+                    status(f"{self._provider.name} request failed — retrying…")
+                delay = exc.retry_after if exc.retry_after is not None else 0.65 * (attempt + 1)
+                time.sleep(delay)
             except (requests.RequestException, OSError, RuntimeError, TimeoutError, KeyError, ValueError) as exc:
                 last_error = exc
                 self._write_log(
-                    f"GroqCloud attempt {attempt + 1}/{attempts} failed: {type(exc).__name__}"
+                    f"{self._provider.name} attempt {attempt + 1}/{attempts} failed: {type(exc).__name__}"
                 )
-                self.stop(wait=True)
                 if attempt + 1 < attempts:
+                    self.stop(wait=True)
                     if status:
-                        status("GroqCloud request failed — retrying…")
+                        status(f"{self._provider.name} request failed — retrying…")
                     time.sleep(0.65 * (attempt + 1))
         raise LocalAIError(
-            "GroqCloud could not complete the request after automatic retry attempts. "
+            f"{self._provider.name} could not complete the request after automatic retry attempts. "
             "Check Status for technical details.",
             code="network" if isinstance(last_error, (requests.RequestException, OSError, TimeoutError)) else "invalid_response",
         ) from last_error

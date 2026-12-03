@@ -21,8 +21,10 @@ android {
         // Robolectric's test-only TLS provider reflects on JDK 17 InetAddress.
         unitTests.all {
             jvmArgs '--add-opens=java.base/java.net=ALL-UNNAMED'
-            // Robolectric resolves its instrumented SDKs outside Gradle repositories.
-            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            // Robolectric fetches instrumented Android SDK jars at test runtime,
+            // outside Gradle's dependency cache/retry path. Use Google's Maven
+            // Central mirror to avoid intermittent Central throttling on CI.
+            systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2/'
         }
     }
     signingConfigs {

@@ -1,6 +1,8 @@
 """Owner-selected local file area, with bounded uploads and streaming downloads."""
 from __future__ import annotations
 
+import errno
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -10,15 +12,51 @@ import stat
 import tempfile
 import threading
 import zipfile
+from .desktop import AmbiguousDesktopAction
 
 MAX_TRANSFER = 256 * 1024 * 1024
 MAX_ZIP_ENTRIES = 2000
 MAX_ZIP_UNPACKED = 300 * 1024 * 1024
 MAX_ZIP_MEMBER = 100 * 1024 * 1024
+_WINDOWS_DEVICE_NAMES = frozenset({
+    'CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$',
+    *(prefix + digit for prefix in ('COM', 'LPT') for digit in '123456789¹²³'),
+})
 
 
 class FileError(ValueError):
     pass
+
+
+class FileOperationCancelled(FileError):
+    """A staged file operation stopped before its destination was published."""
+
+
+def _check_cancelled(cancelled, message):
+    if cancelled is None:
+        return
+    try:
+        stopped = bool(cancelled())
+    except Exception as exc:
+        raise FileOperationCancelled(message) from exc
+    if stopped:
+        raise FileOperationCancelled(message)
+
+
+class PartialFileMove(FileError, AmbiguousDesktopAction):
+    """A destination was published, but the move could not be confirmed."""
+
+
+class UnverifiedFilePublication(AmbiguousDesktopAction):
+    """The publication syscall succeeded, but the destination changed."""
+
+
+def _file_identity(metadata):
+    return (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns)
+
+
+def _is_windows_device_name(component):
+    return component.split('.', 1)[0].rstrip(' ').upper() in _WINDOWS_DEVICE_NAMES
 
 
 class RemoteFiles:
@@ -103,31 +141,72 @@ class RemoteFiles:
     def name(value):
         if not isinstance(value, str) or not 1 <= len(value) <= 180 or value in {'.', '..'} or re.search(r'[\\/:*?"<>|\x00-\x1f]', value) or value.endswith((' ', '.')):
             raise FileError('اسم الملف غير صالح.')
-        if value.split('.')[0].rstrip(' ').upper() in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}:
+        if _is_windows_device_name(value):
             raise FileError('اسم الملف محجوز في Windows.')
         return value
 
-    def import_file(self, source, folder, name):
+    def import_file(self, source, folder, name, *, _capture_identity=False, cancelled=None):
+        _check_cancelled(cancelled, 'أُوقفت عملية نسخ الملف قبل النشر.')
         directory = self.resolve(folder)
         target = directory / self.name(name)
         if not directory.is_dir() or target.exists() or target.is_symlink():
             raise FileError('يوجد ملف بنفس الاسم أو المجلد غير صالح. غيّر الاسم أولاً.')
-        if Path(source).stat().st_size > MAX_TRANSFER:
-            raise FileError('حجم الملف أكبر من 256 MiB.')
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile(dir=directory, prefix='.yaa-upload-', delete=False) as output:
-                temporary = Path(output.name)
-                with Path(source).open('rb') as input_file:
-                    shutil.copyfileobj(input_file, output, 65536)
+            flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NONBLOCK', 0)
+            with os.fdopen(os.open(source, flags), 'rb') as input_file:
+                before = os.fstat(input_file.fileno())
+                if not stat.S_ISREG(before.st_mode):
+                    raise FileError('يمكن نسخ الملفات العادية فقط.')
+                if before.st_size > MAX_TRANSFER:
+                    raise FileError('حجم الملف أكبر من 256 MiB.')
+                with tempfile.NamedTemporaryFile(dir=directory, prefix='.yaa-upload-', delete=False) as output:
+                    temporary = Path(output.name)
+                    written = 0
+                    while True:
+                        _check_cancelled(cancelled, 'أُوقفت عملية نسخ الملف قبل النشر.')
+                        block = input_file.read(min(65536, before.st_size - written + 1))
+                        if not block:
+                            break
+                        written += len(block)
+                        if written > MAX_TRANSFER:
+                            raise FileError('حجم الملف أكبر من 256 MiB.')
+                        if written > before.st_size:
+                            raise FileError('تغيّر حجم المصدر أثناء القراءة. أعد اختيار الملف.')
+                        output.write(block)
+                    after = os.fstat(input_file.fileno())
+                    if (written != before.st_size or _file_identity(before) != _file_identity(after)
+                            or before.st_ctime_ns != after.st_ctime_ns):
+                        raise FileError('تغيّر المصدر أثناء القراءة. أعد اختيار الملف.')
+            try:
+                current = Path(source).stat()
+            except FileNotFoundError as exc:
+                raise FileError('اختفى مسار المصدر أثناء النسخ. لم أنشر النسخة.') from exc
+            if (_file_identity(current) != _file_identity(before)
+                    or current.st_ctime_ns != before.st_ctime_ns):
+                raise FileError('تغيّر مسار المصدر أثناء النسخ. لم أنشر النسخة.')
+            _check_cancelled(cancelled, 'أُوقفت عملية نسخ الملف قبل النشر.')
+            published_identity = _file_identity(temporary.stat())
             # Windows rename refuses an existing destination and works on FAT
             # as well as NTFS. POSIX rename would replace it, so use an atomic
             # exclusive hard-link there instead.
-            if os.name == 'nt':
-                os.rename(temporary, target)
-            else:
-                os.link(temporary, target)
-            return {'ok': True, 'path': '/'.join(p for p in (folder.strip('/'), target.name) if p)}
+            try:
+                if os.name == 'nt':
+                    os.rename(temporary, target)
+                else:
+                    os.link(temporary, target)
+            except FileExistsError as exc:
+                raise FileError('ظهر ملف أو مجلد في الوجهة أثناء النسخ. بقيت الوجهة بلا تعديل.') from exc
+            try:
+                observed = target.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise UnverifiedFilePublication('تعذر فحص الوجهة بعد نشر النسخة. راجع الوجهة قبل إعادة المحاولة.') from exc
+            if not stat.S_ISREG(observed.st_mode) or _file_identity(observed) != published_identity:
+                raise UnverifiedFilePublication('تغيّرت الوجهة بعد نشر النسخة. راجعها قبل إعادة المحاولة.')
+            result = {'ok': True, 'path': '/'.join(p for p in (folder.strip('/'), target.name) if p)}
+            if _capture_identity:
+                result['_published_identity'] = published_identity
+            return result
         finally:
             if temporary:
                 temporary.unlink(missing_ok=True)
@@ -135,7 +214,10 @@ class RemoteFiles:
     def _mutation_path(self, relative, *, file=False):
         """Require an actual observed path, without following shortcut links."""
         root, inner, _ = self._area(relative)
-        lexical = root.joinpath(*inner.split('/'))
+        components = inner.split('/')
+        if any(_is_windows_device_name(component) for component in components):
+            raise FileError('اسم الملف محجوز في Windows.')
+        lexical = root.joinpath(*components)
         current = lexical
         while current != root:
             if current.is_symlink():
@@ -183,6 +265,13 @@ class RemoteFiles:
                 target_folder.rmdir()
                 raise
             recovery_path = self._relative_child(self._relative_child(recovery_parent, identifier), path.name)
+            expected = (reviewed['device'], reviewed['inode'], reviewed['size'], reviewed['mtime_ns'])
+            try:
+                observed = target.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise PartialFileMove('تعذر التحقق من الملف بعد نقله إلى مجلد الاسترداد. افحص: ' + recovery_path) from exc
+            if not stat.S_ISREG(observed.st_mode) or _file_identity(observed) != expected:
+                raise PartialFileMove('تغيّر الملف في مجلد الاسترداد بعد النقل. افحص: ' + recovery_path)
             return {'ok': True, 'path': relative, 'recovery_path': recovery_path,
                     'result': 'نقلت الملف إلى مجلد الاسترداد، وليس سلة Windows. لاسترجاعه انقله من: ' + recovery_path}
 
@@ -204,8 +293,32 @@ class RemoteFiles:
             current = self.preview_restore(reviewed['source'].get('path', ''))
             if current != reviewed:
                 raise FileError('تغيّر الملف بعد المعاينة؛ لم أسترجعه.')
-            result = self.move_file(reviewed['source']['path'], reviewed['parent'], reviewed['name'])
-            return {'ok': True, 'path': result['path'], 'result': 'استرجعت الملف إلى: ' + result['path']}
+            source = reviewed['source']
+            original = self._mutation_path(source['path'], file=True)
+            target, relative = self._destination(reviewed['parent'], reviewed['name'])
+            try:
+                self._rename_without_replacement(original, target)
+            except FileExistsError as exc:
+                raise FileError('ظهر ملف في وجهة الاسترجاع؛ بقي الملفان بلا تعديل.') from exc
+            except OSError as exc:
+                if exc.errno == errno.EXDEV or getattr(exc, 'winerror', None) == 17:
+                    result = self.move_file(source['path'], reviewed['parent'], reviewed['name'])
+                    return {'ok': True, 'path': result['path'], 'result': 'استرجعت الملف إلى: ' + result['path']}
+                raise FileError('تعذر استرجاع الملف دون استبدال الوجهة. بقي ملف الاسترداد في موقعه.') from exc
+            expected = (source['device'], source['inode'], source['size'], source['mtime_ns'])
+            try:
+                observed = target.stat(follow_symlinks=False)
+                try:
+                    original.lstat()
+                except FileNotFoundError:
+                    source_remains = False
+                else:
+                    source_remains = True
+            except OSError as exc:
+                raise PartialFileMove('تعذر التحقق من نتيجة الاسترجاع. افحص: ' + relative) from exc
+            if source_remains or not stat.S_ISREG(observed.st_mode) or _file_identity(observed) != expected:
+                raise PartialFileMove('تغيّر أحد المسارين بعد الاسترجاع. افحص: ' + relative)
+            return {'ok': True, 'path': relative, 'result': 'استرجعت الملف إلى: ' + relative}
 
     @staticmethod
     def _relative_child(parent, name):
@@ -245,43 +358,140 @@ class RemoteFiles:
             target.mkdir()
             return {'ok': True, 'path': relative, 'result': 'تم إنشاء المجلد: ' + relative}
 
-    def copy_file(self, source, destination_folder, new_name=''):
+    def copy_file(self, source, destination_folder, new_name='', *, cancelled=None):
         with self._mutation_lock:
             original = self._mutation_path(source, file=True)
             target, relative = self._destination(destination_folder, new_name or original.name)
             # import_file stages bytes and publishes the destination exclusively;
-            # a failed copy never overwrites or leaves a partial visible file.
-            self.import_file(original, destination_folder, target.name)
+            # a failed or cancelled copy never overwrites or leaves a partial visible file.
+            self.import_file(original, destination_folder, target.name, cancelled=cancelled)
             return {'ok': True, 'path': relative, 'result': 'تم نسخ الملف إلى: ' + relative}
 
-    def move_file(self, source, destination_folder, new_name=''):
+    def move_file(self, source, destination_folder, new_name='', *, cancelled=None):
         with self._mutation_lock:
             original = self._mutation_path(source, file=True)
             target, relative = self._destination(destination_folder, new_name or original.name)
-            before = original.stat()
-            self.import_file(original, destination_folder, target.name)
+            before = original.stat(follow_symlinks=False)
+            published = self.import_file(
+                original, destination_folder, target.name,
+                _capture_identity=True, cancelled=cancelled,
+            )
             # A source edited during a copy must remain intact. Keep the new
             # destination too so no completed copy is silently discarded.
-            after = original.stat()
-            if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) !=
-                    (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
-                raise FileError('تغيّر المصدر أثناء النقل. احتفظت بالمصدر والنسخة الجديدة؛ راجعهما قبل المحاولة مجدداً.')
+            try:
+                after = original.stat(follow_symlinks=False)
+                destination = target.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise PartialFileMove('نُشرت نسخة أثناء النقل وتعذر التحقق من المسارين. افحص المصدر والوجهة.') from exc
+            if _file_identity(before) != _file_identity(after):
+                raise PartialFileMove('تغيّر المصدر أثناء النقل. احتفظت بالمصدر والنسخة الجديدة؛ راجعهما قبل المحاولة مجدداً.')
+            if _file_identity(destination) != published['_published_identity'] or destination.st_size != before.st_size:
+                raise PartialFileMove('تعذر التحقق من نسخة الوجهة بعد النقل. لم أحذف المصدر؛ افحص الملفين.')
+            try:
+                _check_cancelled(cancelled, 'أُوقفت عملية النقل بعد نشر نسخة الوجهة.')
+            except FileOperationCancelled as exc:
+                raise PartialFileMove(
+                    'نُشرت نسخة الوجهة لكن أُوقفت عملية النقل؛ أبقيت المصدر كما هو. '
+                    'افحص الملفين قبل أي متابعة.'
+                ) from exc
             try:
                 original.unlink()
             except OSError as exc:
-                raise FileError('تم نسخ الملف لكن تعذر إزالة المصدر؛ ما زالت النسختان موجودتين.') from exc
+                raise PartialFileMove('تم نسخ الملف لكن تعذر تأكيد إزالة المصدر. افحص المسارين قبل إعادة المحاولة.') from exc
             return {'ok': True, 'path': relative, 'source': source, 'result': 'تم نقل الملف إلى: ' + relative}
+
+    def _reconcile_file_snapshot(self, relative):
+        try:
+            path = self._mutation_path(relative)
+            metadata = path.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISREG(metadata.st_mode):
+            raise FileError('اختر مسار ملف عادي لفحص النقل.')
+        return path, metadata.st_size, (*_file_identity(metadata), metadata.st_ctime_ns)
+
+    @staticmethod
+    def _reconcile_digest(snapshot, cancelled):
+        path, size, signature = snapshot
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            metadata = os.fstat(stream.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or (*_file_identity(metadata), metadata.st_ctime_ns) != signature:
+                raise OSError('File changed before reconciliation')
+            digest = hashlib.sha256()
+            remaining = size
+            while remaining:
+                if cancelled and cancelled():
+                    raise InterruptedError('File reconciliation stopped')
+                block = stream.read(min(64 * 1024, remaining))
+                if not block:
+                    raise OSError('File changed during reconciliation')
+                digest.update(block)
+                remaining -= len(block)
+            metadata = os.fstat(stream.fileno())
+            if (*_file_identity(metadata), metadata.st_ctime_ns) != signature:
+                raise OSError('File changed during reconciliation')
+            return digest.digest()
+
+    def reconcile_move(self, source, destination, *, cancelled=None):
+        """Compare current file evidence without completing or repeating a move."""
+        with self._mutation_lock:
+            if cancelled and cancelled():
+                return {'state': 'unverified'}
+            try:
+                original = self._reconcile_file_snapshot(source)
+                target = self._reconcile_file_snapshot(destination)
+                if original is None:
+                    state = 'both_missing' if target is None else 'destination_only'
+                elif target is None:
+                    state = 'source_only'
+                else:
+                    original_path, source_size, source_identity = original
+                    target_path, target_size, target_identity = target
+                    source_device, source_inode, *_ = source_identity
+                    target_device, target_inode, *_ = target_identity
+                    same_identity = (
+                        source_inode != 0 and source_inode == target_inode
+                        and source_device == target_device
+                    )
+                    if str(original_path) == str(target_path) or same_identity:
+                        state = 'same_file'
+                    elif source_size != target_size:
+                        state = 'different'
+                    elif source_size > MAX_TRANSFER:
+                        state = 'unverified'
+                    else:
+                        same = self._reconcile_digest(original, cancelled) == self._reconcile_digest(target, cancelled)
+                        state = 'identical' if same else 'different'
+                if ((cancelled and cancelled())
+                        or self._reconcile_file_snapshot(source) != original
+                        or self._reconcile_file_snapshot(destination) != target):
+                    state = 'unverified'
+            except OSError:
+                state = 'unverified'
+            return {'state': state}
 
     def extract_zip(self, path, destination_folder, new_name, *, cancelled=None):
         """Extract into a new reviewed folder; never execute archive contents."""
         with self._mutation_lock:
+            def check_cancelled():
+                _check_cancelled(cancelled, 'أُوقفت مهمة فك ZIP.')
+
+            def identity(metadata):
+                return (metadata.st_dev, metadata.st_ino, metadata.st_size,
+                        metadata.st_mtime_ns, metadata.st_ctime_ns)
+
+            check_cancelled()
             archive = self._mutation_path(path, file=True)
-            if archive.stat().st_size > MAX_TRANSFER:
+            original = archive.stat(follow_symlinks=False)
+            if original.st_size > MAX_TRANSFER:
                 raise FileError('حجم ZIP أكبر من 256 MiB.')
             target, relative = self._destination(destination_folder, new_name)
             temporary = None
             try:
-                with zipfile.ZipFile(archive) as zipped:
+                with archive.open('rb') as stream, zipfile.ZipFile(stream) as zipped:
+                    if identity(os.fstat(stream.fileno())) != identity(original):
+                        raise FileError('تغيّر ملف ZIP قبل القراءة؛ أعد اختيار الملف.')
                     members = zipped.infolist()
                     if not members or len(members) > MAX_ZIP_ENTRIES:
                         raise FileError('ZIP فارغ أو يحتوي أكثر من 2000 عنصر.')
@@ -290,6 +500,7 @@ class RemoteFiles:
                     path_spellings = {}
                     unpacked = 0
                     for member in members:
+                        check_cancelled()
                         raw = member.orig_filename
                         if not raw or raw.startswith('/') or '\\' in raw or '\x00' in raw:
                             raise FileError('ZIP يحتوي مساراً غير صالح.')
@@ -323,6 +534,7 @@ class RemoteFiles:
                     temporary = Path(tempfile.mkdtemp(prefix='.yaa-extract-', dir=target.parent))
                     file_count = 0
                     for member, parts, directory in validated:
+                        check_cancelled()
                         output = temporary.joinpath(*parts)
                         if directory:
                             output.mkdir(parents=True, exist_ok=True)
@@ -331,8 +543,7 @@ class RemoteFiles:
                         written = 0
                         with zipped.open(member) as source, output.open('xb') as destination:
                             while block := source.read(65536):
-                                if cancelled and cancelled():
-                                    raise FileError('أُوقفت مهمة فك ZIP.')
+                                check_cancelled()
                                 written += len(block)
                                 if written > member.file_size or written > MAX_ZIP_MEMBER:
                                     raise FileError('حجم أحد ملفات ZIP لا يطابق بياناته.')
@@ -340,8 +551,14 @@ class RemoteFiles:
                         if written != member.file_size:
                             raise FileError('ZIP غير مكتمل؛ لم يتم نشر مجلد فك الضغط.')
                         file_count += 1
-                    if cancelled and cancelled():
-                        raise FileError('أُوقفت مهمة فك ZIP.')
+                    check_cancelled()
+                    try:
+                        current = archive.stat(follow_symlinks=False)
+                    except FileNotFoundError as exc:
+                        raise FileError('اختفى ملف ZIP أثناء القراءة؛ لم أنشر مجلد فك الضغط.') from exc
+                    if (identity(current) != identity(original)
+                            or identity(os.fstat(stream.fileno())) != identity(original)):
+                        raise FileError('تغيّر ملف ZIP أثناء القراءة؛ لم أنشر مجلد فك الضغط.')
                     self._publish_directory(temporary, target)
                     temporary = None
                     return {'ok': True, 'path': relative, 'files': file_count,
@@ -356,22 +573,30 @@ class RemoteFiles:
 
     @staticmethod
     def _publish_directory(temporary, target):
+        try:
+            RemoteFiles._rename_without_replacement(temporary, target)
+        except OSError as exc:
+            if os.name == 'nt':
+                raise
+            if exc.errno in {errno.ENOSYS, errno.EINVAL, errno.ENOTSUP}:
+                raise FileError('نظام الملفات لا يدعم نشر المجلد دون استبدال؛ لم أكتب مجلد الوجهة.') from exc
+            raise FileError('تعذر نشر مجلد فك الضغط؛ قد توجد وجهة بنفس الاسم.') from exc
+
+    @staticmethod
+    def _rename_without_replacement(source, target):
         if os.name == 'nt':
             # Windows rename never replaces an existing destination.
-            temporary.rename(target)
+            source.rename(target)
             return
-        # Linux renameat2 preserves atomic folder publication AND refuses to
-        # replace a concurrently created empty directory (plain rename does not).
+        # Linux renameat2 refuses to replace a concurrently created target.
         import ctypes
-        import errno
         library = ctypes.CDLL(None, use_errno=True)
         rename = getattr(library, 'renameat2', None)
         if rename is not None:
             rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
             rename.restype = ctypes.c_int
-            if rename(-100, os.fsencode(temporary), -100, os.fsencode(target), 1) == 0:
+            if rename(-100, os.fsencode(source), -100, os.fsencode(target), 1) == 0:
                 return
             error = ctypes.get_errno()
-            if error not in {errno.ENOSYS, errno.EINVAL, errno.ENOTSUP}:
-                raise FileError('تعذر نشر مجلد فك الضغط؛ قد توجد وجهة بنفس الاسم.') from OSError(error, os.strerror(error))
-        raise FileError('نظام الملفات لا يدعم نشر المجلد دون استبدال؛ لم أكتب مجلد الوجهة.')
+            raise OSError(error, os.strerror(error))
+        raise OSError(errno.ENOSYS, 'Atomic rename without replacement is unavailable')

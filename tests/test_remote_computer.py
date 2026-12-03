@@ -312,7 +312,10 @@ def test_open_url_reuses_active_browser_and_current_tab(desktop, monkeypatch):
     monkeypatch.setattr(control,'list_windows',lambda:{'windows':[{'id':'browser','process':'chrome.exe','active':True}]})
     monkeypatch.setattr(control,'_browser_window',lambda identifier, user:(window,55))
     monkeypatch.setattr(control,'_focus_window',lambda window,user:None)
-    monkeypatch.setattr(control,'input',lambda data:events.append(data))
+    def record_input(data, *, expected_window):
+        assert expected_window == window.handle
+        events.append(data)
+    monkeypatch.setattr(control,'input',record_input)
     result=control.open_url('https://example.test/Case')
     assert result['ok'] and 'تبويب المتصفح الحالي' in result['result']
     assert events==[{'action':'keys','keys':['CTRL','L']},{'action':'text','text':'https://example.test/Case'},{'action':'keys','keys':['ENTER']}]
@@ -358,3 +361,41 @@ def test_unchanged_screen_omits_pixels_but_refreshes_input_frame(desktop, monkey
     changed = control.frame(known_image=first['image_id'])
     assert changed['image_id'] != first['image_id']
     assert changed['image_b64']
+
+
+def test_partial_unicode_input_is_ambiguous_and_is_not_retried_by_agent(desktop, monkeypatch):
+    control, events = desktop
+    from yaa_lite.remote.desktop_agent import run_desktop_task
+
+    def send(user, **data):
+        events.append(data)
+        if len(events) == 2:
+            raise DesktopError('test failed after key down')
+
+    monkeypatch.setattr(control, '_send', send)
+    monkeypatch.setattr(control, 'observe', lambda: {'window': '', 'elements': []})
+    calls = []
+    def turn(*args, **kwargs):
+        calls.append(True)
+        return {'tool_calls': [{'name': 'type_text', 'arguments': {'text': 'اختبار'}}]}
+
+    states = []
+    result = run_desktop_task(SimpleNamespace(native_turn=turn), control, 'اكتب النص الآن',
+                              lambda _: None, checkpoint=lambda *step: states.append(step))
+    assert 'غير مؤكدة' in result
+    assert len(calls) == 1 and len(events) == 2
+    assert states == [(1, 'type_text', 'pending'), (1, 'type_text', 'unknown')]
+
+
+def test_window_inventory_recheck_preserves_previously_observed_target(desktop, monkeypatch):
+    control, events = desktop
+    window = SimpleNamespace(
+        handle=42, window_text=lambda: 'Editor', process_id=lambda: 99999,
+        is_visible=lambda: True,
+    )
+    monkeypatch.setattr(control, '_enumerate_windows', lambda: [window])
+    monkeypatch.setattr(control, '_process_image', lambda pid: 'editor.exe')
+    previous = control.list_windows()['windows'][0]['id']
+    assert len(control.list_windows(refresh_targets=False)['windows']) == 1
+    assert control._window_entry(previous)[0] is window
+    assert not events

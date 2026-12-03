@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import audioop
 import ctypes
 import json
 import os
@@ -8,11 +7,18 @@ import subprocess
 import tempfile
 import time
 import wave
+from math import isqrt
 from pathlib import Path
 
 import requests
 
 from ..ai.runtime import bundle_root, get_groq_api_key
+
+
+def _pcm16_rms(raw: bytes) -> int:
+    """Measure the native-endian signed 16-bit samples from RawInputStream."""
+    samples = memoryview(raw).cast("h")
+    return isqrt(sum(sample * sample for sample in samples) // len(samples)) if samples else 0
 
 
 class VoiceError(RuntimeError):
@@ -124,7 +130,7 @@ class VoiceService:
                     raw = bytes(data)
                     if not raw:
                         continue
-                    rms = int(audioop.rms(raw, self.SAMPLE_WIDTH))
+                    rms = _pcm16_rms(raw)
                     if len(noise_samples) < calibration_blocks:
                         noise_samples.append(rms)
                         blocks.append(raw)

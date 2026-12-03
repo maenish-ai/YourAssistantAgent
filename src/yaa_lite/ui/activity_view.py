@@ -52,7 +52,7 @@ FRIENDLY = {
 class ActivityView(ttk.Frame):
     def __init__(self, master, facebook=None, settings=None, runtime=None, backup=None, browser_bridge=None):
         super().__init__(master, padding=20)
-        self.db = ChatDB()
+        self.db = getattr(facebook, "db", None) or ChatDB()
         self.facebook = facebook
         self.settings = settings
         self.runtime = runtime

@@ -153,7 +153,7 @@ class WindowsDesktop(WindowControl, AppControl):
             if len(frame) != 4 or not frame[3] or frame[3] != user.GetForegroundWindow():
                 raise DesktopError('تغيّرت النافذة. اختر الحقل وأكّده من جديد.')
 
-    def input(self, data):
+    def input(self, data, *, expected_window=None):
         if not isinstance(data, dict):
             raise DesktopError('طلب تحكم غير صالح.')
         action = data.get('action')
@@ -177,39 +177,61 @@ class WindowsDesktop(WindowControl, AppControl):
                 if not user.SetCursorPos(round(x * (width - 1)), round(y * (height - 1))):
                     raise DesktopError('تعذر تحريك المؤشر.')
                 down, up = (8, 16) if action == 'right_click' else (2, 4)
-                for _ in range(2 if action == 'double_click' else 1):
-                    self._send(user, flags=down)
-                    try:
-                        if action == 'drag':
-                            for step in range(1, 11):
-                                if self._revoked:
-                                    break
-                                user.SetCursorPos(round((x + (end_x - x) * step / 10) * (width - 1)),
-                                                  round((y + (end_y - y) * step / 10) * (height - 1)))
-                                time.sleep(.02)
-                    finally:
-                        self._send(user, flags=up)
-                    if action == 'double_click':
-                        time.sleep(.08)
+                started = False
+                try:
+                    for click in range(2 if action == 'double_click' else 1):
+                        if click:
+                            self._check()
+                        self._send(user, flags=down)
+                        started = True
+                        try:
+                            if action == 'drag':
+                                for step in range(1, 11):
+                                    if self._revoked or not self.enabled():
+                                        raise DesktopError('أُوقف التحكم أثناء السحب.')
+                                    moved = user.SetCursorPos(
+                                        round((x + (end_x - x) * step / 10) * (width - 1)),
+                                        round((y + (end_y - y) * step / 10) * (height - 1)),
+                                    )
+                                    if not moved:
+                                        raise DesktopError('تعذر تحريك المؤشر أثناء السحب.')
+                                    time.sleep(.02)
+                        finally:
+                            self._send(user, flags=up)
+                        if action == 'double_click':
+                            time.sleep(.08)
+                except Exception as exc:
+                    if started:
+                        raise AmbiguousDesktopAction('بدأ إجراء الفأرة وقد يكون نُفّذ جزئياً. افحص الشاشة قبل إعادة المحاولة.') from exc
+                    raise
             elif action == 'text':
-                checked_window = None
+                checked_window = expected_window
                 if data.get('guard_window') is True:
                     checked_frame = self._frames.get(str(data.get('frame_id', '')))
-                    if checked_frame and len(checked_frame) == 4:
-                        checked_window = checked_frame[3]
-                    if not checked_window or checked_window != user.GetForegroundWindow():
+                    observed_window = checked_frame[3] if checked_frame and len(checked_frame) == 4 else None
+                    if not observed_window or (checked_window is not None and checked_window != observed_window):
                         raise DesktopError('تغيّرت النافذة. حدّث الصورة، اختر الحقل، وأكّده من جديد.')
+                    checked_window = observed_window
+                if checked_window is not None and checked_window != user.GetForegroundWindow():
+                    raise DesktopError('تغيّرت النافذة. حدّث الصورة، اختر الحقل، وأكّده من جديد.')
                 text = data.get('text')
                 if not isinstance(text, str) or not text or len(text) > 4000 or '\x00' in text:
                     raise DesktopError('النص يجب أن يكون بين 1 و4000 حرف.')
                 encoded = text.encode('utf-16-le')
-                for i in range(0, len(encoded), 2):
-                    self._check()
-                    if checked_window and checked_window != user.GetForegroundWindow():
-                        raise DesktopError('تغيّرت النافذة أثناء الإدخال. راجع النص قبل إعادة المحاولة.')
-                    code = int.from_bytes(encoded[i:i + 2], 'little')
-                    self._send(user, key=code, flags=4)
-                    self._send(user, key=code, flags=4 | 2)
+                started = False
+                try:
+                    for i in range(0, len(encoded), 2):
+                        self._check()
+                        if checked_window is not None and checked_window != user.GetForegroundWindow():
+                            raise DesktopError('تغيّرت النافذة أثناء الإدخال.')
+                        code = int.from_bytes(encoded[i:i + 2], 'little')
+                        self._send(user, key=code, flags=4)
+                        started = True
+                        self._send(user, key=code, flags=4 | 2)
+                except Exception as exc:
+                    if started:
+                        raise AmbiguousDesktopAction('قد يكون جزء من النص أُدخل. افحص الحقل قبل إعادة المحاولة.') from exc
+                    raise
             elif action == 'keys':
                 keys = data.get('keys')
                 mapping = {'CTRL': 0x11, 'ALT': 0x12, 'SHIFT': 0x10, 'WIN': 0x5b,
@@ -221,14 +243,28 @@ class WindowsDesktop(WindowControl, AppControl):
                 if not isinstance(keys, list) or not 1 <= len(keys) <= 4 or any(not isinstance(k, str) or k.upper() not in mapping for k in keys):
                     raise DesktopError('اختصار لوحة المفاتيح غير صالح.')
                 pressed = []
+                failure = None
                 try:
                     for name in keys:
+                        self._check()
+                        if expected_window is not None and user.GetForegroundWindow() != expected_window:
+                            raise DesktopError('تغيّرت النافذة أثناء الاختصار. افحص النافذة المطلوبة.')
                         code = mapping[name.upper()]
                         self._send(user, key=code)
                         pressed.append(code)
+                except Exception as exc:
+                    failure = exc
                 finally:
                     for code in reversed(pressed):
-                        self._send(user, key=code, flags=2)
+                        try:
+                            self._send(user, key=code, flags=2)
+                        except Exception as exc:
+                            if failure is None:
+                                failure = exc
+                if failure is not None:
+                    if pressed:
+                        raise AmbiguousDesktopAction('بدأ اختصار لوحة المفاتيح وقد يكون نُفّذ. افحص الشاشة قبل إعادة المحاولة.') from failure
+                    raise failure
             elif action == 'scroll':
                 amount = int(self._number(data.get('amount'), -8, 8))
                 self._send(user, flags=0x0800, wheel=amount * 120)
@@ -253,15 +289,15 @@ class WindowsDesktop(WindowControl, AppControl):
                 window, _ = self._browser_window(selected['id'], user)
                 self._focus_window(window, user)
                 # Never send the address or Enter after focus switches away.
-                for event in ({'action':'keys', 'keys':['CTRL','L']},
-                              {'action':'text', 'text':str(url)},
-                              {'action':'keys', 'keys':['ENTER']}):
-                    if user.GetForegroundWindow() != window.handle:
-                        raise DesktopError('تغيّرت النافذة؛ توقفت قبل إرسال الإدخال إلى نافذة أخرى.')
+                for index, event in enumerate(({'action':'keys', 'keys':['CTRL','L']},
+                                               {'action':'text', 'text':str(url)},
+                                               {'action':'keys', 'keys':['ENTER']})):
                     try:
-                        self.input(event)
+                        self.input(event, expected_window=window.handle)
                     except Exception as exc:
-                        raise AmbiguousDesktopAction('قد يكون جزء من الرابط قد أُرسل؛ افحص المتصفح قبل إعادة المحاولة.') from exc
+                        if index or isinstance(exc, AmbiguousDesktopAction):
+                            raise AmbiguousDesktopAction('قد يكون جزء من الرابط قد أُرسل؛ افحص المتصفح قبل إعادة المحاولة.') from exc
+                        raise
                 return {'ok': True, 'url': str(url), 'result': 'أُرسل الرابط إلى تبويب المتصفح الحالي؛ افحص الصفحة للتأكد من تحميلها.'}
             if browsers:
                 raise DesktopError('هناك عدة نوافذ متصفح. اختر النافذة المطلوبة أولاً حتى أستخدم الجلسة الصحيحة.')
@@ -334,5 +370,8 @@ class WindowsDesktop(WindowControl, AppControl):
             if not user.SetCursorPos((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2):
                 raise DesktopError('تعذر الوصول إلى العنصر.')
             self._send(user, flags=2)
-            self._send(user, flags=4)
+            try:
+                self._send(user, flags=4)
+            except Exception as exc:
+                raise AmbiguousDesktopAction('بدأت النقرة وقد تكون نُفّذت. افحص الواجهة قبل إعادة المحاولة.') from exc
             return {'ok': True, 'result': 'نُفّذت النقرة؛ افحص الواجهة لمعرفة النتيجة.'}

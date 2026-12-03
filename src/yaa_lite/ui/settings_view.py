@@ -15,13 +15,14 @@ from . import theme
 class SettingsView(ttk.Frame):
     """ChatGPT-style Settings: category rail on the left, one-language content on the right."""
 
-    def __init__(self, master, settings: Settings, on_save, security: SecurityManager | None = None, remote_status=None, remote_ready=None):
+    def __init__(self, master, settings: Settings, on_save, security: SecurityManager | None = None, remote_status=None, remote_ready=None, browser_bridge=None):
         super().__init__(master, padding=0)
         self.settings = settings
         self.on_save = on_save
         self.security = security
         self.remote_status = remote_status
         self.remote_ready = remote_ready
+        self.browser_bridge = browser_bridge
         self.language = settings.interface_language
         self.vars: dict[str, tk.Variable] = {}
         self.entries: dict[str, ttk.Entry] = {}
@@ -496,7 +497,65 @@ class SettingsView(ttk.Frame):
         except (OSError,SecurityError) as exc:
             self.status.configure(text=str(exc))
 
+    def _show_browser_bridge_token(self):
+        from ..remote.settings import load_browser_bridge_token
+        try:
+            if not self.security or not self.security.unlocked:
+                raise SecurityError(self.t("افتح قفل البرنامج أولاً.", "Unlock the app first."))
+            token = load_browser_bridge_token(self.security)
+            if not token:
+                raise SecurityError(self.t("أنشئ مفتاح الإضافة أولاً.", "Generate an extension token first."))
+            dlg = tk.Toplevel(self)
+            dlg.title(self.t("مفتاح إضافة المتصفح", "Browser extension token"))
+            dlg.transient(self)
+            body = ttk.Frame(dlg, padding=20)
+            body.pack(fill="both", expand=True)
+            ttk.Label(body, text=self.t(
+                "افتح خيارات إضافة Your Assistant Agent والصق هذا المفتاح ثم احفظ.",
+                "Open Your Assistant Agent extension options, paste this token, and save."
+            ), wraplength=500).pack(anchor="w", pady=(0, 10))
+            entry = ttk.Entry(body, width=56)
+            entry.insert(0, token)
+            entry.configure(state="readonly")
+            entry.pack(fill="x", pady=4)
+            def copy():
+                self.clipboard_clear()
+                self.clipboard_append(token)
+            ttk.Button(body, text=self.t("نسخ", "Copy"), command=copy).pack(anchor="e", pady=8)
+        except (OSError, SecurityError) as exc:
+            self.status.configure(text=str(exc))
+
+    def _regenerate_browser_bridge_token(self):
+        from ..remote.settings import (
+            BROWSER_BRIDGE_TOKEN_FILE, generate_browser_bridge_token,
+        )
+        try:
+            if not self.security or not self.security.unlocked:
+                raise SecurityError(self.t("افتح قفل البرنامج أولاً.", "Unlock the app first."))
+            exists = (Path(self.security.root) / BROWSER_BRIDGE_TOKEN_FILE).exists()
+            if exists and not messagebox.askyesno(
+                self.t("تغيير مفتاح الإضافة", "Rotate extension token"),
+                self.t(
+                    "سيُلغى اتصال إضافة المتصفح بالمفتاح القديم. ستحتاج إلى لصق المفتاح الجديد في خيارات الإضافة. هل تريد المتابعة؟",
+                    "The browser extension will lose access until you paste the new token into its options. Continue?"
+                ), parent=self
+            ):
+                return
+            token = generate_browser_bridge_token(self.security)
+            if self.browser_bridge is not None:
+                self.browser_bridge.set_auth_token(token)
+            self._show_browser_bridge_token()
+        except (OSError, SecurityError, ValueError) as exc:
+            self.status.configure(text=str(exc))
+
     def _page_facebook(self):
+        bridge=self._section(self.t("إضافة المتصفح العادي", "Normal browser extension"),
+            self.t("يتطلب Browser Bridge مفتاحاً خاصاً. انسخ المفتاح إلى صفحة خيارات الإضافة؛ لا تشاركه مع أحد.",
+                   "Browser Bridge requires a private token. Copy it into the extension options page; do not share it."))
+        ttk.Button(bridge,text=self.t("عرض ونسخ مفتاح الإضافة","Show / copy extension token"),
+                   command=self._show_browser_bridge_token).grid(row=1,column=0,sticky="w",pady=5)
+        ttk.Button(bridge,text=self.t("تغيير مفتاح الإضافة","Rotate extension token"),
+                   command=self._regenerate_browser_bridge_token).grid(row=1,column=1,sticky="w",pady=5)
         b=self._section("Facebook",self.t("يبدأ بفحص حالة خفيف في الخلفية. المتصفح المفتوح العادي هو الخيار المفضل عبر Browser Bridge، مع fallback للملف المُدار.","A light status check runs in the background. The normal open browser is preferred through Browser Bridge, with managed-profile fallback."))
         self._row_entry(b,1,self.t("صفحة المصدر الافتراضية","Default source page"),"default_source_page",self.settings.default_source_page)
         self._row_check(b,2,self.t("فحص الاتصال تلقائيًا عند فتح البرنامج","Check connection automatically at startup"),"facebook_auto_check",self.settings.facebook_auto_check)

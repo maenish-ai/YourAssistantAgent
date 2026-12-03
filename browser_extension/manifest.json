@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Your Assistant Agent Browser Bridge",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Connects the normal open browser to Your Assistant Agent on this computer.",
   "permissions": [
     "tabs",
     "scripting",
     "activeTab",
-    "alarms"
+    "alarms",
+    "storage"
   ],
   "host_permissions": [
     "http://127.0.0.1:8765/*",
@@ -18,5 +19,6 @@
   },
   "action": {
     "default_title": "Your Assistant Agent"
-  }
+  },
+  "options_page": "options.html"
 }

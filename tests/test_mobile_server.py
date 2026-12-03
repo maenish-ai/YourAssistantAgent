@@ -1,7 +1,11 @@
 """Exercise the real Android companion HTTP boundary without accounts/network."""
 from io import BytesIO
+from contextlib import closing
 import json
+import os
 import queue
+import socket
+import stat
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -139,6 +143,8 @@ def test_uploaded_zip_has_random_confined_name_and_duplicates_cleaned(companion)
     assert path.parent == server.inbox
     assert path.name != 'evil.zip'
     assert path.read_bytes() == payload
+    if os.name != 'nt':
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert request(server, '/v1/uploads', raw=payload, headers=headers)[1]['duplicate']
     assert list(server.inbox.iterdir()) == [path]
     assert handler.calls.empty()
@@ -291,3 +297,149 @@ def test_tracked_desktop_text_deduplicates_after_reconnect_and_reports_result(co
     assert request(server, path + '?id=test_operation_1')[1] == {'state': 'verified'}
     assert request(server, path + '?id=unknown_job')[1] == {'state': 'unknown'}
     assert writes == ['نص عربي']
+
+
+def test_desktop_text_receipt_prevents_duplicate_write_after_server_restarts(tmp_path):
+    class DesktopHandler(Assistant):
+        def check_desktop(self):
+            pass
+
+        def desktop_text(self, data):
+            self.calls.put(data['text'])
+            return {'state': 'verified'}
+
+    handler = DesktopHandler()
+    first = MobileServer(TOKEN, handler, tmp_path/'inbox', port=0)
+    first.start()
+    receipt_path = first._desktop_receipts.path
+    payload = dict(operation_id='persistent_draft_1', frame_id='known', text='مسودة عربية', chatgpt=True)
+    try:
+        assert request(first, '/v1/desktop/text', payload)[0] == 202
+        first._jobs.join()
+        assert handler.calls.get_nowait() == 'مسودة عربية'
+    finally:
+        first.stop()
+
+    next_handler = DesktopHandler()
+    restarted = MobileServer(TOKEN, next_handler, tmp_path/'inbox', port=0)
+    restarted.start()
+    try:
+        assert request(restarted, '/v1/desktop/text?id=persistent_draft_1')[1] == {'state': 'verified'}
+        retry = request(restarted, '/v1/desktop/text', payload)
+        assert retry[0] == 202 and retry[1]['duplicate']
+        assert request(restarted, '/v1/desktop/text', dict(payload, text='different'))[0] == 409
+        assert next_handler.calls.empty()
+    finally:
+        restarted.stop()
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+    assert receipt_path.read_bytes().startswith(DATABASE_MAGIC)
+    assert 'مسودة عربية'.encode() not in receipt_path.read_bytes()
+
+
+def test_interrupted_receipt_is_unknown_and_cannot_be_reserved_again(tmp_path):
+    from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
+
+    path = tmp_path / 'receipts.sqlite3'
+    first = DesktopTextReceipts(path, TOKEN)
+    assert first.reserve('operation', 'fingerprint') == 'new'
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+    assert first.path.read_bytes().startswith(DATABASE_MAGIC)
+    assert b'fingerprint' not in first.path.read_bytes()
+    reopened = DesktopTextReceipts(path, TOKEN)
+    assert reopened.lookup('operation') == {'state': 'unknown'}
+    assert reopened.reserve('operation', 'fingerprint') == 'duplicate'
+    assert reopened.reserve('operation', 'different') == 'conflict'
+    assert DesktopTextReceipts(path, 'B' * 43).reserve('operation', 'fingerprint') == 'new'
+
+
+def test_graceful_shutdown_marks_queued_desktop_write_cancelled_without_replay(tmp_path):
+    started, release = threading.Event(), threading.Event()
+
+    class DesktopHandler(Assistant):
+        def check_desktop(self):
+            pass
+
+        def text(self, value):
+            started.set()
+            release.wait(5)
+
+        def desktop_text(self, data):
+            self.calls.put(data['text'])
+            return {'state': 'verified'}
+
+    handler = DesktopHandler()
+    first = MobileServer(TOKEN, handler, tmp_path / 'inbox', port=0)
+    first.start()
+    payload = dict(operation_id='queued_draft_1', frame_id='known', text='مسودة', chatgpt=True)
+    try:
+        assert request(first, '/v1/messages', {'text': 'hold queue'})[0] == 202
+        assert started.wait(2)
+        assert request(first, '/v1/desktop/text', payload, request_id='queued_transport_01')[0] == 202
+        first.stop()
+    finally:
+        release.set()
+    first._worker.join(timeout=2)
+    assert first._worker is not None and not first._worker.is_alive()
+    assert first._desktop_receipts is None
+    restarted = MobileServer(TOKEN, handler, tmp_path / 'inbox', port=0)
+    restarted.start()
+    try:
+        assert request(restarted, '/v1/desktop/text?id=queued_draft_1')[1] == {'state': 'cancelled'}
+        retry = request(restarted, '/v1/desktop/text', payload)
+        assert retry[0] == 202 and retry[1]['duplicate']
+        assert handler.calls.empty()
+    finally:
+        restarted.stop()
+
+
+def test_completed_text_receipt_survives_late_updates_after_reconnect(tmp_path):
+    from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
+
+    path = tmp_path / 'receipts.sqlite3'
+    first = DesktopTextReceipts(path, TOKEN)
+    assert first.reserve('operation', 'fingerprint') == 'new'
+    first.finish('operation', 'cancelled')
+    reopened = DesktopTextReceipts(path, TOKEN)
+    reopened.finish('operation', 'verified')
+    reopened.finish('operation', 'unknown')
+    assert reopened.lookup('operation') == {'state': 'cancelled'}
+    assert reopened.reserve('operation', 'fingerprint') == 'duplicate'
+
+
+def test_legacy_plaintext_desktop_receipts_are_migrated_and_removed(tmp_path):
+    import hashlib
+    import hmac
+    import sqlite3
+    from yaa_lite.remote.desktop_receipts import DesktopTextReceipts
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    legacy = tmp_path / 'desktop-receipts.sqlite3'
+    token = TOKEN.encode('utf-8')
+    scope = hmac.digest(token, b'yaa-desktop-receipts-v1', hashlib.sha256)
+    fingerprint = hmac.digest(token, b'old-fingerprint', hashlib.sha256)
+    with closing(sqlite3.connect(legacy)) as db, db:
+        db.execute('CREATE TABLE desktop_text_receipts(scope BLOB NOT NULL, operation_id TEXT NOT NULL, fingerprint BLOB NOT NULL, state TEXT NOT NULL, PRIMARY KEY(scope,operation_id))')
+        db.execute('INSERT INTO desktop_text_receipts VALUES(?,?,?,?)', (scope, 'old-operation', fingerprint, 'unknown'))
+    receipts = DesktopTextReceipts(legacy, TOKEN)
+    assert receipts.lookup('old-operation') == {'state': 'unknown'}
+    assert receipts.path.read_bytes().startswith(DATABASE_MAGIC)
+    assert not legacy.exists()
+
+
+def test_failed_start_releases_receipts_and_allows_retry(tmp_path):
+    handler = Assistant()
+    with socket.socket() as occupied:
+        occupied.bind(("127.0.0.1", 0))
+        occupied.listen(1)
+        server = MobileServer(TOKEN, handler, tmp_path / "inbox", port=occupied.getsockname()[1])
+        with pytest.raises(MobileServerError):
+            server.start()
+
+    assert server._server is None
+    assert server._desktop_receipts is None
+    server.port = 0
+    try:
+        assert server.start()
+        assert server._desktop_receipts is not None
+    finally:
+        server.stop()

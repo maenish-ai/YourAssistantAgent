@@ -58,7 +58,7 @@ def test_native_turn_parses_openai_style_cloud_tool_call(monkeypatch):
         text = ""
         def raise_for_status(self): return None
         def json(self):
-            return {"choices": [{"message": {
+            return {"choices": [{"finish_reason": "tool_calls", "message": {
                 "role": "assistant",
                 "content": "",
                 "tool_calls": [{

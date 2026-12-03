@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -51,6 +52,16 @@ def _groq_http_error(response) -> LocalAIError:
     return LocalAIError("GroqCloud rejected the request parameters.", code="request_rejected")
 
 
+def _unique_argument_object(pairs):
+    """Reject ambiguous JSON keys, including inside nested tool arguments."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 def _normalize_tool_calls(calls) -> list[dict]:
     """Never turn a partial or malformed tool invocation into empty arguments."""
     if not isinstance(calls, list):
@@ -63,19 +74,197 @@ def _normalize_tool_calls(calls) -> list[dict]:
         name = str(fn.get("name") or call.get("name") or "").strip()
         raw_args = fn.get("arguments", call.get("arguments", {}))
         try:
-            args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args.strip() else raw_args
-        except (ValueError, TypeError):
-            raise LocalAIError("GroqCloud returned incomplete tool arguments.", code="tool_call") from None
+            args = (json.loads(raw_args, object_pairs_hook=_unique_argument_object)
+                    if isinstance(raw_args, str) and raw_args.strip() else raw_args)
+        except (ValueError, TypeError, RecursionError):
+            raise LocalAIError("GroqCloud returned incomplete or ambiguous tool arguments.", code="tool_call") from None
         if raw_args == "":
             args = {}
         if not name or not isinstance(args, dict):
             raise LocalAIError("GroqCloud returned invalid tool arguments.", code="tool_call")
+        try:
+            encoded_args = json.dumps(args, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        except (ValueError, TypeError, RecursionError):
+            raise LocalAIError("GroqCloud returned invalid tool arguments.", code="tool_call") from None
         normalized.append({
             "id": str(call.get("id") or f"call_{index}"), "type": "function",
-            "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False, separators=(",", ":"))},
+            "function": {"name": name, "arguments": encoded_args},
             "name": name, "arguments": args,
         })
     return normalized
+
+
+def _is_finite_json_number(value) -> bool:
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def _matches_argument(value, schema: dict) -> bool:
+    """Validate the JSON-Schema subset used by advertised application tools.
+
+    This deliberately validates nested objects and collections before a model
+    proposal can reach an application dispatcher. Application-level validators
+    remain authoritative; this is an additional provider-boundary check.
+    """
+    if not isinstance(schema, dict):
+        return False
+
+    expected = schema.get("type")
+    if expected is not None and not isinstance(expected, str):
+        return False
+    scalar_types = {
+        "integer": int, "string": str, "boolean": bool,
+        "object": dict, "array": list,
+    }
+    if expected == "null":
+        if value is not None:
+            return False
+    elif expected in scalar_types:
+        if type(value) is not scalar_types[expected]:
+            return False
+    elif expected == "number":
+        if not _is_finite_json_number(value):
+            return False
+    elif expected is not None:
+        return False
+
+    if "enum" in schema:
+        choices = schema["enum"]
+        if not isinstance(choices, list) or not any(
+            type(value) is type(option) and value == option for option in choices
+        ):
+            return False
+    if "const" in schema and (type(value) is not type(schema["const"]) or value != schema["const"]):
+        return False
+
+    string_constraints = {"minLength", "maxLength", "pattern"}
+    if string_constraints.intersection(schema):
+        if type(value) is not str:
+            return False
+        minimum, maximum = schema.get("minLength"), schema.get("maxLength")
+        if minimum is not None and (type(minimum) is not int or minimum < 0 or len(value) < minimum):
+            return False
+        if maximum is not None and (type(maximum) is not int or maximum < 0 or len(value) > maximum):
+            return False
+        pattern = schema.get("pattern")
+        if pattern is not None:
+            if not isinstance(pattern, str):
+                return False
+            try:
+                if re.search(pattern, value) is None:
+                    return False
+            except re.error:
+                return False
+
+    numeric_constraints = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"}
+    if numeric_constraints.intersection(schema):
+        if not _is_finite_json_number(value):
+            return False
+        for key, comparison in (("minimum", lambda a, b: a >= b),
+                                ("maximum", lambda a, b: a <= b),
+                                ("exclusiveMinimum", lambda a, b: a > b),
+                                ("exclusiveMaximum", lambda a, b: a < b)):
+            bound = schema.get(key)
+            if bound is not None:
+                if not _is_finite_json_number(bound) or not comparison(value, bound):
+                    return False
+        multiple = schema.get("multipleOf")
+        if multiple is not None:
+            if not _is_finite_json_number(multiple) or multiple <= 0:
+                return False
+            try:
+                quotient = value / multiple
+                if not math.isfinite(quotient) or not math.isclose(
+                    quotient, round(quotient), rel_tol=1e-9, abs_tol=1e-9
+                ):
+                    return False
+            except (OverflowError, ZeroDivisionError):
+                return False
+
+    array_constraints = {"minItems", "maxItems", "uniqueItems", "items"}
+    if array_constraints.intersection(schema):
+        if type(value) is not list:
+            return False
+        minimum, maximum = schema.get("minItems"), schema.get("maxItems")
+        if minimum is not None and (type(minimum) is not int or minimum < 0 or len(value) < minimum):
+            return False
+        if maximum is not None and (type(maximum) is not int or maximum < 0 or len(value) > maximum):
+            return False
+        items = schema.get("items")
+        if items is not None and (
+            not isinstance(items, dict)
+            or not all(_matches_argument(item, items) for item in value)
+        ):
+            return False
+        if schema.get("uniqueItems") is True:
+            try:
+                encoded = [json.dumps(item, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False) for item in value]
+            except (TypeError, ValueError, RecursionError):
+                return False
+            if len(set(encoded)) != len(encoded):
+                return False
+        elif "uniqueItems" in schema and type(schema["uniqueItems"]) is not bool:
+            return False
+
+    object_constraints = {"properties", "required", "additionalProperties", "minProperties", "maxProperties"}
+    if object_constraints.intersection(schema):
+        if type(value) is not dict:
+            return False
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        additional = schema.get("additionalProperties", True)
+        if (not isinstance(properties, dict)
+                or any(not isinstance(key, str) or not isinstance(child, dict)
+                       for key, child in properties.items())
+                or not isinstance(required, list)
+                or not all(isinstance(key, str) for key in required)
+                or len(set(required)) != len(required)
+                or (type(additional) is not bool and not isinstance(additional, dict))):
+            return False
+        if any(key not in value for key in required):
+            return False
+        minimum, maximum = schema.get("minProperties"), schema.get("maxProperties")
+        if minimum is not None and (type(minimum) is not int or minimum < 0 or len(value) < minimum):
+            return False
+        if maximum is not None and (type(maximum) is not int or maximum < 0 or len(value) > maximum):
+            return False
+        for key, item in value.items():
+            if key in properties:
+                if not _matches_argument(item, properties[key]):
+                    return False
+                continue
+            if additional is False:
+                return False
+            if isinstance(additional, dict) and not _matches_argument(item, additional):
+                return False
+
+    return True
+
+
+def _validate_tool_contract(calls: list[dict], tools: list[dict] | None, *, code: str = "tool_call") -> None:
+    """Validate proposed tool names and arguments against the current request."""
+    contracts = {tool["function"]["name"]: tool["function"].get("parameters", {})
+                 for tool in tools or [] if tool.get("type") == "function"}
+    seen: set[str] = set()
+    for call in calls:
+        contract = contracts.get(call["name"])
+        if contract is None or call["id"] in seen:
+            raise LocalAIError("The model returned a tool proposal outside the current request.", code=code)
+        seen.add(call["id"])
+        if not isinstance(contract, dict):
+            raise LocalAIError("The advertised tool schema is invalid.", code=code)
+        arguments = call["arguments"]
+        required = contract.get("required", [])
+        properties = contract.get("properties", {})
+        if (not isinstance(required, list) or not all(isinstance(key, str) for key in required)
+                or not isinstance(properties, dict)):
+            raise LocalAIError("The advertised tool schema is invalid.", code=code)
+        if any(key not in arguments for key in required):
+            raise LocalAIError("The model omitted required tool arguments.", code=code)
+        if contract.get("additionalProperties") is False and set(arguments) - properties.keys():
+            raise LocalAIError("The model returned unexpected tool arguments.", code=code)
+        if not _matches_argument(arguments, contract):
+            raise LocalAIError("The model returned invalid tool argument values.", code=code)
 
 
 def bundle_root() -> Path:
@@ -329,11 +518,9 @@ def _compact_native_messages(messages: list[dict], *, total_chars: int = 22000, 
 
 
 class LocalAIRuntime:
-    """GroqCloud-backed runtime with the old class name kept for compatibility.
+    """GroqCloud by default, with opt-in inference through a loopback server.
 
-    There is no local LLM process, GGUF model, llama.cpp startup, model prewarm,
-    or RAM-heavy inference. The desktop app remains the local permission/tool
-    boundary while GroqCloud runs the reasoning model.
+    The application does not start or manage an external model server.
     """
 
     def __init__(
@@ -352,7 +539,10 @@ class LocalAIRuntime:
         self.retry_count = max(0, min(int(retry_count if retry_count is not None else (1 if retry_once else 0)), 2))
         self.retry_once = self.retry_count > 0
         self.last_used_monotonic = 0.0
-        self._profile_key = GROQ_MODEL if get_groq_api_key(required=False) else None
+        self._local_model = os.environ.get("YAA_LOCAL_MODEL", "").strip()
+        self._local_port = os.environ.get("YAA_LOCAL_PORT", "8080").strip()
+        self._provider_name = "Local model" if self._local_model else "GroqCloud"
+        self._profile_key = GROQ_MODEL if not self._local_model and get_groq_api_key(required=False) else None
         self._lock = threading.RLock()
         self._safe_mode = 0
         self._port = None
@@ -360,6 +550,10 @@ class LocalAIRuntime:
         self._log_handle = None
         # Compatibility text for old source-level tests: Qwen prewarm completed
         # Local runtime flag retained in comments only: "--jinja"
+
+    @property
+    def using_local_model(self) -> bool:
+        return bool(self._local_model)
 
     @property
     def loaded_profile(self) -> str | None:
@@ -401,11 +595,24 @@ class LocalAIRuntime:
         status: Callable[[str], None] | None = None,
         safe_mode: int | bool = 0,
     ) -> None:
-        get_groq_api_key(required=True)
-        with self._lock:
-            self._profile_key = GROQ_MODEL
+        if self._local_model:
+            data = self._post({
+                "messages": [{"role": "user", "content": "Reply with the word ready."}],
+                "max_completion_tokens": 64,
+                "stream": False,
+            }, timeout=12)
+            content = data["choices"][0]["message"].get("content")
+            if not isinstance(content, str) or not _strip_reasoning(content).strip():
+                self.stop()
+                raise LocalAIError("The local model probe returned no usable text.", code="local_response")
+            with self._lock:
+                self._profile_key = self._local_model
+        else:
+            get_groq_api_key(required=True)
+            with self._lock:
+                self._profile_key = GROQ_MODEL
         if status:
-            status("GroqCloud ready")
+            status(f"{self._provider_name} ready")
 
     @staticmethod
     def _api_message(message: dict) -> dict:
@@ -419,7 +626,51 @@ class LocalAIRuntime:
             out["name"] = str(message["name"])
         return out
 
+    def _post_local(self, payload: dict, timeout: int) -> dict:
+        if not re.fullmatch(r"[0-9]{1,5}", self._local_port) or not 1 <= int(self._local_port) <= 65535:
+            raise LocalAIError("Configure a valid local model port.", code="local_configuration")
+        local_payload = {**payload, "model": self._local_model}
+        local_payload["max_tokens"] = local_payload.pop("max_completion_tokens")
+        local_payload.pop("reasoning_effort", None)
+        local_payload.pop("parallel_tool_calls", None)
+        url = f"http://127.0.0.1:{self._local_port}/v1/chat/completions"
+        try:
+            with requests.Session() as client:
+                client.trust_env = False
+                response = client.post(url, json=local_payload, timeout=(3, min(120, max(5, timeout))),
+                                       allow_redirects=False)
+                if response.status_code != 200:
+                    raise LocalAIError("The local model rejected the request.", code="local_unavailable")
+                data = response.json()
+        except requests.RequestException as exc:
+            if isinstance(exc, requests.exceptions.JSONDecodeError):
+                raise LocalAIError("The local model returned invalid JSON.", code="local_response") from exc
+            raise LocalAIError("The local model server could not be reached.", code="local_unavailable") from exc
+        choices = data.get("choices") if isinstance(data, dict) else None
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise LocalAIError("The local model returned an invalid completion.", code="local_response")
+        message = choices[0].get("message")
+        if not isinstance(message, dict):
+            raise LocalAIError("The local model returned an invalid message.", code="local_response")
+        if choices[0].get("finish_reason") == "length":
+            return data
+        content = message.get("content")
+        try:
+            calls = _normalize_tool_calls(message.get("tool_calls") or [])
+        except LocalAIError as exc:
+            raise LocalAIError("The local model returned an invalid tool call.", code="local_response") from exc
+        if not (isinstance(content, str) and _strip_reasoning(content).strip()) and not calls:
+            raise LocalAIError("The local model returned an empty completion.", code="local_response")
+        self.last_used_monotonic = time.monotonic()
+        with self._lock:
+            self._profile_key = self._local_model
+        return data
+
     def _post(self, payload: dict, timeout: int, status=None) -> dict:
+        if self._local_model:
+            if status:
+                status("The local model is thinking…")
+            return self._post_local(payload, timeout)
         key = get_groq_api_key(required=True)
         if status:
             status("GroqCloud is thinking…")
@@ -505,8 +756,10 @@ class LocalAIRuntime:
         text = str(message.get("content") or "") if isinstance(message, dict) else ""
         text = _strip_reasoning(text)
         if not text:
+            if self._local_model:
+                raise LocalAIError("The local model returned no usable text.", code="local_response")
             raise RuntimeError("GroqCloud returned an empty completion.")
-        self._write_log(f"GroqCloud reply received: chars={len(text)}")
+        self._write_log(f"{self._provider_name} reply received: chars={len(text)}")
         return text
 
     def chat(
@@ -560,7 +813,7 @@ class LocalAIRuntime:
                 payload["tool_choice"] = "auto"
                 payload["parallel_tool_calls"] = False
             if status:
-                status("GroqCloud is handling the request…")
+                status(f"{self._provider_name} is handling the request…")
 
             for output_attempt in range(2):
                 data = self._post(payload, timeout=timeout, status=None)
@@ -569,22 +822,28 @@ class LocalAIRuntime:
                 if not isinstance(choice, dict) or choice.get("finish_reason") != "length":
                     break
                 if output_attempt or payload["max_completion_tokens"] >= 4096:
-                    raise LocalAIError("GroqCloud reached the response length limit.", code="output_limit")
+                    raise LocalAIError(f"{self._provider_name} reached the response length limit.",
+                                       code="local_response" if self._local_model else "output_limit")
                 payload["max_completion_tokens"] = 4096
-                self._write_log("GroqCloud output limit reached; retrying before tool execution.")
+                self._write_log(f"{self._provider_name} output limit reached; retrying before tool execution.")
                 if status:
-                    status("GroqCloud is completing the tool request…")
+                    status(f"{self._provider_name} is completing the tool request…")
             message = choice.get("message") if isinstance(choice, dict) else None
             if not isinstance(message, dict):
                 raise LocalAIError("GroqCloud returned an invalid chat message.", code="invalid_response")
 
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])
+            tool_error = "local_response" if self.using_local_model else "tool_call"
+            if normalized_calls and choice.get("finish_reason") != "tool_calls":
+                raise LocalAIError("The model did not finish its tool proposal.", code=tool_error)
+            _validate_tool_contract(normalized_calls, tools, code=tool_error)
 
             if not content and not normalized_calls:
-                raise LocalAIError("GroqCloud returned neither text nor a tool call.", code="invalid_response")
+                raise LocalAIError(f"{self._provider_name} returned neither text nor a tool call.",
+                                   code="local_response" if self._local_model else "invalid_response")
             self._write_log(
-                f"GroqCloud turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
+                f"{self._provider_name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
             )
             return {"content": content, "tool_calls": normalized_calls}
 

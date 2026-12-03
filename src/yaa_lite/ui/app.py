@@ -183,7 +183,7 @@ class App(tk.Tk):
 
     def _start_services_and_ui(self) -> None:
         if self.db is None:
-            self.db = ChatDB()
+            self.db = ChatDB(memory_security=self.security)
         if self.runtime is None:
             self.runtime = LocalAIRuntime(
                 context_tokens=self.settings_obj.context_tokens,
@@ -192,11 +192,17 @@ class App(tk.Tk):
                 performance_mode=self.settings_obj.performance_mode,
             )
         if self.browser_bridge is None:
-            self.browser_bridge = BrowserBridge(activity=self._activity)
             try:
+                from ..remote.settings import load_browser_bridge_token, generate_browser_bridge_token
+                bridge_token = load_browser_bridge_token(self.security)
+                if not bridge_token:
+                    bridge_token = generate_browser_bridge_token(self.security)
+                self.browser_bridge = BrowserBridge(activity=self._activity, auth_token=bridge_token)
                 self.browser_bridge.start()
             except Exception as exc:
-                self._activity("browser_bridge_error", f"{type(exc).__name__}: {exc}")
+                # Fail closed: the extension cannot authenticate without the encrypted token.
+                self.browser_bridge = BrowserBridge(activity=self._activity)
+                self._activity("browser_bridge_error", type(exc).__name__)
         if self.facebook is None:
             self.facebook = FacebookService(self.db, self.settings_obj, activity=self._activity, browser_bridge=self.browser_bridge)
             self.facebook.start_scheduler()
@@ -421,7 +427,7 @@ class App(tk.Tk):
         elif view == "backup":
             widget = BackupView(self.content, self.settings_obj, self.backup)
         elif view == "settings":
-            widget = SettingsView(self.content, self.settings_obj, self._settings_saved, self.security, remote_status=self.remote_status_text,remote_ready=self.remote_connection_ready)
+            widget = SettingsView(self.content, self.settings_obj, self._settings_saved, self.security, remote_status=self.remote_status_text,remote_ready=self.remote_connection_ready,browser_bridge=self.browser_bridge)
         else:
             return
         self._view_widget = widget
@@ -811,6 +817,11 @@ class App(tk.Tk):
         try:
             if self.runtime:
                 self.runtime.stop(wait=False)
+        except Exception:
+            pass
+        try:
+            if self.db:
+                self.db.close()
         except Exception:
             pass
         self.destroy()

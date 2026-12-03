@@ -14,7 +14,7 @@ class TasksView(ttk.Frame):
         self.settings = settings
         self.language = settings.interface_language
         self.facebook = facebook
-        self.db = ChatDB()
+        self.db = getattr(facebook, "db", None) or ChatDB()
         self.view_mode = tk.StringVar(value="table")
         self.search_var = tk.StringVar()
         self.filter_var = tk.StringVar(value="all")

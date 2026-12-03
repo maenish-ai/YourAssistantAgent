@@ -4,6 +4,7 @@ from yaa_lite.ai.runtime import GROQ_MODEL, LocalAIRuntime
 import yaa_lite.ai.runtime as runtime_module
 
 
+# Tool-call mocks must include the provider's explicit completion reason.
 def test_cloud_runtime_uses_gpt_oss_and_openai_tool_shape(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key-not-real")
 
@@ -12,7 +13,7 @@ def test_cloud_runtime_uses_gpt_oss_and_openai_tool_shape(monkeypatch):
         status_code = 200
         text = ""
         def json(self):
-            return {"choices": [{"message": {
+            return {"choices": [{"finish_reason": "tool_calls", "message": {
                 "role": "assistant",
                 "content": "",
                 "tool_calls": [{

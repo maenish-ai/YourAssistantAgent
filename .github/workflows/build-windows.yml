@@ -4,8 +4,16 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '**/*.md'
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '**/*.md'
 
 concurrency:
   group: your-assistant-agent-windows-${{ github.ref }}
@@ -19,9 +27,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -49,6 +59,7 @@ jobs:
 
       - name: Run source startup self-test
         shell: pwsh
+        timeout-minutes: 3
         run: |
           $env:PYTHONPATH = "$PWD\src"
           python launcher.py --self-test
@@ -57,14 +68,22 @@ jobs:
         shell: pwsh
         run: |
           node --check browser_extension/background.js
-          python -m py_compile src/yaa_lite/fast_live_v250.py src/yaa_lite/lightweight_v290.py src/yaa_lite/config.py src/yaa_lite/fast_stream_v250.py src/yaa_lite/stability_v260.py src/yaa_lite/lightweight_v290.py src/yaa_lite/review_voice_v270.py src/yaa_lite/voice/cloud_service.py src/yaa_lite/voice/provider_v270.py src/yaa_lite/text_first_v300.py src/yaa_lite/main.py
+          node --check browser_extension/options.js
+          python -m py_compile src/yaa_lite/fast_live_v250.py src/yaa_lite/lightweight_v290.py src/yaa_lite/config.py src/yaa_lite/fast_stream_v250.py src/yaa_lite/stability_v260.py src/yaa_lite/review_voice_v270.py src/yaa_lite/voice/cloud_service.py src/yaa_lite/voice/provider_v270.py src/yaa_lite/text_first_v300.py src/yaa_lite/main.py
 
       - name: Run current tests
         shell: pwsh
+        timeout-minutes: 15
         run: |
           $env:PYTHONPATH = "$PWD\src"
           $env:PYTHONUTF8 = "1"
           python -m pytest -q tests --import-mode=importlib
+
+      - name: Run bilingual lexical-memory acceptance probe
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "$PWD\src"
+          python tools/evaluate_lexical_memory.py
 
       - name: Verify cloud-only runtime payload
         shell: pwsh
@@ -88,6 +107,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Packaged startup self-test failed with exit code $($p.ExitCode)" }
 
       - name: Optional Authenticode sign application EXE
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
@@ -117,6 +137,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
 
       - name: Optional Authenticode sign Setup EXE
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
@@ -143,7 +164,7 @@ jobs:
           $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
           "$hash  $($f.Name)" | Set-Content ($f.FullName + '.sha256.txt')
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: YourAssistantAgent-Windows-Setup-v6.0.0
           path: |
@@ -151,3 +172,48 @@ jobs:
             output/*.sha256.txt
           if-no-files-found: error
           retention-days: 30
+
+  security_audit:
+    name: Dependency and static security checks
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install audit tools
+        run: python -m pip install --disable-pip-version-check pip-audit bandit
+      - name: Install project and Android build-time dependencies
+        run: python -m pip install -r requirements-dev.txt 'onnx==1.22.0'
+      - name: Audit installed Python dependency tree
+        run: pip-audit --strict
+      - name: Scan high-severity, high-confidence Python findings
+        run: bandit -r src/yaa_lite relay_server -lll -iii
+      - name: Compile Python modules
+        run: python -m compileall -q src relay_server
+      - name: Validate GitHub Actions workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color
+
+  cleanup_runs:
+    name: Retain one Windows and one Android CI run
+    needs: [build, security_audit]
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Keep only the newest Windows and Android runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/cleanup_workflow_runs.py

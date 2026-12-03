@@ -1,7 +1,15 @@
 const base = "http://127.0.0.1:8765";
 
+async function bridgeHeaders(json = false) {
+  const stored = await chrome.storage.local.get("bridgeToken");
+  const token = typeof stored.bridgeToken === "string" ? stored.bridgeToken.trim() : "";
+  const headers = json ? {"Content-Type": "application/json"} : {};
+  if (token) headers["X-YAA-Token"] = token;
+  return headers;
+}
+
 async function post(path, data) {
-  return fetch(base + path, {method: "POST", headers: {"Content-Type": "application/json", "X-YAA-Bridge": "1"}, body: JSON.stringify(data)});
+  return fetch(base + path, {method: "POST", headers: await bridgeHeaders(true), body: JSON.stringify(data)});
 }
 
 async function hello() {
@@ -218,8 +226,18 @@ async function execute(command) {
   if (a === "facebook_page_results") return facebookPageResults(x.name, command.expires_at);
   if (a === "open_facebook_page_result") return openFacebookPageResult(x);
   if (a === "open_url") {
-    const tab = await chrome.tabs.create({url: String(x.url || ""), active: x.active !== false});
-    return {ok: true, tabId: tab.id, url: tab.url || String(x.url || "")};
+    let target;
+    try {
+      if (typeof x.url !== "string" || !/^https?:\/\//i.test(x.url.trim())) throw new Error();
+      target = new URL(x.url.trim());
+    } catch (_) {
+      return {ok:false, error:"invalid_navigation_url"};
+    }
+    if (!/^https?:$/.test(target.protocol) || !target.hostname || target.username || target.password) {
+      return {ok:false, error:"invalid_navigation_url"};
+    }
+    const tab = await chrome.tabs.create({url: target.href, active: x.active !== false});
+    return {ok: true, tabId: tab.id, url: tab.url || target.href};
   }
   if (a === "probe_url") {
     const r = await fetch(String(x.url || ""), {credentials: "include", redirect: "follow"});
@@ -231,6 +249,13 @@ async function execute(command) {
   }
   if (a === "discover_facebook_groups") {
     return discoverFacebookGroups(x.limit, x.deep === true);
+  }
+  if (a === "click_text" && (typeof x.text !== "string" || !x.text.trim())) {
+    return {ok:false, error:"click_target_required"};
+  }
+  if ((a === "click_selector" || a === "type_selector")
+      && (typeof x.selector !== "string" || !x.selector.trim())) {
+    return {ok:false, error:"selector_required"};
   }
   const tab = await activeTab();
   if (a === "active_page") {
@@ -290,7 +315,7 @@ async function poll() {
       if (!ack.ok) return;
       pendingResult = null;
     }
-    const r = await fetch(base + "/next-command", {headers: {"X-YAA-Bridge": "1"}});
+    const r = await fetch(base + "/next-command", {headers: await bridgeHeaders()});
     if (!r.ok) return;
     const data = await r.json();
     if (data.command) {

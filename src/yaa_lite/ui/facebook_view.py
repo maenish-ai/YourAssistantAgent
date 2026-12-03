@@ -17,7 +17,7 @@ class FacebookView(ttk.Frame):
         self.facebook = facebook
         self.browser_bridge = browser_bridge
         self.on_ask_hammer = on_ask_hammer or (lambda text: None)
-        self.db = ChatDB()
+        self.db = getattr(facebook, "db", None) or ChatDB()
         self._busy = False
         self._build()
         self.refresh()

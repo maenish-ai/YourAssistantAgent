@@ -11,7 +11,7 @@ from ..storage.db import ChatDB
 from .facebook_service import FacebookService
 from .hammer_agent import HAMMER_MODEL_LABEL, HammerAgentRouter
 from .legacy_smart import SmartPlan, SmartPlanner, SmartPlannerError
-from .tools import ToolRegistry
+from .tools import ToolExecution, ToolRegistry
 
 if TYPE_CHECKING:
     from ..backup.service import BackupService
@@ -94,16 +94,44 @@ class SmartAgentController:
         pending = self.db.get_pending_action(session_id)
         if pending and _CANCEL_RE.match(" ".join(text.split())):
             self.db.clear_pending_action(session_id)
-            self._activity("agent_action_cancelled", pending.get("summary", ""), status,
+            self._activity("agent_action_cancelled", pending.get("tool_name", "unknown"), status,
                            self.t("تم إلغاء العملية", "Action cancelled"))
             return AgentResponse(self.t("تمام، ألغيت العملية المعلّقة.", "Cancelled the pending action."), used_tools=True)
 
         if pending and _CONFIRM_RE.match(" ".join(text.split())):
             self._activity("agent_action_confirmed", pending.get("tool_name", ""), status,
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
-            result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})
+            is_read_workflow = pending.get("tool_name") == "run_read_workflow"
+            if is_read_workflow:
+                from .read_workflow import execute_read_workflow, validate_read_workflow
+                run_id = None
+                try:
+                    plan = pending.get("arguments") or {}
+                    run_id = self.db.start_app_read_workflow_run(session_id, plan.get("steps", []))
+                    if run_id is None:
+                        raise ValueError("An incompatible app read workflow is already running")
+                    run = self.db.get_desktop_run(session_id, run_id)
+                    ordered_steps = validate_read_workflow(plan)
+                    completed = {step["id"] for step, stored in zip(ordered_steps, run["steps"]) if stored["state"] == "returned"}
+                    ok, detail = execute_read_workflow(
+                        plan, self.tools.execute, completed_steps=completed,
+                        checkpoint=lambda ordinal, tool, state: self.db.checkpoint_desktop_step(run_id, ordinal, tool, state),
+                    )
+                    self.db.finish_desktop_run(run_id, "done" if ok else "failed")
+                    result = ToolExecution(ok, detail)
+                except (TypeError, ValueError):
+                    if run_id is not None:
+                        self.db.finish_desktop_run(run_id, "failed")
+                    result = ToolExecution(False, "تعذر التحقق من خطة القراءة المحفوظة؛ لم تُنفّذ أي خطوة.")
+                self._activity("agent_read_workflow", f"run_id={run_id}; steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
+            else:
+                result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})
             self.db.clear_pending_action(session_id)
-            self._activity("agent_action_executed" if result.ok else "agent_action_error", result.text)
+            if is_read_workflow:
+                self._activity("agent_read_workflow_finished",
+                               f"steps={len((pending.get('arguments') or {}).get('steps', []))}; all_succeeded={result.ok}")
+            else:
+                self._activity("agent_action_executed" if result.ok else "agent_action_error", f"tool={pending.get('tool_name', 'unknown')}; ok={result.ok}; result_chars={len(result.text)}")
             # Safety gate is deterministic; Hammer then phrases the final result naturally.
             try:
                 natural = self._hammer_plain_reply(
@@ -130,12 +158,38 @@ class SmartAgentController:
                 ),
             })
 
-        self._activity("hammer_analyzing", text[:500], status,
+        self._activity("hammer_analyzing", f"input_chars={len(text)}", status,
                        self.t("Hammer يحلل الطلب", "Hammer is analyzing"))
         decision = self.hammer.decide(hammer_history, text, max_tokens=max_tokens, timeout=timeout, status=status)
-        self._activity("hammer_decision", f"tool={decision.name}; args={decision.arguments}")
+        self._activity("hammer_decision", f"tool={decision.name}; argument_keys={','.join(sorted(str(key) for key in decision.arguments))}")
 
         name, args = decision.name, decision.arguments or {}
+        if name == "prepare_read_workflow":
+            from .read_workflow import READ_TOOL_LABELS, validate_read_workflow
+            try:
+                steps = validate_read_workflow(args)
+            except (TypeError, ValueError):
+                return AgentResponse(self.t(
+                    "لم أستطع إعداد خطة قراءة صالحة. لم أنفّذ أي إجراء؛ يمكنني فحص حالة التطبيق أو المهام أو النسخ الاحتياطي بخطوات محددة.",
+                    "I couldn't validate a read-only workflow. Nothing was executed; I can check app, task, Facebook, or backup status in bounded steps."
+                ), used_model=True)
+            lines = [self.t("خطة القراءة المقترحة:", "Proposed read-only workflow:")]
+            for step in steps:
+                label = READ_TOOL_LABELS[step["tool"]]
+                if step.get("depends_on"):
+                    prerequisites = ", ".join(step["depends_on"])
+                    label += self.t(f" — بعد نجاح: {prerequisites}", f" — after success: {prerequisites}")
+                lines.append(f"{step['id']}: {label}")
+            lines.append(self.t(
+                "هذه الخطوات للقراءة فقط؛ لن تنشر أو تغيّر أو تحدّث أي بيانات. هل توافق على تنفيذها؟",
+                "These steps are read-only; they will not publish, change, or refresh data. Approve execution?"
+            ))
+            summary = "\n".join(lines)
+            self.db.set_pending_action(session_id, "run_read_workflow", {"steps": list(steps)}, summary)
+            self._activity("agent_read_workflow_preview", f"steps={len(steps)}", status,
+                           self.t("خطة القراءة جاهزة وتنتظر موافقتك", "Read-only plan ready for approval"))
+            return AgentResponse(summary, used_model=True, used_tools=True, detail="read_workflow_preview")
+
         if name == "respond":
             message = str(args.get("message") or decision.content or "").strip()
             if not message:
@@ -144,7 +198,7 @@ class SmartAgentController:
 
         if name in {"app_status", "facebook_status", "count_facebook_groups", "list_tasks", "backup_status"}:
             result = self.tools.execute(name, args)
-            self._activity("hammer_tool_result", f"{name}: {result.text}", status,
+            self._activity("hammer_tool_result", f"tool={name}; ok={result.ok}; result_chars={len(result.text)}", status,
                            self.t("تمت قراءة الحالة", "Status read"))
             try:
                 natural = self._hammer_plain_reply(

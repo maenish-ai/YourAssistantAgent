@@ -122,8 +122,8 @@ def test_zip_symbolic_links_and_size_limits_are_rejected(files,monkeypatch):
 
 def test_move_preserves_changed_source_and_copied_bytes(files,monkeypatch):
     original=files.import_file
-    def copy_then_source_changed(source,folder,name):
-        result=original(source,folder,name)
+    def copy_then_source_changed(source,folder,name,**kwargs):
+        result=original(source,folder,name,**kwargs)
         Path(source).write_text('changed during copy')
         return result
     monkeypatch.setattr(files,'import_file',copy_then_source_changed)

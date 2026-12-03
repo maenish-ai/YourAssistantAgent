@@ -2,7 +2,7 @@
 """Prepare an embedded female Arabic Piper voice for Android (run by Gradle).
 Requires: pip install onnx (CI sets it up). Downloads are build-time only.
 """
-import hashlib, json, tarfile, urllib.request
+import hashlib, json, tarfile, time, urllib.error, urllib.request
 from pathlib import Path
 import onnx
 
@@ -26,11 +26,30 @@ def fetch(url,dest,expected_sha256):
     dest.parent.mkdir(parents=True,exist_ok=True)
     temp=dest.with_suffix(dest.suffix+'.download')
     try:
-        with urllib.request.urlopen(url,timeout=120) as response,open(temp,'wb') as f:
-            while True:
-                block=response.read(1024*1024)
-                if not block:break
-                f.write(block)
+        for attempt in range(3):
+            request_url=url
+            # GitHub release assets are served through short-lived signed CDN
+            # redirects. A cache-busting query prevents a stale redirect from
+            # returning an already-expired JWT to a hosted runner.
+            if 'github.com/' in url and '/releases/download/' in url:
+                separator='&' if '?' in url else '?'
+                request_url=f'{url}{separator}cache_bust={time.time_ns()}'
+            request=urllib.request.Request(
+                request_url,
+                headers={'Cache-Control':'no-cache','Pragma':'no-cache',
+                         'User-Agent':'YourAssistantAgent-build'},
+            )
+            try:
+                with urllib.request.urlopen(request,timeout=120) as response,open(temp,'wb') as f:
+                    while True:
+                        block=response.read(1024*1024)
+                        if not block:break
+                        f.write(block)
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code != 618 or attempt == 2:
+                    raise
+                time.sleep(attempt + 1)
         if digest(temp)!=expected_sha256:raise RuntimeError('Voice dependency SHA-256 mismatch: '+url)
         temp.replace(dest)
     finally:temp.unlink(missing_ok=True)

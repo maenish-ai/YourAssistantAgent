@@ -32,7 +32,7 @@ class ChatWindow(ttk.Frame):
         self.on_activity = on_activity
         self.on_session_title_changed = on_session_title_changed
         self.on_voice_request = on_voice_request
-        self.db = ChatDB()
+        self.db = getattr(facebook_service, "db", None) or ChatDB()
         self.runtime = runtime
         self.engine = ChatEngine(self.runtime)
         self.controller = SmartAgentController(self.db, settings, self.engine, facebook_service, backup_service)
@@ -126,7 +126,7 @@ class ChatWindow(ttk.Frame):
         names=", ".join(Path(p).name for p in self.attachments);text_for_ai=f"{text}\n\nAttached task files: {names}" if names else text
         self.input.delete("1.0","end");self._append("user",text);self.db.add_message("user",text,"hammer",self.session_id);self.db.rename_session_from_first_message(self.session_id,text)
         if self.on_session_title_changed:self.on_session_title_changed()
-        self.db.add_activity("chat_request",f"session={self.session_id}; {text[:500]}")
+        self.db.add_activity("chat_request",f"session={self.session_id}; input_chars={len(text)}")
         history=self.db.recent_messages("hammer",10,session_id=self.session_id);self.busy=True;self.send_btn.state(["disabled"]);self.status.config(text=self.t("Qwen يحلل…","Qwen is analyzing…"));self.detail_btn.pack_forget();self.detail_box.pack_forget()
 
         def work():
@@ -153,7 +153,7 @@ class ChatWindow(ttk.Frame):
                         "Qwen3 failed again — final ultra-safe retry…":self.t("تعطل مرة ثانية — آخر محاولة آمنة…","Qwen failed again — final safe retry…"),
                     };self.status.config(text=mapping.get(value,value));self.model_state.config(text=mapping.get(value,value))
                 elif kind=="reply":
-                    reply:AgentResponse=value;self._append("assistant",reply.text);self.db.add_message("assistant",reply.text,"hammer",self.session_id);self.db.add_activity("chat_reply",f"session={self.session_id}; {reply.text[:500]}");self.last_detail=reply.detail or ""
+                    reply:AgentResponse=value;self._append("assistant",reply.text);self.db.add_message("assistant",reply.text,"hammer",self.session_id);self.db.add_activity("chat_reply",f"session={self.session_id}; reply_chars={len(reply.text)}");self.last_detail=reply.detail or ""
                     if self.last_detail:self.detail_btn.pack(side="right")
                     self._finish(self.t("جاهز","Ready"));self.attachments.clear();self.model_state.config(text=self.t("Qwen3 • جاهز","Qwen3 • ready"));
                     self._maybe_speak_reply(reply.text)

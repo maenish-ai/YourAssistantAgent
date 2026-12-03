@@ -50,15 +50,22 @@ class MobileServer:
         if bind not in ('127.0.0.1','0.0.0.0','::') or (bind!='127.0.0.1' and tls_context is None):
             raise MobileServerError('Non-loopback connections require HTTPS')
         self.bind,self.tls_context=bind,tls_context
+        self._live_audio_output = (
+            os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '').strip()
+            if tls_context is not None and sys.platform == 'win32' else ''
+        )
+        self._live_audio_cancel = None
         self.activity = activity or (lambda *_: None)
         from .power import AwakeGuard
         self._power = AwakeGuard(keep_awake, activity=self.activity)
         self._lock = threading.RLock()
         self._events = deque(maxlen=512)
         self._event_id = 0
+        self._event_epoch = secrets.token_hex(16)
         self._requests = {}
         self._stop_requests = {}
         self._desktop_text_status = {}
+        self._desktop_receipts = None
         self._jobs = queue.Queue(maxsize=16)
         self._audio_jobs=queue.Queue(maxsize=2)
         self._stopping = threading.Event()
@@ -68,6 +75,16 @@ class MobileServer:
         self._worker = None
         self._audio_worker=None
         self._last_seen = 0.0
+
+    def audio_playback_allowed(self):
+        """Recheck desktop consent during playback, including the final write."""
+        if self._stopping.is_set():
+            return False
+        try:
+            self.handler.check_desktop()
+        except Exception:
+            return False
+        return True
 
     def publish(self, text: str, approval_token: str | None = None, expires_at: float | None = None,
                 clear_approval: bool = False, download_path=None, download_name=None,
@@ -124,10 +141,11 @@ class MobileServer:
             return f'Android connected — 127.0.0.1:{self.port}'
         return f'Android waiting for phone — 127.0.0.1:{self.port}'
 
-    def _snapshot(self, after: int) -> dict:
+    def _snapshot(self, after: int, epoch: str | None = None) -> dict:
         with self._lock:
             oldest = self._events[0]['id'] if self._events else self._event_id + 1
-            reset = after > self._event_id or after < oldest - 1
+            reset = ((epoch is not None and epoch != self._event_epoch)
+                     or after > self._event_id or after < oldest - 1)
             selected = []
             # The native app bounds responses to 2 MiB. Account for UTF-8
             # bytes, not character count: full Arabic previews can be large.
@@ -142,7 +160,8 @@ class MobileServer:
                 selected.append(dict(event))
                 encoded_size += event_size
             cursor = selected[-1]['id'] if selected else self._event_id
-            return {'events': selected, 'cursor': cursor, 'reset': reset, 'has_more': cursor < self._event_id}
+            return {'events': selected, 'cursor': cursor, 'epoch': self._event_epoch,
+                    'reset': reset, 'has_more': cursor < self._event_id}
 
     def _enqueue(self, request_id: str, fingerprint: str, task: tuple) -> tuple[int, dict]:
         stop = task[0] == 'desktop_stop'
@@ -166,6 +185,14 @@ class MobileServer:
             else:
                 if len(self._requests) >= 4096:
                     return 429, {'error': 'request_limit_restart_connection'}
+                if tracked_text:
+                    if self._jobs.full():
+                        return 429, {'error': 'task_queue_full'}
+                    receipt = self._desktop_receipts.reserve(job_id, fingerprint)
+                    if receipt == 'conflict':
+                        return 409, {'error': 'request_id_conflict'}
+                    if receipt == 'duplicate':
+                        return 202, {'job_id': job_id, 'duplicate': True}
                 try:
                     (self._audio_jobs if task[0]=='dictation' else self._jobs).put_nowait((job_id, task))
                 except queue.Full:
@@ -179,53 +206,81 @@ class MobileServer:
             self.handler.stop_desktop_task()
         return 202, {'job_id': job_id}
 
+    def _discard_queued_job(self, job_id, task):
+        if task[0] == 'document':
+            task[1].unlink(missing_ok=True)
+        elif task[0] in {'file_import', 'dictation'}:
+            task[1][0].unlink(missing_ok=True)
+        elif task[0] == 'desktop_text':
+            try:
+                self._desktop_receipts.finish(job_id, 'cancelled')
+            except Exception:
+                self.activity('remote_receipt_error', 'Could not persist queued desktop cancellation')
+            with self._lock:
+                self._desktop_text_status[job_id] = {'state': 'cancelled'}
+
+    def _close_desktop_receipts(self):
+        # Detach under the server lock so stop() and the worker's finalizer may
+        # race safely without double-releasing the shared encrypted store.
+        with self._lock:
+            receipts, self._desktop_receipts = self._desktop_receipts, None
+        if receipts is not None:
+            try:
+                receipts.close()
+            except Exception:
+                self.activity('remote_receipt_error', 'Could not close encrypted desktop receipts')
+
     def _run_jobs(self,jobs=None):
         jobs=self._jobs if jobs is None else jobs
-        while not self._stopping.is_set():
-            try:
-                job_id, task = jobs.get(timeout=.2)
-            except queue.Empty:
-                continue
-            try:
-                if self._stopping.is_set():
+        try:
+            while not self._stopping.is_set():
+                try:
+                    job_id, task = jobs.get(timeout=.2)
+                except queue.Empty:
+                    continue
+                try:
+                    if self._stopping.is_set():
+                        self._discard_queued_job(job_id, task)
+                        continue
+                    kind, value = task
+                    if kind == 'text':
+                        self.handler.text(value)
+                    elif kind == 'document':
+                        self.handler.document(value, '')
+                    elif kind == 'desktop_input':
+                        self.handler.desktop_input(value)
+                    elif kind == 'desktop_text':
+                        with self._lock:
+                            self._desktop_text_status[job_id] = {'state': 'working'}
+                        result = self.handler.desktop_text(value)
+                        self._desktop_receipts.finish(job_id, result.get('state'))
+                        with self._lock:
+                            self._desktop_text_status[job_id] = result
+                    elif kind == 'file_import':
+                        self.handler.file_import(*value)
+                    elif kind=='dictation':self.handler.dictation(*value)
+                    elif kind=='desktop_control':self.handler.desktop_control(value)
+                    else:
+                        self.handler.callback(value)
+                except Exception:
+                    # Exceptions from HTTP libraries can contain credentials/URLs.
+                    # Never forward their text to the phone or activity log.
+                    self.publish('تعذر إكمال المهمة. افحص حالة البرنامج على الكمبيوتر قبل إعادة المحاولة.')
+                    self.activity('remote_task_error', f'job={job_id}; operation failed')
+                    if task[0] == 'desktop_text':
+                        with self._lock:
+                            self._desktop_text_status[job_id] = {'state': 'unknown'}
                     if task[0] == 'document':
                         task[1].unlink(missing_ok=True)
                     elif task[0] in {'file_import','dictation'}:
                         task[1][0].unlink(missing_ok=True)
-                    continue
-                kind, value = task
-                if kind == 'text':
-                    self.handler.text(value)
-                elif kind == 'document':
-                    self.handler.document(value, '')
-                elif kind == 'desktop_input':
-                    self.handler.desktop_input(value)
-                elif kind == 'desktop_text':
-                    with self._lock:
-                        self._desktop_text_status[job_id] = {'state': 'working'}
-                    result = self.handler.desktop_text(value)
-                    with self._lock:
-                        self._desktop_text_status[job_id] = result
-                elif kind == 'file_import':
-                    self.handler.file_import(*value)
-                elif kind=='dictation':self.handler.dictation(*value)
-                elif kind=='desktop_control':self.handler.desktop_control(value)
-                else:
-                    self.handler.callback(value)
-            except Exception:
-                # Exceptions from HTTP libraries can contain credentials/URLs.
-                # Never forward their text to the phone or activity log.
-                self.publish('تعذر إكمال المهمة. افحص حالة البرنامج على الكمبيوتر قبل إعادة المحاولة.')
-                self.activity('remote_task_error', f'job={job_id}; operation failed')
-                if task[0] == 'desktop_text':
-                    with self._lock:
-                        self._desktop_text_status[job_id] = {'state': 'unknown'}
-                if task[0] == 'document':
-                    task[1].unlink(missing_ok=True)
-                elif task[0] in {'file_import','dictation'}:
-                    task[1][0].unlink(missing_ok=True)
-            finally:
-                jobs.task_done()
+                finally:
+                    jobs.task_done()
+        finally:
+            # Only the primary job worker touches desktop-text receipts. If it
+            # outlives stop()'s bounded join, it releases the store on exit.
+            if jobs is self._jobs and self._stopping.is_set():
+                self._close_desktop_receipts()
 
     def start(self) -> bool:
         if self._accepting.is_set():
@@ -233,6 +288,9 @@ class MobileServer:
         if self._stopping.is_set():
             raise MobileServerError('Create a new Android connection after stopping it')
         self.inbox.mkdir(parents=True, exist_ok=True)
+        from .desktop_receipts import DesktopTextReceipts
+
+        self._desktop_receipts = DesktopTextReceipts(self.inbox.parent / 'desktop-receipts.sqlite3', self._token)
         companion = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -287,14 +345,18 @@ class MobileServer:
                     return
                 parsed = urlsplit(self.path)
                 if parsed.path == '/v1/capabilities':
-                    return self._send(200, companion.handler.capabilities())
+                    capabilities = companion.handler.capabilities()
+                    if companion._live_audio_output and capabilities.get('desktop'):
+                        capabilities = {**capabilities, 'live_audio_preview': True}
+                    return self._send(200, capabilities)
                 if parsed.path == '/v1/desktop/text':
                     identifier = parse_qs(parsed.query).get('id', [''])[0]
                     if not _REQUEST_ID.fullmatch(identifier) or len(identifier) > 110:
                         return self._send(400, {'error': 'invalid_operation_id'})
+                    job_id = 'desktop_text_' + identifier
                     with companion._lock:
-                        status = companion._desktop_text_status.get('desktop_text_' + identifier, {'state': 'unknown'})
-                    return self._send(200, status)
+                        status = companion._desktop_text_status.get(job_id)
+                    return self._send(200, status if status is not None else companion._desktop_receipts.lookup(job_id))
                 if parsed.path=='/v1/windows':
                     try:
                         companion.handler.check_desktop()
@@ -348,16 +410,19 @@ class MobileServer:
                 if parsed.path != '/v1/events':
                     return self._send(404, {'error': 'not_found'})
                 try:
-                    query = parse_qs(parsed.query, strict_parsing=bool(parsed.query))
-                    if set(query) - {'after'}:
+                    query = parse_qs(parsed.query, strict_parsing=bool(parsed.query), keep_blank_values=True)
+                    if set(query) - {'after', 'epoch'}:
                         raise ValueError()
                     values = query.get('after', ['0'])
                     if len(values) != 1 or not values[0].isdigit():
                         raise ValueError()
                     after = int(values[0])
+                    epochs = query.get('epoch')
+                    if epochs is not None and (len(epochs) != 1 or not re.fullmatch(r'[0-9a-f]{32}', epochs[0])):
+                        raise ValueError()
                 except ValueError:
                     return self._send(400, {'error': 'invalid_cursor'})
-                self._send(200, companion._snapshot(after))
+                self._send(200, companion._snapshot(after, epochs[0] if epochs else None))
 
             def _length(self, maximum: int, allow_empty=False) -> int | None:
                 lengths = self.headers.get_all('Content-Length') or []
@@ -373,11 +438,50 @@ class MobileServer:
                     return None
                 return length
 
+            def _live_audio(self):
+                from ..voice.live_output import PCM_FRAME_BYTES, PCM_MAX_BYTES, play_pcm
+
+                if not companion._live_audio_output:
+                    return self._send(404, {'error': 'not_found'})
+                if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type') != 'application/octet-stream':
+                    return self._send(415, {'error': 'unsupported_media_type'})
+                length = self._length(PCM_MAX_BYTES)
+                if length is None:
+                    return
+                if length % PCM_FRAME_BYTES:
+                    return self._send(400, {'error': 'invalid_pcm_length'})
+                try:
+                    companion.handler.check_desktop()
+                except Exception:
+                    return self._send(403, {'error': 'desktop_disabled'})
+                with companion._lock:
+                    cancelled = None
+                    if companion._live_audio_cancel is None:
+                        cancelled = companion._live_audio_cancel = threading.Event()
+                if cancelled is None:
+                    return self._send(409, {'error': 'live_audio_busy'})
+                try:
+                    import sounddevice
+
+                    self.connection.settimeout(1.5)
+                    played = play_pcm(sounddevice, companion._live_audio_output, self.rfile.read1, length,
+                                      lambda: cancelled.is_set() or not companion.audio_playback_allowed())
+                    return self._send(200, {'received_bytes': played})
+                except (InterruptedError, EOFError, TimeoutError):
+                    return self._send(409, {'error': 'live_audio_interrupted'})
+                except Exception:
+                    return self._send(503, {'error': 'live_audio_output_unavailable'})
+                finally:
+                    with companion._lock:
+                        companion._live_audio_cancel = None
+
             def do_POST(self):
                 if not self._authorized():
                     return
                 parsed = urlsplit(self.path)
                 path = parsed.path
+                if path == '/v1/desktop/live-audio' and not parsed.query:
+                    return self._live_audio()
                 if path not in {'/v1/messages', '/v1/new-chat', '/v1/uploads', '/v1/approvals', '/v1/desktop/input', '/v1/desktop/text', '/v1/desktop/stop', '/v1/files/upload','/v1/windows/action','/v1/dictation'}:
                     return self._send(404, {'error': 'not_found'})
                 request_id = self.headers.get('X-Request-ID', '')
@@ -411,9 +515,12 @@ class MobileServer:
                         uploaded = companion.inbox / (secrets.token_hex(16) + ('.m4a' if is_audio else '.bin' if is_file else '.zip'))
                         remaining = length
                         with uploaded.open('xb') as output:
-                            if is_audio:
-                                try:os.chmod(uploaded,0o600)
-                                except OSError:pass
+                            # All transient uploads may contain private owner data.
+                            # Restrict POSIX permissions before writing the first byte.
+                            try:
+                                os.chmod(uploaded, 0o600)
+                            except OSError:
+                                pass
                             while remaining:
                                 block = self.rfile.read(min(65536, remaining))
                                 if not block:
@@ -462,6 +569,9 @@ class MobileServer:
                             task=('desktop_control',data)
                         elif path == '/v1/desktop/stop':
                             if data:raise ValueError()
+                            with companion._lock:
+                                if companion._live_audio_cancel is not None:
+                                    companion._live_audio_cancel.set()
                             task = ('desktop_stop', None)
                         elif path == '/v1/new-chat':
                             if data:
@@ -506,23 +616,59 @@ class MobileServer:
             if self.tls_context:
                 self._server.socket=self.tls_context.wrap_socket(self._server.socket,server_side=True,do_handshake_on_connect=False)
         except OSError as exc:
+            if self._server is not None:
+                try:
+                    self._server.server_close()
+                except OSError:
+                    pass
+                self._server = None
+            self._close_desktop_receipts()
             raise MobileServerError('Android companion port is unavailable') from exc
+        except Exception:
+            if self._server is not None:
+                try:
+                    self._server.server_close()
+                except OSError:
+                    pass
+                self._server = None
+            self._close_desktop_receipts()
+            raise
         self.port = self._server.server_address[1]
         self._accepting.set()
         self._worker = threading.Thread(target=self._run_jobs, daemon=True, name='yaa-android-tasks')
         self._audio_worker=threading.Thread(target=self._run_jobs,args=(self._audio_jobs,),daemon=True,name='yaa-android-dictation')
         self._http_thread = threading.Thread(target=self._server.serve_forever, daemon=True, name='yaa-android-api')
-        self._worker.start()
-        self._audio_worker.start()
-        self._http_thread.start()
-        self._power.start()
+        try:
+            self._worker.start()
+            self._audio_worker.start()
+            self._http_thread.start()
+            self._power.start()
+        except Exception:
+            self._accepting.clear()
+            self._stopping.set()
+            try:
+                self._power.stop()
+            except Exception:
+                pass
+            if self._server is not None:
+                if self._http_thread.is_alive():
+                    self._server.shutdown()
+                self._server.server_close()
+                self._server = None
+            for worker in (self._worker, self._audio_worker):
+                if worker.is_alive():
+                    worker.join(timeout=.5)
+            if not any(worker.is_alive() for worker in (self._worker, self._audio_worker)):
+                self._close_desktop_receipts()
+            raise
         self.activity('remote_started', f'Android companion port:{self.port}, TLS:{self.tls_context is not None}')
         return True
 
     def stop(self) -> None:
         self._power.stop()
-        self._accepting.clear()
-        self._stopping.set()
+        with self._lock:
+            self._accepting.clear()
+            self._stopping.set()
         if hasattr(self.handler, 'close'):
             try:
                 self.handler.close()
@@ -530,11 +676,12 @@ class MobileServer:
                 self.activity('remote_close_error', 'Android handler cleanup failed')
         for jobs in (self._jobs,self._audio_jobs):
             while True:
-                try:_,task=jobs.get_nowait()
+                try:job_id,task=jobs.get_nowait()
                 except queue.Empty:break
-                if task[0]=='document':task[1].unlink(missing_ok=True)
-                elif task[0] in {'file_import','dictation'}:task[1][0].unlink(missing_ok=True)
-                jobs.task_done()
+                try:
+                    self._discard_queued_job(job_id, task)
+                finally:
+                    jobs.task_done()
         if self._server:
             self._server.shutdown()
             self._server.server_close()
@@ -542,3 +689,8 @@ class MobileServer:
         if self._worker and self._worker is not threading.current_thread():
             self._worker.join(timeout=.5)
         if self._audio_worker and self._audio_worker is not threading.current_thread():self._audio_worker.join(timeout=.5)
+        workers_alive = any(
+            thread and thread.is_alive() for thread in (self._worker, self._audio_worker)
+        )
+        if self._desktop_receipts is not None and not workers_alive:
+            self._close_desktop_receipts()

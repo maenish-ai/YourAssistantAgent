@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import threading
@@ -17,9 +18,10 @@ class BrowserBridge:
     returned by an opaque command id.
     """
 
-    def __init__(self, port: int = 8765, activity: Callable[[str, str], None] | None = None):
+    def __init__(self, port: int = 8765, activity: Callable[[str, str], None] | None = None, auth_token: str = ""):
         self.port = port
         self.activity = activity or (lambda *_: None)
+        self._auth_token = self._validate_auth_token(auth_token) if auth_token else ""
         self.server: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
         self.last_seen = 0.0
@@ -29,6 +31,28 @@ class BrowserBridge:
         self._commands: list[dict] = []
         self._results: dict[str, dict] = {}
         self._result_events: dict[str, threading.Event] = {}
+        self._delivered_until: dict[str, float] = {}
+
+    @staticmethod
+    def _validate_auth_token(token: str) -> str:
+        value = str(token or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", value):
+            raise ValueError("Invalid browser bridge token")
+        return value
+
+    def set_auth_token(self, token: str) -> None:
+        """Rotate the extension credential and invalidate the old browser session."""
+        value = self._validate_auth_token(token)
+        with self._lock:
+            self._auth_token = value
+            self.last_seen = 0.0
+            self.browser = ""
+            self.tabs = 0
+            self._commands.clear()
+            self._delivered_until.clear()
+            for command_id, event in list(self._result_events.items()):
+                self._results[command_id] = {"ok": False, "error": "Browser bridge token rotated"}
+                event.set()
 
     @property
     def connected(self) -> bool:
@@ -78,6 +102,7 @@ class BrowserBridge:
                 self._commands = [c for c in self._commands if c["id"] != cid]
                 self._results.pop(cid, None)
                 self._result_events.pop(cid, None)
+                self._delivered_until.pop(cid, None)
 
     def start(self) -> bool:
         if self.thread and self.thread.is_alive():
@@ -89,13 +114,16 @@ class BrowserBridge:
                 super().setup()
                 self.connection.settimeout(10)
 
-            # The marker cannot be sent by an ordinary web page without a
-            # successful CORS preflight. It is not a local-client credential.
+            # Require both an extension origin and the random per-install bearer token.
+            # Origin alone is not authentication; local processes can forge it.
             def _allowed(self):
                 origin = self.headers.get('Origin', '')
-                if origin and not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
+                if not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
                     return False
-                return self.headers.get('X-YAA-Bridge') == '1'
+                supplied = self.headers.get('X-YAA-Token', '')
+                with bridge._lock:
+                    expected = bridge._auth_token
+                    return bool(expected and supplied and hmac.compare_digest(supplied, expected))
 
             def _cors(self):
                 origin = self.headers.get('Origin', '')
@@ -112,74 +140,95 @@ class BrowserBridge:
                 self.end_headers()
                 self.wfile.write(raw)
 
-            def _json_body(self):
-                try:
-                    size = int(self.headers.get("content-length") or 0)
-                    if size < 0 or size > 1024 * 1024:
-                        raise ValueError('Invalid body length')
-                    return json.loads(self.rfile.read(size) or b"{}")
-                except Exception:
-                    return {}
-
             def do_OPTIONS(self):  # noqa: N802
                 origin = self.headers.get('Origin', '')
                 if not re.fullmatch(r'(?:chrome-extension|moz-extension)://[a-zA-Z0-9-]+', origin):
                     return self._send(403, {'ok': False})
                 self.send_response(204)
                 self._cors()
-                self.send_header("Access-Control-Allow-Headers", "content-type,x-yaa-bridge")
+                self.send_header("Access-Control-Allow-Headers", "content-type,x-yaa-token")
                 self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
                 self.end_headers()
 
             def do_GET(self):  # noqa: N802
                 if not self._allowed():
                     return self._send(403, {'ok': False})
-                if self.path.startswith("/ping"):
-                    return self._send(200, {"ok": True, "app": "Your Assistant Agent", "connected": bridge.connected})
-                if self.path.startswith("/next-command"):
+                if self.path == "/ping":
                     with bridge._lock:
+                        if not self._allowed():
+                            return self._send(403, {'ok': False})
+                        connected = bridge.connected
+                    return self._send(200, {"ok": True, "app": "Your Assistant Agent", "connected": connected})
+                if self.path == "/next-command":
+                    with bridge._lock:
+                        if not self._allowed():
+                            return self._send(403, {'ok': False})
                         # Drop commands that have become too old before the extension sees them.
                         now = time.time()
                         bridge._commands = [c for c in bridge._commands
                                             if now < c.get("expires_at", c.get("created_at", now) + 60)]
                         cmd = bridge._commands.pop(0) if bridge._commands else None
+                        if cmd:
+                            bridge._delivered_until[cmd["id"]] = cmd.get("expires_at", cmd["created_at"] + 60)
                     return self._send(200, {"ok": True, "command": cmd})
                 return self._send(404, {"ok": False})
 
             def do_POST(self):  # noqa: N802
                 if not self._allowed():
                     return self._send(403, {'ok': False})
+                if self.path not in {"/hello", "/command-result"}:
+                    return self._send(404, {"ok": False})
+                lengths = self.headers.get_all("Content-Length") or []
+                if (self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1
+                        or not re.fullmatch(r"[0-9]{1,10}", lengths[0])):
+                    return self._send(400, {"ok": False})
+                size = int(lengths[0])
+                if size > 1024 * 1024:
+                    return self._send(413, {"ok": False})
+                content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                if content_type != "application/json":
+                    return self._send(415, {"ok": False})
                 try:
-                    if not 0 <= int(self.headers.get('Content-Length') or 0) <= 1024 * 1024:
-                        return self._send(413, {'ok': False})
-                except ValueError:
-                    return self._send(400, {'ok': False})
-                body = self._json_body()
+                    raw = self.rfile.read(size)
+                    body = json.loads(raw) if len(raw) == size else None
+                except (ValueError, OSError, RecursionError):
+                    return self._send(400, {"ok": False})
                 if not isinstance(body, dict):
-                    return self._send(400, {'ok': False})
-                if self.path.startswith("/hello"):
-                    was_connected = bridge.connected
+                    return self._send(400, {"ok": False})
+                if self.path == "/hello":
+                    browser = body.get("browser", "")
+                    tabs = body.get("tabs", 0)
+                    if not isinstance(browser, str) or type(tabs) is not int or tabs < 0:
+                        return self._send(400, {"ok": False})
                     with bridge._lock:
+                        if not self._allowed():
+                            return self._send(403, {'ok': False})
+                        was_connected = bridge.connected
                         bridge.last_seen = time.time()
-                        bridge.browser = str(body.get("browser") or "")[:80]
-                        bridge.tabs = int(body.get("tabs") or 0)
+                        bridge.browser = browser[:80]
+                        bridge.tabs = tabs
                     if not was_connected:
                         bridge.activity("browser_extension_connected", bridge.status_text())
                     return self._send(200, {"ok": True})
-                if self.path.startswith("/command-result"):
-                    cid = str(body.get("id") or "")
-                    if not cid:
-                        return self._send(400, {"ok": False})
-                    result = body.get("result") if isinstance(body.get("result"), dict) else {"ok": False, "error": "invalid result"}
-                    with bridge._lock:
-                        event = bridge._result_events.get(cid)
-                        if event is None:
-                            return self._send(200, {"ok": True, "ignored": True})
+                cid = body.get("id")
+                result = body.get("result")
+                if not isinstance(cid, str) or not cid or not isinstance(result, dict):
+                    return self._send(400, {"ok": False})
+                with bridge._lock:
+                    if not self._allowed():
+                        return self._send(403, {'ok': False})
+                    event = bridge._result_events.get(cid)
+                    deadline = bridge._delivered_until.get(cid)
+                    accepted = event is not None and deadline is not None and time.time() < deadline
+                    if accepted:
+                        bridge._delivered_until.pop(cid)
                         bridge._results[cid] = result
                         event.set()
-                    bridge.activity("browser_command_result", f"id={cid[:8]}; ok={bool(result.get('ok'))}")
-                    return self._send(200, {"ok": True})
-                return self._send(404, {"ok": False})
+                if not accepted:
+                    # Acknowledge harmless repeats so the extension clears its pending result.
+                    return self._send(200, {"ok": True, "ignored": True})
+                bridge.activity("browser_command_result", f"id={cid[:8]}; ok={bool(result.get('ok'))}")
+                return self._send(200, {"ok": True})
 
             def log_message(self, fmt, *args):
                 return

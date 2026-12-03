@@ -19,7 +19,7 @@ _SITES = {
     'gmail': 'https://mail.google.com/', 'جيميل': 'https://mail.google.com/',
 }
 _BROWSER = r'(?:المتصفح|متصفح|البراوزر|براوزر|browser|browser window|edge|ايدج|ايج|chrome|كروم|جوجل كروم|google chrome|microsoft edge)'
-_COMPOUND = r'\b(?:ثم|وبعدين|بعدين|وانشر|انشر|شير|شارك|احذف|اضغط|ارفع|حمل|نز[ّل]+|وانقل|انقل|انسخ|واستخرج|استخرج|فك|انشي|انشئ|غير اسم|and|then|publish|share|upload|download|delete|copy|move|rename|extract|click)\b'
+_COMPOUND = r'\b(?:ثم|وبعدين|وبعدها|بعدين|وانشر|انشر|شير|شارك|احذف|اضغط|ارفع|حمل|نز[ّل]+|وانقل|انقل|انسخ|واستخرج|استخرج|فك|انشي|انشئ|غير اسم|and|then|publish|share|upload|download|delete|copy|move|rename|extract|click)\b'
 
 _DESKTOP_UNZIP = re.compile(
     r'(?:(?:افرد(?: ?لي|ي)?|فك(?: ?لي|ي)?(?: ضغط)?|استخرج(?:لي|ي)?|unzip|extract) (.+?) |'
@@ -28,14 +28,101 @@ _DESKTOP_UNZIP = re.compile(
 )
 
 _SHOPPING_SEARCH = re.compile(
-    r'(?:دور(?:لي| لي)? على (?:سعر|اسعار|عروض)|'
+    r'(?:(?:دور|فتش)(?:لي| لي)? (?:على|ع) (?:سعر|اسعار|عروض)|'
     r'ابحث(?:لي| لي)? عن (?:سعر|اسعار|عروض)|'
-    r'قارن(?:لي| لي)? (?:سعر|اسعار)|'
+    r'قارن(?:لي| لي)? (?:سعر|اسعار|الاسعار)|'
+    r'(?:(?:شوفلي|احكيلي) )?(?:قديش|اديش) سعر|'
     r'بكم ابيع|بكم ممكن ابيع|كم سعر بيع|'
     r'check prices for|compare prices for|find deals for|resale price for) (.+)',
     re.I,
 )
-_READ_PAGE = re.compile(r'(?:اقرا|اعرض|ورجيني|read|show) (?:الصفحه الحاليه|الصفحة الحالية|(?:the )?current page)')
+_COLLOQUIAL_WEB_SEARCH = re.compile(
+    r'(?:دور|فتش)(?:لي| لي|ي)? (?:عال|ع ال|على ال|بال|في ال)(?:نت|[اأإآ]نترني?ت|ويب)'
+    r'(?: عن| على| ع)? (.+)',
+    re.I,
+)
+_SHOPPING_FOLLOW_ON = re.compile(
+    r'\b(?:وبعدها|(?:و)?(?:اشتري|اشتر|اشتريلي|اطلب|اطلبلي|ادفع|احجز|بيع)(?:ه|ها|هم)?|'
+    r'checkout|buy|order|pay|reserve|sell)\b'
+)
+_CURRENT_PAGE = (
+    r'(?:الصفح[هة] (?:الحالي[هة]|المفتوح[هة]|اللي (?:فاتح[هة]|مفتوح[هة]|قدامي|قدامك))'
+    r'|هالصفح[هة]|(?:هاي|هي) الصفح[هة])'
+)
+_PAGE_READER = r'(?:اقر[اي](?:لي| لي)?|اعرض|ورجيني|فرجيني)'
+_READ_PAGE = re.compile(
+    rf'{_PAGE_READER} (?:محتوى )?{_CURRENT_PAGE}'
+    rf'|(?:(?:{_PAGE_READER} |احكيلي )?(?:شو|ايش)|{_PAGE_READER} اللي)'
+    rf' مكتوب (?:ب ?|ع ?|في |على ){_CURRENT_PAGE}'
+    r'|(?:read|show) (?:the )?current page'
+)
+
+
+_INVENTORY_LOCATION = r'(?:على |ع ?)(?:اللابتوب|الكمبيوتر|الويندوز)'
+_INVENTORY_TIME = r'(?:هسه|هسا|هلا|هلق|هلقيت|حاليا)'
+_INVENTORY_WHERE_WHEN = (
+    rf'(?: {_INVENTORY_TIME}(?: {_INVENTORY_LOCATION})?| {_INVENTORY_LOCATION}(?: {_INVENTORY_TIME})?)?'
+)
+_INVENTORY_SHOW = r'(?:اعرض|ت?ورجيني|ت?فرجيني|شوفلي|احكيلي)'
+_INVENTORY_QUESTION = r'(?:شو|ايش)'
+_INVENTORY_LIST_REQUEST = (
+    r'(?:(?:بتقدر(?:ي)?|فيك) )?'
+    r'(?:تعطيني|اعطيني|تطلعلي|طلعلي|تورجيني|ورجيني) (?:قائمة|قائمه|ليستة|ليسته) (?:ب ?ال|ل ال|لل|ال)'
+)
+_OPEN_WINDOWS = r'(?:فاتحه|فاتحة|مفتوحه|مفتوحة)'
+_INSTALLED_APPS = r'(?:مثبته|مثبتة|منزله|منزلة|مسطبه|مسطبة|منصبه|منصبة)'
+_WINDOW_INVENTORY = re.compile(
+    rf'{_INVENTORY_SHOW} (?:النوافذ|البرامج {_OPEN_WINDOWS}){_INVENTORY_WHERE_WHEN}'
+    rf'|{_INVENTORY_LIST_REQUEST}نوافذ (?:اللي )?{_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
+    rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} النوافذ (?:اللي )?{_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
+    rf'|{_INVENTORY_SHOW} النوافذ اللي {_OPEN_WINDOWS}{_INVENTORY_WHERE_WHEN}'
+    rf'|{_INVENTORY_QUESTION} (?:فاتح|مفتوح) (?:{_INVENTORY_TIME} {_INVENTORY_LOCATION}|{_INVENTORY_LOCATION}(?: {_INVENTORY_TIME})?)'
+    r'|(?:list|show) (?:windows|open windows)'
+)
+_APPLICATION_INVENTORY = re.compile(
+    rf'(?:{_INVENTORY_SHOW}(?: {_INVENTORY_QUESTION})?|{_INVENTORY_QUESTION}) البرامج ال{_INSTALLED_APPS}'
+    rf'(?: {_INVENTORY_LOCATION})?'
+    rf'(?:[،,]? حتى لو (?:مش {_OPEN_WINDOWS}))?'
+    rf'|{_INVENTORY_LIST_REQUEST}برامج (?:ال|اللي ){_INSTALLED_APPS}{_INVENTORY_WHERE_WHEN}'
+    rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} البرامج اللي {_INSTALLED_APPS}{_INVENTORY_WHERE_WHEN}'
+    rf'|(?:{_INVENTORY_SHOW} )?{_INVENTORY_QUESTION} (?:في|عندي) برامج {_INSTALLED_APPS}'
+    rf'(?: {_INVENTORY_LOCATION})?'
+    r'|(?:list|show) (?:installed (?:applications|apps|programs))'
+)
+INVENTORY_LABELS = {
+    'list_windows': 'النوافذ المفتوحة',
+    'list_applications': 'اختصارات البرامج من قائمة ابدأ',
+    'observe_desktop': 'عدد عناصر الواجهة الظاهرة في النافذة النشطة (دون عرض الأسماء)',
+    'list_browser_tabs': 'عناوين تبويبات المتصفح الحالية',
+    'list_files': 'أسماء الملفات والمجلدات في جذر مجلد المشاركة',
+}
+INVENTORY_MAX_STEPS = 8
+_INVENTORY_SEPARATOR = re.compile(r'(?:\s+|\s*[،,]\s*)(?:ثم|وبعدين|وبعدها|ومن بعدين|ومن بعدها|and then)\s+')
+
+
+def inventory_plan(text):
+    raw = _command_words(str(text).removeprefix('/computer '))
+    if explicit_example_only(raw) or _declines_action(raw):
+        return ()
+    return _inventory_steps(normalized_command(raw).strip(' .،!؟?'))
+
+
+def _inventory_steps(value):
+    parts = _INVENTORY_SEPARATOR.split(value, maxsplit=INVENTORY_MAX_STEPS)
+    if len(parts) > INVENTORY_MAX_STEPS:
+        return ()
+    tasks = tuple(_inventory_task(part.strip(' .،!؟?')) for part in parts)
+    if any(task is None for task in tasks):
+        return ()
+    return tuple(task[0] for task in tasks)
+
+
+def _inventory_task(value):
+    if _WINDOW_INVENTORY.fullmatch(value):
+        return ('list_windows', {})
+    if _APPLICATION_INVENTORY.fullmatch(value):
+        return ('list_applications', {})
+    return None
 
 
 _FOCUS_WINDOW = r'(?:رجعني على|بدل الى|انتقل الى|switch to|focus) (?:نافذه |نافذة |window )?(.+)'
@@ -87,6 +174,7 @@ def _command_words(text):
     command = str(text).strip()
     command = re.sub(r'^(?:من فضلك|لو سمحت|إذا سمحت|اذا سمحت|ممكن|please)[ ،,]+', '', command, flags=re.I)
     command = re.sub(r'[ ،,]+(?:لو سمحت|من فضلك|إذا سمحت|اذا سمحت|please)[.!؟?]*$', '', command, flags=re.I)
+    command = re.sub(r'^(?:ودّ?يني|وصّ?لني) (?:على|ع)(?=\s)', 'افتح', command)
     verbs = {'تفتح': 'افتح', 'تقرا': 'اقرا', 'تقرأ': 'اقرأ', 'تبحث': 'ابحث', 'تشغل': 'شغل', 'تفك': 'فك'}
     return re.sub(r'^(تفتح|تقرا|تقرأ|تبحث|تشغل|تفك)(?=\s|لي\s)', lambda match: verbs[match[0]], command)
 
@@ -102,11 +190,13 @@ def is_desktop_request(text):
     if _declines_action(command):
         return False
     value = normalized_command(command)
-    if _SHOPPING_SEARCH.fullmatch(value.strip(' .،!؟?')) or _READ_PAGE.fullmatch(value.strip(' .،!؟?')):
+    standalone = value.strip(' .،!؟?')
+    if (_inventory_steps(standalone) or _SHOPPING_SEARCH.fullmatch(standalone)
+            or _READ_PAGE.fullmatch(standalone) or _COLLOQUIAL_WEB_SEARCH.fullmatch(standalone)):
         return True
     if value.startswith('/computer ') or re.fullmatch(_FOCUS_WINDOW, value) or _DESKTOP_UNZIP.fullmatch(value.strip(' .،!؟?')):
         return True
-    if re.match(r'^(اشرح|كيف|ما هي|ما هو|هل|ليش|لماذا|what is|how to|can you explain|why)\b', value):
+    if re.match(r'^(اشرح|كيف|ما هي|ما هو|هل|ليش|لماذا|شو يعني|ايش يعني|سؤال للتوضيح فقط|what is|how to|can you explain|why)\b', value):
         return False
     # Natural follow-ups need the approved-task context and a fresh UI read;
     # route them to planning without guessing which page/window is meant.
@@ -124,10 +214,13 @@ def direct_task(text):
     if explicit_example_only(raw) or _declines_action(raw):
         return None
     value = normalized_command(raw).strip(' .،!؟?')
+    inventory = _inventory_task(value)
+    if inventory:
+        return inventory
     if _READ_PAGE.fullmatch(value):
         return ('read_web_page', {})
     shopping = _SHOPPING_SEARCH.fullmatch(value)
-    if shopping and not re.search(_COMPOUND, shopping[1]):
+    if shopping and not (re.search(_COMPOUND, shopping[1]) or _SHOPPING_FOLLOW_ON.search(shopping[1])):
         # Preserve model numbers and user spelling in the search.
         original = _SHOPPING_SEARCH.fullmatch(raw.translate(str.maketrans('أإآٱ', 'اااا')).strip(' .،!؟?'))
         product = raw.strip(' .،!؟?')[original.start(1):] if original else shopping[1]
@@ -160,17 +253,19 @@ def direct_task(text):
         return ('active_window', {'action': 'maximize'})
     if re.fullmatch(opening + r' (?:تبويب جديد|صفحه جديده|صفحة جديدة|new tab)', value):
         return ('browser_action', {'action': 'new_tab'})
-    if re.fullmatch(r'(?:اعرض|ورجيني|شوفلي|list|show) (?:النوافذ|البرامج المفتوحه|البرامج المفتوحة|windows|open windows)', value):
-        return ('list_windows', {})
     # Preserve the exact original URL; normalization is for intent only.
     url = re.search(r'https?://\S+', raw, re.I)
     if url and re.fullmatch(opening + r'\s+(?:(?:الرابط|صفحة|الصفحة|صفحه|page|url)\s+)?https?://\S+', value):
         return ('open_url', {'url': url.group(0)})
     # A requested search is general, not a table of supported site names. Keep
     # the owner's query intact; further executable clauses stay with planning.
-    search = re.fullmatch(r'(?:ابحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|اعمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', value)
-    if search and not re.search(r'\b(?:ثم|وبعدين|بعدين|and then|then|و(?:افتح|افتحي|ارفع|ارفعي|انشر|انشري|احذف|احذفي|انسخ|انسخي|انقل|انقلي|اضغط|اضغطي|حمل|حملي|نزّل|نزل|فك|فكي|استخرج|استخرجي)\w*)\b', search[1]):
-        original_search = re.fullmatch(r'(?:[اأإآ]بحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|[اأإآ]عمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', raw, re.I)
+    colloquial_search = _COLLOQUIAL_WEB_SEARCH.fullmatch(value)
+    search = colloquial_search or re.fullmatch(r'(?:ابحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|اعمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', value)
+    if search and not re.search(r'\b(?:ثم|وبعدين|وبعدها|بعدين|and then|then|و(?:افتح|افتحي|ارفع|ارفعي|انشر|انشري|احذف|احذفي|انسخ|انسخي|انقل|انقلي|اضغط|اضغطي|حمل|حملي|نزّل|نزل|فك|فكي|استخرج|استخرجي|اشتري|ادفع)\w*)\b', search[1]):
+        if colloquial_search:
+            original_search = _COLLOQUIAL_WEB_SEARCH.fullmatch(raw.strip(' .،!؟?'))
+        else:
+            original_search = re.fullmatch(r'(?:[اأإآ]بحث(?:لي)?(?: في (?:النت|الانترنت))?(?: عن)?|[اأإآ]عمل(?:لي)? (?:بحث|سيرش)(?: عن)?|search(?: the web)?(?: for)?|web search(?: for)?|look up)\s+(.+)', raw, re.I)
         query = original_search[1] if original_search else search[1]
         return ('open_url', {'url': 'https://www.google.com/search?q=' + quote(query), 'search': True})
     target = re.fullmatch(opening + r'\s+(.+)', value)

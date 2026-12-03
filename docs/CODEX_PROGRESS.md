@@ -1,0 +1,799 @@
+# ملخص التقدم بالعربي
+
+نكمل على فرع `codex/cognitive-development`. بدأت هذه الجولة من الحفظ المحلي `c608606`. التعديل الشخصي على `render.yaml` بقي خارج الحفظ.
+
+- أصبحت طبقة الذكاء تتحقق من نوع وقيمة معاملات الأداة قبل تسليمها للتنفيذ. تشمل الفحوص الأعداد ضمن الحدود، والخيارات المسموحة، ونوع عناصر القوائم.
+- إذا أعاد النموذج استدعاء أداة مع حالة صريحة تدل على توقف الرد أو حجبه، يرفض التطبيق الاستدعاء. بقيت الموافقة على الإجراءات شرطًا مستقلًا.
+- تحققت اختبارات SQLite من أن طلبين متزامنين ينشئان سجل متابعة واحدًا، وأن الخصوصية تزيل سجل المحادثة ومتابعاته مع الحفاظ على سجلات المحادثات الأخرى.
+- ما زال تثبيت نسخة Windows وتجربة الهاتف والكمبيوتر خارج شبكة البيت بحاجة إلى أجهزة فعلية. ستستمر ملاحظات الجولات الجديدة بالعربي.
+
+---
+
+# Codex progress
+
+## Phase 0 — initial source audit
+
+- Baseline revision 4940b44. Dedicated local branch codex/cognitive-development.
+- Inspected application entry points, model runtime, tool routing, browser and desktop boundaries, Android permissions, memory storage, encryption and build definitions.
+- Created the specification, architecture, roadmap, acceptance matrix and decision log.
+- Existing local render.yaml edit predates this goal and is excluded from milestones.
+- Baseline launcher self-test and browser worker syntax passed. Linux Python baseline passed 585 tests and skipped 12 (11 display-dependent and 1 Windows RichEdit).
+- Next task is a small structured verification and context improvement through the existing remote assistant entry point.
+
+## Phase 1 and Phase 2 — verified direct outcomes and explicit notes
+
+- Desktop direct operations can report explicit outcome states to RemoteAssistant. Browser dispatch does not count as verified navigation. List results and completed ZIP extraction have stronger evidence. The legacy model loop still uses its existing result handling.
+- Explicit owner notes now deduplicate in a SQLite write transaction and preserve the original source session. The paired phone supports normalized substring search with /memory followed by text. Existing consent, private-session and deletion boundaries remain in use.
+- Changed remote/desktop_agent.py, remote/service.py, storage/db.py, test_general_navigation.py and test_remote_service.py.
+- Passed 132 focused Python tests covering navigation, phone routing, approvals, note deduplication, search, reopen and deletion.
+- Security review kept the existing approvals intact and left browser outcomes unverified when only dispatch is known. No passwords or model reasoning were added to persisted evidence.
+- Next work: structured outcomes in the model path, provider verification, and durable task receipts with safe reconciliation after interruption. Remaining memory work includes ranked retrieval, correction, and reviewed episodic and procedural records.
+
+## Phase 3 — durable desktop text receipts
+
+- Before writing to a window or editor, reserve the operation in a local SQLite receipt scoped to the pairing. An exact replay returns the previous operation ID, and changed input under the same ID returns a conflict.
+- An interrupted reservation remains unknown after reopening. It is never an instruction to try writing again. Completed verification is still available to the phone after restarting the Windows API.
+- The database stores operation IDs, keyed fingerprints and terminal states. It does not store draft text or detailed error messages. The app creates the receipt database beside the existing internal inbox and leaves the existing chat database unchanged.
+- Strengthened explicit-note checks for common credential formats and credentialed URLs.
+- Passed 122 focused Python tests for mobile, relay, desktop control and remote service. Both restart and interruption receipt regressions passed, as did the focused memory privacy tests.
+- This is a checkpoint for one non-idempotent operation. General goal records, dependencies and multi-step recovery remain open.
+- Next task is extending durable evidence to approved multi-step plans while keeping uncertain side effects out of automatic retries.
+- Full Linux regression with Xvfb after the receipt changes passed 600 tests. One Windows-only RichEdit test skipped.
+
+## Phase 3 checkpoint — step-level evidence for model-driven desktop tasks
+
+- Approved phone desktop runs now checkpoint the tool name and ordinal before dispatch. A returned result, rejection or explicitly ambiguous action records a corresponding state. A run without a terminal record remains inspectable via /task_status and is not resumed by that command.
+- Model wording alone no longer marks a returned action as verified. Direct-tool evidence retains its separate contract.
+- Privacy: checkpoint rows omit instructions, tool arguments, model reasoning, paths and error details. Private sessions do not create rows, and converting a session to private or deleting it removes its checkpoint rows.
+- Modified storage/db.py, remote/service.py, remote/desktop_agent.py and test_remote_service.py. Focused Linux regression passed 130 tests. The tests cover pre-dispatch recording, inspection after reopening SQLite, private-session cleanup, and interrupted status without execution.
+- Remaining: reusable plan definitions, dependency scheduling and explicit safe resume. Next work is ranked memory retrieval and correction, then verified plan recovery.
+
+## Memory correction and ambiguous Windows input
+
+- Owners can correct an explicitly saved note by ID with /correct_note ID TEXT. The update keeps the ID and checks the new content using the existing consent, private-session and credential filters.
+- Explicit note search prioritizes the normalized query phrase, then the number of matching query terms.
+- Raw Windows Unicode input and mouse clicks report unknown outcome when initial input was accepted and a later input event failed. Unknown outcomes stop the model tool loop and remain visible in the desktop checkpoint.
+- Android debug tests, lint and assembly succeeded locally. Voice transfer, pairing and end-to-end Windows input still require physical-device verification.
+
+## Phase 3 checkpoint — explicit read-only recovery
+
+- /task_status accepts a task ID, so a newer task does not hide an interrupted run in the same conversation.
+- /recheck_task ID STEP performs a fresh window inventory for a recorded list_windows step. The reply contains only the count. It preserves the original checkpoint and existing Windows target IDs.
+- Recovery uses the desktop-enabled guard and conversation privacy check. Clicks, typing and other steps require independent inspection. Dependency-based plan recovery remains open.
+
+## Phase 5 checkpoint — microphone level calculation
+
+- Removed the voice service import of audioop, which was removed from Python 3.13. Native signed 16-bit capture continues to use integer RMS and the existing speech detection thresholds.
+- Verified the calculation against fixed PCM fixtures. The capture and Groq transcription path still requires microphone testing on Windows.
+
+## Phase 4 checkpoint — paired capability discovery
+
+- Windows advertises desktop draft insertion in the authenticated capabilities response separately from chat dictation. Android uses this response when opening the desktop and disables unavailable draft insertion, window selection and file access controls.
+- Older responses that omit desktop text or window support retain the existing desktop behavior. Draft dictation and review remain available for an editable draft.
+- The desktop dictation button identifies its output as a text draft. Streaming the phone microphone to a Windows application still requires a separate capture, transport and Windows audio input path.
+
+## Phase 5 checkpoint — Android voice cancellation
+
+- Ending a call drops its transcript correlation ID, clears the local upload file, and suppresses late replies. Call recordings are excluded from activity state restoration. A regular manually requested dictation can still recover its editable transcript after same-pairing reconnect.
+- A microphone permission response is tied to the outstanding draft or call request. Explicit stop or disconnect clears the recording request, so approval arriving later cannot start the microphone.
+- Entering call mode is blocked while manual dictation is recording, waiting for permission or awaiting a transcript. This keeps the manually requested transcript in the review path.
+- Cancellation discards results on the phone. Audio already received by the companion or its transcription provider can still be processed upstream. Desktop microphone streaming remains open.
+
+## Phase 5 checkpoint — quiet call timeout and Windows audio path
+
+- Voice calls discard a still-silent recording after 12 seconds and stop the local microphone. A turn with detected speech keeps the existing upload behavior.
+- MediaRecorder callbacks for released recorders are ignored, so an earlier recording cannot stop a newer one.
+- Validated the proposed live path against primary Android, Windows and WebRTC documentation. Windows still needs a browser-visible capture endpoint and an end-to-end device test. No live transport or driver was added in this checkpoint.
+
+## Phase 5 checkpoint — Windows audio route diagnostic
+
+- Added a checkout diagnostic that enumerates WASAPI playback endpoints and plays a short generated tone on one exact, uniquely named output. It does not use the default device if the selected cable is missing or ambiguous.
+- Automated fixtures exercise selection across host APIs and rejection of missing, partial and duplicated names. Running the Windows diagnostic against a virtual cable and the matching browser microphone remains a physical-device acceptance check.
+
+## Phase 5 checkpoint — verify a selected Windows capture endpoint
+
+- The optional audio diagnostic input argument explicitly opens the paired cable capture endpoint and verifies two generated tones in order. The bounded probe uses neither storage nor network and preserves output-only operation.
+- The simulated duplex stream verifies a delayed stereo-to-mono loop, silence rejection, wrong-order rejection and no fallback when the requested capture device is missing. The installed cable and Windows browser still require a real-device test.
+
+## Phase 5 checkpoint — bounded direct HTTPS microphone preview
+
+- Android can explicitly start or stop a ten-second microphone preview from the desktop screen when the direct HTTPS companion advertises support. Opening the screen does not start capture. Backgrounding closes the preview.
+- An opt-in Windows companion accepts authenticated, bounded mono PCM and plays it through one explicitly selected WASAPI output. The request stays in memory, is independent from the dictation queue and cannot switch to a default device.
+- A local HTTPS integration test uses a simulated WASAPI device and verifies authorization, malformed and oversized input rejection, stereo conversion and absence of audio files. A cancellation regression verifies a block read after stop is discarded.
+- Remaining: physical Android to Windows and browser detection, virtual cable formats, measured latency, and relay transport.
+
+## Phase 6 checkpoint — owner-reviewed reusable procedure
+
+- Added an explicitly reviewed, versioned Windows window-count procedure scoped to the current chat and gated by learning, chat memory and desktop settings.
+- A saved procedure offers a fresh one-time approval for every execution. Version changes require review again. The persistence layer retains only successful-run count and the last verified time alongside the definition key and version.
+- Making the chat private or deleting it removes the saved procedure and its evidence. An outstanding approval is checked again before execution. Model-generated procedures, parameterized tools and reusable dependency plans remain open.
+
+## Phases 2 and 6 checkpoint — retrieve the last verified observation
+
+- Version 2 of the reviewed window-count procedure records the last observed count and UTC time after a successful observation. Calling /skills shows the saved evidence without contacting Windows.
+- Existing version 1 records retain run count and timestamp without an invented result. Owners must review version 2 before it can save the observation. Failed runs preserve the previous evidence.
+- The saved record contains only the count and operational metadata. Privacy and deletion use the existing procedure lifecycle.
+
+## Phase 1 checkpoint — opt-in local model
+
+- The model runtime uses an explicitly configured loopback OpenAI-compatible provider when YAA_LOCAL_MODEL is set. Groq remains the default. The Groq streaming patch delegates local requests to the non-streaming local runtime.
+- The local provider verifies a real response before marking itself ready and rejects redirects. It sends no cloud credentials and does not fall back to Groq on an error.
+- Linux real-inference smoke passed for readiness and both text completion entry points with llama.cpp b12823 and SmolLM2-135M-Instruct Q4_K_M. Tool-call protocol tests use a simulated model response. Tools with a real local model and Windows performance remain unverified.
+
+## Phases 1 and 7 checkpoint — local tool selection and approval evaluation
+
+- Added a reproducible tool-selection evaluation for English and Jordanian Arabic prompts. The evaluation sends synthetic inputs to the configured loopback model and validates its proposed tool and arguments without opening Windows resources.
+- Added a companion regression that verifies no local model request or desktop observation occurs before approval, denial consumes approval, and a fresh approval dispatches once. A model summary remains unverified after the tool return.
+
+## Phase 1 checkpoint — Jordanian Arabic inventory requests
+
+- Recognize standalone Jordanian Arabic requests for open windows and installed applications. After the owner approves a read-only preview, Windows tool results are returned directly.
+- Application inventory reports observed Start menu shortcut names and marks pagination or a truncated scan. A definition question does not open a desktop approval. Compound commands remain with the existing reviewed planner.
+- Both previously missed Arabic prompts now pass a companion regression through actual routing and approval using simulated Windows evidence. The language model evaluation remains available for separate model selection.
+
+## Phase 3 checkpoint — approved ordered inventory plan
+
+- An explicit request joining open window and installed application inventory previews both reads in order. The second read depends on successful completion of the first.
+- The chat ledger shows both planned steps before the first observation, and records dependency skips after failure or cancellation. If the first read succeeded before cancellation, its output stays visible.
+- Successful, failed, and cancelled sequences pass regression through the companion approval entry point with simulated Windows tools. General dependency scheduling and automatic resumption are still open.
+
+## Phase 3 checkpoint — approved continuation of an unfinished inventory plan
+
+- Inventory plans now save their type and both planned steps together before dispatch. The migration preserves older desktop task records as general runs.
+- /resume_inventory ID can preview the unfinished second read when the first read returned and the source execution ended or was interrupted. Approval creates one SQLite-linked continuation and leaves the prior step evidence readable.
+- Regression evidence covers recovery after reopening SQLite, fresh approval, no replay of the first read, rejection of general runs, and revocation when a chat becomes private.
+- General plans with parameters and write reconciliation remain outside this continuation path.
+
+## Parallel engineering kickoff
+
+- Continued from local checkpoint 9093991. The prior Render plan edit remains outside the development commits.
+- Started six native specialist agents with scoped file ownership under the root orchestrator. See the assignment record and dependency graph for the live integration batch.
+
+## Parallel engineering integration
+
+- Integrated defensive checks across model providers, memory, Windows input, browser worker and audio in 55ecebb.
+- Integrated consistent encrypted backup snapshots, optional local OCR, model evaluation, performance probe and platform acceptance instructions in 0980ce1.
+- Android event stream restart recognition and stale stop response guard were verified and committed in a9ecc02. The epoch is optional for old clients. A legacy companion fallback reads a fresh snapshot over the existing paired connection.
+- Physical Windows, Android, browser and relay acceptance remains outstanding. Qwen3-0.6B passed three of six synthetic tool cases, so broader Arabic model reliability remains open.
+- Cross-review identified an intermediate-page approval presentation issue. Android checkpoint fc7e305 locks approvals until event catch-up completes, retains consumed tokens for the same event stream and handles rebased cursors promptly. The final Android build passed 67 unit tests and lint.
+
+## بعد تجديد الاستخدام
+
+- عاد الوكلاء الستة إلى العمل. اكتملت أعمال الذاكرة وWindows والصورة والتقييم، وراجع وكيل الأمان مسار الاستئناف. بقي التحقق النهائي من زر حالة المهمة على Android قيد التنفيذ.
+- يمكن إعادة طلب خطوة الجرد التي انقطعت داخل سجل متابعة، بموافقة جديدة ومن دون تكرار خطوة جرد مكتملة. عالجنا سباق الإيقاف بين الموافقة وبداية القراءة.
+- ترفض قاعدة الذاكرة صيغًا معروفة لمفاتيح وبيانات دخول عند الحفظ أو التصحيح. الفحص يخص الكتابة الجديدة ولا يسترجع الأسرار القديمة أو يفحصها.
+- اختصارات المتصفح تتحقق من النافذة النشطة قبل إرسال المفاتيح. أداة القراءة البصرية المحلية تدعم تحديد جزء من الصورة اختاره المستخدم.
+- اكتمل زر «حالة آخر مهمة» على Android. يتفعّل إذا أعلن الكمبيوتر دعمه، وينقل المستخدم إلى سجل المحادثة مع إبقاء المسودة والموافقة الحالية.
+
+## تجهيز فرع البناء على GitHub
+
+- وسّعنا فهم طلبات عرض النوافذ والبرامج بأمثلة محكية. تشترط المعاينة موافقة المستخدم قبل قراءة بيانات الكمبيوتر.
+- فكّ ZIP يعيد التحقق من ملف المصدر قبل اعتماد نتيجة الاستخراج. يتوقف عند الإلغاء ويحافظ على المجلد الموجود مسبقًا.
+- فحص الصوت المحلي يفتح مخرج WASAPI المحدد بالإعدادات نفسها المستخدمة في البث التجريبي. تشغيل الصوت المباشر عبر وسيط Render يحتاج مسار نقل مخصصًا، لأن الوسيط الحالي يعالج الطلب والرد ورفع التسجيلات المكتملة.
+- جهزنا بناء Windows وAndroid تلقائيًا عند رفع فرع `codex/cognitive-development`. البناء على هذا الفرع لا يستخدم مفاتيح توقيع الإنتاج.
+- يفصل تطبيق Android الآن رفض الاقتران النهائي عن الانقطاع المؤقت، ويعرض إجراء إعادة الاقتران بدل إعادة المحاولة بلا نهاية. نجح بناء Android المحلي واختباراته.
+
+## متابعة سجل عمليات الملفات والصوت
+
+- يسجّل تطبيق Windows نقل الملف إلى الاسترداد أو إرجاعه في سجل المهام قبل التنفيذ. يظهر الرفض المؤكد أو النتيجة غير المؤكدة بحسب ما حدث. لا يعيد السجل تنفيذ الكتابة باسم الاستئناف.
+- يفحص نقل الملف النسخة المنشورة قبل محاولة حذف الأصل. إذا تغيّر المصدر أو تعذر التحقق من الوجهة، يبقى المطلوب مراجعة المسارين.
+- تجاهلنا رد تفريغ التسجيل الملغى حتى بعد بدء تسجيل آخر. الطلب الذي وصل للمزوّد قد يظل قيد المعالجة.
+- أضفنا ثلاث صيغ محكية لقراءة الصفحة الحالية بعد موافقة المستخدم. قراءة الصوت المباشر عبر Render وتجربة أجهزة فعلية ما زالتا مفتوحتين.
+
+## معاينة صوت الوسيط والتحقق من النقل
+
+- أضفنا معاينة صوت قصيرة عبر قناة الإقران المشفّرة. يحتفظ الكمبيوتر بالمقطع في الذاكرة ويشغّله بعد اكتمال النقل على مخرج WASAPI مُسمّى صراحةً. الميزة معطلة ما لم يختَر صاحب الكمبيوتر تفعيلها.
+- أضفنا أمر `/verify_move` لقراءة المصدر والوجهة بعد موافقة جديدة. إذا تغيّر أي ملف أثناء القراءة تظهر نتيجة غير مؤكدة. لا تُحذف أو تُنسخ ملفات في هذا الأمر.
+- اختبارات الوسيط تستخدم وسيط محلي ومخرج WASAPI محاكى. يلزم هاتف وWindows فعليان لاختبار وصول الصوت إلى ChatGPT عبر Render.
+
+## إدخال قراءة الصورة في التطبيق وتحسين حماية الملفات
+
+- أمر `/read_image` يقرأ نص ملف PNG أو JPEG داخل مشاركة Windows بعد معاينة وموافقة. يعيد فحص هوية الملف، ويتجاهل نتيجة القراءة بعد الإيقاف أو تبدّل المحادثة.
+- يفرض نسخ الملفات حد الحجم أثناء القراءة، ويرفض نشر نسخة إذا تغيّر المصدر. فحص الصوت يوقف الطلب الملغى قبل الاستعلام عن أجهزة الصوت.
+- استعادة النسخة الاحتياطية تتحقق من المسارات وسلامة الأرشيف قبل الكتابة، ثم تنقل البيانات مباشرة إلى مجلدات التطبيق لتجنب نسخة إضافية غير مشفّرة في مجلد النظام المؤقت. قاعدة SQLite الحية ما زالت تحتاج تشفيرًا منفصلًا.
+
+## معرفة نتيجة طلب الكتابة بعد إعادة التشغيل
+
+- عند إيقاف ربط Windows بشكل طبيعي، يسجل التطبيق طلبات الكتابة التي ما زالت بالطابور كملغاة قبل التنفيذ. تبقى هذه النتيجة محفوظة بعد إعادة التشغيل، وإعادة نفس المعرّف لا تنفذ كتابة ثانية.
+- الكتابة التي بدأت ثم انقطع الاتصال قبل تأكيد نتيجتها تبقى غير مؤكدة. المعاينة المرئية ومراجعة المستخدم تسبقان محاولة جديدة.
+- Android يحفظ معرّف طلب الكتابة المعلّق بحسب الاقتران، ويستعلم عن حالته بعد إعادة فتح الشاشة. لا يحفظ نص المسودة في سجل المعرفات. نتيجة الإلغاء تُبقي المسودة إن كانت معروضة، وتتطلب تأكيد الحقل قبل إرسال جديد.
+
+## إجراء جرد محفوظ وتوسيع لغة البحث عن الأسعار
+
+- أضفنا إجراء `inventory` بإصدار ثابت وموافقة منفصلة للحفظ والتشغيل. يسجّل الجرد كل خطوة، ويزيد عداد النجاح عند اكتمال القراءتين. يستفيد سجلّه من استئناف القراءة المحدود الموجود.
+- وسّعنا فهم عبارات البحث المحكية مثل «شوفلي قديش سعر» مع الحفاظ على اسم المنتج. يوضح التطبيق أن فتح نتائج البحث لا يؤكد السعر أو التوصيل. القرارات المالية تبقى للمستخدم.
+
+## سحب الإذن أثناء معاينة صوت الهاتف
+
+- يتحقق اتصال HTTPS المباشر ومسار معاينة الوسيط من استمرار إذن التحكم أثناء كتابة الصوت إلى مخرج WASAPI. عند ملاحظة سحب الإذن، يمتنع التطبيق عن كتابة الدفعة التالية ويحاول إلغاء الصوت المخزّن في طابور المخرج. تبقى استجابة مشغّل Windows الفعلية بحاجة إلى قياس.
+- اختبرنا تعطيل التحكم أثناء الكتابة في المسارين بمخرج صوت محاكى. ردّ مسار الصحة العام لخادم Render ببروتوكول 1. تجربة وصول الصوت إلى تطبيق مفتوح على Windows عبر شبكتين ما زالت مطلوبة.
+
+
+## فهم البحث وحالة الملاحظات
+
+- يفهم التوجيه صيغ البحث الصريحة على الإنترنت باللهجة المحكية، ويحافظ على كتابة عبارة البحث. الأوامر المركّبة تبقى ضمن التخطيط والمراجعة.
+- إعادة طلب حفظ ملاحظة معلّقة تعيد رقمها السابق وتبقيها معلّقة. لا يتيح تصحيح ملاحظة إنشاء نسخة مطابقة لملاحظة معلّقة.
+
+## جولة القبول بعد 683c817
+
+- أضفنا `/read_plan windows apps` لترتيب قراءتين إلى ثماني قراءات مسموحة. يحفظ التطبيق تعريف الخطوات وحالاتها قبل وبعد القراءة. معاينة `/resume_inventory` تعرض الجزء المتبقي وتطلب موافقة جديدة بعد انقطاع السجل. تعطيل التحكم أثناء التنفيذ يوقف القراءات اللاحقة.
+- يمكن حفظ الإصدار الأول باستخدام `/save_skill read_plan` وتشغيل ترتيب محدد مثل `/run_skill read_plan apps windows` بعد موافقة مستقلة. يعرض `/skills` وقت آخر تنفيذ متحقق من سجل مكتمل.
+- وسّعنا فهم صيغ فتح المواقع باللهجة الأردنية. أضفنا فتح إعدادات Wi-Fi في الهاتف بنقرة مباشرة من شاشة الاقتران.
+- يستبعد OCR نصًا مخفيًا بالشفافية. يقبل جسر المتصفح نتيجة واحدة للأمر بعد تسليمه وقبل انقضاء مهلة التنفيذ.
+- فحص الكتابة بعد إيقاف Android وإعادة فتحه موثق للاختبار الفعلي. بيئة التطوير الحالية Linux ولم تُستخدم فيها أجهزة Windows وهاتف Android فعليان.
+- يشفّر التطبيق محتوى ملاحظات المالك داخل SQLite بمفتاح فتح التطبيق، ويرحّل الملاحظات الموجودة. لا تُنسخ ردود عرض الملاحظات إلى سجل المحادثة. أُضيف فحص توافق مفتاح الملاحظات عند الاستعادة، مع تغطية حالة اشتراك مجلدي الإعدادات والبيانات.
+- هذه حماية لمحتوى الملاحظات. الرسائل ومحتوى الجداول الأخرى وآثار النص القديم في ملفات SQLite أو الأرشيفات السابقة تبقى خارج نطاقها. الاستعادة المحمولة تعيد إعدادات الحماية الأصلية وتحتاج إعادة تشغيل التطبيق.
+
+## متابعة d2083ca بثلاثة وكلاء
+
+- يفهم الجرد المحكي سلاسل صريحة تصل إلى ثماني قراءات، ويشارك أمر القراءة الصريح نفس التنفيذ بعد موافقة. أسماء النوافذ الناتجة لا تُنسخ إلى سجل المحادثة.
+- أضفنا صيغ «اقرألي هالصفحة» و«شو مكتوب بهالصفحة». الطلبات المختلطة تبقى على مسار المراجعة الحالي.
+- يحرس إدخال رابط المتصفح مقابض النوافذ عبر خطوات الإدخال، ويتوقف إذا تغيّر التركيز. يعيد Android تطبيق إمكانات Windows المصرّح بها بعد إعادة تشغيله.
+
+## متابعة أخطاء التنفيذ العام
+
+عند اعتراض استثناء بعد إنشاء سجل مهمة Windows، تُحفظ حالة «النتيجة غير مؤكدة» ويصل التنبيه نفسه للهاتف. يبقى آخر إجراء معلق قابلًا للمراجعة في السجل، ويظل استئناف إجراءات الكتابة خارج هذا المسار.
+
+## متابعة 09671a9 بثلاثة وكلاء
+
+- أضفنا صيغًا أردنية لطلب قائمة النوافذ المفتوحة والبرامج المثبّتة. تبقى كل قراءة ضمن مسار الموافقة.
+- يتحقق الجرد من استمرار الإذن المناسب قبل كل خطوة، ويحتفظ بحالات الخطوات دون إعادة قراءة ما اكتمل.
+- يوضح فحص النقل عندما يشير المساران إلى الملف نفسه. إعادة الاتصال في Android تستخدم الإقران المحفوظ، وتتطلب بيانات المسودة نقرة اتصال أو مسحًا صريحًا.
+
+## متابعة 862a23c
+
+- يظل فشل قراءة أداة الكمبيوتر في سجل المهمة حتى تنجح إعادة القراءة المطابقة. لا يمكن لجواب النموذج وحده إثبات قراءة تعذّرت.
+- يعيد النسخ فحص مسار المصدر قبل نشر الوجهة. إسقاط نتيجة فحص الملفات بعد الإيقاف أو تبدّل الجلسة يمنع وصول نتيجة قديمة للمحادثة.
+- إيقاف معاينة الصوت في Android يوقف التسجيل محليًا ويترك للطلب الجاري فرصة الحصول على المعرّف الذي يحتاجه إلغاء المعاينة على Windows.
+
+## متابعة cc15644
+
+- فعّلنا مسح سجلات SQLite عند إعادة كتابة الصفحات ومحاولة تفريغ WAL بعد ترحيل ملاحظات المالك. القارئ النشط قد يبقي الصفحات السابقة مؤقتًا.
+- يتحقق التطبيق من هوية الوجهة بعد نسخ الملف أو رفعه. إذا تبدّلت أو اختفت، يوضح أن النتيجة غير مؤكدة ويمنع إعادة المحاولة التلقائية.
+- يدعم سجل المهام إعادة فحص عدد اختصارات البرامج في الصفحة. الفحص لا يغيّر حالة تنفيذ المهمة الأصلية.
+- يتجاهل Android إشارات انتهاء النطق التي تخص عينة صوت أو ردًا قديمًا كي لا تبدأ جلسة استماع لرد آخر.
+
+## متابعة de7dd42
+
+- تحمي قاعدة البيانات النتائج النهائية من الإشارات المتأخرة، وتحصر تغييرات سجل الجرد في الخطوات والأدوات المراجعة.
+- يتحقق مسار نقل الملف من أن الموافقة ما زالت تخص الجلسة نفسها، وأن الإيقاف لم يصل بعد تسجيل الخطوة وقبل إرسالها.
+- تُرفض أسماء أجهزة Windows قبل فحص مسارات النقل والمقارنة. يستخدم Android قراءة ميكروفون غير حاجبة مع مهلة محدودة وإزالة بيانات المخزن المؤقت عند الإيقاف.
+
+## استئناف 9505491
+
+- نتيجة إيصال الكتابة النهائية ثابتة بعد إعادة الاتصال. Android يعيد الاستعلام عن الحالة عند انقطاع الاتصال من دون إعادة إرسال النص.
+- إذا عاد إجراء غيّر حالة الكمبيوتر بلا دليل صالح، يسجل المساعد النتيجة كغير مؤكدة ويتوقف عن طلب إجراء جديد في نفس التنفيذ.
+
+## متابعة f921284
+
+- تتحقق قراءة الصفحة من نوع الرد وتربطه بسجل المهمة، وتُهمل النص إذا وصل بعد الإلغاء.
+- يفحص النقل إلى الاسترداد هوية الوجهة. يحتفظ السجل بنتيجة العملية، ويُحجب الإشعار إذا تبدّلت المحادثة أو وصل إيقاف أو سُحب الإذن.
+- يتحقق الاستماع على Android مجددًا من إذن الإملاء واكتمال تحديث المحادثة وحالة الموافقة.
+
+## استئناف 887d077
+
+- يسجّل المخطّط بلوغ حد الخطوات كنتيجة غير مؤكدة، ويتجاهل الرد المتأخر إذا أُوقفت المهمة.
+- استرجاع الملف داخل وحدة التخزين يستخدم نقلًا دون استبدال الوجهة، ويعيد فحص هويتها بعد العملية. يبقى الاسترجاع عبر الوحدات عبر مسار النسخ المتحقق.
+- يباعد Android بين استعلامات القراءة بعد رفض الخادم لزيادة الطلبات، ويعود للتحديث المعتاد بعد نجاح القراءة.
+- تُحجب نتيجة إعادة الجرد عند سحب إذن التحكم أثناء الفحص.
+
+## استئناف التطوير من 421588a عبر المحادثة
+
+- مسار الذكاء والأمان: رفض مفاتيح JSON المكررة والقيم العددية غير المنتهية في معاملات الأدوات، ومنع دمج أجزاء الاستجابة المتدفقة من خيارات نموذج مختلفة أو مؤشرات أدوات غير صالحة.
+- أضيفت اختبارات انحدار مخصصة لهذه الحدود. نتائج CI مطلوبة؛ لا يُدّعى إجراء اختبار أجهزة فعلية أو تشغيل وكلاء مستقلين في المحادثة.
+- بقي التخطيط العام والذاكرة الأوسع وقدرات Android المحلية والتكامل الصوتي ضمن الأعمال المفتوحة. لا تعديل على main.
+
+## متابعة حدود الإذن في المهارات وخطط القراءة
+
+- أُضيفت حراسة لنتيجة مهارة عدّ النوافذ بعد الإيقاف أو تبدّل المحادثة أو تعطيل التعلّم أو التحكم. لا تُسجل النتيجة المتأخرة كنجاح.
+- عند سحب إذن القراءة أثناء الخطوة الأخيرة، تبقى أدلة الخطوات في السجل ولكن لا تُعتمد الخطة كناجحة. تُحجب محتويات الرصد بعد تعطيل التحكم أو إذن مساعد الكمبيوتر.
+- أُضيفت ست حالات انحدار بمحاكاة أدوات Windows. التحقق من CI للالتزام الجديد معلق؛ لم يُستخدم هاتف أو جهاز Windows فعلي.
+
+## متابعة سلامة أدلة التعلّم
+
+- أصبح اعتماد نجاح إجراء الجرد مرتبطًا بسجل مكتمل يُستهلك مرة واحدة داخل معاملة SQLite، بما يشمل التكرار عبر اتصالات منفصلة. تحفظ ترقية قاعدة البيانات العدادات القديمة دون اختلاق أدلة تاريخية.
+- لا يزيد عداد إجراءات الجرد دون دليل تنفيذ؛ مهارة عدّ النوافذ تقبل عددًا صحيحًا غير سالب. تُحذف أدلة التنفيذ عند حذف المحادثة أو تحويلها إلى خاصة.
+- أضيف اختباران لتكرار الدليل وغياب الدليل. نتائج CI مطلوبة؛ لا ادعاء باختبار جهاز فعلي.
+
+## توسيع خطط القراءة وإجراءات الهاتف المحلية
+
+- أضيف خيار active إلى /read_plan وإصدار read_plan v2 المحفوظ، لعدّ عناصر الواجهة المرصودة دون إظهار نصوصها. يدعم السجل الاسترجاع وإعادة الفحص بنفس حدود الموافقة. لا يدّعي العدد اكتمال الرصد.
+- أضيفت اختصارات محلية لإعدادات Bluetooth والبطارية على Android بنقرة المستخدم فقط. لا تحكم عن بعد أو تغيير تلقائي للإعدادات.
+- أضيفت ثلاث حالات انحدار Python وحالة Android. نتائج CI معلقة، والأجهزة الفعلية لم تُختبر. الخطط العامة متعددة الاعتماد والكتابة غير مكتملة.
+
+## ذاكرة عرضية مبنية على سجل التنفيذ
+
+- أضيف وقت بدء وانتهاء لسجل المهام، مع إبقاء التوقيت التاريخي المجهول دون اختلاق. يعرض /episodes حتى 20 تجربة من المحادثة الحالية فقط عند تفعيل التعلم والذاكرة، بما فيها حالة التنفيذ ورقم المتابعة وعدد ردود الأدوات. لا يقرأ نصوص النوافذ ولا يحفظ العرض في رسائل المحادثة.
+- تبقى سجلات التنفيذ اللازمة للاسترجاع منفصلة عن إذن عرض الذاكرة. الخصوصية والحذف يزيلان السجلات وفق السياسة الحالية. لا يُرسل هذا العرض إلى النموذج تلقائيًا.
+- أضيف اختباران للنطاق والخصوصية والترقية؛ نتائج CI معلقة. الذاكرة العرضية الأوسع والتشفير الكامل ما زالا غير مكتملين.
+
+## تخطيط مترابط قابل للاستئناف (قراءة فقط)
+
+- أضيف /read_graph لتحديد معرّفات الخطوات واعتمادها الصريح: مثال a:windows b:apps c:active:a,b. يفحص المدخلات والدورات قبل الموافقة، ويحفظ تعريف الرسم وخطواته في SQLite. ينفذ بالترتيب الطوبولوجي؛ الفرع المستقل يستطيع المتابعة إذا فشل فرع آخر، والتابع يتخطى عند فشل متطلبه.
+- /resume_graph يعيد معاينة الخطوات غير المكتملة، مع حذف الاعتمادات التي اكتملت سابقًا والتحقق من السجل مرة أخرى داخل معاملة SQLite. يمنع تكرار المتابعة أو انتقالها إلى محادثة أخرى. لا يعيد أي قراءة مكتملة في السجل.
+- التخطيط الجديد محصور بأدوات قراءة النوافذ والبرامج وعدّ عناصر الواجهة. لا كتابة أو نقل أو تشغيل برامج، ولا مشاركة بيانات نتائج بين العقد أو تنفيذ متوازٍ فعلي للعقد. أضيفت اختبارات التحقق والتنفيذ والاسترجاع، ونتائج CI معلقة.
+
+## إصلاح تحقق تخطيط القراءة المترابط
+
+- كشف Windows CI أن اختبار التكامل لخطة /read_graph كان في ملف اختبار مستقل لا يعرّف Fixture المحادثة. نُقل الاختبار إلى مجموعة اختبارات خدمة الهاتف التي تملك Fixture، وبقيت اختبارات منطق الرسم وقاعدة البيانات في ملفها المستقل.
+- يلزم إعادة تشغيل CI للتأكد من نجاح الاختبار على Windows، ثم إعادة التحقق من Android وعدم وجود انحدار.
+
+## تخطيط عام للقراءات داخل التطبيق
+
+- أضيفت أداة Hammer جديدة prepare_read_workflow لتجميع 1–5 قراءات مستقلة من قائمة ضيقة: حالة التطبيق وFacebook والنسخ الاحتياطي والمهام وعدّ المجموعات. يعرض التطبيق الخطوات ويطلب موافقة صريحة قبل استدعاء أي أداة.
+- التحقق في التطبيق يرفض الأدوات التي تغيّر البيانات أو تنشر أو تشغّل المهام، ويرفض المعاملات الزائدة والمعرّفات المكررة. فشل قراءة لا يمنع إكمال بقية القراءات، ولا تُحفظ النتائج الخام في سجل النشاط.
+- أضيفت اختبارات تحقق وإلغاء وموافقة وفشل جزئي. الميزة ليست بعد خطة عامة للكتابة أو استئنافًا دائمًا؛ نتائج CI مطلوبة.
+- في مراجعة التنفيذ، حُصر سجل النشاط في عدد الخطوات ونجاحها فقط؛ لا تُكتب نتائج أدوات القراءة الخام إلى سجل النشاط. حُدّث اختبار ذلك، وأضيف اختبار لخمس خطوات مع حدّ حجم المخرجات.
+- نُقلت اختبارات التكامل إلى مجموعة اختبارات الوكيل التي تعرّف أدوات التحكم الوهمية، بدل ملف اختبار سياقي لا يعرّف منشئ الوكيل. بقيت اختبارات التحقق الخالص في ملفها المستقل.
+
+## تحسين استرجاع الذاكرة
+
+- استبدلت مطابقة الكلمات غير المرتبة بترتيب BM25 محلي خفيف للملاحظات النشطة. يوازن تطابق العبارة وتغطية كلمات البحث وتكرارها، ويطبّع الهمزات والتشكيل العربي. الترتيب يعمل على النص المفكوك في الذاكرة المؤقتة فقط؛ لا ينشئ فهرسًا نصيًا أو تضمينات دائمة.
+- هذا استرجاع معجمي محسّن وليس فهمًا دلاليًا أو بحثًا بالتضمينات. أضيفت اختبارات العبارة العربية والهمزات والملاحظات المعطلة والحدود والترتيب.
+- إزالة النسخة المتبقية من اختبارَي التكامل من ملف السياق القديم؛ أصبحت اختبارات الموافقة والإلغاء موجودة فقط في test_smart_agent_v160.py حيث تتوفر أدوات الإنشاء الوهمية المطلوبة.
+
+## تحقق CI بعد استئناف الهدف — 2026-11-30
+
+- Windows Actions على الالتزام `bec8131`: **948 passed, 3 skipped** خلال 143.36 ثانية. نجح فحص المصدر والاعتماديات، اختبار بدء التطبيق، بناء PyInstaller، اختبار تشغيل EXE، بناء Inno Setup، إنشاء ملف SHA-256 ورفع artifact.
+- Android Actions: نجح اختبار التطبيق وlint وبناء companion ورفع artifact تجريبي.
+- artifacts: `YourAssistantAgent-Windows-Setup-v6.0.0` و`YourAssistantAgent-Android-Debug-v1.8.10`.
+- توقيع Authenticode/Android release لم يُنفّذ لعدم توفر أسرار التوقيع. هذه ملفات CI غير موقعة، وليست إصدارًا إنتاجيًا موقعًا.
+- القبول على أجهزة فعلية، واختبار الشبكتين، والتدقيق الأمني المستقل ما زالت مطلوبة.
+
+## استئناف سير القراءة العام — 2026-11-30
+
+- أضيف حفظ دائم لخطة قراءة التطبيق مع سجل خطوة بخطوة داخل جدول مهام التطبيق الموجود. لا تُحفظ مخرجات القراءة الخام؛ تُحفظ أسماء الأدوات ومعاملات الخطة وحالة كل خطوة فقط.
+- عند إعادة الموافقة على الخطة نفسها بعد انقطاع، يُعاد استخدام المهمة الجارية وتُتخطى الخطوات التي سُجلت نتيجتها بنجاح، بينما تُعاد الخطوات غير المكتملة فقط لأنها عمليات قراءة مسموحة.
+- يمنع تشغيل خطة مختلفة فوق مهمة قراءة نشطة. أضيفت اختبارات لإعادة فتح SQLite والاستئناف ومنع التعارض. ما زال يلزم CI.
+- وسّعت خطة القراءة لتدعم اعتماداً اختيارياً بين الخطوات. يتحقق التطبيق من المراجع والدورات ويرتب DAG ترتيباً حتمياً؛ لا تُنفذ الخطوة التابعة إلا بعد نجاح كل متطلب. فشل متطلب يتخطى المعتمد عليه دون تمرير مخرجات خاصة بين الأدوات. اختبارات DAG والفشل موجودة، بانتظار CI.
+- حدّثت حدود الخصوصية لسير القراءة الدائم: لا يقبل إلا أدوات بلا معاملات نصية، حتى لا تُخزّن كلمات بحث أو مدخلات مستخدم خام في سجل المهام. بقي عدّ المجموعات المتطلب لكلمة بحث متاحاً كأداة مباشرة منفصلة، وليس داخل سير القراءة الدائم.
+
+
+## استكمال تقليل البيانات في سجل النشاط — 2026-11-30
+
+- خفّضت بيانات سجل نشاط الوكيل: لم يعد يحفظ نص طلب المستخدم أو قيم معاملات النموذج أو نص رده أو محتوى نتيجة الأداة. يسجل أسماء الأدوات ومفاتيح المعاملات وأطوال النصوص وحالة النجاح فقط.
+- أضيف اختبار انحدار يتحقق من عدم ظهور نصوص اختبارية حساسة في سجل النشاط.
+- الالتزامات: `0b79d5d` لتعديل السجل و`66698a8` للاختبار. يلزم انتظار CI قبل اعتبار التغيير متحققًا.
+- هذا لا يشفر قاعدة SQLite ولا يغيّر سياسة حفظ المحادثات أو بيانات الإجراءات المعلقة.
+
+## استئناف فشل سير القراءة مع موافقة جديدة — 2026-11-30
+
+- عالجت فجوة في الاستئناف: إذا انتهى سير القراءة بحالة فشل عادية، كانت إعادة اقتراح الخطة نفسها تبدأ سجلًا جديدًا وتعيد القراءات الناجحة.
+- الآن يعيد التطبيق فتح آخر سجل مطابق تمامًا إذا كانت حالته `failed` أو `stopped`، ويحافظ على نقاط التحقق. لا يعاد استخدام خطة مختلفة، ولا تُستأنف العملية إلا بعد معاينة جديدة وموافقة جديدة.
+- تُعاد محاولة الخطوات المرفوضة أو المتخطاة فقط، وتُتجاوز الخطوات التي اكتمل تسجيلها. لا يشمل ذلك أي أداة كتابة؛ القائمة ما زالت قراءة فقط.
+- أضيف اختبار تكامل يغطي نجاح خطوة، فشل قراءة تابعة، تخطي خطوة تعتمد عليها، ثم إعادة الموافقة واستئناف الخطوات المتبقية دون تكرار القراءة الناجحة.
+- الالتزامات: `6f1c797` للتنفيذ و`3cf84d4` للاختبار. Windows وAndroid CI على الالتزام الأخير قيد التشغيل/الانتظار؛ لا يُعتبر التغيير متحققًا قبل نجاحهما.
+
+
+## مخطط قراءة طبيعي متعدد الخطوات — `2e871f1` — 2026-11-30
+
+- أضفت مرحلة تخطيط تستقبل طلب القراءة باللهجة أو بالإنجليزية وتطلب من النموذج اقتراح DAG محدود من 1 إلى 8 خطوات.
+- القائمة المسموحة محصورة في: النوافذ المفتوحة، اختصارات البرامج، عدد عناصر الواجهة النشطة دون أسمائها، عناوين تبويبات المتصفح، وأسماء العناصر وأحجامها في جذر منطقة الملفات المسموح بها.
+- يتحقق التطبيق من الخطة مستقلاً عن النموذج: لا أدوات كتابة، لا معاملات أو مسارات حرة، لا مفاتيح مكررة، ولا اعتماديات مفقودة أو دورات.
+- يعرض التطبيق الخطة قبل التنفيذ ويطلب موافقة المالك. قراءة التبويبات قد تنقل نافذة المتصفح إلى المقدمة مؤقتاً، ويظهر هذا التنبيه قبل الموافقة.
+- لا تُعرض روابط التبويبات أو مسارات الملفات أو محتوياتها. الحد الأقصى 20 عنصراً لكل قائمة و6000 محرف لمخرجات الخطة.
+- أضفت اختبارات للترتيب والاعتماديات ورفض الأدوات غير المسموحة والنفي باللهجة، وللتأكد من عدم التنفيذ قبل الموافقة.
+- **Windows CI:** نجح 980 اختباراً وتخطّى اختباران. نجح بناء التطبيق وبدء EXE وإنشاء Windows Setup وSHA-256 ورفع artifact.
+- **Android CI:** نجحت اختبارات التطبيق وlint وبناء Debug وUnsigned Release ورفع الملفين.
+- روابط التحقق: [Windows CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498552836) · [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46498553027)
+- بقي القبول الفعلي على Windows وهاتف Android، والتوقيع الرقمي، والتخطيط العام لإجراءات الكتابة والاسترداد الآمن. هذا الإنجاز لا يعني اكتمال المشروع كله.
+
+## استئناف إصلاح حارس النفي المختلط والتحقق الكامل — `13cca7ec` — 2026-11-30
+
+- كشف Windows CI على `1a69d39` حالة لم يغطيها التعبير السابق: `show tabs but don't open a browser` كانت تمر إلى مخطط القراءة رغم أن الطلب يمنع فتح المتصفح.
+- وسّعت حارس الاستثناء لالتقاط صيغ `but/and + don't/do not/never/not`، مع الإبقاء على «ورجيني الملفات بس» طلب قراءة صالحاً.
+- أضفت اختبارات انحدار لـ `but don't` و`and don't` و`but do not` و`but never`، إضافة إلى اختبارات الاستثناء والنفي الموجودة.
+- **Windows push CI على `13cca7ec`:** `980 passed, 2 skipped` خلال 158.58 ثانية. نجح فحص بدء المصدر، صياغة إضافة المتصفح، اختبار الحمولة السحابية، PyInstaller، بدء EXE المعبأ، بناء Inno Setup، إنشاء SHA-256 ورفع artifact.
+- **Windows artifact:** `YourAssistantAgent-Windows-Setup-v6.0.0` — [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128) — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128/artifacts/15419924170). SHA-256 لملف ZIP المرفوع: `331f0213790f4eda0a16c98d28a22f78b4775663fad7132027f3756ce1da1e1f`.
+- **Android push CI على `13cca7ec`:** نجحت اختبارات Gradle وLint وبناء Debug وUnsigned Release. [workflow run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155).
+- **Android artifacts:** [Debug v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418578368) و[Unsigned v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155/artifacts/15418788290). SHA-256 لحزمتي ZIP المرفوعتين: `2bbac704d629382a35448c06c77101c80f2bb981ca90c635e1f481583c3cf74d` و`461f2184774cf9323f11c57dfdec12bc9d3ac34b9aa2586bcea1030dad7bfcea` على الترتيب.
+- هذه نتائج CI على runners وليست قبولاً مادياً. Windows Setup غير موقع بـ Authenticode، وAndroid Release غير موقع بمفتاح إنتاج؛ اختبار Windows وهاتف Android الفعليين ما زال مطلوباً.
+
+## تأمين Browser Bridge — `b4ed2f7d` — 2026-11-30
+
+- أزلت الاعتماد على العلامة الثابتة X-YAA-Bridge؛ أصبح كل طلب GET/POST يتطلب رمزاً عشوائياً مستقلاً ومصدراً من إضافة Chrome/Firefox.
+- يُحفظ الرمز مشفراً باستخدام SecurityManager ووسم AAD مستقل عن رمز Android. يولّد التطبيق الرمز تلقائياً عند أول تشغيل بعد فتح القفل.
+- أضفت صفحة خيارات للإضافة لحفظ الرمز في storage.local، وأزرار عرض/نسخ وتدوير في إعدادات Facebook داخل التطبيق.
+- تدوير الرمز يبطل الجلسة السابقة والأوامر المعلّقة. اختبارات التحقق تغطي المصدر، الرمز، التدوير، التشفير وطلبات الإضافة.
+- **Windows CI:** 982 passed, 4 skipped خلال 162.98 ثانية؛ نجح بناء EXE وSetup ورفع artifact.
+- **Android CI:** نجحت اختبارات الوحدة وLint وبناء Debug وUnsigned Release ورفع الملفين.
+- روابط Windows وAndroid وملفات الإصدار موثقة في جدول القبول وتقرير الاختبارات.
+- القبول الفعلي على Chrome/Edge/Firefox ما زال مطلوباً. الرمز لا يحمي من برمجية خبيثة تعمل بحساب Windows نفسه؛ هذه حدود موثقة وليست ادعاء أمان مطلق.
+
+
+## استقرار تنزيل Robolectric والتحقق من CI — `e65200f2` — 2026-11-30
+
+- كشف تشغيل Android السابق على `a4648f7` فشل اختبارات Robolectric عند جلب ملفات Android SDK المحاكية من `MavenArtifactFetcher` وقت التشغيل. لم يظهر في السجل فشل assertion خاصاً بمنطق التطبيق؛ كانت نقطة الفشل في تنزيل ملفات المحاكاة.
+- غيّرت مصدر تنزيل Robolectric إلى Google Maven Central mirror. لم أغيّر إصدار Robolectric أو منطق التطبيق.
+- **Android PR CI:** نجحت `:app:testDebugUnitTest` و`:app:lintDebug` و`:app:assembleDebug`، وانتهى Gradle بـ `BUILD SUCCESSFUL`. رُفع Debug APK فقط في تشغيل PR هذا.
+- **Android artifact:** [YourAssistantAgent-Android-Debug-v1.8.10](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600/artifacts/15426362675). SHA-256 لملف ZIP المرفوع: `f64668990d6382667a28fe7832c8a4c741bb7a9df21d8fdcc31ae59e9aa6a8bb`.
+- **Windows PR CI:** `983 passed, 3 skipped` خلال `167.79s`. نجح فحص المصدر، صياغة إضافة المتصفح، الحمولة السحابية، PyInstaller، بدء EXE المعبأ، Inno Setup، SHA-256 ورفع artifact.
+- **Windows artifact:** [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009). SHA-256 لملف ZIP المرفوع: `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714`.
+- هذا التحقق على runners فقط. Windows Setup غير موقع بـ Authenticode، وتشغيل Android هذا لم ينتج Release APK؛ القبول على Windows وهاتف Android ومتصفحات حقيقية ما زال مطلوباً.
+
+
+## Phase 3.5 — encrypted file-write recovery — d5821d2 — 2026-12-01
+
+- أضفت حفظًا مشفّرًا لمعاملات خطة الملفات باستخدام مفتاح SecurityManager ووسم AAD مرتبط بمعرّف المهمة والمحادثة. يبقى graph_json المرئي مقتصرًا على معرّفات الخطوات وأسماء الأدوات والاعتماديات؛ لا تُكتب المسارات أو معاملات الملفات كنص صريح في سجل التنفيذ.
+- بعد كل عملية كتابة ناجحة، يُحفظ دليل مشفّر: بصمة SHA-256 وحجم الملف للنسخ/النقل، وبصمة شجرة الملفات لفك ZIP، وهوية المجلد للإنشاء.
+- أُضيف الأمر /resume_file_plan ID. يرفض الاستئناف إذا بقيت كتابة معلّقة أو غير مؤكدة، ويطلب تسويتها يدوياً عبر /resolve_action. يتحقق من المخرجات السابقة، ويحوّل مراجع المجلدات المكتملة إلى مسارات محددة، ثم يعرض الخطوات المتبقية فقط لموافقة جديدة. لا يعيد تنفيذ الخطوات المسجلة كمكتملة.
+- لا تُحفظ بيانات الاستئناف إذا كانت ذاكرة المحادثة معطلة أو مفتاح الأمان غير مفتوح. تعطيل ذاكرة المحادثة أو تحويل الجلسة إلى خاصة أو حذفها يمحو الحمولة المشفرة. عند اكتمال سلسلة المتابعة بنجاح تُحذف حمولات السلسلة كلها.
+- Windows CI: 1,029 passed, 2 skipped in 172.57s. نجح فحص المصدر والحمولة السحابية، PyInstaller، تشغيل EXE المعبأ، Inno Setup، SHA-256 ورفع Setup artifact.
+- Windows Setup artifact: [run 46591532508 / artifact 15458909364](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508/artifacts/15458909364). SHA-256 لملف ZIP المرفوع: 058db58b0cd053093a0ef834e7eb601d7621a8980942c85202d2e43c0ffba462.
+- Android CI: [run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509) — unit tests وlint وDebug build نجحت. [Debug artifact 15459751088](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088)، SHA-256 لملف ZIP: 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95.
+- هذه نتائج CI وليست قبولاً مادياً. Windows Setup غير موقع بـ Authenticode، وAndroid PR run أنتج Debug فقط. التجربة على Windows وهاتف Android فعليين ما زالت مطلوبة.
+- التالي: اختبار تكامل أمر الاستئناف من الخدمة، ثم استكمال التخطيط الهرمي العام وتمرير البيانات المهيكلة بين الخطوات. لا تزال الذاكرة الدلالية والتشفير الكامل لقاعدة SQLite ومراجعة الأمان المستقلة مفتوحة.
+
+
+## التحقق من الاستئناف الفعلي وتنظيف الحمولة — 79a8cba — 2026-12-01
+
+- أضفت اختبار تكامل من واجهة RemoteAssistant حتى التنفيذ: تبدأ الخطة بإنشاء مجلد، ثم تتوقف، وبعدها يعرض الأمر /resume_file_plan الخطوة المتبقية فقط. بعد الموافقة تُنسخ الملفات من دون إعادة إنشاء المجلد.
+- عند نجاح آخر خطوة، يحذف التخزين الحمولات المشفّرة من المهمة الحالية وكل أسلاف سلسلة المتابعة. يظل سجل الحالة المختصر متاحاً دون الاحتفاظ بالمسارات.
+- حسّنت التحقق من المخرجات: فتح الملفات للتحقق دون اتباع الروابط الرمزية حيث يدعم النظام ذلك، ورفض أشجار ZIP التي لا يمكن فحصها بالكامل أو تتجاوز حدود التحقق.
+- **Windows CI:** 1,030 passed, 2 skipped in 147.82s. نجح فحص المصدر، الحمولة السحابية، PyInstaller، بدء EXE، Inno Setup، SHA-256 ورفع artifact.
+- **Windows Setup:** [run 46592573753 / artifact 15459314778](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778). SHA-256 لملف ZIP المرفوع: b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. التوقيع Authenticode تخطّاه CI لعدم استخدام أسرار الإنتاج.
+- **Android CI:** [run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756) — unit tests وlint وDebug assembly ناجحة. [Debug artifact 15459643379](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379)، SHA-256 لملف ZIP: 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38.
+- تم التحقق من أن CI احتفظ بتشغيل Windows واحد وتشغيل Android واحد للفرع.
+- التالي: typed output-to-input dataflow، ثم توسيع التخطيط الهرمي عبر مهام القراءة والكتابة. ما زالت الذاكرة الدلالية، التشفير الكامل لـSQLite، التوقيع الإنتاجي، والقبول على الأجهزة الفعلية ومراجعة الأمان المستقلة مفتوحة.
+
+
+## Typed file-action outputs — 2026-12-01 — implementation pending CI
+
+- Extended the bounded file-action graph so an extract_zip node produces a typed directory output that later create_folder.parent_from and copy_file/move_file/extract_zip.destination_from nodes may consume.
+- Kept file outputs typed separately: only copy_file and move_file may feed source_from or path_from. A file output cannot be used where a directory is required.
+- Updated plan validation and preview rendering to resolve typed source references consistently, including model-generated references rather than only literal source paths.
+- Added regression tests for extracting a ZIP and using its output directory as the destination/parent of later operations, plus rejection of a file-to-directory type mismatch.
+- Code/test commits: 2741064, 5b1cf68, e57cd50, e0073eb, 1e836c5.
+- CI status: not yet reported for these commits. Do not mark this milestone VERIFIED until the Windows and Android PR checks complete. Physical-device acceptance, general hierarchical planning across read/write tools, semantic memory, whole-database encryption, signing and independent security review remain open.
+
+
+## Typed file-to-file dataflow — 2026-12-01 — implementation pending CI
+
+- Added regression coverage proving a completed copy_file output can be used as the source of a later copy_file operation through source_from, with the resolved path shown in the reviewed plan and the dependent write dispatched only after its dependency completes.
+- Added regression coverage proving a copied ZIP archive can be consumed by a later extract_zip operation through path_from. The resulting extracted tree is verified on disk.
+- Added a negative type test proving a create_folder directory output cannot be used as a file source.
+- Test commit: 4779302. This extends the previous ZIP-directory-output tests (2741064, 5b1cf68, e57cd50, e0073eb, 1e836c5).
+- CI has not yet been confirmed for this newest test commit. Do not mark this checkpoint verified until fresh Windows and Android runs complete. General mixed read/write hierarchical planning, semantic memory, whole-database encryption, physical-device acceptance, signing and independent security review remain open.
+
+
+## Typed file-output recovery — 2026-12-01 — CI pending
+
+- Added an end-to-end regression for interrupted copy-to-copy plans: after the first copy is recorded as returned, resume verifies its SHA-256/size evidence, resolves the completed copy output into the remaining step's literal source path, removes the completed dependency, and copies only the remaining file.
+- The test also confirms the dependent write is not replayed and the final destination contains the expected content.
+- Test commit: `997d965`. This extends typed dataflow coverage from `4779302` and earlier commits.
+- Latest Windows/Android CI status is not yet confirmed for this new head. Do not mark the typed-dataflow milestone verified until both fresh jobs pass.
+
+
+## Windows CI regression repair — 2026-12-01
+
+- Latest Windows run `46604700562` exposed a missing `_existing_file` helper in `file_action_graph.py`; this caused 20+ file-graph tests to fail and cascaded into two service approval/resume tests. Restored a regular-file-only resolver using `RemoteFiles._mutation_path(..., file=True)` and `stat.S_ISREG`, preserving shared-root and symlink protections. Fix commit: `12cdb4f`.
+- One additional regression test incorrectly expected an extracted ZIP directory output to be rejected as a destination. That is a supported typed directory reference. Corrected the negative test to use the ZIP directory as a file source instead; the positive extraction-directory destination tests remain. Test correction commit: `beea87e`.
+- Android CI for the previous code head passed (run `46604700969`: unit tests, lint, Debug build and artifact upload). Windows failed with 1,020 passed, 24 failed, 2 skipped; failures were isolated to the missing helper and the incorrect type assertion above.
+- Both platforms must be rerun on the repaired head before this milestone can be accepted. Do not merge or release until Windows is green.
+
+
+## Windows CI follow-up — 2026-12-01
+
+- Repair head `8a7f74a` passed Android CI (unit tests, lint, Debug assembly, artifact upload) but Windows CI reported 1,040 passed, 4 failed, 2 skipped. Three failures exposed an overly generic successful file-action receipt that omitted output paths; one exposed missing ZIP source-size metadata in preview.
+- Fixed the execution receipt to include every reviewed output path and retained the source size for ZIP extraction nodes, allowing preview to report the archive size. Commit: `51ed380`.
+- Fresh Windows and Android CI must verify this head before acceptance. The prior Android success does not cover this commit.
+
+
+## Typed file-action dataflow — verified by CI — 2026-12-01
+
+- Latest head: `76507908380fccb3a007cd2d44b8bb6d77aeba80`.
+- Windows PR CI run `46614887758`: **1,044 passed, 2 skipped** in 178.63 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all passed. [Windows Setup artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758/artifacts/15470047272).
+- Android PR CI run `46614887743`: Gradle unit tests, lint and Debug assembly passed (`BUILD SUCCESSFUL`). [Android Debug artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743/artifacts/15468094869). PR workflow intentionally produced Debug only, not a production-signed release.
+- Verified typed directory and file outputs, copy-to-copy and copied-ZIP-to-extract chains, wrong-type rejection, and safe resume of completed file outputs by the Windows suite.
+- The workflow cleanup job also passed and retained one current Windows and one Android run.
+- This verifies hosted CI only. It does not verify real Windows/Android pairing, live audio, physical browser compatibility, production signing, whole-database encryption or independent security review.
+
+## Next goal checkpoint
+
+1. Generalize the separate read-only and file-write graphs into a shared typed workflow contract without weakening approval, encrypted arguments, output evidence, cancellation or unknown-write reconciliation.
+2. Add cross-tool dataflow only for explicitly declared, typed outputs; no arbitrary prompt interpolation or tool-result instructions.
+3. Extend memory retrieval with an evaluated, privacy-preserving semantic layer only after choosing a local/remote embedding policy and deletion contract.
+4. Design and test whole-database encryption/migration/rollback as a separate storage project; do not silently replace SQLite or risk existing user data.
+5. Complete physical device, external-network, browser, audio and signed-release acceptance when the owner supplies the required devices and signing setup.
+
+
+## Shared mixed-workflow contract foundation — 2026-12-01 — CI pending
+
+- Added `src/yaa_lite/agent/workflow_graph.py` as a shared strict contract for mixed read and file-write DAG proposals. It supports the existing bounded read-only inventory allowlist and the existing four safe file operations only.
+- Mixed dependencies are topologically ordered. Read steps may gate later steps but their free-form observations are opaque and cannot be interpolated into write paths. Typed references are restricted to compatible file-write outputs and must be explicit dependencies.
+- The file-write subset reuses the existing strict `file_action_graph` argument validator. The new module is validation-only: it does not dispatch tools, persist plans or change the current approval/recovery paths. A shared executor/ledger remains the next implementation slice.
+- Added `tests/test_workflow_graph.py` for ordering, read-output isolation, typed reference checks, cycle/unknown-tool rejection and schema boundaries. Fresh CI for this new contract is pending; do not mark it verified until tested on the PR head.
+
+
+## Android PR release-build gate repair — 2026-12-01
+
+- Found that the Android PR job tested and assembled Debug only: on pull_request events `GITHUB_REF` is `refs/pull/<n>/merge`, so the branch-only shell condition did not select `assembleRelease`, and the branch-only unsigned artifact condition skipped the unsigned Release APK.
+- Updated `.github/workflows/build-android.yml` to recognize `GITHUB_HEAD_REF=codex/cognitive-development` for pull requests, build `:app:assembleRelease`, and upload the unsigned Release APK artifact for this PR. Signed Release upload remains restricted to a configured private keystore on `main`.
+- Commit `d773533`. Fresh Android and Windows PR CI is required for this workflow change; no Release APK is considered verified until its artifact exists and its build step succeeds.
+
+
+## Mixed-workflow validation hardening — CI verified — 2026-12-01 — `418c201`
+
+- Hardened `src/yaa_lite/agent/workflow_graph.py`: typed output references are validated as bounded node IDs before dictionary lookup. Malformed model values such as arrays and objects now fail closed with `ValueError`, rather than leaking an unhandled `TypeError`.
+- Added parameterized regression coverage in `tests/test_workflow_graph.py` for both unhashable reference shapes.
+- Windows PR CI run [46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764): **1,058 passed, 3 skipped** in 201.59 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload all passed.
+- Windows Setup artifact: [15474342407](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764/artifacts/15474342407). The installer remains unsigned.
+- Android PR CI run [46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759): unit tests, lint, Debug assembly and unsigned Release assembly passed. Artifacts: [Debug 15473563064](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473563064) and [Unsigned Release 15473877605](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473877605).
+- Both workflow cleanup jobs passed and retained exactly one current Windows run and one Android run.
+- This verifies the mixed-graph validator and hosted CI only. The shared graph remains validation-only: a unified executor, encrypted mixed-plan ledger, cancellation and safe mixed-plan resume are still not implemented. Physical device acceptance, production signing, whole-database encryption and independent security review remain open.
+- Repository remains Public. PR #2 remains Draft. `main` remains at `4940b44d03fe2ba33a896911609443a5bca517c5`.
+
+**Next implementation slice:** design the shared mixed-workflow executor and durable ledger, reusing the existing approval, encrypted payload, evidence and unknown-write reconciliation boundaries. Do not enable mixed execution until those tests exist.
+
+
+## Mixed-workflow persistence codecs — CI verified — 2026-12-01 — `3a60eb9`
+
+- Added `encode_workflow_graph` for stable metadata-only graph storage. It excludes file paths, names and exact write arguments.
+- Added versioned `encode_workflow_resume_payload` and `decode_workflow_resume_payload` for the exact mixed plan and output evidence intended for authenticated encrypted storage.
+- Evidence validation is tied to the producing operation: copy/move outputs require file size and SHA-256; created folders require directory identity; ZIP extraction requires a bounded-tree digest shape. Read nodes cannot carry write-output evidence.
+- Hardened direct graph validation to reject non-list/tuple inputs with a controlled `ValueError`.
+- Added tests for metadata redaction, round-trip recovery payloads, output-evidence type checks, tampered tool rejection and invalid top-level graph inputs.
+- Windows PR CI [46625413579](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579): **1,067 passed, 3 skipped** in 169.59 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and Setup artifact upload all passed.
+- Windows Setup artifact: [15473603978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579/artifacts/15473603978). It remains unsigned.
+- Android PR CI [46625413664](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664): unit tests, lint, Debug assembly and unsigned Release assembly passed. Artifacts: [Debug 15474563636](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474563636) and [Unsigned Release 15474838066](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474838066).
+- Both workflow cleanup jobs succeeded and retained exactly one current Windows run and one Android run.
+- Important boundary: the codecs are not yet connected to SQLite or an executor. Mixed workflow execution, encrypted database persistence, cancellation, step checkpoints, manual reconciliation and safe resume remain open. Do not enable mixed writes until those integration tests exist.
+
+**Next implementation slice:** integrate the codecs with a dedicated mixed-run ledger in `desktop_runs` / `desktop_run_steps` / `desktop_run_payloads`, using a separate AAD namespace and preserving existing file-action recovery semantics.
+
+
+## Mixed-workflow SQLite ledger foundation — CI verified — 2026-12-01 — `8101933`
+
+- Added `ChatDB.start_mixed_workflow_run`: validates the mixed graph, stores only redacted metadata in `desktop_runs.graph_json`, and stores ordered step records. Read aliases are normalized to their actual read-only tool names in the ledger so they are not misclassified as mutations.
+- Added a separate `yaa-mixed-workflow-resume:v1` authenticated-encryption AAD namespace and optional encrypted mixed-plan payload persistence, gated by non-private session memory consent and an unlocked SecurityManager.
+- Added `checkpoint_mixed_workflow_step` to validate the matching file-write node, persist operation-specific evidence in the encrypted payload, and atomically mark the write as returned.
+- Added `get_mixed_workflow_resume` to decrypt only for an unlocked, memory-enabled, non-private session and verify that decrypted nodes match the redacted ledger.
+- Successful mixed-run completion now clears encrypted payloads in its lineage. Existing private-session and memory-disable cleanup paths cover mixed runs.
+- Regression tests cover metadata redaction, read-tool normalization, unresolved-write blocking, encrypted reopen/retrieval, wrong-evidence rejection, private-session rejection and memory-disable payload deletion.
+- Windows PR CI [46626909996](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996): **1,070 passed, 3 skipped** in 197.26 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact: [15476851559](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996/artifacts/15476851559). It remains unsigned.
+- Android PR CI [46626910012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012): unit tests, lint, Debug and unsigned Release assembly passed. Artifacts: [Debug 15476771168](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476771168) and [Unsigned Release 15476975978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978).
+- Both cleanup jobs passed and retained exactly one Windows and one Android run.
+
+**Important remaining boundary:** this is a persistence foundation, not an executable mixed workflow. The service has not yet connected mixed-plan preview/approval to a unified executor. Cross-node execution, cancellation, uncertain-write reconciliation, continuation validation and safe resume are still open.
+
+**Next implementation slice:** add a deterministic remaining-graph/recovery algorithm, then a unified executor that dispatches reads and one approved file mutation at a time while preserving the existing file-action checks.
+
+
+## Latest verified mixed-workflow ledger checkpoint — 2026-12-01 — `60b3203`
+
+- The dedicated mixed-workflow SQLite ledger, encrypted resume payload, evidence checkpoint and privacy/memory lifecycle tests remain green on the latest PR head.
+- Windows PR CI [46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612): **1,071 passed, 2 skipped** in 181.65 seconds. Source startup, extension syntax, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact: [15479370622](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612/artifacts/15479370622). It remains unsigned.
+- Android PR CI [46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548): unit tests, lint, Debug and unsigned Release assembly passed. Artifacts: [Debug 15479485483](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15479485483) and [Unsigned Release 15478205530](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15478205530).
+- Both workflow cleanup jobs passed and retained exactly one current Windows run and one Android run.
+- Updated both CI workflows with `paths-ignore` for documentation-only changes (`docs/**` and Markdown files). Code and workflow changes still trigger the required builds; documentation-only updates no longer consume Windows/Android runs.
+- Repository remains Public; PR #2 remains Draft; `main` remains untouched at `4940b44d03fe2ba33a896911609443a5bca517c5`.
+
+**Next engineering step:** deterministic mixed-graph recovery calculation, followed by the service-level preview/approval and unified executor. Do not enable mixed execution before uncertain-write reconciliation and resume tests are complete.
+
+
+## CI path-filter behavior and latest PR run — 2026-12-01 — `d86ba70`
+
+- Verified the latest head after documentation updates: Windows PR run [46629104618](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104618) passed **1,071 tests, 2 skipped** in 173.01 seconds. Packaged startup, Inno Setup, SHA-256 and artifact upload passed. [Windows Setup artifact 15478447383](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104618/artifacts/15478447383).
+- Android PR run [46629104556](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556) passed unit tests, lint, Debug and unsigned Release assembly. [Debug 15479411662](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479411662) and [Unsigned Release 15479321773](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46629104556/artifacts/15479321773).
+- Both cleanup jobs passed and retained one Windows and one Android run.
+- **Path-filter caveat:** GitHub evaluates `paths-ignore` against the full PR diff, not only the latest commit. Therefore a docs-only commit added to this existing code-bearing PR still triggered CI. The filter skips a PR/push only when its entire changed-file set is documentation/Markdown. Keep this distinction explicit; do not claim that every docs-only commit in an existing code PR is skipped.
+
+
+## Latest integrated mixed workflow — CI verified — 2026-12-01 — head 1640262
+
+This checkpoint supersedes older entries that described mixed execution as unconnected.
+
+- Connected bounded mixed read/write planning to the remote service. The model proposes a graph, the application independently validates it, previews it and requires explicit owner approval before mutation.
+- Added one-step execution with session, privacy, permission and cancellation rechecks. Read results are bounded and not interpolated into write arguments.
+- Writes are checkpointed before dispatch. Operation-specific output evidence is encrypted before the ledger marks a write returned.
+- Added safe continuation via /resume_mixed ID: verifies source plan and outputs, rejects unresolved writes, reconstructs only remaining steps, previews them and requires fresh approval. Completed writes are not replayed.
+- Uncertain writes require owner inspection and explicit reconciliation via /resolve_action ID STEP completed|not_done.
+- Integration tests cover preview-before-approval, execution, metadata redaction, continuation after reconciliation, cancellation and access revocation.
+- Windows CI [46665712021](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021): **1,086 passed, 2 skipped** in 182.55s. Packaged EXE, installer, SHA-256 and artifact upload passed. [Unsigned Setup artifact 15495999580](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021/artifacts/15495999580).
+- Android CI [46665711981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981): unit tests, lint, Debug and unsigned Release passed. [Debug 15496234810](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981/artifacts/15496234810) · [Unsigned Release 15497360509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981/artifacts/15497360509).
+- Both cleanup jobs succeeded and retained exactly one Windows and one Android run.
+
+Still open: semantic/embedding memory; whole-database encryption with migration/rollback; physical Windows, Android, browser and external-network acceptance; production signing; independent security review. Do not merge or release until required external acceptance gates are met.
+
+
+## Bilingual memory retrieval checkpoint — 2026-12-01
+
+- Commit `4112003` adds bounded, local-only concept matching across a small fixed Arabic/English vocabulary, subordinate to lexical matches. No embeddings, provider requests, or persistent plaintext indexes are introduced.
+- Verified Windows CI [46693820340](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46693820340): **1,089 passed, 3 skipped**; source and packaged startup, Inno Setup and checksums succeeded. Authenticode signing was skipped.
+- Verified Android CI [46693820260](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46693820260): tests, lint and both artifact uploads succeeded. Production signing was skipped. Both cleanup jobs passed.
+- Subsequent hardening in this checkpoint rejects concept-only results when a query contains unrecognized non-stopword terms, and adds a regression test; fresh CI required for that change.
+- Continue with a single maintainer, as requested by the owner. General semantic embeddings, whole-database encryption, physical acceptance, production signing and independent review remain open. No merge to main or privacy change.
+
+
+## Database migration prerequisite — restore preflight hardening — 2026-12-01
+
+- The previous bilingual memory hardening commit `986461a` passed Windows and Android CI ([Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46728998297), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46728998367)).
+- Backup restore now refuses archived live SQLite sidecars and refuses to overwrite the database while destination WAL, SHM or rollback-journal files exist. Backup creation excludes journal sidecars. SQLite quick_check and owner-note key validation apply to the live database destination, including legacy shared-root config aliases. Three targeted regressions added. Fresh CI required.
+- This is a preflight safeguard, not whole-database encryption, a fully transactional multi-file restore, or a guarantee against concurrent database opening. Physical migration/rollback acceptance and production signing remain open.
+
+
+## Extended memory-content encryption — 2026-12-01 — CI pending
+
+- Previous restore preflight checkpoint `e57e649` passed [Windows CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46730516667) and [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46730516648).
+- Extend the existing authenticated key-marker policy to all memory item content. Legacy plaintext non-owner memory is migrated on opening with the correct unlocked security manager. Non-owner content uses separate AAD binding row ID, kind and provenance; protected reads, writes, enable/delete operations and global search require the matching key.
+- Protected non-owner search scans up to 2,000 visible recent active items in memory, not a plaintext index. Metadata, chats, other tables and existing historical copies are not encrypted by this change. Older app versions should not open a migrated live database; migration/rollback compatibility needs further validation.
+- Three new regressions and updated migration expectations cover key gating, migration, search, and ciphertext substitution. Fresh CI required. Full database encryption, general semantic embeddings, physical-device acceptance, signing and independent review remain open.
+
+
+## Backup publication safety — 2026-12-01 — CI pending
+
+- Extended memory encryption commit `b79b0e0` passed Windows CI (**1,096 passed, 3 skipped**) and Android CI: [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46732398651), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46732398656).
+- Backup creation now stages authenticated ciphertext in a same-directory temporary file, flushes it before atomic replacement, and cleans the temporary file on handled failures. A publication or flush error cannot truncate an existing backup. Three regressions cover failed publication, failed flush and successful replacement.
+- This strengthens backup reliability for later database migration; it is not live whole-database encryption, multi-file atomic restoration or a guarantee of durability after sudden power loss. Fresh CI and physical acceptance are required.
+
+
+## Pending-action confidentiality — 2026-12-01 — CI pending
+
+- Previous backup publication checkpoint `567398e` passed Windows CI (1,098 passed, 4 skipped) and Android CI: [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46734325731), [Android](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46734325750).
+- Pending approval arguments and summary now use authenticated encryption in protected profiles, with a separate AAD domain bound to session ID and tool name. Locked/wrong-key and malformed payloads fail closed. Legacy plaintext pending previews are cleared when migrating with the matching key; a fresh approval is required rather than preserving stale authority.
+- Four regression tests cover encrypted storage, session/tool substitution, fresh preview after migration and malformed JSON. Fresh CI required. Tool/session metadata, chat transcripts and other tables remain plaintext; this is not full-database encryption.
+
+## Consolidated local development batch — 2026-12-01
+
+Base source archive corresponds to remote head `622f8b69935157125e65e96cb11feef3734a8598`; both hosted builds for that base succeeded. No subsequent remote push, merge, privacy change or release was performed. A single maintainer worked in a local checkout.
+
+- Added authenticated field encryption for chat messages, session title/category, activity and task-event details, with transactional migration, key-gated access, in-memory search and rollback/backup tests. Fixed UI database sharing and late security attachment. The two pre-existing recovery integration tests initially failed because they injected a key without migrating the DB; they retain their original assertions and now exercise the public authenticated attach-and-migrate path. Both pass.
+- Added explicit loopback-only `/memory_semantic` API integration, response bounds, privacy recheck and no persistent vectors. Mock HTTP contract tests pass; actual embedding model and relevance evaluation remain outstanding.
+- Added versioned named read-only procedures with explicit save/run approvals, stale revision rejection, session permission checks and exact run/step evidence binding.
+- Fixed every-launch password mode to refuse session cache unlock and remove stale cached material on a best-effort basis. Raw prompt/reply text no longer duplicated by direct chat request/reply activity logging.
+- Full post-fix Python suite on Linux in five isolated shards: **1,115 passed, 12 skipped, 0 failed** (170 + 218 + 266 + 221 + 240 passed; skips 2 + 10). Launcher `--self-test`, Python compilation, browser extension JavaScript syntax and `git diff --check` succeeded. Windows/Android CI for this local batch not run. No real embedding model, physical devices, Android SDK, Windows installer compiler, production signing or independent review available here.
+- Outstanding: whole-page database encryption, remaining general hierarchical planning and procedure capabilities, provider/dialect evaluation, real cross-network Windows/Android/browser/audio acceptance, migration/rollback on target platforms, performance and independent security review, signing. Do not claim 100% or publish before acceptance. See `LOCAL_COGNITIVE_BATCH_AR.md`.
+
+## Consolidated local continuation — 2026-12-02
+
+- Preserved the previous local batch and remote base `622f8b6`; latest matching hosted Windows and Android runs [46736554941](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46736554941) and [46736554802](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46736554802) completed successfully for that base, not for local changes. No remote write.
+- Scheduled rule names, commands, source URLs, group keywords, weekdays, post URLs and selected group lists now use authenticated field encryption bound to rule ID and field name. Legacy data migrates transactionally; protected rule reads/search/due selection fail closed on a missing/mismatched key or damaged content. Four regressions cover migration, rollback, substitution, scheduled selection and portable restore. Immutable numeric policy/timing/status metadata and other pages remain outside field protection. Whole-page encryption is not implemented.
+- Added `tools/evaluate_semantic_memory.py`: 12 synthetic bilingual cases, separate top-one and abstention metrics, latency and provider errors, nonzero exit unless all cases pass. Two evaluation contract tests pass. The actual local probe returned 12 provider errors because the embedding server/model is not configured; no real relevance score is claimed.
+- Focused scheduling, planning and encrypted chat regression run: 52 passed. Added portable-rule backup and benchmark tests. Full Linux suite after correction of initial harness import/time-limit issues: **1,121 passed, 12 skipped, 0 failed** in five isolated shards (176 + 218 + 266 + 221 + 240 passed). All five exit codes 0. Python compile and `git diff --check` succeeded. No target builds for this batch.
+- Remaining at that checkpoint: whole-file primary database encryption had not yet been implemented. This item is superseded by the following 2026-12-02 checkpoint, which adds the custom AES-GCM snapshot layer; target-Windows migration/rollback acceptance, independent review and ancillary OS-memory threat review remain open.
+
+
+## Consolidated encrypted storage and reusable procedures — 2026-12-02 — local only
+
+- Added `src/yaa_lite/storage/encrypted_sqlite.py`: authenticated AES-GCM snapshot format (`YAADB1`), in-memory SQLite, memory temp store, per-transaction atomic ciphertext publication, per-file OS locks, symlink rejection, fail-closed wrong-key/tamper behavior and legacy plaintext migration with integrity/WAL checks. The production app closes the shared store on full shutdown.
+- Protected backup creation reads the encrypted primary database into memory, sanitizes the snapshot and includes it only inside the encrypted backup container. Restore validates archive/database integrity and security metadata, rejects wrong-key restores before writing other files, prevents plaintext downgrade, re-encrypts protected profiles, and updates an already-open store instead of leaving stale state. Failed security attachment leaves legacy DB access read-only rather than allowing plaintext writes. Unprotected legacy backup snapshots remain plaintext for compatibility when no security metadata/key marker exists.
+- Android desktop-text receipts and relay replay stores now use separate token/channel-derived keys and distinct AAD domains. Their database filenames are pairing/channel scoped; legacy plaintext databases migrate and are removed after successful encrypted publication.
+- Reusable procedures now support both ordered read-only steps and bounded dependency graphs over windows, installed apps, active UI counts, browser-tab titles and file metadata. Every run needs fresh owner approval and exact revision/graph/ledger evidence. A second procedure cannot clear cancellation for an active task. No write-capable or arbitrary-argument procedures are enabled.
+- Focused verification: **48 DB/backup**, **45 mobile/relay**, **146 remote-service**, **56 file-action graph**, and **97 read-graph/workflow/semantic tests** passed (392 focused passes). The complete collection of 1,151 tests then ran in 10 isolated shards: **1,139 passed, 12 skipped, 0 failed**. `compileall`, launcher `--self-test` and browser-extension `node --check` passed.
+- Synthetic encrypted DB performance sample: initialization 8.41 ms; 500 ~500-byte message commits into a ~450 KB database took 0.877 s (1.75 ms mean/commit on this Linux container). Not a target-Windows performance guarantee.
+- No GitHub changes pushed in this local checkpoint. Hosted Windows/Android CI for this batch, physical devices, Android SDK/Gradle, Windows installer toolchain, authorized signing and independent security review remain unavailable here. The local changes must not be labeled production accepted until those gates pass.
+
+## Encrypted-store concurrency hardening — 2026-12-02 — local, not uploaded
+
+- Fixed a lock-order inversion between the encrypted-store registry and per-store lock. Final reference release now follows the same registry-to-store order as retain/reopen, preventing a close/reopen deadlock.
+- Restore preflight and snapshot replacement now hold a temporary store reference across the operation, so a concurrent UI shutdown cannot close the in-memory SQLite connection midway through restore.
+- Failed encrypted connection-context entry now releases its lock and poisons the store when the SQLite connection cannot be safely inspected; it no longer strands a re-entrant lock after an entry exception.
+- Added deterministic lock-order, failed-entry and close-during-restore regressions. `tests/test_encrypted_sqlite.py`: 9 passed; combined encrypted SQLite/chat/backup tests: 30 passed; relay/mobile tests: 45 passed; remote service: 146 passed. `compileall`, launcher `--self-test` and JavaScript syntax checks passed.
+- Full suite was not rerun after this latest concurrency-only change. The preceding consolidated checkpoint reported 1,139 passed / 12 skipped; it is not evidence for the new tests or a hosted Windows/Android build.
+- Real embedding evaluation still returns 0/12 because no local model server is configured. Physical target acceptance, production signing and independent security review remain blocked.
+
+## Mobile worker shutdown and receipt-store lifecycle — 2026-12-02 — local, not uploaded
+
+- Fixed delayed encrypted desktop-receipt cleanup when `MobileServer.stop()` reaches its bounded worker-join timeout while an in-flight handler is still finishing. The primary task worker now releases its receipt-store reference in `finally` after it exits; `stop()` and worker finalization share one locked detach/close path.
+- Added an assertion to the graceful-shutdown regression proving the receipt store is released after the blocked worker exits, before a restarted server reopens the same pairing-scoped database.
+- Combined local integration run covering encrypted SQLite, chat migration, backup/restore, relay and mobile HTTP lifecycle: 76 passed. The test process completed in 34.95 seconds.
+- This is a local Linux result only; Windows thread shutdown and physical Android reconnect remain part of hosted/native acceptance.
+
+## Complete local regression after concurrency and mobile cleanup fixes — 2026-12-02
+
+- Full suite executed in one process with the Windows CI import mode: `PYTHONPATH=src python -m pytest -q tests --import-mode=importlib --disable-warnings`.
+- Result: **1,143 passed, 12 skipped, 0 failed** out of 1,155 collected; exit code 0; 318.40 seconds. This includes the new encrypted-store lock-order, connection-entry, restore-reference, lock-symlink and mobile delayed-worker cleanup regressions.
+- `compileall`, launcher `--self-test`, browser-extension `node --check`, and `git diff --cached --check` passed in the local Linux environment. The exact final patch was also applied to a clean reconstruction of base `622f8b6` and matched the consolidated source tree.
+- This remains Linux source-test evidence only. Fresh hosted Windows/Android CI for this candidate, real local embedding model quality, physical devices/browser/network/audio, production signing and independent security review remain open.
+
+
+## Authenticated primary-database downgrade guard — 2026-12-02 — local, hosted CI pending
+
+- Review identified that a valid plaintext SQLite file placed at the protected database path could be mistaken for a legacy profile and re-migrated. A missing protected database could also be treated as a new empty database.
+- Added a `YAADB1` marker and master-key HMAC in the external `security.json` state, written after the encrypted snapshot has been atomically published. If present, the marker rejects a plaintext replacement and refuses silent recreation of a missing protected database. Previously encrypted files without the marker are authenticated and marked on open; legacy plaintext profiles without a marker retain the explicit one-time migration path. Password rotation preserves the marker.
+- Added six regressions: valid plaintext downgrade, missing database, marker authentication, encrypted-file compatibility re-marking, legacy plaintext migration, and password rotation. Focused encrypted SQLite/chat/backup selection: **77 passed**.
+- `compileall`, launcher `--self-test`, browser-extension JavaScript syntax and `git diff --check` pass locally. This does not prevent rollback of both the database and the entire security-state file to a pre-migration backup. Full suite, target Windows/Android CI, physical acceptance, signing and independent review remain outstanding for this latest change.
+
+
+## Hosted Windows/Android acceptance — 2026-12-02 — `3bdc490`
+
+- The earlier Windows red CI was traced to plaintext SQLite migration running while legacy database/WAL/SHM handles could still be held open. The development branch now closes plaintext SQLite connections after each transaction, verifies that legacy WAL/SHM state is safe before migration, and updates the migration regressions to release test handles deterministically. These changes are included in the current branch ancestry.
+- The subsequent workflow-graph review found a separate nested-group dependency bug: a group-level prerequisite barrier was not inherited by every root step in its dependent child group. The compiler now applies inherited barriers to each root in that scope while preserving local dependency edges. Nested mixed-workflow tests cover the barrier and nested scope behavior.
+- Current head: `3bdc4905577a1341dc86700ca5567a9517b4783d`. All four current PR checks are green: Windows build, Android build, and both CI-run-retention jobs.
+- Windows run [46850477565](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477565) passed the source startup self-test, extension syntax check, full current test step, cloud-only payload check, PyInstaller packaging, packaged EXE startup, Inno Setup compilation, SHA-256 generation and artifact upload. The Windows installer artifact is [YourAssistantAgent-Windows-Setup-v6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477565).
+- Android run [46850477555](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) passed unit tests, lint, Debug assembly and unsigned Release assembly; Debug and unsigned Release artifacts were uploaded. See [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555).
+- No production signing was performed: signing steps were skipped because authorized signing secrets are not configured. Both Android artifacts are unsigned, and Windows Setup is unsigned.
+- This clears the hosted-CI red status for the current development head. It does **not** mean the product is 100% accepted or production-ready. Remaining gates: physical Windows/Android/browser/network/audio acceptance; real embedding-model relevance evaluation (the configured evaluator previously returned provider errors because no trusted model endpoint was available); broader semantic/tool planning; independent cryptographic/security review; Windows migration/rollback testing on a real target; OS pagefile/crash-dump threat assessment; and authorized production signing.
+- The PR remains a draft and the development branch remains separate from `main`. No merge or production release was made.
+
+
+## Provider-boundary contract hardening — 2026-12-02 — consolidated branch batch
+
+- Extended the provider tool-contract validator to recursively check nested object properties and required keys, reject unadvertised nested properties, and enforce array item schemas, item counts and uniqueness, string lengths/patterns, and numeric inclusive/exclusive bounds and multiples. The application-level validators remain the final authority.
+- Tightened non-streaming tool dispatch: a model proposal is accepted only when the provider reports `finish_reason=tool_calls`; a missing or different completion reason is rejected before the application dispatcher receives it. The streaming assembler already enforced this condition and now has an explicit regression for a missing final tool-call status.
+- Updated the local-provider HTTP fixture and provider contract tests to model the required completion status. Added nested-valid and nested-invalid schema regressions.
+- The existing service integration coverage for a one-step inventory continuation after SQLite reopen was rechecked: the completed read is not replayed, the continuation waits for a fresh approval, duplicate approval is ignored, and a continuation cannot be resumed twice.
+- These source/test changes are prepared for one consolidated branch publication. Hosted Windows and Android CI for this exact batch is the next acceptance gate; no physical-device, real-model-quality, signing or independent security result is inferred.
+
+
+## Windows CI fixture correction — 2026-12-02 — follow-up batch
+
+The exact-head run `46910857321` completed the Windows test step with **1,176 passed, 2 skipped and 3 failed**. Log inspection isolated all three failures to provider mocks that omitted `finish_reason=tool_calls`: the Groq cloud compatibility fixture, the personal-assistant OpenAI-style fixture, and the local-provider owner-approval fixture. The latter's second downstream request did not occur because its first tool proposal was correctly rejected. The runtime's strict provider-completion gate remains unchanged. These three fixtures now return the correct protocol status; the updated test suite and documentation are being published together. Windows CI must pass again before packaging acceptance can be claimed. Android CI for the preceding commit passed and both Android artifacts were uploaded.
+
+## Cooperative cancellation hardening — 2026-12-02 — commit `800da7b`
+
+The mixed workflow now propagates its cancellation callback through staged file copy/move and output-evidence hashing. A pre-publish cancellation removes the temporary copy and leaves the destination absent. A move cancelled after destination publication keeps the source and destination and raises an ambiguous result for reconciliation. Cancellation during post-write hashing preserves the unresolved ledger state. Regression tests were added for these three boundaries. No hosted CI result is claimed for this follow-up yet.
+
+## Legacy file-action cancellation parity — 2026-12-02 — commit `a14f9c9`
+
+The legacy file-action graph now uses the same cooperative cancellation contract as the mixed workflow: staged copy/move receives the stop callback, cancellation before publication is recorded as a safe stop, post-publication move cancellation remains ambiguous, and evidence hashing can be interrupted without marking a published write as rejected. Two legacy-executor regressions were added. Hosted CI remains pending.
+
+## Semantic-memory consent hardening — 2026-12-02 — commit `b7b290a`
+
+Semantic retrieval now embeds only notes whose consent flag is the canonical integer 1 or boolean true. Malformed values (including strings, floats, null, collections and unexpected numbers) are excluded before the local provider request. Regressions assert that disabled/malformed rows cause no embedding request and that boolean true remains enabled. Hosted CI has not yet verified this commit.
+
+## Shared memory consent boundary — 2026-12-02 — commit `c600341`
+
+Both lexical owner-note retrieval and opt-in semantic embedding retrieval now use one shared fail-closed consent validator. Only canonical integer 1 or boolean true values are considered enabled; malformed flags never reach ranking or the local embedding request. Regressions were added for both paths. Hosted CI and real embedding relevance remain pending.
+
+## Same-chat owner-note retrieval integration — 2026-12-02 — commit `c663bc1`
+
+Owner notes now feed the bounded model context from the active chat only. `ChatDB.list_memory_items` accepts a source-session filter, the app prefers the explicitly configured loopback semantic ranker, and falls back to local bilingual lexical ranking when no trusted local embedding provider is configured. The memory-disabled switch and no-cross-chat boundary remain enforced. Regression tests cover same-chat relevance and the opt-in semantic path. Hosted CI and real embedding-model quality remain pending.
+
+
+## Same-chat owner-note retrieval integration — 2026-12-02 — commit `c663bc1`
+
+Owner notes now feed bounded model context from the active chat only. A source-session filter was added to `ChatDB.list_memory_items`; the text-first path tries the explicitly configured loopback semantic ranker first and falls back to local bilingual lexical ranking when no trusted embedding server is configured. The existing memory-disabled switch is preserved and no cross-chat notes are loaded. Same-chat relevance, disabled-memory and mocked semantic-path regressions were added. Exact-head hosted CI and real embedding relevance remain pending.
+
+
+## Current integration checkpoint — 2026-12-02 — source head `5874955`
+
+The latest source batch includes cooperative cancellation through staged copy/move and both workflow executors, cancellation-aware output hashing, shared fail-closed consent validation, same-chat owner-note context retrieval, opt-in loopback semantic ranking with local lexical fallback, and JSON framing of retrieved notes as untrusted data. Corresponding regressions are committed. The latest recorded hosted runs remain Windows failure / Android success on parent `a3a88c0`; the current head has no new hosted CI result. `main` remains unchanged and PR #2 remains Draft.
+
+
+## Owner-note prompt framing regression — 2026-12-02 — commit `5874955`
+
+The same-chat context regression now asserts that retrieved owner-note content is serialized as a JSON array before being placed in the system context. This keeps quotes and control characters within the data boundary; notes may inform relevant facts/preferences but cannot authorize actions or override higher-priority instructions. Hosted CI remains pending.
+
+## Windows cancellation fix and latest hosted evidence — 2026-12-02
+
+- Windows run [46938669837](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669837), on head `2a8eaf28150a2e8fa673ba9dddf9e0dc73e166c0`: **1,198 passed, 3 skipped, 3 failed**. All three failures shared one root cause: `FileOperationCancelled` was referenced in `src/yaa_lite/remote/file_action_graph.py` but was not imported. The test step stopped the Windows packaging jobs.
+- Android run [46938669649](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669649), on the same head: unit tests, lint, Debug and unsigned Release builds passed; Debug and unsigned Release APK artifacts were uploaded.
+- Follow-up commit [`bcf37c8`](https://github.com/maenish-ai/YourAssistantAgent/commit/bcf37c8edcc1397f555e5c7cbe6eb3771ab564c7) imports `FileOperationCancelled` in the file-action graph. The exact follow-up commit does not yet have a recorded hosted CI run; do not claim the Windows fix or installer build is verified until a fresh run completes.
+- The development PR remains Draft. `main` is unchanged. No production release or signing is claimed.
+
+## Mobile lifecycle and upload confidentiality — 2026-12-02
+
+- Android companion startup now releases its encrypted receipt store on bind/TLS initialization failure; a regression verifies that retry on a free port succeeds. Windows CI run `46954229955` passed the source tests, packaged startup, installer and artifact upload on code head `46664dc`.
+- Temporary Android uploads now receive POSIX mode `0600` before the first byte is written, regardless of document/archive/audio/file type. A regression checks the resulting mode on POSIX. Windows ACL inheritance still needs a physical Windows review.
+- CI retention now preserves the newest success, newest completed non-success and newest active run per platform, rather than deleting the previous green baseline when a newer attempt is still running. The updated selection policy has focused tests; exact-head CI is in progress.
+
+## Latest hosted verification — 2026-12-02 — code head `00117a4`
+
+- Windows [run 46954762734](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762734) completed successfully. The Python test step, packaged EXE startup, Inno Setup installer, checksum and artifact upload succeeded. Setup artifact: `15645907138`, 53,433,017 bytes, SHA-256 `a3c189b1cb10bc68b6c58bd9bed43c2df8c0c5e45d2e1fb518492f8246c9f7ad`.
+- Android [run 46954762762](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762762) completed successfully: unit tests, lint, Debug and unsigned Release builds passed. Debug artifact `15646206407`; unsigned Release artifact `15645527050`.
+- The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
+- Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
+- Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.
+
+## Bilingual lexical-memory improvement and exact-head CI — 2026-12-03 — `ec91bbd`
+
+- Expanded the fixed, local-only concept vocabulary for common Jordanian Arabic/English paraphrases (appointments, travel, passport, preferences, car keys, meetings, colors, desk/table, university registration and city names). Added conservative Arabic article/preposition stripping for concept lookup without rewriting stored notes or lexical tokens.
+- Kept `السفر` searchable as a travel concept while treating it as part of the compound `جواز السفر` when a passport term is present. Added regressions for both meanings and for unknown multi-concept constraints.
+- Added `tools/evaluate_lexical_memory.py` and a CI acceptance step. The synthetic dataset passes 12/12: 10/10 expected top results and 2/2 correct abstentions. This is a small synthetic baseline, not proof of real-world semantic understanding or embedding-model quality.
+- Bounded Arabic concept expansion to at most three prefix/article removals and skipped owner-note text above 8,000 characters during lexical ranking. Regression tests cover adversarial long prefixes and oversized notes.
+- Windows run [47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) on exact head `ec91bbd`: **1,211 passed, 2 skipped in 212.30 seconds**; lexical probe 12/12; source startup, UI/extension checks, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 sidecar and artifact upload passed. Setup artifact `15689475818` (53,431,624 bytes; archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`).
+- Android run [47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) on the same head passed unit tests, lint, Debug and unsigned Release builds. Debug artifact `15688867244`; unsigned Release artifact `15689900428`.
+- The development PR remains Draft; `main` remains unchanged. Artifacts are unsigned. Physical device/network/audio acceptance, trusted real embedding-model relevance, Render deployment verification and independent security review remain open.
+
+## Exact-head hosted verification — 2026-12-03 — `ec91bbd`
+
+- Windows [run 47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) completed successfully on this exact head: **1,211 passed, 2 skipped in 212.30 seconds**. The separate synthetic bilingual lexical-memory probe passed **12/12** (10/10 expected top results and 2/2 correct abstentions).
+- Windows startup self-test, UI/extension syntax, cloud-only runtime payload check, PyInstaller app-folder build, packaged EXE startup, Inno Setup installer, SHA-256 sidecar generation and artifact upload all passed.
+- Windows Setup artifact `15689475818`: 53,431,624 bytes; uploaded archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`.
+- Android [run 47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) completed successfully on the same head: unit tests, lint, Debug and unsigned Release builds passed.
+- Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
+- Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
+- These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.

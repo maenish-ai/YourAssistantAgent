@@ -78,7 +78,12 @@ def _wait_for_ui(desktop, text, timeout_seconds):
 
 
 def _metadata_view(data,key,offset=0):
-    rows=data.get(key,[]);offset=max(0,int(offset));shown=[];next_offset=None
+    if data.get('ok') is False:
+        return {'ok': False, 'error': str(data.get('error') or 'تعذرت قراءة القائمة المطلوبة.')[:300]}
+    rows = data.get(key)
+    if not isinstance(rows, list):
+        return {'ok': False, 'error': 'رد أداة القراءة لا يحتوي على قائمة صالحة.'}
+    offset=max(0,int(offset));shown=[];next_offset=None
     for index,row in enumerate(rows[offset:],start=offset):
         if len(json.dumps(shown,ensure_ascii=False))+len(json.dumps(row,ensure_ascii=False))>2800:
             next_offset=index;break
@@ -98,6 +103,7 @@ _ACTION_LABELS = {
     'type_text': 'كتابة نص في النافذة',
     'press_keys': 'استخدام اختصار لوحة المفاتيح',
     'list_files': 'فحص الملفات المتاحة',
+    'list_browser_tabs': 'قراءة عناوين تبويبات المتصفح',
     'extract_zip': 'فك الملف المضغوط',
     'find_recent_uploads': 'البحث عن الملفات القادمة من الهاتف',
     'send_file_to_phone': 'تجهيز ملف للهاتف',
@@ -243,14 +249,179 @@ def _find_facebook_page(bridge, name, cancelled):
     return f'فتحت الصفحة المطابقة «{row["name"]}»: {opened["url"]}'
 
 
-def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None):
+def _read_current_page(bridge, cancelled, checkpoint):
+    def record(state):
+        if checkpoint:
+            checkpoint(1, 'read_web_page', state)
+
+    if not bridge or not bridge.connected:
+        return 'failed', 'تعذر قراءة الصفحة. فعّل إضافة المساعد في المتصفح المفتوح.'
+    record('pending')
+    if cancelled():
+        record('skipped')
+        return 'stopped', 'أُوقفت المهمة قبل قراءة الصفحة.'
+    try:
+        page = bridge.execute('active_page', timeout=12)
+        if not isinstance(page, dict) or page.get('ok') is not True:
+            raise ValueError('Invalid page observation result')
+        url, text = page.get('url'), page.get('text')
+        if not isinstance(url, str) or not isinstance(text, str):
+            raise ValueError('Invalid page observation payload')
+        link = urlsplit(url)
+        if link.scheme not in ('http', 'https') or not link.hostname or link.username or link.password:
+            raise ValueError('Invalid observed page URL')
+    except Exception:
+        if cancelled():
+            record('unknown')
+            return 'stopped', 'أُوقفت قراءة الصفحة. لم أستخدم الرد المتأخر.'
+        record('rejected')
+        return 'failed', 'تعذر قراءة صفحة ويب مفتوحة.'
+    if cancelled():
+        record('unknown')
+        return 'stopped', 'أُوقفت قراءة الصفحة. لم أستخدم الرد المتأخر.'
+
+    record('returned')
+    sample = text.strip()[:1200]
+    if not sample:
+        return 'unverified', 'لم أجد نصاً ظاهراً. افتح العرض وانتظر تحميل الصفحة.'
+    title = page.get('title')
+    title = title.strip()[:150] if isinstance(title, str) else ''
+    return 'done', f'من الصفحة المفتوحة «{title or link.hostname}» على {link.hostname}:\n{sample}'
+
+
+def _active_window_observation_count(desktop):
+    """Count only observed accessibility entries, not all controls or their text."""
+    result = desktop.observe()
+    if (not isinstance(result, dict) or result.get('error') or result.get('ok') is False
+            or not isinstance(result.get('elements'), list)
+            or not all(isinstance(item, dict) for item in result['elements'])):
+        raise ValueError('Active window observation unavailable')
+    return len(result['elements'])
+
+
+def _inventory_result(desktop, name, files=None):
+    if name == 'observe_desktop':
+        count = _active_window_observation_count(desktop)
+        return f'عدد عناصر الواجهة المرصودة في النافذة النشطة: {count}. الرصد محدود ولا يمثل بالضرورة جميع العناصر.'
+    if name == 'list_windows':
+        result = desktop.list_windows()
+        if not isinstance(result, dict) or result.get('ok') is False or not isinstance(result.get('windows'), list):
+            raise ValueError('Window inventory rejected the request')
+        rows = [str(row.get('title') or '')[:140] for row in result['windows'] if isinstance(row, dict)]
+        lines = rows[:20]
+        if not lines:
+            lines.append('لا توجد نوافذ مستخدم ظاهرة.')
+        if len(rows) > 20:
+            lines.append('النتيجة تعرض أول 20 نافذة فقط.')
+        return '\n'.join(lines)
+    if name == 'list_applications':
+        result = desktop.list_applications()
+        if not isinstance(result, dict) or result.get('ok') is False or not isinstance(result.get('applications'), list):
+            raise ValueError('Application inventory rejected the request')
+        labels = [str(row.get('name') or '')[:140] for row in result['applications'] if isinstance(row, dict)]
+        lines = ['البرامج المرصودة من قائمة ابدأ في Windows.'] + labels[:20]
+        if not labels:
+            lines.append('لم أجد اختصارات في القائمة المرصودة.')
+        if len(labels) > 20 or result.get('truncated') or result.get('next_offset') is not None:
+            lines.append('النتيجة تعرض جزءاً من الاختصارات المتاحة.')
+        return '\n'.join(lines)
+    if name == 'list_browser_tabs':
+        result = desktop.list_browser_tabs()
+        if (not isinstance(result, dict) or result.get('ok') is False
+                or not isinstance(result.get('tabs'), list)):
+            raise ValueError('Browser tab inventory rejected the request')
+        tabs = result['tabs']
+        titles = [str(row.get('title') or '').strip()[:140] for row in tabs[:20] if isinstance(row, dict)]
+        lines = ['عناوين تبويبات المتصفح الحالية فقط:'] + titles
+        if not titles:
+            lines.append('لم أجد تبويبات مرئية في نافذة متصفح متاحة.')
+        if len(tabs) > 20:
+            lines.append('النتيجة تعرض أول 20 تبويباً فقط.')
+        return '\n'.join(lines)
+    if name == 'list_files':
+        if files is None:
+            raise ValueError('Shared file inventory is unavailable')
+        listing = files.listing('')
+        entries = listing.get('entries') if isinstance(listing, dict) else None
+        if not isinstance(entries, list):
+            raise ValueError('Shared file inventory returned an invalid result')
+        lines = ['أسماء العناصر والبيانات الوصفية في جذر مجلد المشاركة فقط:']
+        for entry in entries[:20]:
+            if not isinstance(entry, dict) or not isinstance(entry.get('name'), str):
+                continue
+            name = entry['name'][:140]
+            if entry.get('directory'):
+                description = 'مجلد'
+            else:
+                size = entry.get('size')
+                description = f'ملف، {size} بايت' if type(size) is int and size >= 0 else 'ملف'
+            lines.append(f"{name} — {description}")
+        if not entries:
+            lines.append('لا توجد عناصر ظاهرة في جذر مجلد المشاركة.')
+        if len(entries) > 20:
+            lines.append('النتيجة تعرض أول 20 عنصراً فقط.')
+        return '\n'.join(lines)
+    raise ValueError('Unsupported read-plan tool')
+
+
+def run_inventory_plan(desktop, steps, publish, checkpoint, *, permitted=None, files=None):
+    state = 'done'
+    results = []
+    for number, name in enumerate(steps, 1):
+        if state != 'done' or desktop.cancel.is_set() or (permitted is not None and not permitted()):
+            if checkpoint:
+                checkpoint(number, name, 'skipped')
+            if state == 'done':
+                results.append('توقفت المهمة قبل قراءة القائمة التالية.')
+                state = 'stopped'
+            continue
+        publish(f'خطوة {number}: {_progress_label(name)}')
+        if checkpoint:
+            checkpoint(number, name, 'pending')
+        if desktop.cancel.is_set() or (permitted is not None and not permitted()):
+            if checkpoint:
+                checkpoint(number, name, 'skipped')
+            results.append('توقفت المهمة قبل قراءة القائمة التالية.')
+            state = 'stopped'
+            continue
+        try:
+            result = _inventory_result(desktop, name, files)
+        except Exception:
+            if checkpoint:
+                checkpoint(number, name, 'rejected')
+            results.append(f'تعذرت قراءة القائمة من Windows في الخطوة {number}.')
+            state = 'failed'
+            continue
+        if checkpoint:
+            checkpoint(number, name, 'returned')
+        results.append(f'{number}. {_progress_label(name)}\n{result}' if len(steps) > 1 else result)
+    # A permission change during the final read must not certify the plan.
+    # The ledger still records that the read returned, separately from success.
+    if state == 'done' and (desktop.cancel.is_set() or (permitted is not None and not permitted())):
+        state = 'stopped'
+        results.append('توقفت المهمة قبل اعتماد النتيجة النهائية.')
+    return state, '\n\n'.join(results)
+
+
+def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, files=None, offer_download=None, history=None, owner_notes=None, phone_uploads=None, browser_bridge=None, report_outcome=None, checkpoint=None, allow_mutations=True, mutation_block_reason='An earlier desktop action has an unresolved outcome. Inspect and reconcile it before another change.'):
+    def finish(state, message):
+        if report_outcome is not None:
+            report_outcome(state)
+        return message
+
     if desktop.cancel.is_set():
-        return 'أُوقفت المهمة قبل بدء التحكم.'
+        return finish('stopped', 'أُوقفت المهمة قبل بدء التحكم.')
     deadline = time.monotonic() + 180
-    from .desktop_intent import direct_task
+    from .desktop_intent import direct_task, inventory_plan
+    plan = inventory_plan(instruction)
+    if plan:
+        state, result = run_inventory_plan(desktop, plan, publish, checkpoint)
+        return finish(state, result)
     direct=direct_task(instruction)
     if direct:
         name,args=direct
+        if not allow_mutations and name != 'read_web_page':
+            return finish('failed', mutation_block_reason + ' لم أرسل أي إجراء جديد.')
         try:
             publish('بدأت المهمة: '+_progress_label(name))
             if name=='active_window':
@@ -264,19 +435,11 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             elif name=='shop_search':
                 result = desktop.open_url(args['url'])
                 if result.get('ok') is not False:
-                    return ('فتحت بحث الأسعار في المتصفح. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
-                            'ما تحققت بعد من السعر النهائي أو التوصيل.')
+                    return finish('unverified',
+                        'أرسلت طلب فتح بحث الأسعار. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
+                        'ما تحققت بعد من السعر النهائي أو التوصيل.')
             elif name=='read_web_page':
-                if not browser_bridge or not browser_bridge.connected:
-                    return 'تعذر قراءة الصفحة. فعّل إضافة المساعد في المتصفح المفتوح.'
-                page = browser_bridge.execute('active_page', timeout=12)
-                link = urlsplit(str(page.get('url', '')))
-                if not page.get('ok') or link.scheme not in ('http', 'https') or not link.hostname or link.username or link.password:
-                    return 'تعذر قراءة صفحة ويب مفتوحة.'
-                sample = str(page.get('text') or '').strip()[:1200]
-                if not sample:
-                    return 'لم أجد نصاً ظاهراً. افتح العرض وانتظر تحميل الصفحة.'
-                return 'من الصفحة المفتوحة «' + str(page.get('title') or link.hostname)[:150] + '» على ' + link.hostname + ':\n' + sample
+                return finish(*_read_current_page(browser_bridge, desktop.cancel.is_set, checkpoint))
             elif name=='open_url':
                 link = urlsplit(args['url'])
                 if (browser_bridge and browser_bridge.connected and args.get('search')
@@ -284,13 +447,21 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                     return _find_facebook_page(browser_bridge, parse_qs(link.query)['q'][0], desktop.cancel.is_set)
                 result=desktop.open_url(args['url'])
             elif name=='browser_action':result=desktop.browser_action(**args)
-            else:result=desktop.list_windows()
+            else:raise ValueError('Unknown direct desktop action')
             if isinstance(result,dict) and result.get('ok') is False:
-                return 'تعذر تنفيذ الإجراء: '+str(result.get('error') or 'لم تقبل أداة الكمبيوتر الإجراء.')
-            if name=='list_windows':return '\n'.join(w['title'] for w in result['windows']) or 'لا توجد نوافذ مستخدم ظاهرة.'
+                return finish('failed', 'تعذر تنفيذ الإجراء: '+str(result.get('error') or 'لم تقبل أداة الكمبيوتر الإجراء.'))
             message = str(result.get('result') or 'أُرسل الإجراء إلى الكمبيوتر. راقب الشاشة للتأكد من النتيجة.')
-            return ('طلبت فتح نتائج البحث. ' + message + ' أي نتيجة تقصد؟ اذكر رقمها أو ترتيبها بعد ظهور النتائج.' if args.get('search') else message)
-        except Exception as exc:return 'تعذر تنفيذ الإجراء: '+str(exc)
+            if name == 'open_url':
+                if args.get('search'):
+                    message = 'طلبت فتح نتائج البحث. ' + message + ' أي نتيجة تقصد؟ اذكر رقمها أو ترتيبها بعد ظهور النتائج.'
+                return finish('unverified', message)
+            if name == 'unzip_on_desktop':
+                return finish('stopped' if desktop.cancel.is_set() else 'done', message)
+            return finish('unverified', message)
+        except AmbiguousDesktopAction:
+            return finish('unverified', 'نتيجة الإجراء غير مؤكدة. افحص الشاشة قبل إعادة المحاولة.')
+        except Exception as exc:
+            return finish('stopped' if desktop.cancel.is_set() else 'failed', 'تعذر تنفيذ الإجراء: '+str(exc))
     observation = _view(_observe(desktop))
     messages = [{'role': 'system', 'content': (
         'You operate the owner\'s visible Windows desktop through allow-listed UI tools. '
@@ -349,46 +520,74 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
     failure_streak_key = None
     failure_streak_count = 0
     failure_streak_error = ''
-    performed_tools = 0
+    successful_tools = 0
+    unresolved_reads = set()
     successful_actions = 0
     progress_ledger = []
+    tool_manifest = tools()
+    read_only_tools = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
+                       'list_windows', 'list_browser_tabs', 'list_applications'}
+    if not allow_mutations:
+        tool_manifest = [tool for tool in tool_manifest
+                         if tool['function']['name'] in read_only_tools]
+    allowed_names = {tool['function']['name'] for tool in tool_manifest}
+    non_mutating = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
+                    'send_file_to_phone', 'list_windows', 'list_browser_tabs', 'list_applications'}
     for step in range(max_steps):
         if desktop.cancel.is_set() or time.monotonic() > deadline:
-            return 'توقفت المهمة. افحص الشاشة لمعرفة آخر خطوة؛ الإجراءات التي نُفّذت لا يتم التراجع عنها تلقائياً.'
-        turn = runtime.native_turn(QWEN, messages, tools=tools(), max_tokens=500,
+            return finish('stopped', 'توقفت المهمة. افحص الشاشة لمعرفة آخر خطوة؛ الإجراءات التي نُفّذت لا يتم التراجع عنها تلقائياً.')
+        turn = runtime.native_turn(QWEN, messages, tools=tool_manifest, max_tokens=500,
                                    timeout=min(30, max(1, int(deadline - time.monotonic()))))
+        if desktop.cancel.is_set() or time.monotonic() > deadline:
+            return finish('stopped', 'أُوقفت المهمة قبل اعتماد رد النموذج.')
         calls = turn.get('tool_calls') or []
         if not calls:
             if unresolved_failures:
                 failure = next(reversed(unresolved_failures.values()))
-                return 'لم تكتمل المهمة بصورة مؤكدة؛ فشلت خطوة تنفيذية: '+failure+' راقب الشاشة أو حدّد الخطوة المطلوبة ثم أعد الطلب.'
+                return finish('failed', 'لم تكتمل المهمة بصورة مؤكدة؛ فشلت خطوة تنفيذية: '+failure+' راقب الشاشة أو حدّد الخطوة المطلوبة ثم أعد الطلب.')
             answer = str(turn.get('content') or '').strip()
-            if not performed_tools:
+            if unresolved_reads:
+                if not successful_tools:
+                    return finish('failed', 'تعذرت قراءة البيانات المطلوبة من الكمبيوتر. افحص الاتصال وحاول مجدداً.')
+                return finish('unverified', 'نجحت بعض الخطوات، وتعذرت قراءة بعض البيانات. راجع الشاشة أو أعد طلب القراءة المطلوبة.')
+            if not successful_tools:
                 # A generated answer is not evidence that an action occurred.
                 if re.search(r'\b(?:تم|انجزت|أنجزت|نفذت|نفّذت|نجحت|done|completed|published|sent|deleted)\b', answer, re.I):
                     answer = 'أحتاج تحديد الخطوة أو الهدف قبل أن أستطيع تنفيذ المهمة.'
-                return 'لم أنفذ أي خطوة على الكمبيوتر في هذه المهمة. ' + (answer or 'حدد المطلوب ثم أعد المحاولة.')
+                return finish('failed', 'لم أنفذ أي خطوة على الكمبيوتر في هذه المهمة. ' + (answer or 'حدد المطلوب ثم أعد المحاولة.'))
             if not successful_actions and re.search(r'\b(?:فتحت|اغلقت|أغلقت|نسخت|نقلت|انشأت|أنشأت|استخرجت|فككت|opened|closed|copied|moved|created|extracted)\b|تم\s+(?:الفتح|الاغلاق|الإغلاق|النسخ|النقل|الانشاء|الإنشاء|الاستخراج)', answer, re.I):
-                return 'لم أنفذ إجراءً على الكمبيوتر؛ فحصت المعلومات المتاحة فقط. راجع المطلوب قبل الاعتماد على النتيجة.'
+                return finish('unverified', 'لم أنفذ إجراءً على الكمبيوتر؛ فحصت المعلومات المتاحة فقط. راجع المطلوب قبل الاعتماد على النتيجة.')
             if re.search(r'\b(?:نشرت|ارسل(?:ت|نا)|أرسلت|حذفت|رفعت|published|sent|deleted|uploaded)\b|تم\s+(?:النشر|الارسال|الإرسال|الحذف|الرفع)', answer, re.I):
                 # Generic clicks and page observations have no independent
                 # contract proving a third-party publish/send/delete/upload.
-                return 'لا أستطيع تأكيد النشر أو الإرسال أو الحذف أو الرفع من نتائج الأدوات المتاحة. راجع الوجهة وحالة العملية قبل إعادة المحاولة.'
-            return answer or 'انتهت الخطوات. راجع الشاشة للتأكد من النتيجة.'
+                return finish('unverified', 'لا أستطيع تأكيد النشر أو الإرسال أو الحذف أو الرفع من نتائج الأدوات المتاحة. راجع الوجهة وحالة العملية قبل إعادة المحاولة.')
+            return finish('unverified', answer or 'انتهت الخطوات. راجع الشاشة للتأكد من النتيجة.')
         call = calls[0]
         name, args = call.get('name'), call.get('arguments') or {}
+        if not allow_mutations and name not in read_only_tools:
+            return finish('failed', mutation_block_reason + ' لم أرسل أي إجراء جديد.')
         try:
             action_key = (name, json.dumps(args, ensure_ascii=False, sort_keys=True))
         except (TypeError, ValueError):
             action_key = (name, repr(args))
         if action_key == failure_streak_key and failure_streak_count >= 2:
-            return ('لم تكتمل المهمة؛ حاولت الخطوة نفسها مرتين دون نجاح، فتوقفت لتجنب التكرار. '
+            return finish('failed', 'لم تكتمل المهمة؛ حاولت الخطوة نفسها مرتين دون نجاح، فتوقفت لتجنب التكرار. '
                     'آخر خطأ: ' + failure_streak_error + '. حدّد خطوة أخرى أو أعد الطلب بعد معالجة المشكلة.')
         if desktop.cancel.is_set() or time.monotonic() > deadline:
-            return 'أُوقفت المهمة قبل الخطوة التالية.'
+            return finish('stopped', 'أُوقفت المهمة قبل الخطوة التالية.')
         publish(f'خطوة {step + 1}: {_progress_label(name)}')
+        recorded_tool = name if isinstance(name, str) and name in allowed_names else 'unsupported_tool'
+        if checkpoint:
+            checkpoint(step + 1, recorded_tool, 'pending')
+        if desktop.cancel.is_set():
+            if checkpoint:
+                checkpoint(step + 1, recorded_tool, 'skipped')
+            return finish('stopped', 'أُوقفت المهمة قبل الخطوة التالية.')
         try:
-            if name == 'observe_desktop': result = _view(_observe(desktop),max(0,min(120,int(args.get('offset',0)))))
+            if name == 'observe_desktop':
+                result = _view(_observe(desktop), max(0, min(120, int(args.get('offset', 0)))))
+                if result.get('error'):
+                    result['ok'] = False
             elif name == 'wait_for_ui': result = _wait_for_ui(desktop, args.get('text'), min(args.get('timeout_seconds', 5), max(1, deadline-time.monotonic())))
             elif name == 'click_element': result = desktop.click_element(args.get('id'))
             elif name == 'type_text': result = desktop.input({'action': 'text', 'text': args.get('text')})
@@ -426,14 +625,26 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 operation=getattr(files,name)
                 result=operation(**args)
             else: raise ValueError('Unknown desktop tool')
-            performed_tools += 1
-            if name not in {'observe_desktop','wait_for_ui','list_files','find_recent_uploads','send_file_to_phone','list_windows','list_browser_tabs','list_applications'}:
+            if not isinstance(result, dict):
+                if name not in non_mutating:
+                    raise AmbiguousDesktopAction('Unrecognized response after desktop action')
+                raise ValueError('رد أداة القراءة غير صالح.')
+            if name not in non_mutating and result.get('ok') is not False:
                 time.sleep(.35)
-                result['observation'] = _view(_observe(desktop))
+                try:
+                    result['observation'] = _view(_observe(desktop))
+                except Exception as exc:
+                    # Dispatch already returned. A broken projection cannot
+                    # establish rejection or justify a retry of the action.
+                    raise AmbiguousDesktopAction('Unable to read post-action evidence') from exc
         except AmbiguousDesktopAction:
-            return 'توقفت المهمة لأن نتيجة الإجراء غير مؤكدة وقد يكون نُفّذ. افحص الشاشة قبل إعادة الطلب لتجنب تكراره.'
+            if checkpoint:
+                checkpoint(step + 1, recorded_tool, 'unknown')
+            return finish('unverified', 'توقفت المهمة لأن نتيجة الإجراء غير مؤكدة وقد يكون نُفّذ. افحص الشاشة قبل إعادة الطلب لتجنب تكراره.')
         except Exception as exc:
             result = {'ok': False, 'error': str(exc)}
+        if checkpoint:
+            checkpoint(step + 1, recorded_tool, 'rejected' if result.get('ok') is False else 'returned')
         if result.get('ok') is False:
             failure_streak_error = str(result.get('error') or 'لم تقبل الأداة الإجراء')[:300]
             if action_key == failure_streak_key:
@@ -443,10 +654,16 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             publish(f'الخطوة {step + 1} تعذرت: '+str(result.get('error') or 'خطأ غير معروف')[:160])
         else:
             failure_streak_key, failure_streak_count = None, 0
-            if name not in {'observe_desktop','wait_for_ui','list_files','find_recent_uploads','list_windows','list_browser_tabs','list_applications'}:
+            if name not in non_mutating or name == 'send_file_to_phone':
                 publish(f'الخطوة {step + 1} أُرسلت للكمبيوتر؛ جاري فحص النتيجة')
-        read_only={'observe_desktop','wait_for_ui','list_files','find_recent_uploads','send_file_to_phone','list_windows','list_browser_tabs','list_applications'}
-        if name not in read_only:
+        if result.get('ok') is not False:
+            successful_tools += 1
+        if name in non_mutating:
+            if result.get('ok') is False:
+                unresolved_reads.add(action_key)
+            else:
+                unresolved_reads.discard(action_key)
+        else:
             if result.get('ok') is not False:
                 successful_actions += 1
             if result.get('ok') is False:
@@ -477,4 +694,4 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
         # This avoids orphaned tool results when the runtime trims long chats.
         if len(messages)>base_messages+4:
             messages=messages[:base_messages]+messages[-4:]
-    return 'وصلت المهمة إلى حد الخطوات. راجع الشاشة وحدد الخطوة التالية؛ لم أعتبر المهمة مكتملة تلقائياً.'
+    return finish('unverified', 'وصلت المهمة إلى حد الخطوات. راجع الشاشة وحدد الخطوة التالية؛ لم أعتبر المهمة مكتملة تلقائياً.')

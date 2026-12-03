@@ -1,10 +1,11 @@
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import io
 import json
 from pathlib import Path
 import secrets
+import sqlite3
 import threading
 import time
 from types import SimpleNamespace
@@ -21,6 +22,84 @@ from yaa_lite.remote.mobile import MobileServer
 from yaa_lite.remote.files import RemoteFiles
 from yaa_lite.remote.settings import pairing_payload,save_relay_enrollment,load_relay_enrollment
 from yaa_lite.security.manager import SecurityManager
+
+
+def test_relay_base64url_decoder_rejects_noncanonical_or_malformed_values():
+    from yaa_lite.remote.relay_protocol import unb64
+
+    assert unb64("") == b""
+    assert unb64(b64(b"relay payload")) == b"relay payload"
+    for malformed in (None, 7, "A", "A=", "AA+/", "A" * 21 + "B"):
+        with pytest.raises(ValueError):
+            unb64(malformed)
+
+
+def test_relay_envelope_rejects_noncanonical_fields_and_boolean_versions():
+    keys = RelayKeys("D" * 43)
+    valid = keys.seal("request", "request-0000001", {"op": "status", "args": {}})
+    assert keys.open("request", valid)["op"] == "status"
+    invalid_envelopes = [
+        {**valid, "v": True},
+        {**valid, "nonce": valid["nonce"] + "="},
+        {**valid, "nonce": "!" * 16},
+        {**valid, "ciphertext": valid["ciphertext"] + "="},
+        {**valid, "ciphertext": valid["ciphertext"][:-1] + "B"},
+        {**valid, "id": []},
+        {**valid, "ciphertext": None},
+    ]
+    for envelope in invalid_envelopes:
+        with pytest.raises(ValueError):
+            keys.open("request", envelope)
+
+
+def test_relay_broker_rejects_noncanonical_envelopes():
+    valid = {
+        "v": 1,
+        "id": "request_1234",
+        "nonce": "A" * 16,
+        "ciphertext": "A" * 22,
+    }
+    assert Broker.envelope(valid)
+    invalid = [
+        {**valid, "v": True},
+        {**valid, "nonce": "A" * 15 + "="},
+        {**valid, "nonce": "!" * 16},
+        {**valid, "ciphertext": "A" * 21 + "B"},
+        {**valid, "ciphertext": "A" * 21 + "="},
+        {**valid, "id": []},
+    ]
+    assert all(not Broker.envelope(value) for value in invalid)
+
+
+
+def test_relay_base64url_round_trips_across_all_padding_boundaries():
+    from yaa_lite.remote.relay_protocol import unb64
+
+    for size in range(257):
+        raw = bytes((index * 37 + size) % 256 for index in range(size))
+        assert unb64(b64(raw)) == raw
+
+
+def test_relay_http_rejects_noncanonical_envelope_without_queueing(relay):
+    keys = relay.bridge.keys
+    identifier = secrets.token_urlsafe(16)
+    envelope = keys.seal("request", identifier, {
+        "time": time.time(),
+        "op": "http",
+        "args": http_args("POST", "/v1/messages", {"text": "must not be queued"}),
+    })
+    envelope["v"] = True
+    response = relay.client.post(
+        relay.bridge.channel_url + "/requests",
+        headers={"Authorization": "Bearer " + keys.phone_auth},
+        json=envelope,
+        timeout=4,
+    )
+    assert response.status_code == 400
+    info = relay.broker.channels[keys.channel]
+    assert identifier not in info["jobs"]
+    assert identifier not in info["queue"]
+    assert relay.handler.messages == []
 
 
 def test_python_android_crypto_vector_and_direction_binding():
@@ -303,3 +382,119 @@ def test_encrypted_desktop_text_status_survives_new_transport_ids(relay):
     state, _ = relay.rpc('http', http_args('GET', path + '?id=draft_reconnect_01'))
     assert json.loads(unb64(state['body'])) == {'state': 'verified'}
     assert writes == ['نص عربي']
+
+
+def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeypatch):
+    from contextlib import contextmanager
+    import sys
+
+    captured = []
+
+    @contextmanager
+    def output_stream(**settings):
+        assert settings == {'device': 0, 'samplerate': 48000, 'channels': 1, 'dtype': 'int16'}
+        yield SimpleNamespace(write=captured.append, abort=lambda: None)
+
+    fake = SimpleNamespace(
+        query_devices=lambda: [{'name': 'explicit output', 'max_output_channels': 1}],
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0]}],
+        RawOutputStream=output_stream,
+    )
+    monkeypatch.setitem(sys.modules, 'sounddevice', fake)
+    assert not relay.rpc('audio_begin', {'length': 4})[0]['ok']
+    relay.bridge._audio_output = 'explicit output'
+    capability, _ = relay.rpc('http', http_args('GET', '/v1/capabilities'))
+    from yaa_lite.remote.relay_protocol import unb64
+    assert json.loads(unb64(capability['body']))['live_audio_preview'] is True
+    start, _ = relay.rpc('audio_begin', {'length': 4})
+    stream = {'stream': start['stream']}
+    assert not relay.rpc('audio_finish', stream)[0]['ok']
+    assert not relay.rpc('audio_append', {**stream, 'offset': 2, 'body': b64(b'ab')})[0]['ok']
+    packet = {**stream, 'offset': 0, 'body': b64(b'abcd')}
+    assert relay.rpc('audio_append', packet)[0]['ok']
+    assert relay.rpc('audio_append', packet)[0]['ok']
+    assert not captured
+    assert relay.rpc('audio_finish', stream)[0]['ok']
+    wait_for(lambda: bool(captured))
+    assert relay.rpc('audio_finish', stream)[0]['ok']
+    wait_for(lambda: relay.rpc('audio_status', stream)[0]['state'] == 'done')
+    assert captured == [b'abcd']
+    newer, _ = relay.rpc('audio_begin', {'length': 4})
+    assert relay.rpc('audio_stop', {'stream': newer['stream']})[0]['state'] == 'stopped'
+    assert not relay.rpc('audio_append', {**packet, 'stream': newer['stream']})[0]['ok']
+
+
+def test_relay_audio_revocation_aborts_before_the_next_write(relay, monkeypatch):
+    import sys
+
+    writes = []
+    aborted = []
+
+    def write(block):
+        writes.append(block)
+        relay.handler.enabled = False
+
+    @contextmanager
+    def output_stream(**settings):
+        yield SimpleNamespace(write=write, abort=lambda: aborted.append(True))
+
+    monkeypatch.setitem(sys.modules, 'sounddevice', SimpleNamespace(
+        query_devices=lambda: [{'name': 'explicit output', 'max_output_channels': 1}],
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0]}],
+        RawOutputStream=output_stream,
+    ))
+    relay.bridge._audio_output = 'explicit output'
+    clip = bytes(3840)
+    start, _ = relay.rpc('audio_begin', {'length': len(clip)})
+    target = {'stream': start['stream']}
+    assert relay.rpc('audio_append', {**target, 'offset': 0, 'body': b64(clip)})[0]['ok']
+    assert relay.rpc('audio_finish', target)[0]['ok']
+    wait_for(lambda: relay.rpc('audio_status', target)[0]['state'] == 'stopped')
+    assert writes == [bytes(1920)]
+    assert aborted == [True]
+
+
+def test_relay_replay_database_is_encrypted_and_pairing_scoped(tmp_path):
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    token = secrets.token_urlsafe(32)
+    enrollment = secrets.token_urlsafe(48)
+    root = tmp_path / 'bridge'
+    server = SimpleNamespace(port=1)
+    first = RelayBridge('http://127.0.0.1:12345', enrollment, token, server, root, local_test=True)
+    assert first.database.read_bytes().startswith(DATABASE_MAGIC)
+    identifier = secrets.token_urlsafe(16)
+    request = first.keys.seal('request', identifier, {'time': time.time(), 'op': 'http', 'args': http_args('GET', '/v1/capabilities')})
+    first.handle(request)
+    first.stop()
+    second = RelayBridge('http://127.0.0.1:12345', enrollment, token, server, root, local_test=True)
+    result = second.keys.open('response', second.handle(request))
+    assert 'already_processed' in result['error']
+    assert second.database.read_bytes().startswith(DATABASE_MAGIC)
+    other = RelayBridge('http://127.0.0.1:12345', enrollment, secrets.token_urlsafe(32), server, root, local_test=True)
+    assert other.database != second.database
+    assert other.database.read_bytes().startswith(DATABASE_MAGIC)
+    second.stop()
+    other.stop()
+
+
+def test_legacy_plaintext_relay_replay_database_is_migrated_and_removed(tmp_path):
+    from yaa_lite.storage.encrypted_sqlite import DATABASE_MAGIC
+
+    token = secrets.token_urlsafe(32)
+    enrollment = secrets.token_urlsafe(48)
+    root = tmp_path / 'bridge'
+    root.mkdir()
+    legacy = root / 'relay-replay.sqlite3'
+    keys = RelayKeys(token)
+    identifier = secrets.token_urlsafe(16)
+    with closing(sqlite3.connect(legacy)) as db, db:
+        db.execute('CREATE TABLE seen(channel TEXT,id TEXT,created REAL,PRIMARY KEY(channel,id))')
+        db.execute('INSERT INTO seen VALUES(?,?,?)', (keys.channel, identifier, time.time()))
+    bridge = RelayBridge('http://127.0.0.1:12345', enrollment, token, SimpleNamespace(port=1), root, local_test=True)
+    assert not legacy.exists()
+    assert bridge.database.read_bytes().startswith(DATABASE_MAGIC)
+    request = keys.seal('request', identifier, {'time': time.time(), 'op': 'http', 'args': http_args('GET', '/v1/capabilities')})
+    result = keys.open('response', bridge.handle(request))
+    assert 'already_processed' in result['error']
+    bridge.stop()

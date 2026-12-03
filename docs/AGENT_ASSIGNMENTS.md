@@ -1,0 +1,82 @@
+# Engineering assignments
+
+The root orchestrator owns integration, remote service coordination, acceptance evidence and local Git checkpoints. The following paths are the actual native agent IDs for the 28 November 2026 kickoff.
+
+| Agent ID | Assignment and file ownership | Latest status |
+| --- | --- | --- |
+| `/root/cognitive` | Model and tool contracts, runtime, streaming adapter and dedicated tests | COMPLETED. 44 provider tests, six evaluation tests, real Qwen3 probe. |
+| `/root/memory` | Memory provenance and privacy, storage and dedicated tests | COMPLETED. 87 privacy tests, eight backup and privacy tests. |
+| `/root/windows` | Desktop input and recovery, Windows controls and dedicated tests | COMPLETED. 65 Windows simulation tests and acceptance procedures. |
+| `/root/android` | Android lifecycle and cross-device event protocol, excluding capture-specific sources | COMPLETED. Epoch, stop and approval catch-up fixes verified; 67 Android tests and both builds. |
+| `/root/multimodal` | Voice, vision and capture, voice modules and dedicated tests | COMPLETED. Audio and OCR tests, plus real synthetic Arabic and English OCR. |
+| `/root/security` | Defensive browser validation and dedicated security tests | COMPLETED. Browser tests, Linux benchmark and epoch compatibility review delivered. |
+
+Ownership is scoped to this integration batch. Shared contracts are reviewed before integration. [Task graph](PARALLEL_TASK_GRAPH.md)
+
+## متابعة هذه الجولة
+
+أكمل `/root/security` اختبارَي قاعدة البيانات الخاصين بعزل الاستئناف. توقف تشغيل `/root/cognitive` و`/root/memory` و`/root/windows` و`/root/android` و`/root/multimodal` بسبب حد الاستخدام. تولّى المنسّق تدقيق معاملات الأدوات وأبقى العمل المستقل جاريًا.
+
+## الحالة بعد تجديد الاستخدام
+
+- `/root/cognitive` و`/root/memory` و`/root/windows` و`/root/multimodal` و`/root/security` أكملوا العمل أو المراجعة المخصصة لهذه الجولة. أُخذت ملاحظة الأمان عن الإيقاف في تعديلات المنسّق.
+- `/root/android` أكمل زر حالة آخر مهمة. نجح 68 اختبارًا وفحص البناء.
+
+## جولة المتابعة من 683c817
+
+- عالج `/root/cognitive` اختيار مسار فتح الموقع باللهجة الأردنية.
+- نفّذ `/root/android` اختصار إعدادات Wi-Fi المحلي وتحقق من بناء Android.
+- عالج `/root/multimodal` قراءة PNG الشفاف، وعالج `/root/security` قبول نتائج جسر المتصفح.
+- حدّد `/root/windows` سيناريو التحقق المادي من إيصال الكتابة بعد إعادة فتح Android، مع توثيق عدم توفر الأجهزة.
+- يتولى `/root/memory` تشفير ملاحظات المالك وترحيلها، ويربط المنسّق التشفير بمسار فتح التطبيق ويختبره مع الخطط.
+
+## ثلاثة وكلاء في جولة d2083ca
+
+| الوكيل | نطاق الملفات | العمل |
+| --- | --- | --- |
+| `/root/ai_three` | توجيه النوايا واختباراته | ترتيب قراءات الجرد المحكية وتوسيع أوامر قراءة الصفحة |
+| `/root/windows_three` | تنفيذ إدخال Windows واختباراته | تثبيت هدف كتابة الرابط وفحص الإذن أثناء الاختصار |
+| `/root/android_three` | مجلد Android | إعادة تطبيق الإمكانات المصرّح بها عند إعادة تشغيل Windows |
+| المنسّق | الخدمة المشتركة ووثائق الدمج | ربط الجرد المحكي بالمنفّذ المعتمد والتحقق من الخطوات والخصوصية |
+
+## متابعة 09671a9
+
+- `/root/ai_three` وسّع فهم صيغ طلب قوائم الجرد باللهجة الأردنية.
+- `/root/windows` فصل فحص مسارين للملف نفسه عن تطابق محتوى ملفين مستقلين.
+- `/root/android_three` ربط إعادة الاتصال التلقائية بالإقران المحفوظ.
+- المنسّق ربط إذن التنفيذ بكل خطوة جرد وعرض نتيجة التحقق على الهاتف.
+
+## متابعة 862a23c
+
+- `/root/ai_three` نفّذ تتبع فشل قراءة أدوات النموذج.
+- `/root/windows` فحص هوية مسار مصدر النسخ وحماية الوجهة عند النشر.
+- `/root/android_three` عالج إلغاء معاينة الصوت أثناء انتظار معرّف الوسيط.
+- المنسّق ربط نتيجة فحص المسارات بجلسة المحادثة وإشارات الإيقاف والإذن.
+
+## متابعة cc15644
+
+- `/root/ai_three` قلّل بقايا النص من ترحيل ملاحظات المالك في SQLite.
+- `/root/windows` تحقّق من هوية الوجهة المنشورة في عمليات الملفات.
+- `/root/android_three` ربط انتهاء نطق الرد بمعرّف الرد الحالي.
+- المنسّق أضاف إعادة فحص عدد اختصارات البرامج من سجل المهمة.
+
+## متابعة de7dd42
+
+- `/root/ai_three` حصّن انتقالات سجل الخطوات من الإشارات المتأخرة.
+- `/root/windows` حجب أسماء أجهزة Windows المحجوزة في مسارات الملفات.
+- `/root/android_three` حسّن إلغاء تسجيل الميكروفون عند غياب العينات.
+- المنسّق تحقّق من الإيقاف بعد تسجيل خطوة نقل وقبل إرسالها للتنفيذ.
+
+## استئناف 9505491
+
+- `/root/ai_three` تابع تمييز الإجراء المرسل عن دليل نتيجته.
+- `/root/windows_receipt` راجع ثبات إيصالات Windows واختبر واجهة الربط. استُخدم بدل وكيل Windows غير المتاح.
+- `/root/android_three` عاد للعمل بعد حد الاستخدام ونفّذ التمييز بين تعذّر الاستعلام ورد حالة غير مؤكدة.
+- المنسّق حصّن إيصال الكتابة الدائم واختبر تكامل النظامين محليًا.
+
+## متابعة f921284
+
+- `/root/ai_three` تحقق من بنية دليل قراءة الصفحة وسجّل نتيجة القراءة.
+- `/root/windows_receipt` تحقق من هوية الملف بعد نقله إلى مجلد الاسترداد.
+- `/root/android_three` راجع أذونات الاستماع عند وصول إجراءات مؤجلة.
+- المنسّق فصل سجل نتيجة نقل الملف عن إشعار المحادثة الذي قد يصبح قديمًا.

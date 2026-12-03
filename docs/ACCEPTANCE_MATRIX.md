@@ -1,0 +1,443 @@
+# Acceptance matrix
+
+| Capability | Evidence required | Current status |
+| --- | --- | --- |
+| Baseline | Startup, browser syntax and existing regression results | Linux baseline passed 585, skipped 12. Launcher and browser syntax passed. |
+| Model and reasoning | Groq compatibility tests, structured evidence and real local-provider probe when configured | Opt-in local text inference verified with llama.cpp on Linux; Groq request regression passes. Qwen3-0.6B missed both Jordanian Arabic inventory prompts. The companion now handles both via approved direct Windows reads in regression tests. Broader dialect recognition and structured planning remain open. |
+| Provider tool boundary | Validate every model-proposed argument against the advertised tool schema and accept dispatch only after a completed provider tool-call response | Recursive nested-object/array/string/numeric validation and exact `finish_reason=tool_calls` checks are implemented with targeted regressions. Exact-head Windows and Android CI passed on `ec91bbd`; provider/model behavior beyond the synthetic tests remains separate. |
+| Memory | Consent, relevance, corrections, deletion and persistence after database reopen | Same-chat owner notes feed bounded model context using opt-in local semantic ranking first and local bilingual lexical fallback; source-session filtering prevents cross-chat loading. Consent validation is shared and fail-closed. A synthetic bilingual/Jordanian-Arabic lexical probe now passes 12/12, with 10/10 expected top results and 2/2 correct abstentions. Arabic concept expansion is capped at three prefix/article removals and note text at 8,000 characters. Primary profile and auxiliary SQLite files are AES-GCM encrypted at rest with migration/backup/restore regressions. Real embedding-model relevance and broader cross-session evaluation remain open. |
+| Task recovery | Restart mid-task and distinguish safe read retry from uncertain write | Desktop receipts and model-step evidence survive encrypted SQLite reopen. Read-only and bounded mixed file-write DAGs resume with fresh approval. Typed outputs, manual reconciliation of uncertain writes, and lineage cleanup are covered. General nested/hierarchical plans and broad tool coverage remain open. |
+| Cross-device | Authenticated Android/Windows protocol interoperability and physical transfer | Authenticated capability response drives Android desktop control availability. Local relay, event epoch restart and approval catch-up regressions pass. Android desktop-text receipts and relay replay SQLite stores are encrypted at rest. Physical transfer and production relay behavior remain unverified. |
+| Voice and vision | Real microphone, screen, speech round trip, language accuracy and measurable latency | Android audio cancellation and editable transcript lifecycle covered by simulated regressions. WASAPI endpoint selection and two-tone capture detection pass with a simulated backend. Direct HTTPS preview tested with simulated WASAPI. Local OCR recognized synthetic Arabic and English images. Physical cable routing, browser audio, latency, relay streaming and application OCR remain open. |
+| Learning | Versioned procedure, verified outcome and owner review | Versioned sequential and dependency-graph procedures support fixed read-only windows/apps/active UI/browser tabs/file metadata tools. Fresh approval and exact completed ledger evidence are required. Parameterized and write procedures remain disabled. |
+| Security | Adversarial input, authorization, replay and leakage regressions | Primary and auxiliary SQLite files are AES-GCM encrypted at rest; wrong-key, tamper, atomic-publication, process-lock, legacy-migration, authenticated downgrade-marker and missing-database fail-closed tests pass. Provider tool contracts, browser target validation, source-chat privacy and partial Windows input regressions pass. Independent review, memory/pagefile threat review and physical tests remain open. |
+| Builds | Fresh supported Windows and Android artifacts for the exact development revision | VERIFIED on exact code head `ec91bbd`: Windows run `47041999874` passed 1,211 tests (2 skipped), lexical probe 12/12, packaged startup, Inno Setup, SHA-256 sidecar and artifact upload; Android run `47041999847` passed unit tests, lint, Debug and unsigned Release builds. Windows Setup and both Android APK artifacts were uploaded. Artifacts remain unsigned; physical-device acceptance and production signing remain open. |
+
+## آخر نتائج القبول بالعربي
+
+| الميزة | المتحقق | المتبقي |
+| --- | --- | --- |
+| متابعة المهام | قراءة متابعة منقطعة بموافقة جديدة؛ الإيقاف يمنع القراءة إذا وصل بين الموافقة والبدء | استئناف الخطط العامة التي تحتوي على كتابة |
+| حماية الذاكرة | قاعدة SQLite مشفرة بالكامل أثناء التخزين، مع علامة HMAC خارجية ترفض استبدالها بملف SQLite نصي أو إنشاء قاعدة فارغة بعد فقدانها؛ اختبارات الترحيل وتدوير كلمة المرور والمفتاح الخاطئ ناجحة على Linux | اختبار الترحيل/التراجع على Windows فعلي، مراجعة النسخ التاريخية والذاكرة/pagefile، وتدقيق تشفيري مستقل |
+| Windows | محاكاة تغيّر التركيز أثناء اختصارات المتصفح | تثبيت وتشغيل النسخة والتحقق من المتصفح على Windows |
+| فهم الصور | قراءة منطقة مختارة من صورة اصطناعية باستخدام Tesseract فعلي على Linux | التحقق داخل تطبيقات Windows وAndroid |
+| الربط | اختبار محلي للربط والاسترجاع، وزر حالة المهمة عبر Android | الهاتف والكمبيوتر الفعليان عبر شبكتين، واختبار الصوت في المتصفح |
+| سحب إذن الصوت | معاينة الصوت في اتصال HTTPS مباشر أو عبر وسيط محلي تتوقف عند تعطيل تحكم الكمبيوتر أثناء التشغيل، مع مخرج صوت محاكى | تجربة الصوت على هاتف ولابتوب فعليين عبر Render |
+| خادم Render | في نقطة تحقق سابقة استجاب مسار الصحة العام `/health` بـ HTTP 200 وأعلن إصدار البروتوكول 1 | حالة النشر والصحة الحالية غير معاد التحقق منها؛ `autoDeploy: false`، واختبار اقتران وتحكم وصوت من شبكة خارجية ما زال مطلوباً |
+| خطة قراءة متعددة الخطوات | `/read_plan` يقبل 2 إلى 8 خطوات جرد. `/resume_inventory` يعرض الجزء المتبقي ويحتاج موافقة بعد إعادة فتح السجل | التخطيط الهرمي العام واسترجاع خطوات الكتابة |
+| Android المحلي | زر فتح إعدادات Wi-Fi يطلق إجراء نظام ثابتًا بعد نقرة. 77 اختبارًا وlint وبناء | القدرات المحلية الأوسع، وتشغيل الزر على هاتف فعلي |
+| OCR والشفافية | تجربة Tesseract الفعلية على صورة اصطناعية استخرجت النص المرئي فقط | تشغيل OCR داخل Windows الفعلي |
+| اختيار أداة فتح موقع | صيغ أردنية إضافية تحافظ على الرابط وتستخدم معاينة موجودة | اختبار متصفح فعلي وتوسيع تقييم النموذج |
+| نتائج جسر المتصفح | اختبارات محلية تؤكد قبول نتيجة واحدة بعد التسليم وقبل انتهاء الصلاحية | اقتران الجسر ببيانات اعتماد واختبار Chrome فعلي |
+| إجراء قراءة قابل لإعادة الاستخدام | حفظ الإصدار، معاينة الخطوات الدقيقة عند كل تشغيل، وعدّ التنفيذ الكامل فقط بالرجوع إلى السجل | تعلّم إجراءات عامة من النتائج ومراجعتها |
+| تشفير ملاحظات المالك | تشفير AES-GCM للمحتوى تحت مفتاح التطبيق وترحيل الصفوف، مع استعادة محمولة وفحص المفتاح قبل الكتابة | مراجعة مستقلة لصيغة AES-GCM، وفحص النسخ التاريخية والذاكرة/pagefile، وقبول Windows فعلي |
+| الجرد المحكي | عبارات أردنية متعددة الخطوات تستعمل سجل القراءة المشترك، وتتوقف عند سحب إذن التحكم | تعميم الخطط على أدوات أخرى وإثبات السلوك على جهاز فعلي |
+| حراسة إدخال الرابط | محاكاة تبديل التركيز أثناء كتابة الرابط تثبت توقف الإدخال قبل إرسال بقية النص أو Enter | اختبار متصفح وWindows فعليين |
+| إعادة تفاوض Android | بعد إعادة تشغيل Windows يعاد تطبيق إذن التحكم والملفات والصوت والمهام | اختبار إعادة تشغيل فعلية عبر شبكتين |
+| خطأ التنفيذ العام | عند اعتراض خطأ بعد تسجيل المهمة تظهر النتيجة غير مؤكدة، وتبقى الخطوة المعلقة في السجل | التحقق من أثر الكتابة فعليًا قبل تقديم استئناف عام |
+| صلاحية خطوات الجرد | يتوقف الجرد الصريح عند تعطيل مساعد الكمبيوتر، والإجراء المحفوظ عند تعطيل التعلّم | تحقق الإعدادات في تجربة على جهاز Windows فعلي |
+| فحص مسارين للملف نفسه | تمييز مسار مكرر أو رابط صلب من ملفين منفصلين متطابقي المحتوى | تجربة نظام ملفات Windows الفعلي |
+| إعادة الاتصال التلقائية | تستخدم بيانات الاقتران المحفوظة عند وجود مسودة مختلفة في حقول الاتصال | تجربة انقطاع فعلي بين شبكتين |
+| أدلة قراءة النموذج | فشل القائمة أو الوصول يظهر في السجل. نجاح قراءة أخرى لا يمحو فشل القراءة الأصلية | اختبار أدوات Windows الفعلية |
+| التحقق قبل نشر نسخة | رفض مصدر استُبدل أو اختفى، وحفظ الوجهة التي تظهر أثناء النسخ | التحقق على NTFS فعلي |
+| إلغاء معاينة الصوت | يوقف التطبيق التسجيل محليًا، ويستخدم معرّف المعاينة لإرسال طلب إيقاف إذا وصل رد الوسيط | توقيت الإلغاء عبر Render على هاتف وWindows فعليين |
+| نتيجة فحص المسارات | يسقط التطبيق الرد إذا تغيرت المحادثة أو تم الإيقاف أو سحب الإذن | تحقق عبر أجهزة فعلية |
+| بقايا النص بعد ترحيل الملاحظات | SQLite يمسح سجلات الصفحات المعاد كتابتها، ويحاول تفريغ WAL بعد ترحيل ملاحظات المالك | تشفير قاعدة البيانات بالكامل، وبقايا قارئ نشط أو نسخة تاريخية |
+| إعادة فحص اختصارات البرامج | يعرض عدد الاختصارات في الصفحة وما إذا كان الفحص جزئيًا، دون تغيير حالة المهمة الأصلية | تجربة Windows الفعلي |
+| التحقق بعد نشر نسخة | تغيّر هوية الوجهة بعد النشر يعطي نتيجة غير مؤكدة، وتبقى الملفات الموجودة | اختبار NTFS على Windows |
+| نهاية نطق Android | رد TTS قديم وعينة صوت لا يكملان الرد الجاري ولا يعيدان الاستماع | تجربة محرك TTS وميكروفون هاتف فعلي |
+| سلامة سجل التنفيذ | نتيجة نهائية تبقى ثابتة، وخطوات الجرد محصورة بالترتيب والأدوات المراجعة | تعميم تعريفات مهام الكتابة |
+| إلغاء نقل ملف بعد تسجيله | إذا وصل الإيقاف قبل بدء العملية، تنتقل الخطوة من معلقة إلى متخطاة ويبقى الملف في مكانه | تجربة نظام الملفات الفعلي |
+| أسماء أجهزة Windows | تُرفض الأسماء المحجوزة في أي جزء من مسار تعديل أو مقارنة، قبل فتح الملف | اختبار Windows الفعلي |
+| إيقاف تسجيل Android | فحص الإلغاء قبل قراءة الميكروفون وبعدها، وتفريغ مخزن PCM عند الخروج. نجحت محاكاة الإيقاف أثناء القراءة | قياس الإيقاف أثناء الصوت المباشر على هاتف فعلي |
+| دليل الإجراء بعد الإرسال | إذا تعذّر تفسير رد أداة غيّرت حالة الكمبيوتر، تُسجّل النتيجة غير مؤكدة ويتوقف التنفيذ | تجربة Windows الفعلي |
+| نتيجة إيصال الكتابة | تحافظ قاعدة البيانات على أول نتيجة نهائية بعد إعادة الاتصال | اختبار Windows وAndroid على شبكتين |
+| استعلام إيصال Android | غياب الاتصال أو الرد غير الصالح يبقي الإيصال محفوظًا، وتُعرض المراجعة اليدوية بعد ردود فعلية متكررة | قطع الشبكة وإعادتها بين هاتف وWindows فعليين |
+| قراءة نص الصفحة | يرفض نوع بيانات غير صالح ويسجّل محاولة القراءة، ويهمل الرد بعد الإلغاء | تجربة إضافة متصفح فعلية على Windows |
+| فحص مجلد الاسترداد | مقارنة هوية الوجهة بعد النقل تميّز النتيجة غير المؤكدة عند تبدّلها أو اختفائها | تجربة NTFS وWindows الفعليين |
+| نتيجة نقل بعد تبدّل المحادثة | يبقى سجل نتيجة النقل صحيحًا وتُحجب رسالة النتيجة بعد الإيقاف أو تبدّل الجلسة أو سحب الإذن | قبول فعلي عبر جهازين |
+| بدء استماع Android | لا يبدأ أثناء استعادة أحداث الاتصال أو وجود موافقة، ويعيد فحص إذن الإملاء | اختبار هاتف فعلي |
+| حدود التخطيط | بلوغ حد الخطوات يسجّل النتيجة غير مؤكدة. الإيقاف أثناء انتظار النموذج يستبعد رده | اختبار Windows فعلي |
+| نتيجة الجرد بعد سحب الإذن | سحب إذن التحكم أثناء إعادة الفحص يمنع ظهور الرصد في المحادثة | تجربة جهاز فعلي |
+| استرجاع الملفات | نقل داخل الوحدة دون استبدال، والتحقق من الوجهة بعده، واستخدام النسخ الموثّق عبر الوحدات | إعادة التحقق على Windows وNTFS فعليين |
+| استعلامات Android عند ضغط الوسيط | زيادة مهلة إعادة قراءة الأحداث بعد 429، مع حفظ الاقتران والعودة إلى التحديث المعتاد عند النجاح | اختبار حمل Render وهاتف فعلي |
+| سلامة اقتراحات النموذج المتدفقة وغير المتدفقة | رفض مفاتيح JSON المكررة والقيم غير المنتهية ومنع خلط خيارات الاستجابة؛ أضيفت اختبارات انحدار | نتائج CI للالتزام الجديد مطلوبة؛ لا يثبت ذلك قبول الأجهزة الفعلية |
+| صلاحية نتيجة المهارة وخطة القراءة | حراسة بعد قراءة العدّ والخطوة الأخيرة؛ فصل دليل رجوع الأداة عن نجاح الخطة وحجب المحتوى عند سحب الإذن | نتائج CI واختبار جهاز فعلي |
+| التعلّم من دليل تنفيذ فريد | إضافة حجز ذري لدليل نجاح الجرد ومنع العدّ المتكرر ورفض النجاح دون دليل | نتائج CI؛ العدادات القديمة لا تتضمن سجل أدلة تاريخي |
+| توسيع خطط القراءة | خيار active لعدّ عناصر الواجهة، مع الاسترجاع وإعادة الفحص ومراجعة إصدار المهارة 2 | نتائج CI والرصد الفعلي؛ التخطيط العام غير مكتمل |
+| إجراءات هاتف محلية | اختصارات Bluetooth والبطارية بنقرة المستخدم دون اقتران | نتائج CI وقبول هاتف فعلي؛ ليست تحكمًا شاملاً بالتطبيقات |
+| ذاكرة عرضية محدودة | /episodes يعرض بيانات التنفيذ والوقت والمتابعة ضمن المحادثة وبإذن التعلم؛ وقت قديم مجهول يبقى مجهولًا | نتائج CI؛ توسيع الذاكرة والتشفير الكامل غير مكتملين |
+| تخطيط اعتماد صريح | /read_graph و/resume_graph مع رسم محفوظ، تحقق الدورات، فروع مستقلة، موافقة جديدة واستئناف القراءة الناقصة | نتائج CI؛ التخطيط العام وإجراءات الكتابة وتخطيط النموذج التلقائي غير مكتملة |
+| موضع اختبار تكامل الرسم | نقل اختبار /read_graph إلى ملف الخدمة الذي يعرّف Fixture المحادثة | إعادة CI بعد الإصلاح |
+| تخطيط قراءات عام داخل التطبيق | prepare_read_workflow يعرض 1–5 أدوات قراءة مسموحة ويطلب موافقة؛ يستمر بعد فشل قراءة مستقلة | نتائج CI؛ لا يدعم الكتابة أو الاستئناف الدائم |
+| ترتيب استرجاع ملاحظات الذاكرة | BM25 محلي مؤقت، تطابق عبارة وتغطية كلمات وتطبيع عربي، دون فهرس نصي دائم | نتائج CI؛ ليس بحثًا دلاليًا بالتضمينات |
+| ملكية اختبارات سير القراءة | اختبارات تكامل الموافقة والإلغاء في ملف اختبارات الوكيل، واختبارات التحقق الخالص في ملف مستقل | إعادة Windows CI بعد إزالة النسخ المكررة |
+| Windows CI — `bec8131` | 948 اختبارًا ناجحًا و3 متخطية؛ PyInstaller وEXE startup وInno Setup وSHA-256 ورفع artifact ناجحة | بناء غير موقع؛ قبول Windows فعلي ما زال مطلوبًا |
+| Android CI — `bec8131` | اختبارات التطبيق وlint والبناء ورفع artifact ناجحة | Debug غير موقع؛ قبول هاتف فعلي مطلوب |
+| استئناف سير القراءة العام | سجل دائم لكل خطوة؛ يعاد استخدام الخطة المطابقة بعد إعادة فتح SQLite وتُتخطى القراءات المكتملة | نتائج CI؛ لا يدعم إعادة تشغيل الكتابة أو الاستئناف التلقائي دون موافقة جديدة |
+| اعتماد خطوات سير القراءة | تحقق DAG، ترتيب طوبولوجي، منع الدورات والمراجع المفقودة، تخطي التابع عند فشل المتطلب | نتائج CI؛ لا يوجد تمرير بيانات مخرجات بين الخطوات |
+| خصوصية مدخلات سير القراءة الدائم | رفض المعاملات النصية الحرة في الخطط المخزنة؛ السماح فقط بأدوات قراءة بلا معاملات | نتائج CI؛ استدعاءات البحث النصية تبقى خارج الخطة الدائمة |
+
+| استئناف سير قراءة فشل جزئيًا | إعادة استخدام سجل مطابق بحالة failed/stopped، وتجاوز الخطوات الناجحة وإعادة المحاولة للخطوات المرفوضة/المتخطاة بعد معاينة وموافقة جديدتين | CI على الالتزام `3cf84d4` قيد التشغيل؛ قراءة فقط، لا يشمل استئناف الكتابة |
+
+
+## Natural-language read-only desktop graph — 2026-11-30
+
+| Capability | Evidence | Current status |
+| --- | --- | --- |
+| Model-assisted read planning | Natural-language requests are converted into a maximum-eight-node DAG. The parser accepts only windows, apps, active UI count, browser-tab titles, and permitted file-area metadata; it rejects unknown tools, extra arguments, duplicate IDs and cycles. | VERIFIED by Windows CI on `2e871f1`; live model quality still needs physical acceptance |
+| Approval and execution | The proposed graph is previewed before execution. No graph read runs before owner approval. Private sessions do not use this persistent graph path. | VERIFIED by service regression tests |
+| Data minimization | Tab URLs, file paths and file contents are not returned by these inventory readers. Each list is capped at 20 entries and graph output at 6000 characters. | VERIFIED by regression tests |
+| Cross-device and physical acceptance | Windows and Android builds pass in CI. Browser foreground behavior, real file-area scope, Android task display, relay and voice still need physical-device checks. | BLOCKED on actual devices |
+| General write planning | This graph cannot click, type, publish, delete, move or write. General write-action planning and safe write recovery remain separate open work. | OPEN |
+
+## Mixed-action negative intent guard — `13cca7ec` — 2026-11-30
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Ordinary Arabic colloquial read request | `ورجيني الملفات بس` remains eligible for read planning | VERIFIED |
+| Arabic exclusion | `اعرض التبويبات بس مش الملفات` is rejected by the read-only planner | VERIFIED |
+| English conjunction with exclusion | `but not`, `except`, `but don't`, `and don't`, `but do not`, and `but never` are rejected | VERIFIED by regression tests |
+| Windows CI | 980 passed, 2 skipped; source self-test, packaged EXE startup, installer build, SHA-256 and artifact upload succeeded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941128) |
+| Android CI | Gradle unit tests, lint, Debug and unsigned Release build succeeded; both artifacts uploaded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46503941155) |
+| Real Windows / Android behavior | Browser foreground behavior, physical pairing, file-area scope, voice routing and network switching | BLOCKED — physical-device acceptance required |
+| Production signing | Authenticode and Android production signing | BLOCKED — approved signing certificates and credentials are not configured |
+
+## Browser Bridge bearer authentication — verified on 2026-11-30
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Encrypted token at rest | Separate SecurityManager AAD and encrypted file; tests cover ciphertext, unlock persistence and corrupt-token handling | VERIFIED |
+| Extension-origin and token gate | Every GET/POST requires an extension origin plus constant-time bearer-token match; empty token fails closed | VERIFIED |
+| Rotation | Rotating the encrypted token invalidates the previous session and queued commands | VERIFIED |
+| Extension setup | Options page saves token in extension storage; service worker attaches it to every bridge request | VERIFIED by Node worker tests and syntax check |
+| Windows CI | 982 passed, 4 skipped; packaged EXE startup, Inno Setup, SHA-256 and artifact upload succeeded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772023) |
+| Android CI | Unit tests, lint, Debug and unsigned Release builds succeeded; both artifacts uploaded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46507772016) |
+| Physical browser acceptance | Chrome/Edge/Firefox origin and preflight behavior, extension reload and token rotation | BLOCKED — physical browsers required |
+| Same-user threat boundary | Token storage reduces drive-by and unrelated-extension access, not malware with same OS-user access | RESIDUAL RISK — documented |
+
+
+## Robolectric mirror and latest PR CI — `e65200f2` — 2026-11-30
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Robolectric runtime SDK download | Runtime repository changed to Google's Maven Central mirror after the previous run failed in `MavenArtifactFetcher`; no definitive HTTP status was logged | VERIFIED by next Android CI run |
+| Android PR unit tests and lint | `:app:testDebugUnitTest`, `:app:lintDebug` and `:app:assembleDebug` completed successfully | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600) |
+| Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 `f64668990d6382667a28fe7832c8a4c741bb7a9df21d8fdcc31ae59e9aa6a8bb` | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834600/artifacts/15426362675) |
+| Windows regression and installer | 983 passed, 3 skipped; packaged EXE startup, Inno Setup, SHA-256 and upload succeeded | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580) |
+| Windows Setup artifact | v6.0.0 uploaded; ZIP SHA-256 `72518a67ca3f046b6bbef85125002e660c53c7388e86ec47f9bf9f48386b7714` | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46517834580/artifacts/15427160009) |
+| Production signing and physical acceptance | Authenticode signing, production Android signing, real device pairing, external network and browser acceptance | BLOCKED — credentials and physical devices required |
+
+
+## Encrypted file-action recovery — d5821d2 — 2026-12-01
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Encrypted plan persistence | Exact file-action arguments are encrypted with SecurityManager; AAD binds the run and session. Plaintext graph metadata contains only keys, tools and dependencies. | VERIFIED by SQLite regression tests |
+| Completed-output verification | File copies/moves use SHA-256 and size; ZIP output uses a bounded tree digest; created folders retain identity evidence. Changed or missing outputs block continuation. | VERIFIED by regression tests |
+| Safe continuation | Pending/unknown writes require explicit /resolve_action; returned steps are skipped; completed folder references are rewritten to validated destinations; a new owner approval is required. | VERIFIED by service-level resume integration test in 79a8cba |
+| Retention | No encrypted resume payload when memory is disabled or SecurityManager is locked; private/delete cleanup removes it; successful completion removes payloads in the continuation lineage. | VERIFIED by lineage cleanup integration test in 79a8cba |
+| Windows CI | 1,029 passed, 2 skipped; EXE startup, installer, SHA-256 and artifact upload succeeded. | VERIFIED — [run 46591532508](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508) |
+| Windows Setup artifact | v6.0.0 Setup uploaded; ZIP SHA-256 058db58b0cd053093a0ef834e7eb601d7621a8980942c85202d2e43c0ffba462. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532508/artifacts/15458909364) |
+| Android CI | Unit tests, lint and Debug build succeeded; this PR run did not produce an unsigned Release APK. | VERIFIED — [run 46591532509](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509) |
+| Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 42b15df359df2b70375b17896b87cd7b7c206dc27c30367771b0fba21b9acf95. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46591532509/artifacts/15459751088) |
+| Physical device acceptance and production signing | Actual Windows/Android file operations, external network, Authenticode and Android production signing. | BLOCKED — devices and signing credentials required |
+
+
+## Service-level resume and retention verification — 79a8cba — 2026-12-01
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Resume command to execution | Integration test creates the first folder, stops before copy, requests /resume_file_plan, approves the preview and verifies only the copy step runs. | VERIFIED |
+| Completed-step non-replay | The completed folder is present before resume; the continuation graph contains only copy_file and succeeds without attempting create_folder again. | VERIFIED |
+| Encrypted retention cleanup | Successful child completion removes encrypted resume payloads from the child and parent source run; concise task ledgers remain. | VERIFIED |
+| Windows regression | 1,030 passed, 2 skipped in 147.82 seconds; packaged EXE, Setup, SHA-256 and upload succeeded. | VERIFIED — [run 46592573753](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753) |
+| Windows Setup artifact | Setup v6.0.0 uploaded; ZIP SHA-256 b3b3f50a5f8a2c0aaf0ece5642fd648367dcf1c02e3ad4a23b0c4b64eeb4f84b. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573753/artifacts/15459314778) |
+| Android CI | Unit tests, lint and Debug build passed. | VERIFIED — [run 46592573756](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756) |
+| Android Debug artifact | Debug v1.8.10 uploaded; ZIP SHA-256 5f79d21f22934a88a8f3a9abbc54205e87ed66019dcef653fe9b772ddd05bf38. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46592573756/artifacts/15459643379) |
+
+
+## Typed file-action dataflow — CI pending — 2026-12-01
+
+- Directory outputs: `create_folder` and `extract_zip` may feed later `parent_from` and `destination_from` references.
+- File outputs: `copy_file` and `move_file` may feed later `source_from` and `path_from` references.
+- Every typed reference must point to a declared dependency; a file output cannot satisfy a directory input and vice versa.
+- Plan preview resolves the actual source paths and destinations before owner approval. Resume verifies previously completed outputs and substitutes verified paths into only the remaining steps.
+- Regression coverage includes extracted-directory chaining, copy-to-copy, copied-ZIP-to-extract, wrong-type rejection and tamper detection during resume.
+- Latest regression commit: `4779302`. Windows/Android CI for the latest head has not been confirmed. This does not yet establish a general mixed read/write workflow engine.
+
+
+### Verified-copy resume regression — CI pending
+
+A copy-to-copy plan is interrupted after its first step. Resume verifies the completed output using its recorded size and SHA-256 evidence, resolves the typed file reference into a concrete source path for the remaining step, removes the completed dependency and executes only the unfinished copy. Regression test: `997d965`. Fresh Windows and Android CI remains required.
+
+
+## Windows follow-up — 2026-12-01
+
+The first CI pass after typed file-output repairs completed 1,040 tests, 4 failed and 2 skipped. Failures were in success receipt detail (three assertions expected the completed paths) and ZIP preview metadata (missing archive source size). Both code defects were fixed in `51ed380`; fresh CI is required. Do not claim the Windows build is green until the new run completes.
+
+
+## Latest typed file-action verification — 2026-12-01 — head `7650790`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Windows regression suite | 1,044 passed, 2 skipped in 178.63 seconds | VERIFIED — [run 46614887758](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758) |
+| Windows source and packaged startup | Source self-test and packaged EXE `--self-test` succeeded | VERIFIED — run 46614887758 |
+| Windows installer | PyInstaller app folder, Inno Setup compile, SHA-256 file and upload succeeded | VERIFIED — [Setup artifact 15470047272](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887758/artifacts/15470047272) |
+| Android companion | Gradle unit tests, lint and Debug APK assembly succeeded (`BUILD SUCCESSFUL`) | VERIFIED — [run 46614887743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743) |
+| Android Debug artifact | Uploaded as artifact 15468094869 | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46614887743/artifacts/15468094869) |
+| Typed file/directory dataflow and recovery | Covered by current Windows regression suite, including positive chains, type rejection and resume verification | VERIFIED by current CI |
+| Physical Windows/Android, real Chrome/Edge/Firefox, external network, live audio | No physical device observations are available from hosted CI | BLOCKED — requires owner hardware and test network |
+| Production signing and independent security review | Signing secrets and independent reviewer are not available to this workflow | BLOCKED — do not label artifacts production-signed |
+
+
+## Android release CI condition — 2026-12-01 — pending verification
+
+The previous PR workflow run `46616512139` passed unit tests, lint and Debug assembly, but logs confirmed the PR condition selected the Debug-only branch. It did not execute `assembleRelease` and did not upload an unsigned Release APK. Workflow condition and artifact upload were corrected in commit `d773533`; fresh CI and an actual unsigned Release artifact are required before marking the Release build verified.
+
+
+## Mixed-workflow validation hardening — 2026-12-01 — head `418c201`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Malformed typed-reference handling | Array/object reference values are rejected as invalid IDs before lookup; regression tests assert `ValueError` instead of an unhandled `TypeError`. | VERIFIED |
+| Windows regression suite | 1,058 passed, 3 skipped in 201.59 seconds. | VERIFIED — [run 46623826764](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764) |
+| Windows source and packaged startup | Source self-test, packaged EXE `--self-test`, cloud-only payload and extension syntax succeeded. | VERIFIED — run 46623826764 |
+| Windows installer | Inno Setup compile, SHA-256 generation and artifact upload succeeded. Setup remains unsigned. | VERIFIED — [artifact 15474342407](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826764/artifacts/15474342407) |
+| Android Debug and unsigned Release | Unit tests, lint, `:app:assembleDebug` and `:app:assembleRelease` succeeded. | VERIFIED — [run 46623826759](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759) |
+| Android artifacts | Debug artifact 15473563064 and unsigned Release artifact 15473877605 uploaded. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473563064) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46623826759/artifacts/15473877605) |
+| Workflow-run retention | Both cleanup jobs succeeded; exactly one current Windows run and one Android run remain. | VERIFIED |
+| Shared mixed workflow execution/recovery | Current contract validates proposals only; no shared executor or durable mixed-plan recovery is active. | OPEN |
+| Physical device, browser, external-network and live-audio acceptance | Hosted CI does not provide these observations. | BLOCKED |
+| Production signing and independent security review | Windows Setup and Android Release are unsigned; no independent review has been completed. | BLOCKED |
+
+
+## Mixed-workflow persistence codecs — 2026-12-01 — head `3a60eb9`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Metadata-only graph encoding | Encoded graph contains keys, kinds, tool aliases and dependencies only; source paths and arguments are absent. | VERIFIED |
+| Encrypted resume-payload codec | Versioned payload round-trips exact plan arguments and operation-specific output evidence. | VERIFIED |
+| Evidence type validation | File, created-directory and extracted-tree evidence must match the producing operation; read nodes cannot carry write evidence. | VERIFIED |
+| Tamper and malformed-input rejection | Unknown tool and non-sequence graph input are rejected with controlled validation errors. | VERIFIED |
+| Windows regression suite | 1,067 passed, 3 skipped in 169.59 seconds. | VERIFIED — [run 46625413579](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579) |
+| Windows Setup artifact | PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and upload passed; installer remains unsigned. | VERIFIED — [artifact 15473603978](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413579/artifacts/15473603978) |
+| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46625413664](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664) |
+| Android artifacts | Debug 15474563636; Unsigned Release 15474838066. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474563636) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46625413664/artifacts/15474838066) |
+| SQLite integration and mixed execution | No mixed-run ledger or shared executor is connected yet. | OPEN |
+| Cancellation, unknown-write reconciliation and resume | Must preserve current file-action safety guarantees before mixed execution is enabled. | OPEN |
+| Physical-device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |
+
+
+## Mixed-workflow SQLite ledger foundation — 2026-12-01 — head `8101933`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Redacted mixed-run ledger | Stores node key/kind/tool/dependency metadata only; file paths and arguments are excluded. Read aliases are normalized to read-only tool names. | VERIFIED |
+| Private-session protection | Private sessions cannot start mixed workflow runs. | VERIFIED |
+| Unresolved-write protection | Pending mixed file mutations appear in the unresolved ledger and block a new file-action plan until owner reconciliation. | VERIFIED |
+| Encrypted mixed resume payload | Separate AAD namespace; exact plan and output evidence survive database reopen only for unlocked, memory-enabled, non-private sessions. | VERIFIED |
+| Write evidence checkpoint | Evidence type must match the file-write tool; invalid evidence does not mark the step returned. | VERIFIED |
+| Memory lifecycle | Disabling memory deletes mixed encrypted payloads; successful mixed-run completion clears payloads in its lineage. | VERIFIED |
+| Windows regression suite | 1,070 passed, 3 skipped in 197.26 seconds. | VERIFIED — [run 46626909996](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996) |
+| Windows Setup artifact | Packaged startup, Inno Setup, SHA-256 and upload passed; Setup remains unsigned. | VERIFIED — [artifact 15476851559](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626909996/artifacts/15476851559) |
+| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46626910012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012) |
+| Android artifacts | Debug 15476771168; Unsigned Release 15476975978. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476771168) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46626910012/artifacts/15476975978) |
+| Unified mixed execution and recovery | No service-level planner/preview/approval/executor or safe continuation path is connected yet. | OPEN |
+| Physical device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |
+
+
+## Latest mixed-workflow ledger and workflow filtering — 2026-12-01 — head `60b3203`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Mixed-run SQLite ledger and encrypted payload lifecycle | Run creation, redacted metadata, read-tool normalization, encrypted reopen/retrieval, evidence checkpoint and memory/private cleanup covered. | VERIFIED |
+| Windows regression suite | 1,071 passed, 2 skipped in 181.65 seconds. | VERIFIED — [run 46628060612](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612) |
+| Windows Setup artifact | Packaged startup, Inno Setup, SHA-256 and upload passed; Setup remains unsigned. | VERIFIED — [artifact 15479370622](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060612/artifacts/15479370622) |
+| Android Debug and unsigned Release | Unit tests, lint, Debug and unsigned Release assembly succeeded. | VERIFIED — [run 46628060548](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548) |
+| Android artifacts | Debug 15479485483; Unsigned Release 15478205530. | VERIFIED — [Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15479485483) · [Unsigned Release](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46628060548/artifacts/15478205530) |
+| Documentation-only workflow filtering | `paths-ignore` excludes `docs/**` and Markdown files on push/PR; code and workflow changes still run CI. | IMPLEMENTED |
+| Unified mixed execution and safe resume | Service-level planner/preview/approval/executor and deterministic continuation are not connected yet. | OPEN |
+| Physical device/browser acceptance and production signing | Hosted CI does not cover these requirements; artifacts are unsigned. | BLOCKED |
+
+
+## CI path-filter behavior — 2026-12-01
+
+The workflows include `paths-ignore` for documentation and Markdown. GitHub evaluates this against the full PR diff: a documentation-only commit added to an existing code-bearing PR still triggers CI. A PR/push whose entire changed-file set is documentation/Markdown is the case expected to be skipped. Do not interpret the filter as commit-level suppression inside a code-bearing PR.
+
+
+## Latest integrated mixed workflow — 2026-12-01 — head 1640262
+
+| Acceptance check | Evidence | Status |
+|---|---|---|
+| Bounded mixed graph | Strict allowlists and typed dependency validation. | VERIFIED |
+| Preview before mutation | Integration test confirms explicit approval is required. | VERIFIED |
+| Stepwise execution | Per-step checkpoints and permission/privacy/cancellation rechecks. | VERIFIED |
+| Encrypted recovery | Redacted plaintext ledger; encrypted plan and operation-specific output evidence. | VERIFIED |
+| Uncertain writes | Pending/unknown writes block automatic replay; owner reconciliation required. | VERIFIED |
+| Safe resume | Revalidates source/evidence, previews remaining work, obtains fresh approval and skips completed writes. | VERIFIED |
+| Windows CI | 1,086 passed, 2 skipped; package and installer checks passed. | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021) |
+| Windows Setup | Unsigned artifact 15495999580. | VERIFIED — [artifact](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665712021/artifacts/15495999580) |
+| Android CI | Unit tests, lint, Debug and unsigned Release passed. | VERIFIED — [run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981) |
+| Android APKs | Debug 15496234810; unsigned Release 15497360509. | VERIFIED — [artifacts](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46665711981) |
+| Semantic memory / embeddings | Design and evaluation outstanding. | OPEN |
+| Whole-database encryption | Not implemented; encrypted records do not encrypt all SQLite tables. | OPEN |
+| Physical Windows/Android/browser/network acceptance | Owner hardware and test network required. | BLOCKED |
+| Production signing / independent security review | Authorized credentials and independent reviewer required. | BLOCKED |
+
+## Local consolidated batch — 2026-12-01 — not uploaded
+
+| Acceptance item | Result | Boundary |
+| --- | --- | --- |
+| Full Python regression suite, Linux | 1,115 passed, 12 skipped, zero failed, five isolated shards | Automated software checks; not Windows or Android native build |
+| Source startup, compile, JavaScript syntax | Passed | No physical installer or browser acceptance |
+| Chat messages, titles/categories, log details | Verified locally | Authenticated field encryption, key gating, search, transactional legacy migration, rollback on malformed row, portable encrypted backup round-trip |
+| Local semantic memory | API contract and consent tests passed | Mock loopback provider; no real model relevance or latency claim |
+| Named read-only procedures | Verified locally | Fresh save/run approval, exact revision/run binding, ordered evidence, stale approval and privacy rejection |
+| Every-launch password policy | Verified locally | Rejects cached unlock outside windows-session mode; historical copies and OS access not covered |
+| Whole-database encryption | OPEN | Other tables, indexes and metadata remain; no verified native encryption engine |
+| Physical Windows/Android/browser/network/voice | BLOCKED | Real devices and test environment required |
+| Production signing and independent security review | BLOCKED | Authorized credentials and independent reviewer required |
+
+Remote base `622f8b6` Windows run 46736554941 and Android run 46736554802 succeeded; those results do not validate this new local batch. The new batch is not a production release.
+
+## Local continuation — 2026-12-02 (not uploaded)
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Scheduled rule confidentiality | Four new regressions cover field encryption, key-gated due-rule retrieval, tampering, failed migration rollback and portable backup restoration. | VERIFIED in focused Linux tests |
+| Legacy scheduling behavior | Existing smart-agent, Facebook batch/planning and chat encryption tests passed after preserving nullable legacy read behavior. | VERIFIED in focused Linux tests |
+| Semantic evaluation harness | Two new tests verify top-one/abstention and provider-error classification; actual 12-case run returned provider errors because no model is configured. | HARNESS VERIFIED; MODEL QUALITY OPEN |
+| Whole-page encryption, physical devices, independent review, signing | No SQLCipher engine, target devices, signing keys or independent reviewer in this environment. | OPEN / BLOCKED |
+
+Full local regression suite (2026-12-02): **1,121 passed, 12 skipped, 0 failed**, five isolated Linux shards, all exit codes 0. This supersedes the previous local count and is not Windows/Android CI or device acceptance.
+
+
+## Local encrypted-storage and reusable-procedure checkpoint — 2026-12-02 — not yet pushed
+
+| Area | Verified locally | Remaining acceptance |
+| --- | --- | --- |
+| Primary profile SQLite | Entire `assistant.sqlite3` file is AES-GCM encrypted at rest; SQLite runs in memory; wrong-key/tamper fail closed; outer transactions publish atomic ciphertext; process lock and symlink checks pass. | Windows filesystem/lock/migration acceptance; independent cryptographic review; OS pagefile/crash-dump threat assessment. |
+| Auxiliary SQLite | Android desktop-text receipts and relay replay databases use token/channel-derived keys and distinct AAD; legacy plaintext migration and restart/replay tests pass. | Pairing rotation/retention policy, physical Android/relay acceptance. |
+| Backup/restore | Protected database snapshots are decrypted only in memory during backup; restore preflights archive/SQLite integrity and re-encrypts protected profiles; an active store is updated in place. | Multi-file restore is not one atomic transaction; cross-version/rollback acceptance on Windows. |
+| Reusable procedures | Owner-reviewed sequential and dependency-graph read procedures cover windows, apps, active UI, tabs and file metadata; each run needs fresh approval and exact evidence. | Parameterized, write-capable and nested hierarchical procedures remain disabled. |
+| Test evidence | 1,151 collected tests executed in 10 isolated shards: 1,139 passed, 12 skipped, 0 failed. Five focused groups also passed (392 tests). `compileall`, launcher self-test and JS syntax checks passed. | Fresh hosted Windows/Android CI and target-device acceptance are still required. |
+| Release | No local changes pushed, merged or released in this checkpoint. | Fresh hosted CI, physical devices, authorized signing and independent security review. |
+
+## Encrypted-store concurrency follow-up — 2026-12-02 — local, not uploaded
+
+| Check | Result | Boundary |
+| --- | --- | --- |
+| Encrypted SQLite concurrency | 9 tests passed, including registry/store lock-order, failed context entry and restore/close race. | Linux-only regression; Windows process-lock behavior still needs hosted/native acceptance. |
+| Encrypted chat and backup | 30 tests passed in combined focused run. | Does not validate multi-file restore atomicity or historical external copies. |
+| Relay/mobile | 45 tests passed after the shared-store reference changes. | Physical Android, pairing and cross-network acceptance remain open. |
+| Remote service | 146 tests passed. | Model quality and real desktop/device acceptance remain open. |
+| Semantic embedding quality | Actual evaluator: 0/12, all cases `provider_error` because no trusted local embedding server/model is configured. | API contract tests pass; semantic model quality is NOT accepted. |
+| Full suite after latest follow-up | Not rerun; the earlier 1,139 passed / 12 skipped checkpoint predates these 3 concurrency regressions. | Do not carry forward the earlier total as the latest full-suite result. |
+
+## Mobile shutdown lifecycle follow-up — 2026-12-02 — local, not uploaded
+
+| Check | Result | Boundary |
+| --- | --- | --- |
+| Encrypted SQLite + chat + backup + relay + mobile server | 76 passed in one combined `--import-mode=importlib` process. | Linux-only; no physical Android/Windows test. |
+| Delayed worker shutdown | Regression now waits for the in-flight primary worker to exit and verifies its encrypted receipt store is released before restart. | Does not prove device-level reconnect timing or force-stop behavior. |
+
+## Complete local regression — 2026-12-02 — consolidated candidate, not uploaded
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Full Python test suite, CI import mode | 1,143 passed, 12 skipped, 0 failed; 1,155 collected; one-process run, exit 0, 318.40 s. | VERIFIED — Linux source tests only |
+| Encrypted-store concurrency | Lock-order, failed context entry, restore/close race and lock symlink tests included in full run. | VERIFIED — Linux |
+| Mobile delayed-worker cleanup | Graceful shutdown/restart test included in full run and verifies receipt-store release after worker exit. | VERIFIED — Linux |
+| Python compile / launcher self-test / JS syntax | `compileall`, `launcher.py --self-test`, and all browser-extension JavaScript `node --check` passed. | VERIFIED — Linux |
+| Patch reproducibility | Final 44-file patch applies cleanly to reconstructed base `622f8b6` and reproduces the consolidated tree. | VERIFIED — local |
+| Hosted Windows/Android CI | No run exists for this local candidate. | OPEN |
+| Semantic embedding relevance | Real evaluator 0/12 provider errors without a configured local model. | OPEN / BLOCKED |
+| Physical device/browser/network/audio acceptance, signing, independent review | Requires target hardware, signing credentials and independent reviewer. | BLOCKED |
+
+
+## Current hosted acceptance — 2026-12-02 — head `3bdc4905577a1341dc86700ca5567a9517b4783d`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Windows source tests and startup | The Windows CI test step, launcher self-test and browser-extension syntax check completed successfully. | VERIFIED — [run 46850477565](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477565) |
+| Windows installer | PyInstaller build, packaged EXE self-test, Inno Setup compilation, SHA-256 generation and artifact upload passed. | VERIFIED — unsigned Setup artifact [15588232835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477565) |
+| Android | Unit tests, lint, Debug assembly and unsigned Release assembly passed. | VERIFIED — [run 46850477555](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) |
+| Android artifacts | Debug [15588102945](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) and unsigned Release [15589470775](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46850477555) uploaded. | VERIFIED |
+| PR status | Four checks (Windows, Android and both cleanup jobs) completed successfully; PR remains draft and mergeable. | VERIFIED — [PR #2](https://github.com/maenish-ai/YourAssistantAgent/pull/2) |
+| Nested mixed-workflow group barriers | Dependent child-group root steps inherit all prerequisite-group terminal dependencies; nested regression tests are included in the passing Windows suite. | VERIFIED in hosted CI |
+| Production signing | Windows Authenticode and Android signing steps were skipped because signing secrets are not configured. | BLOCKED — owner credentials required |
+| Physical acceptance | Real Windows host, Android phone, browser, external network and microphone/audio route are not exercised by hosted CI. | BLOCKED — owner hardware/test network required |
+| Semantic memory relevance | A real trusted embedding model/endpoint has not been configured; previous 12-case evaluation produced provider errors. | OPEN / BLOCKED |
+| Independent security review | No independent cryptographic/security reviewer has completed the review. | BLOCKED |
+
+**Interpretation:** hosted CI for this exact head is 100% green. Overall product acceptance is not 100%; the blocked external gates above remain explicit and must not be marked complete based on CI alone.
+
+
+## Provider-boundary hardening — exact-head hosted CI — 2026-12-02 — `a3a88c0`
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Android CI | Run [46910857385](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) completed successfully: unit tests, lint, Debug and unsigned Release builds, and artifact upload. | VERIFIED |
+| Android artifacts | Debug [15622251208](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) and unsigned Release [15622571004](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857385) uploaded. | VERIFIED |
+| Windows CI | Run [46910857321](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46910857321): **1,176 passed, 2 skipped, 3 failed** on parent `a3a88c0`. All three failures were test doubles missing the required `finish_reason=tool_calls`. Fixtures were corrected and pushed in `46f7136` / `48ec9c2`; exact-correction-head CI is not yet recorded. | FAILED on tested parent; correction committed, re-test pending |
+| Windows packaging | Installer, packaged EXE self-test and SHA-256 steps were skipped because the test step failed first. | NOT RUN |
+| Render | Render check suite remained queued at the latest check. | PENDING |
+| Production signing / physical acceptance / independent security review | Credentials, target devices and independent reviewer remain external prerequisites. | BLOCKED |
+
+The runtime's strict completion gate is retained. The three mocks now match the provider protocol; the safety check was not weakened. The connected GitHub controls have not produced a new hosted run for the corrected head, so exact-head CI is still pending.
+
+## Cooperative cancellation for long-running file writes — 2026-12-02
+
+- File staging copies check the active cancellation callback between bounded read blocks and immediately before atomic publication. A pre-publication stop removes the temporary file and leaves the destination absent.
+- Mixed-workflow copy and move actions pass the same cancellation callback into the file layer. A move stopped after publishing its destination but before deleting the source is reported as an ambiguous partial move; both paths are preserved for owner reconciliation.
+- File and extracted-tree evidence hashing also checks cancellation. If a destination has already been published but its evidence cannot be completed, the run remains unresolved (`unknown`) rather than being marked as safely rejected or replayable.
+- Regression cases were added for pre-publication copy cancellation, post-publication move cancellation and cancellation during evidence hashing. Exact-head hosted CI and native Windows filesystem behavior remain pending.
+
+## Legacy file-action cancellation — 2026-12-02 — implementation, CI pending
+
+The older file-action graph executor now also passes cancellation into staged copy/move and evidence hashing. It records a safe pre-publication stop as rejected/stopped, preserves ambiguous post-publication moves for reconciliation, and keeps the write unresolved if output hashing is interrupted. Regression tests cover both the legacy executor and the mixed executor. Hosted CI has not yet run on this exact head.
+
+## Semantic-memory consent filtering — 2026-12-02 — implementation, CI pending
+
+Only canonical enabled values (integer `1` or boolean `true`) are passed to the local embedding endpoint. Malformed or noncanonical consent values fail closed before any request. Regression cases cover string, float, null, collection and unexpected numeric flags, plus the canonical boolean-enabled case. Current-head hosted CI remains pending.
+
+## Shared memory consent boundary — 2026-12-02 — implementation, CI pending
+
+Both lexical and embedding-based retrieval now share one strict consent validator. Only canonical integer `1` or boolean `true` flags are accepted; malformed truthy values cannot cause a disabled note to be returned or embedded. Regressions cover both paths. Exact-head hosted CI remains pending.
+
+## Same-chat memory context integration — 2026-12-02 — implementation, CI pending
+
+Relevant owner notes are now included in bounded text-chat context only when sourced from the active session. Opt-in loopback semantic ranking is preferred when configured; local bilingual lexical ranking is the fallback. Regression coverage checks relevance, same-chat isolation and the memory-disabled boundary. Real embedding-model relevance and exact-head hosted CI remain pending.
+
+
+## Current branch note — 2026-12-02
+
+Same-chat owner-note context integration, strict shared consent validation and cooperative cancellation changes have been committed after the last recorded hosted CI runs. These additions have regression coverage in source, but the current head has not yet received a new hosted Windows/Android workflow result. Do not infer a current pass count from the historical green checkpoint.
+
+## Latest exact-head CI and follow-up — 2026-12-02
+
+- Windows run [46938669837](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669837), on head `2a8eaf28150a2e8fa673ba9dddf9e0dc73e166c0`: **1,198 passed, 3 skipped, 3 failed**. All three failures shared one root cause: `FileOperationCancelled` was referenced in `src/yaa_lite/remote/file_action_graph.py` but was not imported. The test step stopped the Windows packaging jobs.
+- Android run [46938669649](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46938669649), on the same head: unit tests, lint, Debug and unsigned Release builds passed; Debug and unsigned Release APK artifacts were uploaded.
+- Follow-up commit [`bcf37c8`](https://github.com/maenish-ai/YourAssistantAgent/commit/bcf37c8edcc1397f555e5c7cbe6eb3771ab564c7) imports `FileOperationCancelled` in the file-action graph. The exact follow-up commit does not yet have a recorded hosted CI run; do not claim the Windows fix or installer build is verified until a fresh run completes.
+- The development PR remains Draft. `main` is unchanged. No production release or signing is claimed.
+
+
+## Latest hosted verification — 2026-12-02 — code head `00117a4`
+
+- Windows [run 46954762734](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762734) completed successfully. The Python test step, packaged EXE startup, Inno Setup installer, checksum and artifact upload succeeded. Setup artifact: `15645907138`, 53,433,017 bytes, SHA-256 `a3c189b1cb10bc68b6c58bd9bed43c2df8c0c5e45d2e1fb518492f8246c9f7ad`.
+- Android [run 46954762762](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/46954762762) completed successfully: unit tests, lint, Debug and unsigned Release builds passed. Debug artifact `15646206407`; unsigned Release artifact `15645527050`.
+- The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
+- Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
+- Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.
+
+
+## Exact-head hosted verification — 2026-12-03 — `ec91bbd`
+
+- Windows [run 47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) completed successfully on this exact head: **1,211 passed, 2 skipped in 212.30 seconds**. The separate synthetic bilingual lexical-memory probe passed **12/12** (10/10 expected top results and 2/2 correct abstentions).
+- Windows startup self-test, UI/extension syntax, cloud-only runtime payload check, PyInstaller app-folder build, packaged EXE startup, Inno Setup installer, SHA-256 sidecar generation and artifact upload all passed.
+- Windows Setup artifact `15689475818`: 53,431,624 bytes; uploaded archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`.
+- Android [run 47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) completed successfully on the same head: unit tests, lint, Debug and unsigned Release builds passed.
+- Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
+- Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
+- These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.

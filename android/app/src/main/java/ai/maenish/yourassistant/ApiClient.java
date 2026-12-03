@@ -12,6 +12,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -35,8 +36,14 @@ final class ApiClient {
 
     static final class ApiException extends Exception {
         final int status;
+        final boolean relayRegistrationPending;
         ApiException(String message) { this(message, -1); }
-        ApiException(String message, int status) { super(message); this.status = status; }
+        ApiException(String message, int status) { this(message, status, false); }
+        ApiException(String message, int status, boolean relayRegistrationPending) {
+            super(message);
+            this.status = status;
+            this.relayRegistrationPending = relayRegistrationPending;
+        }
     }
 
     ApiClient(String url, String token) throws ApiException {
@@ -73,8 +80,19 @@ final class ApiClient {
     ApiClient separateConnection() throws ApiException { return new ApiClient(baseUrl, token); }
 
     JSONObject events(long after) throws ApiException {
-        JSONObject response = request("GET", "/v1/events?after=" + Math.max(0, after), null, null, null);
-        return requireEvents(response);
+        return events(after, "");
+    }
+
+    JSONObject events(long after, String epoch) throws ApiException {
+        String path = "/v1/events?after=" + Math.max(0, after);
+        if (epoch.isEmpty()) return requireEvents(request("GET", path, null, null, null));
+        try {
+            return requireEvents(request("GET", path + "&epoch=" + encode(epoch), null, null, null));
+        } catch (ApiException e) {
+            if (closed || e.status != 400) throw e;
+            // A legacy companion may reject the optional epoch. Fetch a new snapshot.
+            return events(0);
+        }
     }
 
     private static JSONObject requireEvents(JSONObject response) throws ApiException {
@@ -112,6 +130,40 @@ final class ApiClient {
         if(audio.length()<12||audio.length()>2L*1024*1024)throw new ApiException("حجم التسجيل غير صالح أو يتجاوز 2 MiB.");
         return request("POST","/v1/dictation?id="+encode(id),null,audio,UUID.randomUUID().toString(),"audio/mp4");
     }
+    interface LiveAudioWriter { void write(OutputStream output) throws Exception; }
+
+    void relayAudioPreview(LiveAudioWriter writer, BooleanSupplier stopped, Runnable submitting) throws Exception {
+        if (relay == null || closed) throw new ApiException("معاينة الصوت تتطلب اتصال وسيط الربط المشفّر.");
+        relay.audioPreview(writer, stopped, submitting);
+    }
+
+    void liveAudio(int length, LiveAudioWriter writer) throws Exception {
+        if (home == null || closed) throw new ApiException("يتطلب بث الميكروفون اقتران HTTPS المباشر.");
+        ensureHomeOrigin();
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(selectedOrigin + "/v1/desktop/live-audio").openConnection();
+        active.set(connection);
+        try {
+            if (closed) throw new ApiException("انقطع الاتصال.");
+            home.apply(connection);
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(12000);
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            connection.setRequestProperty("Content-Type", "application/octet-stream");
+            connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(length);
+            try (OutputStream output = connection.getOutputStream()) {
+                writer.write(output);
+            }
+            int status = connection.getResponseCode();
+            if (status != 200) throw new ApiException("تعذر بث الميكروفون إلى الكمبيوتر (HTTP " + status + ").", status);
+        } finally {
+            active.compareAndSet(connection, null);
+            connection.disconnect();
+        }
+    }
+
     JSONObject files(String path) throws ApiException {
         return request("GET", "/v1/files?path=" + encode(path), null, null, null);
     }

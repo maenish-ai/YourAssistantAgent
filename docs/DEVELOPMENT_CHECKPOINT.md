@@ -2,7 +2,7 @@
 
 ## Source of truth
 - Repository: `maenish-ai/YourAssistantAgent` (public).
-- Latest verified code baseline on `main`: `161c54d1c5179019af2f8cd31f9a25d069ae31c4`.
+- Latest `main` head at this checkpoint: `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; it is two documentation-only commits after PR #2's merge commit `161c54d1c5179019af2f8cd31f9a25d069ae31c4`.
 - PR #2 was merged to `main` at 2026-12-03 07:24:36 UTC.
 - `codex/cognitive-development` was safely fast-forwarded to the same baseline; no force-push was used.
 - PR #2 introduced 315 commits / 160 changed files relative to the previous main base. Do not re-count these as new V3 work.
@@ -57,3 +57,24 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - النشر المجمع التالي مستهدف بعد 20 دقيقة من النشر الناجح وبحد 15–30 دقيقة عند توفر دفعة متحققة. الجدول يصف نقاط المراجعة أثناء العمل، دون عملية نشر مستقلة.
 - العمل المتبقي يشمل توصيل مزود إضافي واختباره، مسار تحقق وتسليم لحزم المصدر، وعزل البناء. لا تزال تجربة الأجهزة الفعلية والتوقيع ومراجعة الأمان المستقلة مطلوبة.
 - طلب الدمج #2 مدموج مسبقًا. يتجه النشر إلى فرع التطوير فقط.
+
+
+## Exact-head development checkpoint — 2026-12-03 — `39ae126f763387f1aecb3ca1113a163b05487d4c`
+
+- `main` remains at `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`. PR #2's merge commit is `161c54d1c5179019af2f8cd31f9a25d069ae31c4`; main has two later documentation-only commits. The development branch is based on current main, **10 commits ahead and 0 behind**.
+- PR #5 is open and Draft, from `codex/cognitive-development` to `main`; no changes have been merged into main.
+- Exact development head `39ae126` passed hosted Windows, Android and security CI. Windows: **1,270 passed, 2 skipped, 0 failed**; source startup, UI/extension syntax, synthetic lexical-memory acceptance, cloud-only payload check, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed. See `TEST_EVIDENCE.md`.
+- Android unit tests, lint, Debug and unsigned Release builds passed; Android 35 emulator installed and launched MainActivity. Debug and unsigned Release APK artifacts were uploaded.
+- Security checks: `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; compileall and actionlint passed.
+- Provider retry handling now retries only transient 408/429/5xx and transport failures, honors bounded numeric Retry-After, does not retry auth failures, and does not fall back from local inference to cloud.
+- The source ZIP utility now rejects common credential files, Git metadata, private-key markers and high-confidence token patterns. This is a defensive preflight, not an exhaustive secret scanner, project generator, sandbox or end-to-end factory.
+- Artifacts remain unsigned. Real embedding-model relevance, physical device/network/browser/audio acceptance, live relay verification, independent security review and production signing remain open.
+
+## Next engineering priorities
+
+1. Add a user-selectable provider registry beyond Groq and loopback, backed by encrypted credential storage and provider-specific request compatibility tests.
+2. Evaluate a trusted real multilingual embedding model and measure Arabic/Jordanian retrieval; do not substitute synthetic lexical probes for this gate.
+3. Extend the factory from inert source packaging to reviewed project manifests, generation, dependency scanning and an OS-isolated build backend. Keep execution disabled when a real sandbox is unavailable.
+4. Continue physical Windows/Android, external relay, browser, microphone/audio and security acceptance when owner hardware and credentials are available.
+
+**Status:** exact-head hosted CI is green for `39ae126`; V3.0 product acceptance is still partial, not 100%.

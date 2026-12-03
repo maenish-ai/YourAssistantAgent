@@ -827,3 +827,15 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - فصلنا نقل طلبات Groq والنموذج المحلي عن بقية المشغّل، وحافظنا على اختيار Groq الافتراضي.
 - أضفنا حزم ملفات مصدر مقدّمة صراحةً إلى ZIP حتمي مع بصمة SHA-256.
 - أصلحنا ترتيب استقبال الإملاء والموافقة على Android. إذا جاءت موافقة في صفحة الأحداث نفسها، يبقى النص مسودة.
+
+
+## V3.0 continuation checkpoint — 2026-12-03 — exact development head `39ae126`
+
+- Main is `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; PR #5 is Draft, targets main, and is not merged. The development branch is 10 commits ahead and 0 behind.
+- Provider retry hardening: bounded retries for transient 408/429/5xx and transport errors; bounded numeric Retry-After; no retry on authentication errors; no local-to-cloud fallback.
+- Source archive security preflight: reject known credential filenames, Git metadata, private-key markers and high-confidence common token patterns. Caller-side broader scanning and review remain mandatory.
+- Exact-head Windows run [47075731499](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731499): **1,270 passed, 2 skipped, 0 failed**; startup, lexical-memory probe (12/12 synthetic cases), cloud-only payload, PyInstaller, packaged EXE, Inno Setup, SHA-256 and upload passed.
+- Exact-head Android run [47075731382](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731382): unit tests, lint, Debug and unsigned Release passed; API 35 emulator started MainActivity.
+- Security checks passed: pip-audit found no known vulnerabilities, Bandit reported no issues, compileall and actionlint passed.
+- Windows Setup artifact `15702814571` SHA-256 `ae9340471c809ad8d711fee70b879cf9155ec170850e6d26e91c84bd74aa5993`; Android Debug and unsigned Release artifacts `15704403162` and `15702829239`.
+- All artifacts are unsigned. Physical device, real model-quality, external relay/browser/audio, independent security review and production signing gates remain open. Do not mark V3.0 100% complete.

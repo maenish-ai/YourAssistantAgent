@@ -321,3 +321,14 @@ The V3.0 roadmap is not complete. Continue from the exact source baseline in `do
 - المرحلة 3 بدأت بعقد نقل الطلبات مع Groq وloopback.
 - المرحلة 5 بدأت بوحدة ZIP لمصدر مشروع مقدّم صراحةً. توليد المشاريع وعزل تشغيلها بندان مستقلان مفتوحان.
 - المرحلة 7 تضم حماية الموافقة من الإرسال الصوتي التلقائي عند وصولهما في صفحة أحداث واحدة.
+
+
+## V3.0 continuation — provider resilience and source archive preflight — 2026-12-03 — `39ae126`
+
+- Provider retry policy is now bounded and provider-aware: transient HTTP 408/429/5xx responses and transport errors can retry; authentication errors do not; numeric Retry-After is capped at ten seconds; local inference never silently switches to cloud.
+- The inert source ZIP utility now blocks common credential files, Git metadata, private-key markers and high-confidence API-token patterns. It still does not perform exhaustive secret detection, malware scanning, project generation or build execution.
+- Exact-head Windows CI passed 1,270 tests (2 skipped), startup, lexical-memory synthetic probe (12/12), PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload. Android unit tests, lint, Debug/unsigned Release and API 35 emulator startup passed. Security checks passed. Exact workflow IDs and artifact hashes are recorded in `TEST_EVIDENCE.md`.
+- Main remains unchanged at `0bbcd679`; PR #5 remains Draft and targets main. Current development head is `39ae126`, 10 commits ahead and 0 behind.
+- Remaining priorities: encrypted provider credentials and user-selectable provider registry; trusted real embedding model and measured Arabic relevance; actual project-generation and OS-isolated build backend; physical device, external network, browser/audio, independent security and signing gates.
+
+This exact-head CI is a software verification milestone, not 100% V3.0 acceptance.

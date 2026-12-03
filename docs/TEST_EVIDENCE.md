@@ -31,3 +31,25 @@
 - نجح 50 اختبارًا موجّهًا للمزوّد بما فيه خادم HTTP محلي وGroq محاكى، و25 اختبارًا لـZIP.
 - نجح فحص المشغّل الذاتي و`compileall` وفحص JavaScript. أعاد Bandit عند مستوى الخطورة والثقة المرتفعين صفر نتائج مطابقة.
 - Android محليًا: 93 اختبارًا، وlint وبناء Debug وRelease غير الموقّع. لا قياس على هاتف فعلي أو اتصال بمزوّد سحابي حقيقي في هذه الدفعة.
+
+
+## Exact-head V3.0 provider resilience and source archive preflight — 2026-12-03 — `39ae126`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47075731499](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731499), job `Build Windows v6.0.0` | **1,270 passed, 2 skipped, 0 failed** in 248.01 seconds |
+| Windows startup / UI / extension | Same workflow: launcher self-test and JavaScript syntax | Passed |
+| Synthetic bilingual lexical-memory probe | Same workflow: `tools/evaluate_lexical_memory.py` | 10/10 expected Top-1 results and 2/2 correct abstentions (12/12); synthetic lexical evidence only |
+| Windows package | Same workflow: cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and upload | Passed |
+| Windows Setup artifact | Artifact ID `15702814571` | 55,190,657 bytes; SHA-256 `ae9340471c809ad8d711fee70b879cf9155ec170850e6d26e91c84bd74aa5993`; unsigned |
+| Android unit tests / lint / Debug / unsigned Release | [Workflow 47075731382](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731382) | Passed; Gradle `BUILD SUCCESSFUL` |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; `MainActivity` started successfully |
+| Android Debug artifact | Artifact ID `15704403162` | 128,868,987 bytes; SHA-256 `44f115a8e25327e63af418a99f98ab25bad466ee4086044e9b777c64744c048c` |
+| Android unsigned Release artifact | Artifact ID `15702829239` | 127,341,462 bytes; SHA-256 `b7fcf2c56bdcfe852825a6e80642b4fdc3296453aa34bce55cae2feaf0157032` |
+| Dependency / static security | Security job in Windows workflow 47075731499 | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+
+## Source archive preflight scope and limitations
+
+The exact-head regression suite verifies rejection of common credential filenames, `.git` metadata, private-key PEM markers and high-confidence AWS, GitHub, Google, Slack, Stripe and OpenAI token patterns. It also verifies that a non-secret `.env.example` and a public certificate can be included. These are high-confidence heuristics only: they do not replace a full secret scanner, malware scan, manual source review, or OS-isolated build. The archive utility consumes only explicitly supplied bytes and does not read the project filesystem or execute source files.
+
+The cited hosted results are for exact code head `39ae126`; they are not local tests or physical-device certification. Windows Setup and Android APK artifacts are unsigned. Production signing, real local embedding-model relevance, physical devices, external relay/network/browser/audio tests and independent security review remain open.

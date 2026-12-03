@@ -280,3 +280,17 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | --- | --- | --- | --- |
 | Feed relevant owner notes into bounded context from the active chat only | Memory / Cognitive | Source-session filter, consent and retrieval rankers | IMPLEMENTED — same-chat and memory-disabled regressions added; exact-head CI pending |
 | Prefer explicitly configured loopback semantic ranking with local lexical fallback | Cognitive / Security | Trusted local embedding endpoint and no-cloud policy | IMPLEMENTED — mocked integration regression added; real model relevance pending |
+
+
+## V3.0 continuation — 2026-12-03 — exact head `39ae126`
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Provider transient-failure retries and local/cloud isolation | Cognitive / Orchestrator | Existing provider boundary | VERIFIED in exact-head Windows CI |
+| Source archive credential-file and high-confidence token preflight | Factory / Security | Explicit byte-map ZIP contract | VERIFIED in exact-head Windows CI; heuristic only |
+| Windows installer and SHA-256 artifact | Orchestrator / Platforms | Exact-head Windows CI | VERIFIED — unsigned artifact |
+| Android Debug/unsigned Release and API 35 startup | Android / Platforms | Exact-head Android CI | VERIFIED — unsigned artifacts |
+| Encrypted provider credential vault and user-selectable provider registry | Cognitive / Security / UI | SecurityManager and Settings lifecycle | READY — next implementation slice |
+| Trusted multilingual embedding model and real Arabic relevance | Cognitive / Owner | Trusted model endpoint and consent policy | BLOCKED pending configured model and evaluation |
+| OS-isolated generated-project build backend | Factory / Security | Project manifest, dependency policy and sandbox backend | OPEN |
+| Physical Windows/Android/network/browser/audio acceptance | Platforms / Owner | Owner hardware and external test network | BLOCKED |

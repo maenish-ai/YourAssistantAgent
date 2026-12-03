@@ -485,3 +485,21 @@ These are scoped findings from the inspected tree/files, not a complete proof th
 | فصل نقل المزوّد | اختبارات اختيار Groq أو loopback والتحقق من عدم الرجوع إلى Groq عند فشل المحلي | مزوّدات سحابية إضافية، اكتشاف النماذج، القياس الفعلي والبث عبر العقد |
 | حزمة مصدر | ZIP متكرر البايتات لنفس المدخل وبصمة SHA-256، وحدود ملفات ومسارات قابلة للنقل | واجهة تسليم وفحص محتوى وأسرار، توليد المشاريع، التنفيذ المعزول وبناء التطبيقات |
 | الإملاء والموافقة | معالجة الموافقة في صفحة الأحداث قبل تحويل الإملاء إلى أمر، والإبقاء على النص قابلًا للتعديل | تجربة هاتف فعلي عبر شبكة خارجية |
+
+
+## Exact-head V3.0 acceptance update — 2026-12-03 — `39ae126`
+
+| Capability | Evidence | Status / remaining boundary |
+| --- | --- | --- |
+| Provider transient-failure handling | Groq and loopback retry regressions cover 408/429/5xx, bounded numeric Retry-After, auth no-retry and no local-to-cloud fallback; Windows suite passed | VERIFIED in hosted CI; additional real provider/model compatibility and latency tests remain |
+| Source archive credential preflight | Credential-file, Git metadata, private-key and common API-token patterns rejected; environment template and public certificate allowed | VERIFIED in hosted Windows CI; high-confidence heuristic only, not exhaustive secret scanning or malware review |
+| Windows build | 1,270 passed, 2 skipped; startup, lexical probe, PyInstaller, packaged EXE, Inno Setup, SHA-256 and artifact upload | VERIFIED on exact head `39ae126`; Setup unsigned |
+| Android build / emulator | Unit tests, lint, Debug and unsigned Release builds; API 35 emulator launched MainActivity | VERIFIED on exact head `39ae126`; APKs unsigned |
+| Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint | VERIFIED in hosted CI only |
+| Real embedding-model relevance | No trusted real multilingual model evaluation | OPEN / BLOCKED |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and external network | BLOCKED |
+| Live relay and independent security review | No current end-to-end or independent review evidence | OPEN / BLOCKED |
+| Production signing | Authorized signing credentials are not configured | BLOCKED |
+| Integrated V3.0 / production readiness | Multiple core capabilities and external acceptance gates remain open | NOT ACCEPTED |
+
+Do not infer full software-factory completion from source ZIP packaging or secret-pattern checks. Arbitrary project generation, dependency policy, isolated execution, generated-project test/debug loops and artifact delivery remain open.

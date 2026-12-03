@@ -152,3 +152,10 @@ The hosted Windows suite passed 1,211 tests (2 skipped) and the synthetic biling
 ## Hosted static-security checks on merged main — 2026-12-03
 
 On exact main commit `161c54d1c5179019af2f8cd31f9a25d069ae31c4`, Windows workflow run [47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823) completed the dependency/static-security job successfully. `pip-audit --strict` reported **No known vulnerabilities found**; Bandit reported **No issues identified**; Python `compileall` and actionlint passed. This is automated dependency/static analysis evidence only. It is not an independent cryptographic review, penetration test, physical Windows/Android ACL/storage assessment, or OS pagefile/crash-dump threat review. Those remain open.
+
+
+## Source archive credential preflight — 2026-12-03
+
+The deterministic source archive utility rejects known credential filenames (including environment-specific files, package-manager credential files and private-key containers), Git metadata, PEM private-key markers and high-confidence token patterns for common AWS, GitHub, Google, Slack, Stripe and OpenAI credentials. Regression tests also confirm that a placeholder `.env.example` and public certificate are not rejected.
+
+**Limitations:** these are high-confidence pattern checks, not exhaustive secret detection. They do not detect every generic password, proprietary token, encoded credential, malicious dependency or malware payload. The caller must still perform broader secret scanning, dependency review and source review before packaging or executing a project. The utility accepts explicitly supplied file bytes, creates an inert ZIP and never reads the host filesystem or executes included source. It is not a sandbox and does not certify generated code as safe. Exact-head Windows CI for `39ae126` passed the regression suite and packaging pipeline; no physical-device or independent security review is implied.

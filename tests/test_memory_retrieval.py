@@ -106,7 +106,7 @@ def test_unrelated_known_concepts_do_not_match_a_single_note():
         {"id": 1, "content": "The passport is in the drawer."},
         {"id": 2, "content": "The spare car key is in the kitchen."},
     ]
-    assert rank_owner_notes("passport car key", notes) == []
+    assert rank_owner_notes("جواز سيارة مفتاح", notes) == []
 
 
 def test_definite_article_travel_word_remains_searchable_outside_passport_phrase():
@@ -119,3 +119,17 @@ def test_definite_article_travel_word_remains_searchable_outside_passport_phrase
         {"id": 3, "content": "The passport is in the top drawer."},
         {"id": 4, "content": "Our flight leaves on Friday."},
     ])] == [3]
+
+
+def test_arabic_concept_expansion_is_bounded_for_adversarial_tokens():
+    from yaa_lite.agent.memory_retrieval import _concept_forms
+
+    assert len(_concept_forms("و" * 8000 + "جامعة")) <= 15
+
+
+def test_oversized_notes_are_skipped_before_lexical_scoring():
+    notes = [
+        {"id": 1, "content": "blue " + ("x" * 8001)},
+        {"id": 2, "content": "blue"},
+    ]
+    assert [row["id"] for row in rank_owner_notes("blue", notes)] == [2]

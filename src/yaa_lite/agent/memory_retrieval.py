@@ -79,11 +79,13 @@ _CONCEPT_BY_TOKEN = {
 
 
 def _concept_forms(token):
-    """Return conservative Arabic clitic/article variants for vocabulary lookup only."""
+    """Return at most three conservative Arabic clitic/article variants."""
     forms = {token}
-    pending = [token]
+    pending = [(token, 0)]
     while pending:
-        value = pending.pop()
+        value, depth = pending.pop()
+        if depth >= 3:
+            continue
         candidates = []
         if value.startswith("ال") and len(value) > 4:
             candidates.append(value[2:])
@@ -92,7 +94,7 @@ def _concept_forms(token):
         for candidate in candidates:
             if candidate not in forms:
                 forms.add(candidate)
-                pending.append(candidate)
+                pending.append((candidate, depth + 1))
     return forms
 
 
@@ -129,7 +131,7 @@ def rank_owner_notes(query, notes, *, limit=10):
         if not note_is_enabled(note):
             continue
         content = note.get("content")
-        if not isinstance(content, str):
+        if not isinstance(content, str) or len(content) > _MAX_NOTE_CHARS:
             continue
         tokens = _tokens(content)
         if tokens:

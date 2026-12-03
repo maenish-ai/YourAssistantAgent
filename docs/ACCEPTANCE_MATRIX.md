@@ -535,3 +535,20 @@ Do not treat the encrypted secret-store primitive as proof that all app credenti
 | Integrated V3.0 / production readiness | Core capabilities and external acceptance gates remain open | NOT ACCEPTED |
 
 Do not infer 100% completion from hosted CI, mocked provider tests, or successful unsigned package generation.
+
+
+## Autonomous Software Factory — explicit acceptance status
+
+| Capability | Required evidence | Current status |
+| --- | --- | --- |
+| Inert source archive | Deterministic ZIP, explicit file map, bounded entries/bytes, portable paths, common credential-file and high-confidence token preflight | PARTIAL / HOSTED-TESTED; not a project generator or exhaustive secret scanner |
+| Requirements and project manifest | Closed, versioned schema; unknown fields/types rejected; approved template/target/profile IDs only | OPEN |
+| Project generation | Reviewed pinned templates; deterministic staging tree; traversal/symlink/collision tests | OPEN |
+| Dependency resolution | Exact versions and hashes, trusted cache/registries, SBOM, vulnerability/license policy | OPEN |
+| Host-isolated build/test worker | Separate validated OS boundary; no host credentials/filesystem; network denied by default; resource quotas | OPEN / BLOCKING |
+| Build orchestration | Owner approval, cancellation, run ledger, fail-closed unavailable backend, uncertain-completion recovery | OPEN |
+| Artifact verification and delivery | Declared outputs only, safe path/type/size validation, SHA-256 provenance, no-overwrite export and owner approval | OPEN |
+| Production signing | Separate protected signing stage and authorized credentials | BLOCKED |
+| Factory execution safety | Adversarial tests prove generated code cannot run on the host and worker cleanup/resource controls hold | NOT ACCEPTED |
+
+Do not enable generated-source execution until the isolated worker passes the F3 security gate. A subprocess, working-directory restriction or Windows Job Object alone is not an accepted sandbox.

@@ -113,3 +113,13 @@ Publication policy: develop on `codex/cognitive-development`; publish coherent v
 | Central supervisor — ChatGPT | Reviewed provider boundaries, credential refresh, localized setting IDs, test evidence and release gates | Keep the next batch isolated and update acceptance evidence | Active supervisory role; no claim of three parallel native workers |
 
 PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-development`; main remains unchanged. The next coherent implementation batch should focus on real multilingual embedding evaluation or the factory's sandbox design, not claim V3.0 production readiness.
+
+
+## Supervisor checkpoint — Factory workstream — 2026-12-03
+
+| Workstream | Current scope | Next bounded task | Execution truth |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Provider registry, encrypted named secrets, Anthropic mocked adapter; live provider and real multilingual embedding evidence remain open | Continue provider-specific acceptance and real-model evaluation when authorized services/data are available | Supervised lane; no independent agent process claimed in this session |
+| Autonomous Software Factory | Inert source archive only; sandbox architecture proposal recorded in `FACTORY_SANDBOX_DESIGN.md` | F0 strict manifest, fixed profile registry, backend protocol and fail-closed tests after exact local checkout is restored | Supervised lane; no independent agent process claimed in this session |
+| Platforms, Cloud and Infrastructure | Hosted Windows/Android CI and emulator smoke test pass; physical devices, external relay/network/audio and signing remain open | Continue physical acceptance when owner hardware and authorized credentials are available | Supervised lane; no independent agent process claimed in this session |
+| Central supervisor | Reconcile PR description, preserve exact-head evidence, review architecture and acceptance gates | Keep the next batch isolated; no code edits without an exact local checkout | Active supervisory role |

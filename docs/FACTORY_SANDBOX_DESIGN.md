@@ -1,0 +1,173 @@
+# Autonomous Software Factory — Sandbox Design
+
+**Status:** Architecture proposal only — not implemented or accepted.  
+**Repository:** `maenish-ai/YourAssistantAgent`  
+**Design baseline:** `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`  
+**Owner:** Autonomous Software Factory workstream, supervised by the central project integrator.
+
+## 1. Purpose and current boundary
+
+The V3.0 objective is to turn a natural-language software request into a reviewed project, generated source, tested build and verifiable deliverable. The current implementation does not yet provide that end-to-end factory.
+
+Verified current building blocks:
+
+- `src/yaa_lite/factory/source_archive.py` accepts an explicit mapping of paths to bytes and creates a deterministic, bounded ZIP. It checks portable paths, size/file-count limits, Git metadata, common credential filenames and selected high-confidence token patterns.
+- That ZIP utility does **not** discover a project on disk, generate source, resolve dependencies, execute build scripts, run tests, isolate processes or produce EXE/APK artifacts.
+- `src/yaa_lite/remote/file_action_graph.py` and `remote/files.py` provide a separate, owner-approved allowlist for bounded file operations. They are not a code-execution engine or a sandbox.
+- `SecurityManager` provides an encrypted named-secret primitive. Build workers must not receive the app master key or provider credentials.
+
+The source archive is an inert packaging primitive, not evidence that the software factory exists.
+
+## 2. Security principles and threat model
+
+Treat all of the following as untrusted: natural-language requirements, model plans, generated source, templates, archives, dependency metadata, package install hooks, compiler output and build artifacts.
+
+Required principles:
+
+1. **Fail closed.** If an approved isolation backend is unavailable or its health/capability checks fail, project execution and building remain disabled. Never silently fall back to a normal host subprocess.
+2. **No model-authored shell.** Model output may select a reviewed template, target and fixed build profile. It must never supply an arbitrary shell command, executable path, environment variable or host path.
+3. **No host credentials.** Do not mount the user's profile, application configuration, SecurityManager files, API keys, SSH keys, browser data, cloud tokens or signing keys into a worker.
+4. **Least privilege.** Workers run as an unprivileged identity with a minimal read-only source mount and a dedicated writable temporary/output area.
+5. **Network denied by default.** Builds are offline by default. If dependency retrieval is required, use a separately approved fetch stage, curated registries, content-addressed cache and locked hashes. A build worker must not receive unrestricted internet access.
+6. **Ephemeral execution.** Each build gets a fresh workspace and disposable worker. Remove the worker and temporary state after artifact export or failure.
+7. **Owner control.** Planning and source preview are distinct from execution. Require explicit approval before dependency retrieval, build/test execution, network access expansion or export to a user-selected destination.
+8. **Evidence over claims.** Record exact manifest/template/lockfile/worker-image digests, fixed build profile, test outcomes and artifact SHA-256. A successful process exit alone is not acceptance.
+
+### Threats to mitigate
+
+- Prompt injection embedded in requirements, source comments, documentation or dependency metadata.
+- Path traversal, symlink/hardlink escape, Windows device names, alternate data streams and case/Unicode path collisions.
+- Malicious package install hooks, compiler plugins, build scripts and transitive dependencies.
+- Credential discovery, environment leakage, network exfiltration and access to unrelated user files.
+- ZIP bombs, decompression bombs, fork/process bombs, disk exhaustion, memory exhaustion and runaway builds.
+- Artifact substitution, stale output reuse, ambiguous publication and replay of uncertain writes.
+
+## 3. Proposed architecture
+
+Use explicit interfaces; keep planning, generation, dependency acquisition, execution and delivery as separate stages.
+
+| Component | Responsibility | Must not do |
+| --- | --- | --- |
+| Requirements intake | Normalize request, target platform, stack, deliverables and constraints | Execute or install anything |
+| Plan validator | Validate a strict project manifest and approved template/profile IDs | Accept arbitrary commands or paths |
+| Template generator | Render reviewed, versioned templates into a staging tree | Execute generated files |
+| Dependency planner | Produce a pinned lockfile and dependency/SBOM report | Install packages on the host |
+| Artifact scanner | Scan source, lockfiles and dependency metadata | Treat heuristic secret scanning as exhaustive |
+| Sandbox broker | Select a supported isolated worker and enforce quotas/policy | Fall back to the app process |
+| Worker backend | Run only fixed build/test profiles in an ephemeral isolated environment | Access user profile, app secrets or unrestricted host filesystem |
+| Result verifier | Validate output tree, file types, sizes, hashes and test evidence | Trust worker-reported paths without revalidation |
+| Artifact publisher | Copy approved artifacts to the user's selected destination | Overwrite existing files without a separate explicit approval |
+
+### 3.1 Strict project manifest
+
+Define a versioned JSON manifest with a closed schema and reject unknown keys. Initial fields should be limited to:
+
+- schema version and project identifier;
+- reviewed template ID and pinned template version/digest;
+- target platform(s) and runtime/SDK profile IDs;
+- declared source files and bounded generation options;
+- dependency declarations plus a generated, hash-pinned lockfile;
+- fixed build/test profile IDs from a repository-owned allowlist;
+- requested output kinds and bounded resource/network policy identifiers.
+
+Do not include arbitrary command strings, arbitrary executable paths, arbitrary environment variables, secrets, host absolute paths or free-form permission grants. Resolve all file paths beneath a dedicated staging root after canonicalization. Reject symlinks, hardlinks, path escapes, device names, alternate data streams, case-insensitive collisions and Unicode-normalization collisions.
+
+### 3.2 Generation and dependency handling
+
+- Begin with a small, reviewed set of templates and supported stacks. Unknown stacks return a clear unsupported result; do not improvise an unreviewed build pipeline.
+- Render source deterministically where possible and show a file/change summary before execution.
+- Generate lockfiles with exact versions and hashes. Reject floating versions for release builds.
+- Prefer a trusted local cache. When retrieval is necessary, use a separate fetcher with approved registries, strict time/size limits, TLS validation, hash verification and malware/vulnerability/license checks.
+- Never run package install hooks on the host. Dependency preparation and builds occur only in the isolated worker.
+- Produce an SBOM and record unresolved advisories; policy determines whether a finding blocks the build.
+
+### 3.3 Isolation backend contract
+
+Define a backend contract such as:
+
+- capability discovery: isolation strength, supported target profiles, network mode and resource controls;
+- create disposable worker from a pinned, verified image;
+- mount a read-only source snapshot and a dedicated writable output directory;
+- execute a repository-owned build profile using an argument array (never shell interpolation);
+- enforce wall-clock, CPU, memory, process-count, disk, file-count, output-size and log-size limits;
+- expose bounded progress and cancellation;
+- collect only declared outputs and a structured result;
+- destroy the worker and confirm cleanup.
+
+**Important:** a child process, Python subprocess, working directory restriction or Windows Job Object by itself is not a security sandbox. Job Objects can enforce selected resource limits but do not provide complete filesystem/network isolation. A platform backend must use a separately validated OS isolation boundary, such as a disposable VM/Windows Sandbox or a hardened rootless Linux container with namespaces, seccomp and an appropriate mandatory-access-control policy. The exact backend and supported host versions require a separate implementation and security review. If the host cannot provide the required boundary, return `sandbox_unavailable` and do not execute.
+
+For cross-platform outputs, use target-specific workers: for example, an isolated Windows worker for Windows packaging and a pinned Linux/Android SDK worker for Android packaging. Do not assume one container can safely or correctly build every target.
+
+### 3.4 Network and secret policy
+
+- Default worker network mode: `none`.
+- If dependencies must be fetched, retrieve them before the build into a verified cache; the build worker consumes the cache offline.
+- Any exceptional network-enabled build requires a separate owner approval, domain/port allowlist, egress byte/time limits and recorded policy ID.
+- Never pass provider API keys, app unlock material, SSH credentials, signing keys or cloud credentials to build workers.
+- Production signing is a separate release-stage operation with explicit owner authorization and protected signing infrastructure. Normal build workers produce unsigned artifacts.
+
+### 3.5 Artifact verification and delivery
+
+Before an artifact leaves the worker:
+
+- enumerate outputs from the declared output directory only;
+- reject symlinks, special files, path escapes, unexpected file types and undeclared outputs;
+- enforce per-file and aggregate size/count limits;
+- scan artifacts and metadata, compute SHA-256 and create a provenance record;
+- bind the result to the manifest digest, source/template digest, dependency-lock digest, worker-image digest, build-profile ID and test report;
+- publish to a staging destination without overwrite; verify the published bytes and identity;
+- request a separate approval for any overwrite, installation, deployment or signing operation.
+
+If a worker or publication step ends ambiguously, mark the run `unknown`, preserve evidence and require reconciliation. Never automatically replay a possibly completed write.
+
+## 4. Run lifecycle and persistent evidence
+
+Recommended states:
+
+`draft → validated → awaiting_approval → approved → generating → dependencies_ready → building → testing → verifying → artifact_ready → delivered`
+
+Terminal/exception states include `rejected`, `cancelled`, `failed`, `sandbox_unavailable` and `unknown`.
+
+Persist only the minimum required run metadata. Keep sensitive arguments out of plaintext logs; do not store credentials in the manifest. If resumable payloads are needed, bind encrypted data to the run and manifest digest using authenticated encryption. Resume must revalidate the manifest, workspace identity and completed artifact evidence and obtain fresh approval before any new execution.
+
+## 5. Test and security acceptance plan
+
+The test suite must include:
+
+- schema rejection: unknown fields, wrong types, duplicate IDs, invalid target/profile IDs and oversized manifests;
+- path rejection: absolute paths, traversal, symlinks, hardlinks, device names, ADS, case/Unicode collisions and nested archive escapes;
+- archive/dependency controls: ZIP bombs, excessive entries, unpinned dependencies, hash mismatch, malicious metadata and install-hook attempts;
+- isolation: worker cannot read user files, app config, browser profile, environment secrets, host sockets or signing material;
+- network: offline default, denied egress, allowlist enforcement, DNS rebinding resistance and bounded transfer;
+- resource exhaustion: timeout, memory/CPU/disk/process/file/log limits and reliable worker destruction;
+- cancellation and uncertain completion: no automatic replay of ambiguous build or publication operations;
+- artifact integrity: undeclared output rejection, tampering, hash mismatch, oversized output and safe no-overwrite export;
+- regression: existing Windows, Android, provider, file-action and encrypted-secret functionality remains intact.
+
+Use a fake backend for deterministic unit tests. Run adversarial integration tests only inside the actual isolated worker; never run a hostile fixture directly on the CI host. A green unit suite does not replace an independent sandbox escape review.
+
+## 6. Incremental implementation gates
+
+| Gate | Deliverable | Acceptance condition |
+| --- | --- | --- |
+| F0 — contract | Manifest schema, state model, threat model and backend protocol | Closed schema tests; no execution path |
+| F1 — generation | Versioned reviewed templates and deterministic staging generator | Golden-tree tests; traversal/collision tests; no code execution |
+| F2 — dependencies | Lockfile, cache, SBOM and vulnerability/license policy | Hash mismatch and malicious metadata tests; no host installation |
+| F3 — sandbox | One supported, independently reviewed worker backend | Isolation tests prove host files/secrets/network are inaccessible; fail-closed behavior |
+| F4 — orchestration | Approval, cancellation, limits, logs, retries and uncertain-state recovery | End-to-end tests on disposable worker; no duplicate publication |
+| F5 — delivery | Verified ZIP/EXE/APK artifacts, provenance and safe export | Artifact digest verification and owner-approved delivery |
+| F6 — platform UX | Progress, review, approval and error states on Windows/Android | Physical-device acceptance and accessibility/localization checks |
+
+No gate is complete merely because its interface or documentation exists. Do not enable arbitrary project execution until F3 has passed its security acceptance.
+
+## 7. Immediate next engineering slice
+
+After a local checkout matching the current development head is available:
+
+1. Implement F0 only: manifest dataclasses/schema validation, fixed profile registry and backend protocol.
+2. Add unit tests for strict schema, path normalization, capability discovery and fail-closed behavior.
+3. Keep the backend implementation unavailable by default; verify that no source can execute through the existing app process.
+4. Run focused tests, then the complete Windows/Android/security CI on the exact new SHA.
+5. Review the full diff and record evidence before the next coherent publication batch.
+
+**Current decision:** F0 is a proposed next task, not an implemented feature. The software factory remains **OPEN / NOT ACCEPTED**.

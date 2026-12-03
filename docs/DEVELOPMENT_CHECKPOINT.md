@@ -122,3 +122,25 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 4. Continue physical Windows/Android, external relay, browser, microphone/audio, independent security and production signing acceptance when owner hardware and credentials are available.
 
 **Status:** provider selection and native Anthropic adapter are implemented and hosted-tested. V3.0 is still **PARTIAL / NOT 100% ACCEPTED**.
+
+
+## Supervisor continuation checkpoint — 2026-12-03 — exact head `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`
+
+- Development branch: `codex/cognitive-development`; exact head before this documentation batch: `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; compare result: 23 commits ahead, 0 behind. No direct main change was made.
+- PR #5 remains open, Draft, and unmerged. Its previous description was stale: it still said the encrypted secret store was not connected to provider settings/runtime, while the latest project records describe the provider integration and native Anthropic adapter.
+- Exact-head Windows PR workflow [47088736974](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736974), head `b92350b`: **1,290 passed, 3 skipped, 0 failed** in 270.59 seconds. Startup/UI checks, current test suite, synthetic bilingual lexical probe, cloud-only payload, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact `15709053680`, 55,194,435 bytes; uploaded ZIP SHA-256 `8cc0cf9dcb14b85e7ba8e0a46e694ff6ce50ccc1e79ab5aaa2d868926389b071`. The executable remains unsigned.
+- Exact-head Android PR workflow [47088736930](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736930): Gradle tests, lint, Debug and unsigned Release build succeeded; API 35 emulator installed the APK and started MainActivity. Debug artifact `15710415888`; unsigned Release artifact `15708853427`. Uploaded artifact digests are recorded in `TEST_EVIDENCE.md`.
+- Security checks in Windows workflow: `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; `compileall` and `actionlint` passed.
+- The current executable source remains the provider/factory implementation at parent `bf7180920ae22cdc7b960f733f2f0a17276d951e`; `b92350b` is a documentation/evidence commit. These hosted runs verify the exact PR head, not physical-device behavior or production readiness.
+- Workspace constraint: this session has no local checkout matching the exact branch head. Per `AGENTS.md`, no executable source was changed and no local source tests are claimed. Work in this checkpoint is remote repository/CI inspection and documentation only.
+- Factory audit: the only factory module is the inert deterministic source ZIP helper. It does not generate projects, resolve dependencies, run tests/builds or isolate code. Existing owner-approved file-action graphs are not a sandbox. A design proposal and staged F0–F6 acceptance gates are recorded in `FACTORY_SANDBOX_DESIGN.md`.
+- No independent native worker/agent processes were launched in this session; the three workstreams remain supervised ownership lanes, not claimed parallel execution.
+
+### Next actions
+
+1. Obtain a local checkout matching the latest development SHA and verify its clean/dirty state before executable changes.
+2. Implement Factory F0 only: strict manifest schema, fixed build-profile registry, backend protocol and fail-closed unavailable backend, with focused tests.
+3. Keep all generated code unexecuted until a separately validated isolation backend passes F3 security acceptance.
+4. Refresh PR #5's description and review exact-head CI after the documentation batch. Keep the PR Draft; do not merge or claim 100%.

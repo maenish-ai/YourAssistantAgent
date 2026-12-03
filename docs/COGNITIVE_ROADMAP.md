@@ -353,3 +353,20 @@ This exact-head CI is a software verification milestone, not 100% V3.0 acceptanc
 - Main remains `0bbcd679`; PR #5 remains open Draft; development branch is 22 commits ahead and 0 behind.
 
 The next gates are real multilingual embedding evaluation, actual project generation plus OS-isolated builds, provider live acceptance, physical device/external network/audio acceptance, independent security review and production signing. The current hosted CI does not close these gates and does not constitute 100% V3.0 acceptance.
+
+
+## Autonomous Software Factory — current design and implementation gates
+
+The current factory boundary is only an inert deterministic ZIP utility with bounded path/size checks and heuristic secret preflight. It does not generate projects, resolve dependencies, execute tests/builds or provide an OS isolation boundary. The existing approved file-action graph is not a code sandbox.
+
+See [FACTORY_SANDBOX_DESIGN.md](FACTORY_SANDBOX_DESIGN.md) for the threat model, proposed manifest, worker/backend contract, network/secret policy, artifact verification and detailed acceptance plan.
+
+Implementation order:
+1. **F0 — contract:** strict versioned manifest, fixed build-profile IDs, run states and a backend protocol that fails closed when no supported sandbox exists.
+2. **F1 — generation:** deterministic output from reviewed, pinned templates; no execution.
+3. **F2 — dependencies:** hash-pinned lockfiles, trusted cache, SBOM and vulnerability/license policy; no host package installation.
+4. **F3 — isolation:** one target-specific disposable worker backend with proven filesystem, process, network and resource boundaries. No project execution before this gate passes.
+5. **F4 — orchestration:** owner approval, cancellation, bounded logs/resources and uncertain-completion recovery.
+6. **F5/F6 — delivery and UX:** verified artifacts/provenance, safe export and physical Windows/Android acceptance.
+
+The next bounded implementation task is F0 after restoring an exact local checkout. These are design gates, not completed capabilities.

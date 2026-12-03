@@ -96,3 +96,22 @@ The named-secret vault is a reusable SecurityManager primitive. It is not yet us
 | Production signing | Authenticode and Android signing secrets are not configured | BLOCKED; all generated artifacts above are unsigned |
 
 The exact-head results above are hosted CI evidence, not a physical-device certificate, live provider interoperability test, independent security review, or production-readiness approval.
+
+
+## Exact PR-head verification — 2026-12-03 — `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47088736974](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736974), job `Build Windows v6.0.0` | **1,290 passed, 3 skipped, 0 failed** in 270.59 seconds |
+| Windows startup / UI / extension | Same workflow | Passed |
+| Windows packaging | Same workflow: cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and upload | Passed |
+| Windows Setup artifact | Artifact `15709053680` | 55,194,435 bytes; uploaded ZIP SHA-256 `8cc0cf9dcb14b85e7ba8e0a46e694ff6ce50ccc1e79ab5aaa2d868926389b071`; unsigned |
+| Android unit tests / lint / builds | [Workflow 47088736930](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736930) | Gradle BUILD SUCCESSFUL; Debug and unsigned Release builds passed |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; MainActivity started successfully |
+| Android Debug artifact | Artifact `15710415888` | 128,868,986 bytes; uploaded artifact SHA-256 `3289b907d36a418927da18d3d3763740f3eed102a4e33a4d941b22281c4e1fd1` |
+| Android unsigned Release artifact | Artifact `15708853427` | 127,341,462 bytes; uploaded artifact SHA-256 `31f711b7d1350a392cd2c98876744725f2edf42b861ca1a2b271e36d50213cd7` |
+| Dependency/static security | Security job in Windows workflow | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+| Physical devices / live providers / independent review | Not exercised by these workflows | OPEN / BLOCKED |
+| Production signing | Signing credentials not configured | BLOCKED; artifacts above are unsigned |
+
+These are hosted CI results for the exact PR head. They are not local tests, a physical-device certificate, live provider interoperability, independent sandbox/security review or production-readiness approval.

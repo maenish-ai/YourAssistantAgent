@@ -34,3 +34,12 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - Keep names path-safe, values and reads bounded, writes atomic, and symlinked storage paths rejected. Never log plaintext values.
 - Store encrypted files under the profile config directory so the existing encrypted backup container includes them. Provider runtime/settings migration remains a separate next step.
 - Exact-head hosted CI at `935d3c2`: Windows 1,273 passed, 4 skipped; Android build and API 35 emulator startup passed; dependency/static security checks passed.
+
+
+## Decision — 2026-12-03 — Anthropic API version 2026-10-21 compatibility
+
+- Evidence: official Anthropic API versioning and migration docs state `temperature`, `top_p`, and `top_k` are removed and any request containing them returns HTTP 400.
+- Current adapter copies the internal temperature into its Messages API body while both runtime entry points populate that field.
+- Decision: treat Anthropic provider integration as blocking / not accepted; remove unsupported sampling fields and add request-body regression tests before merge. Preserve temperature behavior for Groq and OpenAI-compatible providers.
+- Mocked provider tests are insufficient for live interoperability acceptance.
+- PR #5 returned to Draft. `main` remains unchanged.

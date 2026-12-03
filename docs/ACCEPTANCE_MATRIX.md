@@ -582,3 +582,20 @@ The latest green hosted CI is not 100% product acceptance. Do not merge the Draf
 | Factory generation and OS-isolated execution | No generator or accepted sandbox implementation | OPEN / NOT ACCEPTED |
 | Live provider / real embedding quality / physical device and network acceptance | No live/physical evidence | OPEN / BLOCKED |
 | Independent security review and integrated V3.0 readiness | Not completed | OPEN / NOT ACCEPTED |
+
+
+## Latest CI and blocker — 2026-12-03 — `12d3a4c`
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Windows test/build/package | [Run 47191371184](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371184): 1,291 passed, 2 skipped, 0 failed; app folder, startup, installer and artifact upload passed | VERIFIED IN HOSTED CI |
+| Windows dependency/static security | Same run: pip-audit no known vulnerabilities; Bandit no issues; compileall/actionlint passed | VERIFIED IN HOSTED CI |
+| Android tests/lint/build/emulator | [Run 47191371179](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371179): unit tests, lint, Debug/unsigned Release and API 35 startup passed | VERIFIED IN HOSTED CI |
+| Anthropic Messages API 2026-10-21 | Adapter forwards `temperature`, a removed request parameter; mocks fail to detect HTTP 400 | BLOCKING / NOT ACCEPTED |
+| Live provider interoperability | No live API evidence; mock-only tests | OPEN / BLOCKED |
+| Production signing | Authenticode skipped; Android Release unsigned | BLOCKED |
+| Factory generation and OS-isolated execution | No generator or accepted sandbox implementation | OPEN / NOT ACCEPTED |
+| Real embedding relevance, physical devices, network/audio, independent security review, OS credential storage | Not externally validated | OPEN / BLOCKED |
+| Integrated V3.0 readiness | Above blocker and acceptance gates remain open | NOT ACCEPTED |
+
+Do not merge PR #5 until the Anthropic request body is compatible with the pinned API version and exact-head CI is green after the fix.

@@ -189,3 +189,35 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 ### Next execution boundary
 
 The current workspace still has no local checkout matching this branch. The available Library ZIP is based on `4940b44` and is stale. `AGENTS.md` therefore continues to prohibit executable-source edits in this session. The next source task remains Factory F0 after exact-source recovery; do not use a stale archive or claim local tests.
+
+
+## Supervisor continuation — latest CI and blocker — 2026-12-03 — `12d3a4c`
+
+
+
+## Latest exact-head CI — 2026-12-03 — `12d3a4c55193f5e9d62e75f1d4f3f835551c3cd1`
+
+- Windows [workflow 47191371184](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371184): **1,291 passed, 2 skipped, 0 failed** in 321.03 seconds. Startup self-test, UI/extension syntax, synthetic bilingual lexical probe, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all succeeded.
+- Windows dependency/static-security job: pip-audit reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint completed successfully.
+- Windows Setup artifact `15768197484`: 55,200,281 bytes; GitHub artifact digest `sha256:d87cf0d5a4596bcac548add4a745c93df88067b312801194c2b87c7b4669fe83`. Unsigned.
+- Android [workflow 47191371179](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371179): Gradle `:app:testDebugUnitTest`, lint, Debug/unsigned Release builds and API 35 emulator smoke test all succeeded; MainActivity started successfully.
+- Android Debug artifact `15768637215`: 128,868,986 bytes; digest `sha256:b938ecab9c35bfc6b3dce18a545dc69507f2f2a235020ef1e4686e5707336ca5`.
+- Android unsigned Release artifact `15768811610`: 127,341,462 bytes; digest `sha256:501999307ce03f5ae241614547d5718ab21f64d6388eeadb0ad60776b5d9956d`.
+- Authenticode signing was skipped; Android Release is unsigned. These are hosted CI results, not physical-device certification or live provider acceptance.
+
+## Post-CI API compatibility audit — BLOCKING
+
+The Anthropic adapter pins `anthropic-version: 2026-10-21` but copies the internal `temperature` field into the Messages API request. Both `_chat_completion()` and `native_turn()` populate this field. Anthropic's official versioning/migration documentation states that `temperature`, `top_p` and `top_k` were removed in API version `2026-10-21`, and any request containing them returns HTTP 400:
+- https://platform.claude.com/docs/en/api/versioning
+- https://platform.claude.com/docs/en/api/migration-2026-10-21
+
+The existing provider tests mock HTTP and do not assert that removed parameters are absent. The Anthropic integration is therefore **NOT ACCEPTED / BLOCKING** despite green mocked CI. Required fix: omit all three removed sampling parameters from the Anthropic request body, add regression assertions, and rerun the exact-head Windows/security and Android workflows. Do not merge until fixed and retested.
+
+
+### Current execution boundary
+- PR #5 is returned to Draft due to the blocking Anthropic API compatibility defect above.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; development branch remains ahead. No main change is made.
+- The Library ZIP `YourAssistantAgent-main.zip` is stale at source marker `4940b44d03fe2ba33a896911609443a5bca517c5`; shell GitHub DNS resolution is unavailable, and no local checkout matches the development head. Per `AGENTS.md`, do not edit executable source from this stale snapshot or claim local test execution.
+- Next source slice: recover an authorized checkout matching the latest development head; fix Anthropic sampling parameter compatibility and add negative request-body tests; then re-run Windows/security and Android CI.
+- Factory F0 and F1–F6 remain open; no code execution may be enabled before the independent F3 sandbox security gate passes.
+- Status: V3.0 PARTIAL / NOT 100% ACCEPTED. Hosted CI green does not supersede the Anthropic blocker or remaining external acceptance gates.

@@ -19,7 +19,13 @@ final class RelayCrypto {
     }
     static byte[] derive(String label,String token)throws Exception{return MessageDigest.getInstance("SHA-256").digest(("yaa-relay-v1:"+label+'\0'+token).getBytes(StandardCharsets.UTF_8));}
     static String encode(byte[] data){return Base64.getUrlEncoder().withoutPadding().encodeToString(data);}
-    static byte[] decode(String data){return Base64.getUrlDecoder().decode(data);}
+    static byte[] decode(String data){
+        if(data==null||data.length()>4*1024*1024||(data.length()&3)==1
+                ||!data.matches("[A-Za-z0-9_-]*"))throw new IllegalArgumentException("Invalid base64url");
+        byte[] decoded=Base64.getUrlDecoder().decode(data);
+        if(!encode(decoded).equals(data))throw new IllegalArgumentException("Non-canonical base64url");
+        return decoded;
+    }
     static String hex(byte[] data){StringBuilder result=new StringBuilder();for(byte b:data)result.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return result.toString();}
     private byte[] aad(String direction,String id){
         if(!("request".equals(direction)||"response".equals(direction))||id==null||!id.matches("[A-Za-z0-9_-]{8,80}"))throw new IllegalArgumentException("Invalid envelope");

@@ -17,7 +17,22 @@ MAX_ENVELOPE = 4 * 1024 * 1024
 
 
 def b64(data): return base64.urlsafe_b64encode(data).decode('ascii').rstrip('=')
-def unb64(value): return base64.urlsafe_b64decode(value + '=' * (-len(value) % 4))
+
+
+def unb64(value):
+    """Decode canonical, unpadded URL-safe Base64 and reject ambiguous encodings."""
+    if (not isinstance(value, str) or len(value) > MAX_ENVELOPE
+            or len(value) % 4 == 1 or not re.fullmatch(r"[A-Za-z0-9_-]*", value)):
+        raise ValueError("Invalid base64url")
+    try:
+        decoded = base64.b64decode(
+            value + "=" * (-len(value) % 4), altchars=b"-_", validate=True
+        )
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Invalid base64url") from exc
+    if b64(decoded) != value:
+        raise ValueError("Non-canonical base64url")
+    return decoded
 
 
 def origin(value, *, local_test=False):
@@ -49,12 +64,26 @@ class RelayKeys:
         ciphertext=AESGCM(self.key).encrypt(nonce,raw,self.aad(direction,identifier))
         return {'v':1,'id':identifier,'nonce':b64(nonce),'ciphertext':b64(ciphertext)}
 
-    def open(self,direction,envelope):
-        if not isinstance(envelope,dict) or set(envelope)!={'v','id','nonce','ciphertext'} or envelope['v']!=1:raise ValueError('Invalid envelope')
-        if len(envelope['ciphertext'])>MAX_ENVELOPE:raise ValueError('Envelope too large')
-        nonce=unb64(envelope['nonce'])
-        if len(nonce)!=12:raise ValueError('Invalid nonce')
-        raw=AESGCM(self.key).decrypt(nonce,unb64(envelope['ciphertext']),self.aad(direction,envelope['id']))
-        value=json.loads(raw)
-        if not isinstance(value,dict):raise ValueError('Invalid request')
+    def open(self, direction, envelope):
+        if (not isinstance(envelope, dict)
+                or set(envelope) != {"v", "id", "nonce", "ciphertext"}
+                or type(envelope.get("v")) is not int or envelope["v"] != 1
+                or not isinstance(envelope.get("id"), str)
+                or not isinstance(envelope.get("nonce"), str)
+                or not isinstance(envelope.get("ciphertext"), str)):
+            raise ValueError("Invalid envelope")
+        if not 22 <= len(envelope["ciphertext"]) <= MAX_ENVELOPE:
+            raise ValueError("Envelope too large or truncated")
+        nonce = unb64(envelope["nonce"])
+        if len(nonce) != 12:
+            raise ValueError("Invalid nonce")
+        ciphertext = unb64(envelope["ciphertext"])
+        if len(ciphertext) < 16:
+            raise ValueError("Truncated ciphertext")
+        raw = AESGCM(self.key).decrypt(
+            nonce, ciphertext, self.aad(direction, envelope["id"])
+        )
+        value = json.loads(raw)
+        if not isinstance(value, dict):
+            raise ValueError("Invalid request")
         return value

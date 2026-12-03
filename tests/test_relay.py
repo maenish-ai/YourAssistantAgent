@@ -24,6 +24,53 @@ from yaa_lite.remote.settings import pairing_payload,save_relay_enrollment,load_
 from yaa_lite.security.manager import SecurityManager
 
 
+def test_relay_base64url_decoder_rejects_noncanonical_or_malformed_values():
+    from yaa_lite.remote.relay_protocol import unb64
+
+    assert unb64("") == b""
+    assert unb64(b64(b"relay payload")) == b"relay payload"
+    for malformed in (None, 7, "A", "A=", "AA+/", "A" * 21 + "B"):
+        with pytest.raises(ValueError):
+            unb64(malformed)
+
+
+def test_relay_envelope_rejects_noncanonical_fields_and_boolean_versions():
+    keys = RelayKeys("D" * 43)
+    valid = keys.seal("request", "request-0000001", {"op": "status", "args": {}})
+    assert keys.open("request", valid)["op"] == "status"
+    invalid_envelopes = [
+        {**valid, "v": True},
+        {**valid, "nonce": valid["nonce"] + "="},
+        {**valid, "nonce": "!" * 16},
+        {**valid, "ciphertext": valid["ciphertext"] + "="},
+        {**valid, "ciphertext": valid["ciphertext"][:-1] + "B"},
+        {**valid, "id": []},
+        {**valid, "ciphertext": None},
+    ]
+    for envelope in invalid_envelopes:
+        with pytest.raises(ValueError):
+            keys.open("request", envelope)
+
+
+def test_relay_broker_rejects_noncanonical_envelopes():
+    valid = {
+        "v": 1,
+        "id": "request_1234",
+        "nonce": "A" * 16,
+        "ciphertext": "A" * 22,
+    }
+    assert Broker.envelope(valid)
+    invalid = [
+        {**valid, "v": True},
+        {**valid, "nonce": "A" * 15 + "="},
+        {**valid, "nonce": "!" * 16},
+        {**valid, "ciphertext": "A" * 21 + "B"},
+        {**valid, "ciphertext": "A" * 21 + "="},
+        {**valid, "id": []},
+    ]
+    assert all(not Broker.envelope(value) for value in invalid)
+
+
 def test_python_android_crypto_vector_and_direction_binding():
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     keys=RelayKeys('A'*43)

@@ -5,6 +5,18 @@ import java.io.IOException;
 import static org.junit.Assert.*;
 
 public class RelayCryptoTest {
+    @Test public void rejectsNonCanonicalBase64Url() {
+        assertArrayEquals(new byte[0], RelayCrypto.decode(""));
+        assertArrayEquals("relay payload".getBytes(StandardCharsets.UTF_8),
+                RelayCrypto.decode(RelayCrypto.encode("relay payload".getBytes(StandardCharsets.UTF_8))));
+        for (String malformed : new String[]{"A", "A=", "AA+/", "A".repeat(21) + "B"}) {
+            try {
+                RelayCrypto.decode(malformed);
+                fail("non-canonical base64url accepted: " + malformed);
+            } catch (IllegalArgumentException expected) { }
+        }
+    }
+
     @Test public void matchesPythonEnvelopeVector()throws Exception{
         RelayCrypto keys=new RelayCrypto("A".repeat(43));
         assertEquals("ec5631b9363f44ff891f50059b369184",keys.channel);

@@ -5,6 +5,7 @@ available to this server. Enrollment is private to the installation owner.
 """
 from __future__ import annotations
 from collections import deque
+import base64
 import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -57,11 +58,27 @@ class Broker:
 
     @staticmethod
     def envelope(value):
-        return (isinstance(value,dict) and set(value)=={'v','id','nonce','ciphertext'} and value['v']==1
-                and isinstance(value['id'],str) and ID.fullmatch(value['id'])
-                and isinstance(value['nonce'],str) and re.fullmatch(r'[A-Za-z0-9_-]{16}',value['nonce'])
-                and isinstance(value['ciphertext'],str) and 22<=len(value['ciphertext'])<MAX_BODY
-                and re.fullmatch(r'[A-Za-z0-9_-]+',value['ciphertext']))
+        def canonical_b64url(encoded, minimum, maximum):
+            if (not isinstance(encoded, str) or not minimum <= len(encoded) <= maximum
+                    or len(encoded) % 4 == 1
+                    or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded)):
+                return False
+            try:
+                decoded = base64.b64decode(
+                    encoded + "=" * (-len(encoded) % 4), altchars=b"-_", validate=True
+                )
+            except (ValueError, TypeError):
+                return False
+            return base64.urlsafe_b64encode(decoded).decode("ascii").rstrip("=") == encoded
+
+        return (
+            isinstance(value, dict)
+            and set(value) == {"v", "id", "nonce", "ciphertext"}
+            and type(value.get("v")) is int and value["v"] == 1
+            and isinstance(value.get("id"), str) and ID.fullmatch(value["id"])
+            and canonical_b64url(value.get("nonce"), 16, 16)
+            and canonical_b64url(value.get("ciphertext"), 22, MAX_BODY - 1)
+        )
 
     def request(self,info,value):
         if not self.envelope(value):return 400,{'error':'invalid_envelope'}

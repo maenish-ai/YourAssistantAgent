@@ -764,7 +764,9 @@ class LocalAIRuntime:
         self.provider_model = provider_model.strip()
         self.provider_base_url = provider_base_url.strip()
         self._provider: _CompletionProvider = self._build_provider()
-        self._profile_key = self._provider.model if self._provider.is_local else None
+        # A selected local/custom model is not an active profile until its
+        # first successful probe or completion. Preserve the legacy UI contract.
+        self._profile_key = None
         if self.provider_id == "groq" and not self._provider.is_local:
             has_key = bool(self.security and getattr(self.security, "unlocked", False)
                            and self.security.load_secret("ai-provider-groq"))
@@ -829,7 +831,11 @@ class LocalAIRuntime:
             changed = True
         if changed:
             self._provider = self._build_provider()
-            self._profile_key = self._provider.model if self._provider.is_local else None
+            self._profile_key = None
+            if self.provider_id == "groq" and not self._provider.is_local:
+                has_key = bool(self.security and getattr(self.security, "unlocked", False)
+                               and self.security.load_secret("ai-provider-groq"))
+                self._profile_key = self._provider.model if (has_key or get_groq_api_key(required=False)) else None
         self.context_tokens = max(1536, min(int(context_tokens), 4096))
         self.threads = max(1, min(int(threads), 4))
         self.retry_count = max(0, min(int(retry_count if retry_count is not None else (1 if retry_once else 0)), 2))
@@ -849,20 +855,29 @@ class LocalAIRuntime:
         status: Callable[[str], None] | None = None,
         safe_mode: int | bool = 0,
     ) -> None:
-        if self.using_local_model:
+        if self.using_local_model or not isinstance(self._provider, _GroqProvider):
             data = self._post({
                 "messages": [{"role": "user", "content": "Reply with the word ready."}],
                 "max_completion_tokens": 64,
                 "stream": False,
             }, timeout=12)
-            content = data["choices"][0]["message"].get("content")
+            choices = data.get("choices") if isinstance(data, dict) else None
+            message = choices[0].get("message") if isinstance(choices, list) and choices else None
+            content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str) or not _strip_reasoning(content).strip():
                 self.stop()
-                raise LocalAIError("The local model probe returned no usable text.", code="local_response")
+                raise LocalAIError(
+                    f"{self._provider.name} probe returned no usable text.",
+                    code="provider_response",
+                )
             with self._lock:
                 self._profile_key = self._provider.model
         else:
-            get_groq_api_key(required=True)
+            key = None
+            if self.security is not None and getattr(self.security, "unlocked", False):
+                key = self.security.load_secret("ai-provider-groq")
+            if not key:
+                get_groq_api_key(required=True)
             with self._lock:
                 self._profile_key = self._provider.model
         if status:

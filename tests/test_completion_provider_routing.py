@@ -187,3 +187,33 @@ def test_runtime_provider_reconfiguration_keeps_existing_groq_default(monkeypatc
     engine = runtime.LocalAIRuntime(retry_count=0)
     assert engine._provider.name == "GroqCloud"
     assert engine.loaded_profile == runtime.GROQ_MODEL
+
+
+
+def test_openai_compatible_startup_probe_does_not_require_groq_credentials(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    security.save_secret("ai-provider-custom", "synthetic-api-key")
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append((url, options))
+        return SimpleNamespace(
+            ok=True,
+            json=lambda: {"choices": [{"message": {"content": "ready"}}]},
+        )
+
+    monkeypatch.setattr(runtime, "get_groq_api_key",
+                        lambda **_kwargs: pytest.fail("Custom provider must not request Groq credentials"))
+    monkeypatch.setattr(runtime.requests, "post", post)
+    engine = runtime.LocalAIRuntime(
+        retry_count=0, security=security, provider_id="openai_compatible",
+        provider_model="test-model", provider_base_url="https://api.example.test/v1",
+    )
+
+    assert engine.loaded_profile is None
+    engine.ensure_started(QWEN)
+    assert engine.loaded_profile == "test-model"
+    assert requests_made[0][0] == "https://api.example.test/v1/chat/completions"

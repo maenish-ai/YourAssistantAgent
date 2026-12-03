@@ -80,8 +80,10 @@ def _reject_secret_material(path: str, content: bytes) -> None:
 def build_source_archive(files: Mapping[str, bytes]) -> SourceArchive:
     """Return a ZIP and SHA-256 for an explicit file map.
 
-    The caller supplies any required review or secret scanning. This function
-    does not read the project filesystem, execute project files or publish.
+    Built-in checks reject common credential files and high-confidence token
+    formats, but callers remain responsible for broader review and scanning.
+    This function does not read the project filesystem, execute project files
+    or publish.
     """
     if not isinstance(files, Mapping) or not 1 <= len(files) <= MAX_FILES:
         raise ValueError(f"Supply 1 to {MAX_FILES} source files.")

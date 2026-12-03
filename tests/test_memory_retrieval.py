@@ -107,3 +107,15 @@ def test_unrelated_known_concepts_do_not_match_a_single_note():
         {"id": 2, "content": "The spare car key is in the kitchen."},
     ]
     assert rank_owner_notes("passport car key", notes) == []
+
+
+def test_definite_article_travel_word_remains_searchable_outside_passport_phrase():
+    notes = [
+        {"id": 1, "content": "Our flight to Amman leaves on Friday."},
+        {"id": 2, "content": "رحلة بيروت يوم السبت"},
+    ]
+    assert {row["id"] for row in rank_owner_notes("السفر", notes)} == {1, 2}
+    assert [row["id"] for row in rank_owner_notes("جواز السفر", [
+        {"id": 3, "content": "The passport is in the top drawer."},
+        {"id": 4, "content": "Our flight leaves on Friday."},
+    ])] == [3]

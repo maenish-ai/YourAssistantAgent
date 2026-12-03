@@ -20,7 +20,7 @@ _STOP = frozenset({
     "من", "في", "على", "عن", "الى", "إلى", "شو", "ما", "بدي", "اريد", "أريد",
     "وين", "وينه", "وينها", "ايمتى", "امتى", "متى", "اي", "أي", "يوم", "ايام", "أيام",
     "كيف", "مين", "هل", "حاطط", "حاط", "حطيت", "اللي", "رح", "ببلش", "ببدأ", "بتبدأ",
-    "عندي", "عندنا", "انا", "احنا", "انت", "انتي", "هو", "هي", "هم", "الشغل", "السفر",
+    "عندي", "عندنا", "انا", "احنا", "انت", "انتي", "هو", "هي", "هم", "الشغل",
     "مع", "بدون", "من دون",
     # English question framing and grammatical filler.
     "the", "a", "an", "and", "to", "of", "in", "on", "my", "me", "is", "are",
@@ -32,8 +32,13 @@ _STOP = frozenset({
 
 
 def _tokens(value):
-    return [token for token in _TOKEN.findall(normalized_command(value))
-            if len(token) > 1 and token not in _STOP]
+    tokens = [token for token in _TOKEN.findall(normalized_command(value))
+              if len(token) > 1 and token not in _STOP]
+    # In "جواز السفر", السفر completes the passport phrase rather than adding
+    # an independent travel constraint. Elsewhere it remains searchable.
+    if any(token in {"جواز", "الجواز", "جوازات", "جوازنا"} for token in tokens):
+        tokens = [token for token in tokens if token != "السفر"]
+    return tokens
 
 
 # Deliberately small, fixed bilingual concept vocabulary. No model calls,
@@ -43,7 +48,7 @@ _CONCEPT_GROUPS = (
      "dentist", "doctor", "طبيب", "الطبيب", "طبيبة", "الطبيبة", "اسنان", "الاسنان"),
     ("meeting", "meetings", "اجتماع", "الاجتماع", "اجتماعات", "الاجتماعات"),
     ("travel", "trip", "trips", "سفر", "رحلة", "الرحلة", "رحلات", "flight", "flights",
-     "plane", "airplane", "طيارة", "الطيارة", "طياره", "طائرة", "الطائرة", "طيارتنا", "نسافر"),
+     "plane", "airplane", "السفر", "طيارة", "الطيارة", "طياره", "طائرة", "الطائرة", "طيارتنا", "نسافر"),
     ("birthday", "birthdays", "ميلاد", "الميلاد"),
     ("color", "colour", "colors", "colours", "لون", "اللون", "الوان", "الالوان"),
     ("blue", "ازرق", "الازرق", "زرقاء", "الزرقاء"),

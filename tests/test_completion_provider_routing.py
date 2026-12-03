@@ -138,3 +138,52 @@ def test_local_provider_retries_temporary_http_errors_without_cloud_fallback(mon
     ]
     assert sleeps == [0.0]
     assert engine.using_local_model
+
+
+
+def test_openai_compatible_provider_uses_encrypted_key_and_validated_endpoint(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    security.save_secret("ai-provider-custom", "synthetic-api-key")
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append((url, options))
+        return SimpleNamespace(ok=True, json=lambda: {"choices": [{"message": {"content": "Hello from custom."}}]})
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    engine = runtime.LocalAIRuntime(
+        retry_count=0, security=security, provider_id="openai_compatible",
+        provider_model="test-model", provider_base_url="https://api.example.test/v1",
+    )
+    assert engine.chat(QWEN, [], 128, 12) == "Hello from custom."
+    url, options = requests_made[0]
+    assert url == "https://api.example.test/v1/chat/completions"
+    assert options["headers"]["Authorization"] == "Bearer synthetic-api-key"
+    assert options["json"]["model"] == "test-model"
+    assert "synthetic-api-key" not in str(engine.__dict__)
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.com/v1", "https://user:pass@example.com/v1",
+    "https://example.com/v1?token=secret", "https://example.com/v1#fragment",
+    "file:///etc/passwd", "//example.com/v1",
+])
+def test_openai_compatible_provider_rejects_unsafe_urls(url):
+    with pytest.raises(runtime.LocalAIError) as exc:
+        runtime._validated_compatible_endpoint(url)
+    assert exc.value.code == "provider_configuration"
+
+
+def test_openai_compatible_provider_allows_loopback_http_only():
+    assert runtime._validated_compatible_endpoint("http://127.0.0.1:8080/v1") == "http://127.0.0.1:8080/v1/chat/completions"
+
+
+def test_runtime_provider_reconfiguration_keeps_existing_groq_default(monkeypatch):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required=False: "synthetic-key")
+    engine = runtime.LocalAIRuntime(retry_count=0)
+    assert engine._provider.name == "GroqCloud"
+    assert engine.loaded_profile == runtime.GROQ_MODEL

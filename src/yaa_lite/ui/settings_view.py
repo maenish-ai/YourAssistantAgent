@@ -167,7 +167,23 @@ class SettingsView(ttk.Frame):
         self._row_entry(b2,3,self.t("وصف مخصص للشخصية","Custom personality"),"personality_prompt",self.settings.personality_prompt)
 
     def _page_ai(self):
-        b=self._section(self.t("العقل الرئيسي","Primary brain"),self.t("Hammer هو النموذج الوحيد للمحادثة وفهم الأوامر. لا يوجد موديل احتياطي مخفي.","Hammer is the only model for conversation and command understanding. No hidden fallback model."))
+        b=self._section(self.t("مزود الذكاء الاصطناعي","AI provider"),self.t(
+            "اختر Groq أو خادماً محلياً أو واجهة متوافقة مع OpenAI. لا يتم حفظ مفاتيح API داخل settings.json.",
+            "Choose Groq, a local server, or an OpenAI-compatible API. API keys are never stored in settings.json."
+        ))
+        self._row_combo(b,1,self.t("المزود","Provider"),"ai_provider",self.settings.ai_provider,
+                        ["groq","openai_compatible","local"],width=28)
+        self._row_entry(b,2,self.t("اسم النموذج","Model name"),"ai_model",self.settings.ai_model)
+        self._row_entry(b,3,self.t("عنوان API الأساسي","API base URL"),"ai_base_url",self.settings.ai_base_url)
+        ttk.Label(b,text=self.t("مفتاح API (يُحفظ مشفراً)","API key (encrypted at rest)")).grid(row=4,column=0,sticky="w",pady=6)
+        key_var=self._str("ai_provider_api_key","")
+        ttk.Entry(b,textvariable=key_var,show="•",width=48).grid(row=4,column=1,sticky="ew",pady=6)
+        ttk.Label(b,text=self.t("اترك المفتاح فارغاً للاحتفاظ بالمفتاح المحفوظ. يتطلب حفظ مفتاح جديد فتح قفل التطبيق.",
+                               "Leave blank to keep the saved key. Saving a new key requires the app to be unlocked."),
+                  style="Muted.TLabel",wraplength=700).grid(row=5,column=0,columnspan=2,sticky="w",pady=(0,8))
+        ttk.Label(b,text=self.t("Groq يستخدم الإعداد الافتراضي الحالي. OpenAI-compatible يتطلب HTTPS ومفتاحاً مشفراً. HTTP مسموح فقط على localhost.",
+                               "Groq uses the current default. OpenAI-compatible requires HTTPS and an encrypted key. HTTP is allowed only for loopback."),
+                  style="Muted.TLabel",wraplength=700).grid(row=6,column=0,columnspan=2,sticky="w",pady=(0,8))
         ttk.Label(b,text=self.t("الموديل","Model")).grid(row=1,column=0,sticky="w",pady=6);ttk.Label(b,text=HAMMER_MODEL_LABEL,style="CardTitle.TLabel").grid(row=1,column=1,sticky="w")
         ttk.Label(b,text=self.t("الترخيص","License")).grid(row=2,column=0,sticky="w",pady=6);ttk.Label(b,text=f"{HAMMER_LICENSE} • {self.t('غير تجاري', 'non-commercial')}",style="Muted.TLabel").grid(row=2,column=1,sticky="w")
         self._row_combo(b,3,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
@@ -664,6 +680,8 @@ class SettingsView(ttk.Frame):
         v=self.vars.get(name);return v.get() if v is not None else default
 
     def save(self):
+        if self.current == "ai":
+            return self._save_ai_settings()
         if self.current == "pairing":return self._save_pairing(show_qr=True)
         if self.current == "desktop":
             try:
@@ -696,6 +714,35 @@ class SettingsView(ttk.Frame):
         if self.security and self.security.configured:
             self.settings.password_mode=self.security.mode()
         self.settings.save();self.on_save(self.settings);self.status.config(text=self.t("تم الحفظ","Saved"))
+
+    def _save_ai_settings(self):
+        try:
+            if not self.security or not self.security.unlocked:
+                raise SecurityError(self.t("افتح قفل البرنامج أولاً لإعداد مزود الذكاء.", "Unlock the app before configuring an AI provider."))
+            updated=replace(self.settings)
+            updated.ai_provider=str(self._value("ai_provider","groq")).strip()
+            if updated.ai_provider not in {"groq","openai_compatible","local"}:
+                raise ValueError(self.t("مزود غير مدعوم.", "Unsupported provider."))
+            updated.ai_model=str(self._value("ai_model","")).strip()[:160]
+            updated.ai_base_url=str(self._value("ai_base_url","")).strip()[:512]
+            api_key=str(self._value("ai_provider_api_key","")).strip()
+            if updated.ai_provider == "openai_compatible":
+                from ..ai.runtime import _validated_compatible_endpoint
+                _validated_compatible_endpoint(updated.ai_base_url)
+                if not updated.ai_model:
+                    raise ValueError(self.t("أدخل اسم النموذج.", "Enter a model name."))
+                if api_key:
+                    self.security.save_secret("ai-provider-custom",api_key)
+                elif not self.security.load_secret("ai-provider-custom"):
+                    raise ValueError(self.t("أدخل مفتاح API.", "Enter an API key."))
+            elif updated.ai_provider == "groq" and api_key:
+                self.security.save_secret("ai-provider-groq",api_key)
+            updated.save()
+            self.settings=updated
+            self.on_save(updated)
+            self.status.configure(text=self.t("تم حفظ إعدادات مزود الذكاء بشكل آمن.", "AI provider settings saved securely."))
+        except (ValueError,OSError,SecurityError) as exc:
+            self.status.configure(text=str(exc))
 
     def _save_remote_settings(self):
         from ..github_upload_v430 import GitHubUploadError, validate_repository

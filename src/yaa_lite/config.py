@@ -47,6 +47,9 @@ class Settings:
     hammer_retry_count: int = 2  # legacy field name; applies to Qwen retries
     hammer_idle_minutes: int = 0  # cloud mode; no local AI process to keep warm
     performance_mode: str = "balanced"
+    ai_provider: str = "groq"
+    ai_model: str = ""
+    ai_base_url: str = ""
     reply_language: str = "message"
     arabic_dialect: str = "jordanian"
     assistant_name: str = "Assistant"
@@ -171,6 +174,10 @@ class Settings:
         obj.threads = max(1, min(int(obj.threads), 4))
         obj.ai_timeout_seconds = max(45, min(int(obj.ai_timeout_seconds), 240))
         obj.hammer_retry_count = max(0, min(int(obj.hammer_retry_count), 2))
+        if obj.ai_provider not in {"groq", "openai_compatible", "local"}:
+            obj.ai_provider = "groq"
+        obj.ai_model = str(obj.ai_model or "").strip()[:160]
+        obj.ai_base_url = str(obj.ai_base_url or "").strip()[:512]
         obj.hammer_idle_minutes = max(0, min(int(obj.hammer_idle_minutes), 60))
         # This release intentionally never reads responses aloud.
         obj.voice_reply_mode = "text"

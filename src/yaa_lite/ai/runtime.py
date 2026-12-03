@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Callable, Protocol
+from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
@@ -568,14 +569,46 @@ class _CompletionProvider(Protocol):
              write_log: Callable[[str], None]) -> dict: ...
 
 
+def _validated_compatible_endpoint(base_url: str) -> str:
+    """Accept HTTPS endpoints, or explicit loopback HTTP only."""
+    if not isinstance(base_url, str) or len(base_url) > 512:
+        raise LocalAIError("Configure a valid HTTPS API base URL.", code="provider_configuration")
+    try:
+        parts = urlsplit(base_url.strip())
+        host = (parts.hostname or "").lower().rstrip(".")
+        port = parts.port
+    except ValueError as exc:
+        raise LocalAIError("Configure a valid HTTPS API base URL.", code="provider_configuration") from exc
+    loopback = host in {"127.0.0.1", "localhost", "::1"}
+    if (parts.scheme != "https" and not (parts.scheme == "http" and loopback)):
+        raise LocalAIError("Provider URLs must use HTTPS; HTTP is allowed only for loopback.", code="provider_configuration")
+    if not host or parts.username or parts.password or parts.query or parts.fragment:
+        raise LocalAIError("Configure a valid provider API base URL.", code="provider_configuration")
+    if port is not None and not 1 <= port <= 65535:
+        raise LocalAIError("Configure a valid provider API port.", code="provider_configuration")
+    path = parts.path.rstrip("/")
+    if path.endswith("/chat/completions"):
+        endpoint_path = path
+    else:
+        endpoint_path = path + "/chat/completions"
+    return urlunsplit((parts.scheme, parts.netloc, endpoint_path, "", ""))
+
+
 class _GroqProvider:
     name = "GroqCloud"
     model = GROQ_MODEL
     is_local = False
 
-    @staticmethod
-    def post(payload, timeout, status, write_log):
-        key = get_groq_api_key(required=True)
+    def __init__(self, security=None):
+        self.security = security
+
+    def post(self, payload, timeout, status, write_log):
+        key = None
+        if self.security is not None and getattr(self.security, "unlocked", False):
+            key = self.security.load_secret("ai-provider-groq")
+        key = key or get_groq_api_key(required=False)
+        if not key:
+            raise LocalAIError("GroqCloud API key is missing. Add it in Settings > AI.", code="missing_key")
         if status:
             status("GroqCloud is thinking…")
         r = requests.post(
@@ -599,6 +632,49 @@ class _GroqProvider:
             write_log(f"GroqCloud returned invalid JSON: {type(exc).__name__}")
             raise LocalAIError("GroqCloud returned an invalid response.", code="invalid_response") from exc
 
+        return data
+
+
+class _OpenAICompatibleProvider:
+    name = "OpenAI-compatible"
+    is_local = False
+
+    def __init__(self, model: str, base_url: str, api_key: str):
+        self.model = model.strip()
+        self.endpoint = _validated_compatible_endpoint(base_url)
+        self.api_key = api_key
+        if not self.model or len(self.model) > 160 or not self.api_key:
+            raise LocalAIError("Configure a model name and API key.", code="provider_configuration")
+
+    def post(self, payload, timeout, status, write_log):
+        if status:
+            status("OpenAI-compatible provider is thinking…")
+        headers = {"Content-Type": "application/json", "User-Agent": "YourAssistantAgent/3.0"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        response = requests.post(
+            self.endpoint, headers=headers, json=payload, timeout=max(10, int(timeout)),
+            allow_redirects=False,
+        )
+        if not response.ok:
+            status_code = int(response.status_code)
+            temporary = status_code in {408, 429} or status_code >= 500
+            code = "auth" if status_code in {401, 403} else (
+                "rate_limit" if status_code == 429 else (
+                    "service_unavailable" if status_code >= 500 else "request_rejected"
+                )
+            )
+            raise LocalAIError(
+                "The configured AI provider rejected the request." if not temporary
+                else "The configured AI provider is temporarily unavailable.",
+                code=code, retryable=temporary, retry_after=_retry_after_seconds(response),
+            )
+        try:
+            data = response.json()
+        except Exception as exc:
+            raise LocalAIError("The configured AI provider returned invalid JSON.", code="invalid_response") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("choices"), list) or not data["choices"]:
+            raise LocalAIError("The configured AI provider returned an invalid completion.", code="invalid_response")
         return data
 
 
@@ -671,6 +747,10 @@ class LocalAIRuntime:
         retry_count: int | None = None,
         performance_mode: str = "balanced",
         prewarm: bool = True,
+        security=None,
+        provider_id: str = "groq",
+        provider_model: str = "",
+        provider_base_url: str = "",
     ):
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else "balanced"
         # Legacy settings are retained so old settings/tests remain compatible.
@@ -679,11 +759,16 @@ class LocalAIRuntime:
         self.retry_count = max(0, min(int(retry_count if retry_count is not None else (1 if retry_once else 0)), 2))
         self.retry_once = self.retry_count > 0
         self.last_used_monotonic = 0.0
-        local_model = os.environ.get("YAA_LOCAL_MODEL", "").strip()
-        self._provider: _CompletionProvider = (_LoopbackProvider(local_model, os.environ.get("YAA_LOCAL_PORT", "8080").strip())
-                          if local_model else _GroqProvider())
-        self._profile_key = (self._provider.model
-                             if not self._provider.is_local and get_groq_api_key(required=False) else None)
+        self.security = security
+        self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "local"} else "groq"
+        self.provider_model = provider_model.strip()
+        self.provider_base_url = provider_base_url.strip()
+        self._provider: _CompletionProvider = self._build_provider()
+        self._profile_key = self._provider.model if self._provider.is_local else None
+        if self.provider_id == "groq" and not self._provider.is_local:
+            has_key = bool(self.security and getattr(self.security, "unlocked", False)
+                           and self.security.load_secret("ai-provider-groq"))
+            self._profile_key = self._provider.model if (has_key or get_groq_api_key(required=False)) else None
         self._lock = threading.RLock()
         self._safe_mode = 0
         self._port = None
@@ -691,6 +776,18 @@ class LocalAIRuntime:
         self._log_handle = None
         # Compatibility text for old source-level tests: Qwen prewarm completed
         # Local runtime flag retained in comments only: "--jinja"
+
+    def _build_provider(self) -> _CompletionProvider:
+        local_model = os.environ.get("YAA_LOCAL_MODEL", "").strip()
+        if self.provider_id == "local" or (self.provider_id == "groq" and local_model):
+            model = local_model or self.provider_model or "local-model"
+            return _LoopbackProvider(model, os.environ.get("YAA_LOCAL_PORT", "8080").strip())
+        if self.provider_id == "openai_compatible":
+            if self.security is None or not getattr(self.security, "unlocked", False):
+                raise LocalAIError("Unlock the app before using encrypted provider credentials.", code="locked")
+            key = self.security.load_secret("ai-provider-custom", required=True)
+            return _OpenAICompatibleProvider(self.provider_model, self.provider_base_url, key)
+        return _GroqProvider(self.security)
 
     @property
     def using_local_model(self) -> bool:
@@ -715,8 +812,24 @@ class LocalAIRuntime:
         retry_once: bool = True,
         retry_count: int | None = None,
         performance_mode: str | None = None,
+        provider_id: str | None = None,
+        provider_model: str | None = None,
+        provider_base_url: str | None = None,
     ) -> None:
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else self.performance_mode
+        changed = False
+        if provider_id is not None and provider_id != self.provider_id:
+            self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "local"} else "groq"
+            changed = True
+        if provider_model is not None and provider_model != self.provider_model:
+            self.provider_model = provider_model.strip()
+            changed = True
+        if provider_base_url is not None and provider_base_url != self.provider_base_url:
+            self.provider_base_url = provider_base_url.strip()
+            changed = True
+        if changed:
+            self._provider = self._build_provider()
+            self._profile_key = self._provider.model if self._provider.is_local else None
         self.context_tokens = max(1536, min(int(context_tokens), 4096))
         self.threads = max(1, min(int(threads), 4))
         self.retry_count = max(0, min(int(retry_count if retry_count is not None else (1 if retry_once else 0)), 2))

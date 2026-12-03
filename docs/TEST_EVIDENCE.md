@@ -1,0 +1,26 @@
+# Test evidence — exact source and workflow records
+
+## Main baseline: `161c54d1c5179019af2f8cd31f9a25d069ae31c4`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823), job `Build Windows v6.0.0` | 1,218 passed, 2 skipped, 0 failed; 233.22 seconds |
+| Windows startup / extension | Same workflow: launcher self-test and browser-extension syntax steps | Passed |
+| Windows packaging | Same workflow: PyInstaller app folder, packaged EXE startup, Inno Setup installer, SHA-256 and upload | Passed |
+| Windows security | Same workflow: `pip-audit --strict`, Bandit, `compileall`, actionlint | Passed; no known dependency vulnerabilities; no Bandit issues |
+| Android unit tests / lint / Debug | [Workflow 47057725909](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725909) | Passed; Gradle BUILD SUCCESSFUL |
+| Android API 35 emulator smoke test | Same Android workflow | Emulator booted; app installed; MainActivity startup verified |
+| Production signing | Windows signing log says no certificate configured; Android signed Release step skipped | Not done / blocked |
+
+## Windows artifact integrity
+- Artifact ID: `15695896288`.
+- Size: `55,184,486` bytes.
+- Uploaded archive SHA-256: `f9a64f91457290a088cb2549b12e5d6cd90be09cdde4d7e9d0f165114a35af7c`.
+- The EXE and Setup installer are unsigned. A successful unsigned installer build is not a production-signed release.
+
+## Evidence boundaries
+- The Windows and Android results above are hosted CI evidence for the exact merge commit, not local tests.
+- The Android main workflow did not produce a signed Release artifact; its Release upload steps were skipped.
+- A previous synthetic lexical-memory acceptance step passed in CI, but this is not a substitute for real embedding-model or real-world Arabic semantic relevance evaluation.
+- No physical Windows/Android, live external relay, real browser/microphone/audio, independent security review or production signing result is claimed.
+- The main source baseline has not been locally checked out in this execution environment; the mounted ZIP is stale. No local code-test result is claimed.

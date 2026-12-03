@@ -1,0 +1,38 @@
+# Development checkpoint — 2026-12-03
+
+## Source of truth
+- Repository: `maenish-ai/YourAssistantAgent` (public).
+- Latest verified code baseline on `main`: `161c54d1c5179019af2f8cd31f9a25d069ae31c4`.
+- PR #2 was merged to `main` at 2026-12-03 07:24:36 UTC.
+- `codex/cognitive-development` was safely fast-forwarded to the same baseline; no force-push was used.
+- PR #2 introduced 315 commits / 160 changed files relative to the previous main base. Do not re-count these as new V3 work.
+
+## Exact-main hosted verification
+- Windows workflow: [run 47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823), event `push`, branch `main`, exact SHA above. Result: **1,218 passed, 2 skipped, 0 failed** in 233.22 seconds. Startup self-test, browser-extension syntax, current pytest suite, lexical-memory acceptance step, app-folder build, packaged EXE startup, Inno Setup installer, SHA-256 generation and artifact upload passed.
+- Windows artifact: ID `15695896288`, 55,184,486 bytes; uploaded artifact SHA-256 `f9a64f91457290a088cb2549b12e5d6cd90be09cdde4d7e9d0f165114a35af7c`. EXE and Setup remain unsigned: the logs explicitly report that no code-signing certificate is configured.
+- Android workflow: [run 47057725909](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725909), event `push`, branch `main`, exact SHA above. Gradle completed successfully in 2m 7s; unit-test task, lint and Debug build passed. API 35 emulator booted, APK installed, and `MainActivity` started successfully.
+- Android production/signed Release was not built or signed on this main run: the signed-release and unsigned-release artifact upload steps were skipped. Do not report a signed APK.
+- Security job within Windows workflow passed: `pip-audit --strict` reported **No known vulnerabilities found**; Bandit reported **No issues identified**; Python `compileall` and GitHub Actions `actionlint` passed.
+
+## Acceptance gaps carried forward
+1. A trusted real local multilingual embedding model and measured real Arabic semantic relevance are not yet accepted; synthetic lexical probes are not equivalent.
+2. Physical Windows/Android pairing, real browser compatibility, microphone/voice/OCR, interruption and external-network behavior remain to be tested.
+3. Live Render relay deployment and external health/control path have not been verified; repository configuration has `autoDeploy: false`.
+4. Independent cryptographic/security review, target-platform encrypted-store/ACL review, and pagefile/hibernation/crash-dump/same-user threat assessment remain open.
+5. Authorized Windows Authenticode and Android production signing credentials are not configured.
+6. Parameterized and write procedures remain disabled until schema, approval, evidence and recovery requirements are implemented and reviewed.
+
+## Execution environment limitation
+- The mounted `/mnt/data/yaa_project/YourAssistantAgent-main` directory is an old ZIP extraction without Git metadata; it is not the current main checkout and must not be used as the source for V3 code edits.
+- Shell-level GitHub access currently fails DNS resolution (`Could not resolve host: github.com`). GitHub connector access can inspect and update repository objects, but it does not provide a local checkout or local test execution.
+- Therefore this checkpoint records repository/CI audit and documentation bootstrap only. No executable source code was changed and no local source tests are claimed.
+- Three workstream ownership lanes are defined, but no three independent agent processes are running in this session. Do not claim parallel agent execution without a real agent runtime and returned results.
+
+## Next actions
+1. Obtain a local checkout/archive of the exact current main source SHA above, or restore an authorized development workspace matching it.
+2. Audit current implementation against `MASTER_PROJECT_SPEC.md` and update the acceptance matrix with file-level evidence.
+3. Resume in dependency order: provider abstraction and real-model evaluation; semantic/episodic memory; software-factory planning/generation/build sandbox; Windows/Android delivery and continuity; security/performance.
+4. Run focused local tests before accumulating a coherent batch. Publish through a PR to `main` at the next eligible 15–30 minute checkpoint (normally 20 minutes).
+5. Verify the exact published SHA in Windows, Android and security CI; then update this checkpoint and test evidence.
+
+**Current state:** baseline CI is green on main, V3 execution has started with repository audit and persistent documentation. Product completion is not 100%.

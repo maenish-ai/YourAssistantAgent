@@ -10,9 +10,15 @@ ANDROID = ".github/workflows/build-android.yml"
 
 
 def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-development",
-         path=WINDOWS, conclusion="success"):
+         path=WINDOWS, conclusion="success", name=None):
+    if name is None:
+        name = {
+            WINDOWS: "Build Windows Setup",
+            ANDROID: "Build Android Companion",
+        }.get(path, "Unrelated workflow")
     return {
         "id": run_id,
+        "name": name,
         "created_at": created_at,
         "status": status,
         "head_branch": branch,
@@ -84,3 +90,17 @@ def test_retention_preserves_success_failure_and_active_attempt_for_each_platfor
 
     assert select_runs_to_keep(runs) == {1, 2, 3, 5, 6}
     assert {run["id"] for run in select_runs_to_delete(runs)} == {4}
+
+
+def test_malformed_workflow_file_runs_are_deleted_not_retained_as_failures():
+    runs = [
+        _run(1, "2026-12-02T00:00:01Z", path=WINDOWS, conclusion="success"),
+        _run(2, "2026-12-02T00:00:02Z", path=ANDROID, conclusion="success"),
+        # GitHub names a workflow parse failure after its YAML path and creates
+        # no jobs. It must not occupy the one retained diagnostic-failure slot.
+        _run(3, "2026-12-03T00:00:01Z", path=WINDOWS, conclusion="failure", name=WINDOWS),
+        _run(4, "2026-12-03T00:00:02Z", path=ANDROID, conclusion="failure", name=ANDROID),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {3, 4}

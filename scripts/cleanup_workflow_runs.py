@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Retain useful Windows/Android CI evidence while removing obsolete run history.
 
-For each workflow, keep the newest successful run, newest completed non-success
-run, and newest active run. Older completed runs are deleted; active runs are
-never deleted. All branches are included, and unrelated workflows are untouched.
+For each workflow, keep the newest successful run, newest valid completed
+non-success run, and newest active run. Workflow-parse failures (whose GitHub
+run name is the workflow path) are not useful diagnostic evidence and are deleted.
+Older completed runs are deleted; active runs are never deleted. All branches
+are included, and unrelated workflows are untouched.
 """
 from __future__ import annotations
 
@@ -18,6 +20,10 @@ EXPECTED_REPOSITORY = "maenish-ai/YourAssistantAgent"
 REQUIRED_WORKFLOW_PATHS = {
     ".github/workflows/build-windows.yml",
     ".github/workflows/build-android.yml",
+}
+EXPECTED_WORKFLOW_NAMES = {
+    ".github/workflows/build-windows.yml": "Build Windows Setup",
+    ".github/workflows/build-android.yml": "Build Android Companion",
 }
 API_ROOT = "https://api.github.com"
 
@@ -89,7 +95,9 @@ def select_runs_to_keep(runs):
     for workflow_path in REQUIRED_WORKFLOW_PATHS:
         matching = [
             run for run in runs
-            if run.get("path") == workflow_path and run.get("id") is not None
+            if run.get("path") == workflow_path
+            and run.get("name") == EXPECTED_WORKFLOW_NAMES[workflow_path]
+            and run.get("id") is not None
         ]
         categories = (
             [run for run in matching

@@ -144,3 +144,13 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 2. Implement Factory F0 only: strict manifest schema, fixed build-profile registry, backend protocol and fail-closed unavailable backend, with focused tests.
 3. Keep all generated code unexecuted until a separately validated isolation backend passes F3 security acceptance.
 4. Refresh PR #5's description and review exact-head CI after the documentation batch. Keep the PR Draft; do not merge or claim 100%.
+
+
+## Local-source recovery attempt — 2026-12-03 — archive validation
+
+- The Library contains `YourAssistantAgent-main.zip` (16,728,744 bytes; uploaded 2026-12-03 07:20 UTC). It was materialized and inspected rather than assumed current.
+- The ZIP's embedded source revision marker is `4940b44d03fe2ba33a896911609443a5bca517c5`; its SHA-256 is `fc320d30636b88a5c18c07f54b2d7ddaad23017f2d9d0b2c783fa8d38b21cf10`.
+- This archive is stale relative to the current development branch and does not contain `AGENTS.md`, `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, or the current `src/yaa_lite/factory/source_archive.py`. It is not a valid checkout for the current V3.0 work and must not be used for executable changes.
+- Shell GitHub access still fails DNS resolution in this environment. The GitHub connector can inspect/update repository objects but cannot provide a local working tree or local test execution.
+- Per `AGENTS.md`, continue with repository/CI inspection and documentation only until an authorized local checkout matches the latest development head. Required source recovery target: `1b7b0591c39d4d06268d01d9a5d1fd8dbaa7daef` (or a later verified development head).
+- No source edits or local tests are claimed in this recovery attempt.

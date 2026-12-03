@@ -681,6 +681,201 @@ class _OpenAICompatibleProvider:
         return data
 
 
+
+
+class _AnthropicProvider:
+    """Native Anthropic Messages API adapter with OpenAI-shaped internal results."""
+
+    name = "Anthropic Claude"
+    is_local = False
+    endpoint = "https://api.anthropic.com/v1/messages"
+    api_version = "2026-10-21"
+
+    def __init__(self, model: str, api_key: str | None):
+        self.model = str(model or "").strip()
+        self.api_key = api_key.strip() if isinstance(api_key, str) else ""
+        if not self.model or len(self.model) > 160:
+            raise LocalAIError("Configure a valid Anthropic model name.", code="provider_configuration")
+
+    @staticmethod
+    def _content_text(value) -> str:
+        if isinstance(value, str):
+            return value
+        if value is None:
+            return ""
+        try:
+            return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        except (TypeError, ValueError, RecursionError):
+            raise LocalAIError("Anthropic request contains unsupported message content.", code="provider_request") from None
+
+    def post(self, payload, timeout, status, write_log):
+        if not self.api_key:
+            raise LocalAIError("The Anthropic API key is missing. Add it in Settings > AI.", code="missing_key")
+        raw_messages = payload.get("messages")
+        if not isinstance(raw_messages, list):
+            raise LocalAIError("Anthropic request messages are invalid.", code="provider_request")
+
+        system_parts = []
+        messages = []
+        for message in raw_messages:
+            if not isinstance(message, dict):
+                raise LocalAIError("Anthropic request contains an invalid message.", code="provider_request")
+            role = str(message.get("role") or "user")
+            content = message.get("content", "")
+            if role == "system":
+                text = self._content_text(content)
+                if text:
+                    system_parts.append(text)
+                continue
+            if role == "tool":
+                call_id = str(message.get("tool_call_id") or "").strip()
+                if not call_id:
+                    raise LocalAIError("Anthropic tool result is missing its tool-use ID.", code="tool_call")
+                result_text = self._content_text(content)
+                messages.append({
+                    "role": "user",
+                    "content": [{
+                        "type": "tool_result",
+                        "tool_use_id": call_id,
+                        "content": result_text,
+                    }],
+                })
+                continue
+            if role == "assistant":
+                blocks = []
+                assistant_text = self._content_text(content)
+                if assistant_text:
+                    blocks.append({"type": "text", "text": assistant_text})
+                calls = _normalize_tool_calls(message.get("tool_calls") or [])
+                for call in calls:
+                    blocks.append({
+                        "type": "tool_use",
+                        "id": call["id"],
+                        "name": call["name"],
+                        "input": call["arguments"],
+                    })
+                if blocks:
+                    messages.append({"role": "assistant", "content": blocks})
+                continue
+            user_text = self._content_text(content)
+            if user_text:
+                messages.append({"role": "user", "content": user_text})
+
+        if not messages:
+            raise LocalAIError("Anthropic request has no user or assistant messages.", code="provider_request")
+        try:
+            max_tokens = max(64, min(int(payload.get("max_completion_tokens", 1024)), 4096))
+        except (TypeError, ValueError):
+            raise LocalAIError("Anthropic output-token limit is invalid.", code="provider_request") from None
+        body = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "messages": messages,
+            "stream": False,
+        }
+        if system_parts:
+            body["system"] = "\n\n".join(system_parts)
+        temperature = payload.get("temperature")
+        if type(temperature) in {int, float} and math.isfinite(temperature):
+            body["temperature"] = float(temperature)
+
+        tools = []
+        for item in payload.get("tools") or []:
+            function = item.get("function") if isinstance(item, dict) else None
+            if not isinstance(function, dict):
+                raise LocalAIError("Anthropic tool definition is invalid.", code="provider_request")
+            name = str(function.get("name") or "").strip()
+            schema = function.get("parameters")
+            if not name or not isinstance(schema, dict):
+                raise LocalAIError("Anthropic tool schema is invalid.", code="provider_request")
+            tool = {"name": name, "input_schema": schema}
+            description = function.get("description")
+            if isinstance(description, str) and description.strip():
+                tool["description"] = description.strip()
+            tools.append(tool)
+        if tools:
+            body["tools"] = tools
+            tool_choice = payload.get("tool_choice")
+            if tool_choice == "auto":
+                body["tool_choice"] = {"type": "auto"}
+            elif tool_choice == "required":
+                body["tool_choice"] = {"type": "any"}
+
+        if status:
+            status("Anthropic Claude is thinking…")
+        response = requests.post(
+            self.endpoint,
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "anthropic-version": self.api_version,
+                "Content-Type": "application/json",
+                "User-Agent": "YourAssistantAgent/3.0",
+            },
+            json=body,
+            timeout=max(10, int(timeout)),
+            allow_redirects=False,
+        )
+        if not response.ok:
+            status_code = int(response.status_code)
+            retry_after = _retry_after_seconds(response)
+            if status_code in {401, 403}:
+                raise LocalAIError("Anthropic rejected the API credentials.", code="auth")
+            if status_code == 408:
+                raise LocalAIError("Anthropic request timed out.", code="timeout",
+                                   retryable=True, retry_after=retry_after)
+            if status_code == 429:
+                raise LocalAIError("Anthropic rate limit reached.", code="rate_limit",
+                                   retryable=True, retry_after=retry_after)
+            if status_code >= 500 or status_code == 529:
+                raise LocalAIError("Anthropic is temporarily unavailable.", code="service_unavailable",
+                                   retryable=True, retry_after=retry_after)
+            raise LocalAIError("Anthropic rejected the request.", code="request_rejected")
+
+        try:
+            data = response.json()
+        except Exception as exc:
+            raise LocalAIError("Anthropic returned invalid JSON.", code="invalid_response") from exc
+        blocks = data.get("content") if isinstance(data, dict) else None
+        if not isinstance(blocks, list):
+            raise LocalAIError("Anthropic returned an invalid message.", code="invalid_response")
+        text_parts = []
+        tool_calls = []
+        for block in blocks:
+            if not isinstance(block, dict):
+                raise LocalAIError("Anthropic returned an invalid content block.", code="invalid_response")
+            if block.get("type") == "text" and isinstance(block.get("text"), str):
+                text_parts.append(block["text"])
+            elif block.get("type") == "tool_use":
+                name = str(block.get("name") or "").strip()
+                arguments = block.get("input")
+                if not name or not isinstance(arguments, dict):
+                    raise LocalAIError("Anthropic returned an invalid tool call.", code="tool_call")
+                try:
+                    encoded = json.dumps(arguments, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+                except (TypeError, ValueError, RecursionError):
+                    raise LocalAIError("Anthropic returned invalid tool arguments.", code="tool_call") from None
+                tool_calls.append({
+                    "id": str(block.get("id") or f"call_{len(tool_calls)}"),
+                    "type": "function",
+                    "function": {"name": name, "arguments": encoded},
+                })
+
+        stop_reason = data.get("stop_reason")
+        finish_reason = "length" if stop_reason == "max_tokens" else (
+            "tool_calls" if stop_reason == "tool_use" or tool_calls else "stop"
+        )
+        return {
+            "choices": [{
+                "finish_reason": finish_reason,
+                "message": {
+                    "role": "assistant",
+                    "content": "".join(text_parts),
+                    "tool_calls": tool_calls,
+                },
+            }],
+        }
+
+
 class _LoopbackProvider:
     name = "Local model"
     is_local = True
@@ -763,7 +958,7 @@ class LocalAIRuntime:
         self.retry_once = self.retry_count > 0
         self.last_used_monotonic = 0.0
         self.security = security
-        self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "local"} else "groq"
+        self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "anthropic", "local"} else "groq"
         self.provider_model = provider_model.strip()
         self.provider_base_url = provider_base_url.strip()
         self._provider: _CompletionProvider = self._build_provider()
@@ -787,10 +982,13 @@ class LocalAIRuntime:
         if self.provider_id == "local" or (self.provider_id == "groq" and local_model):
             model = local_model or self.provider_model or "local-model"
             return _LoopbackProvider(model, os.environ.get("YAA_LOCAL_PORT", "8080").strip())
-        if self.provider_id == "openai_compatible":
+        if self.provider_id in {"openai_compatible", "anthropic"}:
             if self.security is None or not getattr(self.security, "unlocked", False):
                 raise LocalAIError("Unlock the app before using encrypted provider credentials.", code="locked")
-            key = self.security.load_secret("ai-provider-custom", required=False)
+            secret_name = "ai-provider-custom" if self.provider_id == "openai_compatible" else "ai-provider-anthropic"
+            key = self.security.load_secret(secret_name, required=False)
+            if self.provider_id == "anthropic":
+                return _AnthropicProvider(self.provider_model, key)
             return _OpenAICompatibleProvider(self.provider_model, self.provider_base_url, key)
         return _GroqProvider(self.security)
 
@@ -820,6 +1018,7 @@ class LocalAIRuntime:
         provider_id: str | None = None,
         provider_model: str | None = None,
         provider_base_url: str | None = None,
+        refresh_provider: bool = False,
     ) -> None:
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else self.performance_mode
         changed = False
@@ -832,7 +1031,7 @@ class LocalAIRuntime:
         if provider_base_url is not None and provider_base_url != self.provider_base_url:
             self.provider_base_url = provider_base_url.strip()
             changed = True
-        if changed:
+        if changed or refresh_provider:
             self._provider = self._build_provider()
             self._profile_key = None
             if self.provider_id == "groq" and not self._provider.is_local:
@@ -974,7 +1173,7 @@ class LocalAIRuntime:
         if not text:
             if self.using_local_model:
                 raise LocalAIError("The local model returned no usable text.", code="local_response")
-            raise RuntimeError("GroqCloud returned an empty completion.")
+            raise RuntimeError(f"{self._provider.name} returned an empty completion.")
         self._write_log(f"{self._provider.name} reply received: chars={len(text)}")
         return text
 
@@ -1046,7 +1245,7 @@ class LocalAIRuntime:
                     status(f"{self._provider.name} is completing the tool request…")
             message = choice.get("message") if isinstance(choice, dict) else None
             if not isinstance(message, dict):
-                raise LocalAIError("GroqCloud returned an invalid chat message.", code="invalid_response")
+                raise LocalAIError(f"{self._provider.name} returned an invalid chat message.", code="invalid_response")
 
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])

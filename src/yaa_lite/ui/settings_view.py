@@ -118,7 +118,9 @@ class SettingsView(ttk.Frame):
             "system": ("حسب Windows","System"), "light": ("فاتح","Light"), "dark": ("داكن","Dark"),
             "message": ("نفس لغة رسالتي","Same as my message"), "interface": ("نفس لغة الواجهة","Same as interface"), "ar": ("العربية","Arabic"), "en": ("الإنجليزية","English"),
             "jordanian": ("أردني","Jordanian"), "msa": ("عربي فصيح","Modern Standard Arabic"), "gulf": ("خليجي","Gulf Arabic"), "egyptian": ("مصري","Egyptian"),
-            "local": ("محلي","Local"), "cloud": ("سحابي","Cloud"), "voice_if_started": ("صوت إذا بدأت بالصوت","Voice if started by voice"), "text": ("نص فقط","Text only"),
+            "local": ("محلي","Local"), "cloud": ("سحابي","Cloud"), "groq": ("GroqCloud","GroqCloud"),
+            "openai_compatible": ("متوافق مع OpenAI","OpenAI-compatible"), "anthropic": ("أنثروبيك كلود","Anthropic Claude"),
+            "voice_if_started": ("صوت إذا بدأت بالصوت","Voice if started by voice"), "text": ("نص فقط","Text only"),
             "soft_friendly": ("ناعم وودود","Soft & friendly"), "warm": ("دافئ","Warm"),
             "low": ("منخفض","Low"), "medium": ("متوسط","Medium"), "high": ("مرتفع","High"),
             "7d": ("7 أيام","7 days"), "30d": ("30 يوم","30 days"), "90d": ("90 يوم","90 days"), "forever": ("دائمًا","Forever"), "size": ("حسب الحجم","By size"),
@@ -168,21 +170,21 @@ class SettingsView(ttk.Frame):
 
     def _page_ai(self):
         b=self._section(self.t("مزود الذكاء الاصطناعي","AI provider"),self.t(
-            "اختر Groq أو خادماً محلياً أو واجهة متوافقة مع OpenAI. لا يتم حفظ مفاتيح API داخل settings.json.",
-            "Choose Groq, a local server, or an OpenAI-compatible API. API keys are never stored in settings.json."
+            "اختر Groq أو Claude أو خادماً محلياً أو واجهة متوافقة مع OpenAI. تُحفظ المفاتيح مشفّرة ولا تُكتب في settings.json.",
+            "Choose Groq, Anthropic Claude, a local server, or an OpenAI-compatible API. Keys are encrypted and never stored in settings.json."
         ))
         self._row_combo(b,1,self.t("المزود","Provider"),"ai_provider",self.settings.ai_provider,
-                        ["groq","openai_compatible","local"],width=28)
+                        ["groq","openai_compatible","anthropic","local"],width=28)
         self._row_entry(b,2,self.t("اسم النموذج","Model name"),"ai_model",self.settings.ai_model)
-        self._row_entry(b,3,self.t("عنوان API الأساسي","API base URL"),"ai_base_url",self.settings.ai_base_url)
+        self._row_entry(b,3,self.t("عنوان API الأساسي (للواجهة المتوافقة)","API base URL (compatible API only)"),"ai_base_url",self.settings.ai_base_url)
         ttk.Label(b,text=self.t("مفتاح API (يُحفظ مشفراً)","API key (encrypted at rest)")).grid(row=4,column=0,sticky="w",pady=6)
         key_var=self._str("ai_provider_api_key","")
         ttk.Entry(b,textvariable=key_var,show="•",width=48).grid(row=4,column=1,sticky="ew",pady=6)
         ttk.Label(b,text=self.t("اترك المفتاح فارغاً للاحتفاظ بالمفتاح المحفوظ. يتطلب حفظ مفتاح جديد فتح قفل التطبيق.",
                                "Leave blank to keep the saved key. Saving a new key requires the app to be unlocked."),
                   style="Muted.TLabel",wraplength=700).grid(row=5,column=0,columnspan=2,sticky="w",pady=(0,8))
-        ttk.Label(b,text=self.t("Groq يستخدم الإعداد الافتراضي الحالي. OpenAI-compatible يتطلب HTTPS ومفتاحاً مشفراً. HTTP مسموح فقط على localhost.",
-                               "Groq uses the current default. OpenAI-compatible requires HTTPS and an encrypted key. HTTP is allowed only for loopback."),
+        ttk.Label(b,text=self.t("Claude يستخدم Messages API الرسمي. Gemini يمكن تجربته عبر OpenAI-compatible: https://generativelanguage.googleapis.com/v1beta/openai (Bearer key). المسار الأصلي لـGemini مؤجل حتى حفظ بيانات استمرارية التفكير.",
+                               "Claude uses the native Messages API. Gemini may be tried via OpenAI-compatible: https://generativelanguage.googleapis.com/v1beta/openai (Bearer key). Native Gemini is deferred until provider continuation state is preserved."),
                   style="Muted.TLabel",wraplength=700).grid(row=6,column=0,columnspan=2,sticky="w",pady=(0,8))
         self._row_combo(b,7,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
         self._row_combo(b,8,self.t("إعادة المحاولة","Automatic retries"),"hammer_retry_count",self.settings.hammer_retry_count,[0,1,2])
@@ -718,22 +720,27 @@ class SettingsView(ttk.Frame):
                 raise SecurityError(self.t("افتح قفل البرنامج أولاً لإعداد مزود الذكاء.", "Unlock the app before configuring an AI provider."))
             updated=replace(self.settings)
             updated.ai_provider=str(self._value("ai_provider","groq")).strip()
-            if updated.ai_provider not in {"groq","openai_compatible","local"}:
+            if updated.ai_provider not in {"groq","openai_compatible","anthropic","local"}:
                 raise ValueError(self.t("مزود غير مدعوم.", "Unsupported provider."))
             updated.ai_model=str(self._value("ai_model","")).strip()[:160]
             updated.ai_base_url=str(self._value("ai_base_url","")).strip()[:512]
             api_key=str(self._value("ai_provider_api_key","")).strip()
-            if updated.ai_provider == "openai_compatible":
-                from ..ai.runtime import LocalAIError, _validated_compatible_endpoint
-                try:
-                    _validated_compatible_endpoint(updated.ai_base_url)
-                except LocalAIError as exc:
-                    raise ValueError(str(exc)) from exc
+            secret_name = {
+                "openai_compatible": "ai-provider-custom",
+                "anthropic": "ai-provider-anthropic",
+            }.get(updated.ai_provider)
+            if secret_name:
                 if not updated.ai_model:
                     raise ValueError(self.t("أدخل اسم النموذج.", "Enter a model name."))
+                if updated.ai_provider == "openai_compatible":
+                    from ..ai.runtime import LocalAIError, _validated_compatible_endpoint
+                    try:
+                        _validated_compatible_endpoint(updated.ai_base_url)
+                    except LocalAIError as exc:
+                        raise ValueError(str(exc)) from exc
                 if api_key:
-                    self.security.save_secret("ai-provider-custom",api_key)
-                elif not self.security.load_secret("ai-provider-custom"):
+                    self.security.save_secret(secret_name,api_key)
+                elif not self.security.load_secret(secret_name):
                     raise ValueError(self.t("أدخل مفتاح API.", "Enter an API key."))
             elif updated.ai_provider == "groq" and api_key:
                 self.security.save_secret("ai-provider-groq",api_key)

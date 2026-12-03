@@ -174,7 +174,7 @@ class Settings:
         obj.threads = max(1, min(int(obj.threads), 4))
         obj.ai_timeout_seconds = max(45, min(int(obj.ai_timeout_seconds), 240))
         obj.hammer_retry_count = max(0, min(int(obj.hammer_retry_count), 2))
-        if obj.ai_provider not in {"groq", "openai_compatible", "local"}:
+        if obj.ai_provider not in {"groq", "openai_compatible", "anthropic", "local"}:
             obj.ai_provider = "groq"
         obj.ai_model = str(obj.ai_model or "").strip()[:160]
         obj.ai_base_url = str(obj.ai_base_url or "").strip()[:512]

@@ -571,6 +571,7 @@ class App(tk.Tk):
             retry_count=settings.hammer_retry_count, performance_mode=settings.performance_mode,
             provider_id=settings.ai_provider, provider_model=settings.ai_model,
             provider_base_url=settings.ai_base_url,
+            refresh_provider=True,
         )
         self.facebook.update_settings(settings)
         self.backup.update_settings(settings)

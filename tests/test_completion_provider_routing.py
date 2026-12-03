@@ -235,3 +235,129 @@ def test_openai_compatible_missing_secret_fails_closed_without_groq_fallback(mon
     with pytest.raises(runtime.LocalAIError) as exc:
         engine.chat(QWEN, [], 128, 12)
     assert exc.value.code == "missing_key"
+
+
+
+def test_anthropic_provider_maps_native_tool_use_and_tool_results(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    security.save_secret("ai-provider-anthropic", "synthetic-anthropic-key")
+    responses = [
+        SimpleNamespace(ok=True, json=lambda: {
+            "content": [
+                {"type": "text", "text": "I will check."},
+                {"type": "tool_use", "id": "toolu_123", "name": "list_windows", "input": {}},
+            ],
+            "stop_reason": "tool_use",
+        }),
+        SimpleNamespace(ok=True, json=lambda: {
+            "content": [{"type": "text", "text": "Two windows found."}],
+            "stop_reason": "end_turn",
+        }),
+    ]
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append((url, options))
+        return responses.pop(0)
+
+    monkeypatch.setattr(runtime, "get_groq_api_key",
+                        lambda **_kwargs: pytest.fail("Anthropic must not request Groq credentials"))
+    monkeypatch.setattr(runtime.requests, "post", post)
+    engine = runtime.LocalAIRuntime(
+        retry_count=0, security=security, provider_id="anthropic",
+        provider_model="claude-test-model",
+    )
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "list_windows",
+            "description": "List open windows",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    }]
+
+    first = engine.native_turn(QWEN, [{"role": "user", "content": "List open windows."}],
+                               tools, 1024, 12)
+    assert first["content"] == "I will check."
+    assert first["tool_calls"][0]["id"] == "toolu_123"
+    assert first["tool_calls"][0]["function"]["name"] == "list_windows"
+    assert first["tool_calls"][0]["arguments"] == {}
+
+    second_messages = [
+        {"role": "user", "content": "List open windows."},
+        {"role": "assistant", "content": first["content"], "tool_calls": first["tool_calls"]},
+        {"role": "tool", "tool_call_id": "toolu_123", "name": "list_windows", "content": "[]"},
+    ]
+    second = engine.native_turn(QWEN, second_messages, tools, 1024, 12)
+    assert second["content"] == "Two windows found."
+    assert second["tool_calls"] == []
+
+    url, options = requests_made[0]
+    assert url == "https://api.anthropic.com/v1/messages"
+    assert options["headers"]["Authorization"] == "Bearer synthetic-anthropic-key"
+    assert options["headers"]["anthropic-version"] == "2026-10-21"
+    body = options["json"]
+    assert body["model"] == "claude-test-model"
+    assert body["system"] == QWEN.system_prompt
+    assert body["tools"][0]["input_schema"] == {"type": "object", "properties": {}}
+    assert body["tool_choice"] == {"type": "auto"}
+
+    second_body = requests_made[1][1]["json"]
+    assert second_body["messages"][1]["content"][1] == {
+        "type": "tool_use", "id": "toolu_123", "name": "list_windows", "input": {},
+    }
+    assert second_body["messages"][2]["content"][0] == {
+        "type": "tool_result", "tool_use_id": "toolu_123", "content": "[]",
+    }
+
+
+def test_anthropic_startup_probe_uses_encrypted_key_without_groq(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    security.save_secret("ai-provider-anthropic", "synthetic-anthropic-key")
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append((url, options))
+        return SimpleNamespace(ok=True, json=lambda: {
+            "content": [{"type": "text", "text": "ready"}],
+            "stop_reason": "end_turn",
+        })
+
+    monkeypatch.setattr(runtime, "get_groq_api_key",
+                        lambda **_kwargs: pytest.fail("Anthropic startup must not request Groq credentials"))
+    monkeypatch.setattr(runtime.requests, "post", post)
+    engine = runtime.LocalAIRuntime(
+        retry_count=0, security=security, provider_id="anthropic",
+        provider_model="claude-test-model",
+    )
+    assert engine.loaded_profile is None
+    engine.ensure_started(QWEN)
+    assert engine.loaded_profile == "claude-test-model"
+    assert requests_made[0][0] == "https://api.anthropic.com/v1/messages"
+
+
+def test_runtime_reconfigure_refreshes_encrypted_provider_key(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    security.save_secret("ai-provider-custom", "first-synthetic-key")
+    engine = runtime.LocalAIRuntime(
+        retry_count=0, security=security, provider_id="openai_compatible",
+        provider_model="test-model", provider_base_url="https://api.example.test/v1",
+    )
+    assert engine._provider.api_key == "first-synthetic-key"
+
+    security.save_secret("ai-provider-custom", "second-synthetic-key")
+    engine.reconfigure(
+        3072, 2, retry_count=0, provider_id="openai_compatible",
+        provider_model="test-model", provider_base_url="https://api.example.test/v1",
+        refresh_provider=True,
+    )
+    assert engine._provider.api_key == "second-synthetic-key"

@@ -36,3 +36,14 @@
 5. Verify the exact published SHA in Windows, Android and security CI; then update this checkpoint and test evidence.
 
 **Current state:** baseline CI is green on main, V3 execution has started with repository audit and persistent documentation. Product completion is not 100%.
+
+
+## V3.0 remote architecture audit — 2026-12-03 — source `main` / `161c54d`
+
+- **Cloud provider boundary:** `src/yaa_lite/ai/runtime.py` contains a hard-coded Groq endpoint/model (`GROQ_API_URL`, `GROQ_MODEL`) and a single opt-in OpenAI-compatible loopback model configured by `YAA_LOCAL_MODEL` / `YAA_LOCAL_PORT`. `src/yaa_lite/ai/profiles.py` exposes profiles that resolve to the same current model. A provider registry/discovery/selection abstraction for OpenAI, Anthropic, Gemini and self-hosted providers was not found in the inspected AI module tree. Preserve Groq while designing this boundary.
+- **Semantic memory:** `src/yaa_lite/agent/semantic_memory.py` calls only a configured loopback `/v1/embeddings` endpoint using `YAA_LOCAL_EMBEDDING_MODEL` and `YAA_LOCAL_EMBEDDING_PORT`; it intentionally does not fall back to cloud. `memory_retrieval.py` documents a small fixed bilingual concept vocabulary, not general semantic understanding. Real model availability and Arabic relevance remain unverified.
+- **Planning/execution:** `workflow_graph.py` implements bounded flat/nested DAG planning, with `MAX_WORKFLOW_NODES = 8` and `MAX_WORKFLOW_GROUP_DEPTH = 2`, approval, checkpoint and uncertain-write recovery. This is a constrained task/file-action executor, not a general-purpose software-generation factory.
+- **Software factory:** no dedicated factory, project-generator, code-generation or sandbox module was found in the inspected repository tree. `build_app.spec` packages the existing `launcher.py` application with PyInstaller; this is not evidence of generating arbitrary user-requested projects. Secure build isolation, generated-project tests and artifact delivery remain unimplemented/unaccepted until code-level audit proves otherwise.
+- **Windows/Android/relay:** existing desktop, Android companion, remote service and relay components remain the foundation. Hosted main CI covers Windows build/installer and Android Debug/emulator smoke test, but not real paired-device/network/browser/microphone acceptance or production signing.
+
+This was a remote source inspection through GitHub file/tree access. It is not a local build/test run. Complete call-graph, dependency and threat-model review requires a current local checkout matching the recorded main source SHA.

@@ -461,3 +461,19 @@ Same-chat owner-note context integration, strict shared consent validation and c
 | Release acceptance | CI does not satisfy the external gates above | NOT ACCEPTED |
 
 Interpretation: the exact merged main commit is green for the recorded hosted Windows, Android and static-security checks. This is not 100% product acceptance or production readiness.
+
+
+## V3.0 architecture gap audit — 2026-12-03
+
+| Capability | Current repository evidence | V3.0 status |
+| --- | --- | --- |
+| Groq chat runtime | `ai/runtime.py` hard-codes Groq endpoint/model; local option is a loopback OpenAI-compatible server | EXISTING — provider abstraction gap |
+| Multi-provider cloud brain | No provider registry/discovery/selection found in inspected AI module tree | OPEN |
+| Semantic memory | Opt-in loopback embeddings plus bounded fixed bilingual lexical fallback | PARTIAL — real model/relevance unverified |
+| Hierarchical task execution | Bounded DAG (8 nodes, nested depth 2), approval and recovery | EXISTING — not a general software factory |
+| Arbitrary project generation | No dedicated factory/project-generator/codegen module found in repository tree | OPEN |
+| Sandboxed build execution | No dedicated build sandbox module found in repository tree | OPEN |
+| Existing app packaging | PyInstaller spec packages current launcher/application | VERIFIED for existing app packaging only |
+| Physical platform acceptance | Hosted Windows and Android emulator checks only | BLOCKED — real devices/network/browser/audio required |
+
+These are scoped findings from the inspected tree/files, not a complete proof that no related helper exists elsewhere. Revalidate during the full local checkout audit.

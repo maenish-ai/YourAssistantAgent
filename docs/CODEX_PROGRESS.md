@@ -820,3 +820,10 @@ The same-chat context regression now asserts that retrieved owner-note content i
 - **Windows/Android/relay:** existing desktop, Android companion, remote service and relay components remain the foundation. Hosted main CI covers Windows build/installer and Android Debug/emulator smoke test, but not real paired-device/network/browser/microphone acceptance or production signing.
 
 This was a remote source inspection through GitHub file/tree access. It is not a local build/test run. Complete call-graph, dependency and threat-model review requires a current local checkout matching the recorded main source SHA.
+
+## الدفعة المحلية الأولى من V3.0
+
+- بُنيت الدفعة على `d99809d` من فرع التطوير في مساحة Git منفصلة. بقيت التعديلات السابقة في مساحة العمل الأصلية.
+- فصلنا نقل طلبات Groq والنموذج المحلي عن بقية المشغّل، وحافظنا على اختيار Groq الافتراضي.
+- أضفنا حزم ملفات مصدر مقدّمة صراحةً إلى ZIP حتمي مع بصمة SHA-256.
+- أصلحنا ترتيب استقبال الإملاء والموافقة على Android. إذا جاءت موافقة في صفحة الأحداث نفسها، يبقى النص مسودة.

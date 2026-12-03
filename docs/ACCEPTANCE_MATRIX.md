@@ -477,3 +477,11 @@ Interpretation: the exact merged main commit is green for the recorded hosted Wi
 | Physical platform acceptance | Hosted Windows and Android emulator checks only | BLOCKED — real devices/network/browser/audio required |
 
 These are scoped findings from the inspected tree/files, not a complete proof that no related helper exists elsewhere. Revalidate during the full local checkout audit.
+
+## أول دفعة V3 المحلية
+
+| الميزة | المتحقق | المتبقي |
+| --- | --- | --- |
+| فصل نقل المزوّد | اختبارات اختيار Groq أو loopback والتحقق من عدم الرجوع إلى Groq عند فشل المحلي | مزوّدات سحابية إضافية، اكتشاف النماذج، القياس الفعلي والبث عبر العقد |
+| حزمة مصدر | ZIP متكرر البايتات لنفس المدخل وبصمة SHA-256، وحدود ملفات ومسارات قابلة للنقل | واجهة تسليم وفحص محتوى وأسرار، توليد المشاريع، التنفيذ المعزول وبناء التطبيقات |
+| الإملاء والموافقة | معالجة الموافقة في صفحة الأحداث قبل تحويل الإملاء إلى أمر، والإبقاء على النص قابلًا للتعديل | تجربة هاتف فعلي عبر شبكة خارجية |

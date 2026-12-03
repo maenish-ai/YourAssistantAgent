@@ -11,3 +11,10 @@
 
 ## Superseded historical instructions
 Older repository notes that say PR #2 is still Draft or that main is unchanged describe the pre-merge state. PR #2 is now merged and main points to `161c54d1c5179019af2f8cd31f9a25d069ae31c4`. Historical test counts remain historical unless tied to the exact SHA.
+
+## دفعة V3 المحلية الأولى
+
+- مساحة العمل `/workspace/yaa-v3` مبنية على `d99809d`، رأس فرع التطوير، الذي يتضمن `main` عند `0bbcd67`. مساحة العمل القديمة تحتوي تغييرات محلية وتُترك خارج الدفعة.
+- عقد المزوّد يختار نقل Groq أو النموذج المحلي عند إنشاء المشغّل. هذه المرحلة تخص الطلبات العادية؛ يبقى بث Groq واكتشاف واختيار مزوّدات أخرى من البنود المفتوحة.
+- وحدة حزم المصدر تستقبل مسارات نسبية وبايتات محددة وتعيد ZIP وبصمته؛ هذه نقطة دخول برمجية لتجهيز المادة المصدرية. فحص المحتوى وموافقة النشر والتنفيذ المعزول شروط قبول لمسارات التسليم والبناء المستقبلية.
+- طلب الدمج #2 مدموج مسبقًا. الدفعة تتجه إلى فرع التطوير وفق طلب المستخدم.

@@ -676,6 +676,7 @@ public final class MainActivity extends Activity {
         catchingUpEvents = wasCatchingUp || hasMore;
         if (catchingUpEvents) refreshApprovalButtons();
         StringBuilder speech = new StringBuilder();
+        JSONObject dictationEvent = null;
         JSONArray events = response.optJSONArray("events");
         if (events != null) for (int i = 0; i < events.length(); i++) {
             JSONObject event = events.optJSONObject(i);
@@ -694,7 +695,10 @@ public final class MainActivity extends Activity {
                         "started".equals(state) ? "▶ بدأت المهمة" : "◷ جاري التنفيذ";
                 appendText(label + "\n" + text, "تقدم المهمة");
             }
-            else if("dictation".equals(event.optString("type")))applyDictation(event);
+            else if ("dictation".equals(event.optString("type"))) {
+                if (dictationEvent == null && pendingDictationId != null
+                        && pendingDictationId.equals(event.optString("dictation_id"))) dictationEvent = event;
+            }
             else if ("approval".equals(event.optString("type"))) {
                 showApproval(event, text);
                 if(callMode && !catchingUpEvents){
@@ -731,6 +735,8 @@ public final class MainActivity extends Activity {
             waitingForReply = true;
             speech.append("هناك طلب موافقة على الشاشة. راجعه واضغط موافق أو إلغاء.");
         }
+        // Resolve the page's approval state before a transcript may become a command.
+        if (dictationEvent != null) applyDictation(dictationEvent);
         if (callMode && speech.length() > 0) say(speech.toString());
         else if (wasCatchingUp && !catchingUpEvents) startCallListening();
     }
@@ -1314,11 +1320,13 @@ public final class MainActivity extends Activity {
         cancelPendingDictation();
         String text=event.optString("dictation_text","").trim();
         if(!text.isEmpty()){
-            if(callMode){
+            if (callMode && resumed && connected && dictationAllowed && api != null && !busy
+                    && !catchingUpEvents && !hasUsableApproval()) {
                 appendText(text,"أنت");waitingForReply=true;
                 main.removeCallbacks(voiceReplyTimeout);main.postDelayed(voiceReplyTimeout,180000);
                 try{submit("/v1/messages",new JSONObject().put("text",text),"تم إرسال كلامك إلى Groq؛ أنتظر الرد.",null);}catch(Exception e){waitingForReply=false;main.removeCallbacks(voiceReplyTimeout);status.setText("تعذر إرسال الأمر الصوتي.");}
             }else{
+                if (callMode) endCall();
                 String before=composer.getText().toString();composer.append((before.isEmpty()||Character.isWhitespace(before.charAt(before.length()-1))?"":" ")+text);
                 composer.setSelection(composer.length());status.setText("راجع النص وعدّله ثم اضغط إرسال. لم يُنفّذ أي أمر صوتي تلقائياً.");
             }

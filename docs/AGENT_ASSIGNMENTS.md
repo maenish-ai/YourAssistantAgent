@@ -92,3 +92,12 @@ Ownership is scoped to this integration batch. Shared contracts are reviewed bef
 | Central supervisor — ChatGPT | Shared contracts, dependency ordering, review, integration, regressions, evidence and publication | Maintain one checkpoint and prevent overlapping implementation | Active supervisory role; no claim of three parallel native workers |
 
 Publication policy: develop on `codex/cognitive-development`; publish coherent verified batches to `main` through reviewed PRs, normally every 20 minutes (15–30 minute allowed window). No force-push or unverified source publication.
+
+## الدفعة المحلية الأولى من d99809d
+
+| الوكيل | ملكية الملفات | التسليم |
+| --- | --- | --- |
+| `/root/ai_three` | مشغّل Python واختبارات اختيار المزوّد | فصل النقل إلى Groq والنقل المحلي، 50 اختبارًا موجّهًا |
+| `/root/windows` | وحدة حزم المصنع واختباراتها | ZIP حتمي وبصمة SHA-256، 25 اختبارًا |
+| `/root/android_three` | Android | حل ترتيب تحديث الإملاء والموافقات في صفحة الأحداث |
+| المنسّق | الدمج والسجلات | مراجعة التغييرات والاختبارات والنشر كدفعة واحدة |

@@ -24,3 +24,10 @@
 - A previous synthetic lexical-memory acceptance step passed in CI, but this is not a substitute for real embedding-model or real-world Arabic semantic relevance evaluation.
 - No physical Windows/Android, live external relay, real browser/microphone/audio, independent security review or production signing result is claimed.
 - The main source baseline has not been locally checked out in this execution environment; the mounted ZIP is stale. No local code-test result is claimed.
+
+## الدفعة المحلية الأولى من V3.0
+
+- Linux، Python 3.12، pytest 9.2، Pillow 13، cryptography 50.0.2 وXvfb. نجح 1,246 اختبارًا وتخطّى اختبار RichEdit المخصص لـWindows. فشل تشغيل أولي لفحص OCR بسبب نسخة Pillow أقدم من متطلبات الفرع؛ أعيد الاختبار بالإصدار المطلوب.
+- نجح 50 اختبارًا موجّهًا للمزوّد بما فيه خادم HTTP محلي وGroq محاكى، و25 اختبارًا لـZIP.
+- نجح فحص المشغّل الذاتي و`compileall` وفحص JavaScript. أعاد Bandit عند مستوى الخطورة والثقة المرتفعين صفر نتائج مطابقة.
+- Android محليًا: 93 اختبارًا، وlint وبناء Debug وRelease غير الموقّع. لا قياس على هاتف فعلي أو اتصال بمزوّد سحابي حقيقي في هذه الدفعة.

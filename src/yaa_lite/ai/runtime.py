@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Protocol
 
 import requests
 
@@ -517,6 +517,97 @@ def _compact_native_messages(messages: list[dict], *, total_chars: int = 22000, 
     return out
 
 
+class _CompletionProvider(Protocol):
+    name: str
+    model: str
+    is_local: bool
+
+    def post(self, payload: dict, timeout: int, status: Callable[[str], None] | None,
+             write_log: Callable[[str], None]) -> dict: ...
+
+
+class _GroqProvider:
+    name = "GroqCloud"
+    model = GROQ_MODEL
+    is_local = False
+
+    @staticmethod
+    def post(payload, timeout, status, write_log):
+        key = get_groq_api_key(required=True)
+        if status:
+            status("GroqCloud is thinking…")
+        r = requests.post(
+            GROQ_API_URL,
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "User-Agent": "YourAssistantAgent/2.3",
+            },
+            json=payload,
+            timeout=max(10, int(timeout)),
+        )
+
+        if not r.ok:
+            error = _groq_http_error(r)
+            write_log(f"GroqCloud HTTP {r.status_code}; code={error.code}")
+            raise error
+        try:
+            data = r.json()
+        except Exception as exc:
+            write_log(f"GroqCloud returned invalid JSON: {type(exc).__name__}")
+            raise LocalAIError("GroqCloud returned an invalid response.", code="invalid_response") from exc
+
+        return data
+
+
+class _LoopbackProvider:
+    name = "Local model"
+    is_local = True
+
+    def __init__(self, model: str, port: str):
+        self.model = model
+        self.port = port
+
+    def post(self, payload, timeout, status, write_log):
+        if status:
+            status("The local model is thinking…")
+        if not re.fullmatch(r"[0-9]{1,5}", self.port) or not 1 <= int(self.port) <= 65535:
+            raise LocalAIError("Configure a valid local model port.", code="local_configuration")
+        local_payload = {**payload, "model": self.model}
+        local_payload["max_tokens"] = local_payload.pop("max_completion_tokens")
+        local_payload.pop("reasoning_effort", None)
+        local_payload.pop("parallel_tool_calls", None)
+        url = f"http://127.0.0.1:{self.port}/v1/chat/completions"
+        try:
+            with requests.Session() as client:
+                client.trust_env = False
+                response = client.post(url, json=local_payload, timeout=(3, min(120, max(5, timeout))),
+                                       allow_redirects=False)
+                if response.status_code != 200:
+                    raise LocalAIError("The local model rejected the request.", code="local_unavailable")
+                data = response.json()
+        except requests.RequestException as exc:
+            if isinstance(exc, requests.exceptions.JSONDecodeError):
+                raise LocalAIError("The local model returned invalid JSON.", code="local_response") from exc
+            raise LocalAIError("The local model server could not be reached.", code="local_unavailable") from exc
+        choices = data.get("choices") if isinstance(data, dict) else None
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise LocalAIError("The local model returned an invalid completion.", code="local_response")
+        message = choices[0].get("message")
+        if not isinstance(message, dict):
+            raise LocalAIError("The local model returned an invalid message.", code="local_response")
+        if choices[0].get("finish_reason") == "length":
+            return data
+        content = message.get("content")
+        try:
+            calls = _normalize_tool_calls(message.get("tool_calls") or [])
+        except LocalAIError as exc:
+            raise LocalAIError("The local model returned an invalid tool call.", code="local_response") from exc
+        if not (isinstance(content, str) and _strip_reasoning(content).strip()) and not calls:
+            raise LocalAIError("The local model returned an empty completion.", code="local_response")
+        return data
+
+
 class LocalAIRuntime:
     """GroqCloud by default, with opt-in inference through a loopback server.
 
@@ -539,10 +630,11 @@ class LocalAIRuntime:
         self.retry_count = max(0, min(int(retry_count if retry_count is not None else (1 if retry_once else 0)), 2))
         self.retry_once = self.retry_count > 0
         self.last_used_monotonic = 0.0
-        self._local_model = os.environ.get("YAA_LOCAL_MODEL", "").strip()
-        self._local_port = os.environ.get("YAA_LOCAL_PORT", "8080").strip()
-        self._provider_name = "Local model" if self._local_model else "GroqCloud"
-        self._profile_key = GROQ_MODEL if not self._local_model and get_groq_api_key(required=False) else None
+        local_model = os.environ.get("YAA_LOCAL_MODEL", "").strip()
+        self._provider: _CompletionProvider = (_LoopbackProvider(local_model, os.environ.get("YAA_LOCAL_PORT", "8080").strip())
+                          if local_model else _GroqProvider())
+        self._profile_key = (self._provider.model
+                             if not self._provider.is_local and get_groq_api_key(required=False) else None)
         self._lock = threading.RLock()
         self._safe_mode = 0
         self._port = None
@@ -553,7 +645,7 @@ class LocalAIRuntime:
 
     @property
     def using_local_model(self) -> bool:
-        return bool(self._local_model)
+        return self._provider.is_local
 
     @property
     def loaded_profile(self) -> str | None:
@@ -595,7 +687,7 @@ class LocalAIRuntime:
         status: Callable[[str], None] | None = None,
         safe_mode: int | bool = 0,
     ) -> None:
-        if self._local_model:
+        if self.using_local_model:
             data = self._post({
                 "messages": [{"role": "user", "content": "Reply with the word ready."}],
                 "max_completion_tokens": 64,
@@ -606,13 +698,13 @@ class LocalAIRuntime:
                 self.stop()
                 raise LocalAIError("The local model probe returned no usable text.", code="local_response")
             with self._lock:
-                self._profile_key = self._local_model
+                self._profile_key = self._provider.model
         else:
             get_groq_api_key(required=True)
             with self._lock:
-                self._profile_key = GROQ_MODEL
+                self._profile_key = self._provider.model
         if status:
-            status(f"{self._provider_name} ready")
+            status(f"{self._provider.name} ready")
 
     @staticmethod
     def _api_message(message: dict) -> dict:
@@ -626,81 +718,14 @@ class LocalAIRuntime:
             out["name"] = str(message["name"])
         return out
 
-    def _post_local(self, payload: dict, timeout: int) -> dict:
-        if not re.fullmatch(r"[0-9]{1,5}", self._local_port) or not 1 <= int(self._local_port) <= 65535:
-            raise LocalAIError("Configure a valid local model port.", code="local_configuration")
-        local_payload = {**payload, "model": self._local_model}
-        local_payload["max_tokens"] = local_payload.pop("max_completion_tokens")
-        local_payload.pop("reasoning_effort", None)
-        local_payload.pop("parallel_tool_calls", None)
-        url = f"http://127.0.0.1:{self._local_port}/v1/chat/completions"
-        try:
-            with requests.Session() as client:
-                client.trust_env = False
-                response = client.post(url, json=local_payload, timeout=(3, min(120, max(5, timeout))),
-                                       allow_redirects=False)
-                if response.status_code != 200:
-                    raise LocalAIError("The local model rejected the request.", code="local_unavailable")
-                data = response.json()
-        except requests.RequestException as exc:
-            if isinstance(exc, requests.exceptions.JSONDecodeError):
-                raise LocalAIError("The local model returned invalid JSON.", code="local_response") from exc
-            raise LocalAIError("The local model server could not be reached.", code="local_unavailable") from exc
-        choices = data.get("choices") if isinstance(data, dict) else None
-        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-            raise LocalAIError("The local model returned an invalid completion.", code="local_response")
-        message = choices[0].get("message")
-        if not isinstance(message, dict):
-            raise LocalAIError("The local model returned an invalid message.", code="local_response")
-        if choices[0].get("finish_reason") == "length":
-            return data
-        content = message.get("content")
-        try:
-            calls = _normalize_tool_calls(message.get("tool_calls") or [])
-        except LocalAIError as exc:
-            raise LocalAIError("The local model returned an invalid tool call.", code="local_response") from exc
-        if not (isinstance(content, str) and _strip_reasoning(content).strip()) and not calls:
-            raise LocalAIError("The local model returned an empty completion.", code="local_response")
-        self.last_used_monotonic = time.monotonic()
-        with self._lock:
-            self._profile_key = self._local_model
-        return data
-
     def _post(self, payload: dict, timeout: int, status=None) -> dict:
-        if self._local_model:
-            if status:
-                status("The local model is thinking…")
-            return self._post_local(payload, timeout)
-        key = get_groq_api_key(required=True)
-        if status:
-            status("GroqCloud is thinking…")
-        try:
-            r = requests.post(
-                GROQ_API_URL,
-                headers={
-                    "Authorization": f"Bearer {key}",
-                    "Content-Type": "application/json",
-                    "User-Agent": "YourAssistantAgent/2.3",
-                },
-                json=payload,
-                timeout=max(10, int(timeout)),
-            )
-        except requests.RequestException:
-            raise
-
-        if not r.ok:
-            error = _groq_http_error(r)
-            self._write_log(f"GroqCloud HTTP {r.status_code}; code={error.code}")
-            raise error
-        try:
-            data = r.json()
-        except Exception as exc:
-            self._write_log(f"GroqCloud returned invalid JSON: {type(exc).__name__}")
-            raise LocalAIError("GroqCloud returned an invalid response.", code="invalid_response") from exc
-
+        provider = self._provider
+        data = provider.post(payload, timeout, status, self._write_log)
+        if provider.is_local and data["choices"][0].get("finish_reason") == "length":
+            return data
         self.last_used_monotonic = time.monotonic()
         with self._lock:
-            self._profile_key = GROQ_MODEL
+            self._profile_key = provider.model
         return data
 
     def _run_with_retry(self, fn, status=None):
@@ -741,7 +766,7 @@ class LocalAIRuntime:
     ) -> str:
         system = system_prompt if system_prompt is not None else profile.system_prompt
         payload = {
-            "model": GROQ_MODEL,
+            "model": self._provider.model,
             "messages": [{"role": "system", "content": system}] + [
                 {"role": str(m.get("role") or "user"), "content": str(m.get("content") or "")}
                 for m in messages
@@ -756,10 +781,10 @@ class LocalAIRuntime:
         text = str(message.get("content") or "") if isinstance(message, dict) else ""
         text = _strip_reasoning(text)
         if not text:
-            if self._local_model:
+            if self.using_local_model:
                 raise LocalAIError("The local model returned no usable text.", code="local_response")
             raise RuntimeError("GroqCloud returned an empty completion.")
-        self._write_log(f"{self._provider_name} reply received: chars={len(text)}")
+        self._write_log(f"{self._provider.name} reply received: chars={len(text)}")
         return text
 
     def chat(
@@ -798,7 +823,7 @@ class LocalAIRuntime:
 
         def run(safe_mode: int):
             payload: dict = {
-                "model": GROQ_MODEL,
+                "model": self._provider.model,
                 "messages": [{"role": "system", "content": profile.system_prompt}]
                 + [self._api_message(m) for m in compact],
                 "temperature": 0.15,
@@ -813,7 +838,7 @@ class LocalAIRuntime:
                 payload["tool_choice"] = "auto"
                 payload["parallel_tool_calls"] = False
             if status:
-                status(f"{self._provider_name} is handling the request…")
+                status(f"{self._provider.name} is handling the request…")
 
             for output_attempt in range(2):
                 data = self._post(payload, timeout=timeout, status=None)
@@ -822,12 +847,12 @@ class LocalAIRuntime:
                 if not isinstance(choice, dict) or choice.get("finish_reason") != "length":
                     break
                 if output_attempt or payload["max_completion_tokens"] >= 4096:
-                    raise LocalAIError(f"{self._provider_name} reached the response length limit.",
-                                       code="local_response" if self._local_model else "output_limit")
+                    raise LocalAIError(f"{self._provider.name} reached the response length limit.",
+                                       code="local_response" if self.using_local_model else "output_limit")
                 payload["max_completion_tokens"] = 4096
-                self._write_log(f"{self._provider_name} output limit reached; retrying before tool execution.")
+                self._write_log(f"{self._provider.name} output limit reached; retrying before tool execution.")
                 if status:
-                    status(f"{self._provider_name} is completing the tool request…")
+                    status(f"{self._provider.name} is completing the tool request…")
             message = choice.get("message") if isinstance(choice, dict) else None
             if not isinstance(message, dict):
                 raise LocalAIError("GroqCloud returned an invalid chat message.", code="invalid_response")
@@ -840,10 +865,10 @@ class LocalAIRuntime:
             _validate_tool_contract(normalized_calls, tools, code=tool_error)
 
             if not content and not normalized_calls:
-                raise LocalAIError(f"{self._provider_name} returned neither text nor a tool call.",
-                                   code="local_response" if self._local_model else "invalid_response")
+                raise LocalAIError(f"{self._provider.name} returned neither text nor a tool call.",
+                                   code="local_response" if self.using_local_model else "invalid_response")
             self._write_log(
-                f"{self._provider_name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
+                f"{self._provider.name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
             )
             return {"content": content, "tool_calls": normalized_calls}
 

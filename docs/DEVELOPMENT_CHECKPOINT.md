@@ -47,3 +47,13 @@
 - **Windows/Android/relay:** existing desktop, Android companion, remote service and relay components remain the foundation. Hosted main CI covers Windows build/installer and Android Debug/emulator smoke test, but not real paired-device/network/browser/microphone acceptance or production signing.
 
 This was a remote source inspection through GitHub file/tree access. It is not a local build/test run. Complete call-graph, dependency and threat-model review requires a current local checkout matching the recorded main source SHA.
+
+## الدفعة المحلية الأولى من V3.0
+
+- مصدر الدفعة `d99809df4b4dd81150ca9b7c0750d67d54ef2597` على فرع التطوير. `main` عند `0bbcd679`. مساحة العمل الحالية `/workspace/yaa-v3`، والالتزام الذي يحمل هذا السجل هو رأس هذه الدفعة.
+- وكّلت ثلاثة وكلاء مستقلين لتغييرات نقل المزوّد، حزم ZIP، وترتيب الإملاء والموافقة في Android. مسارات الملكية في `AGENT_ASSIGNMENTS.md`.
+- تغييرات المصدر محصورة في مشغّل Python، وحدة حزم المصدر، شاشة Android واختباراتها. لا تعارض دمج معروف. التعديلات المحلية القديمة، ومنها `render.yaml`، بقيت في مساحة العمل الأصلية.
+- فحوص Android المحلية تشمل 93 اختبارًا وlint وبناء Debug وRelease غير الموقّع. راجع `TEST_EVIDENCE.md` لبقية النتائج.
+- النشر المجمع التالي مستهدف بعد 20 دقيقة من النشر الناجح وبحد 15–30 دقيقة عند توفر دفعة متحققة. الجدول يصف نقاط المراجعة أثناء العمل، دون عملية نشر مستقلة.
+- العمل المتبقي يشمل توصيل مزود إضافي واختباره، مسار تحقق وتسليم لحزم المصدر، وعزل البناء. لا تزال تجربة الأجهزة الفعلية والتوقيع ومراجعة الأمان المستقلة مطلوبة.
+- طلب الدمج #2 مدموج مسبقًا. يتجه النشر إلى فرع التطوير فقط.

@@ -315,3 +315,9 @@ The V3.0 roadmap is not complete. Continue from the exact source baseline in `do
 - The current workflow graph is a bounded approval-gated task/file executor, not a general software factory. Project generation, isolated builds, generated-project tests and artifact delivery need a separate design and implementation.
 - Existing PyInstaller/Gradle workflows package the current assistant/Android companion; they do not prove arbitrary user-requested software generation.
 - Remote code review is complete for this checkpoint; local call-graph, full tests and safe implementation await a current checkout.
+
+## أول تنفيذ محلي من d99809d
+
+- المرحلة 3 بدأت بعقد نقل الطلبات مع Groq وloopback.
+- المرحلة 5 بدأت بوحدة ZIP لمصدر مشروع مقدّم صراحةً. توليد المشاريع وعزل تشغيلها بندان مستقلان مفتوحان.
+- المرحلة 7 تضم حماية الموافقة من الإرسال الصوتي التلقائي عند وصولهما في صفحة أحداث واحدة.

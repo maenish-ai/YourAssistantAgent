@@ -71,6 +71,37 @@ def test_relay_broker_rejects_noncanonical_envelopes():
     assert all(not Broker.envelope(value) for value in invalid)
 
 
+
+def test_relay_base64url_round_trips_across_all_padding_boundaries():
+    from yaa_lite.remote.relay_protocol import unb64
+
+    for size in range(257):
+        raw = bytes((index * 37 + size) % 256 for index in range(size))
+        assert unb64(b64(raw)) == raw
+
+
+def test_relay_http_rejects_noncanonical_envelope_without_queueing(relay):
+    keys = relay.bridge.keys
+    identifier = secrets.token_urlsafe(16)
+    envelope = keys.seal("request", identifier, {
+        "time": time.time(),
+        "op": "http",
+        "args": http_args("POST", "/v1/messages", {"text": "must not be queued"}),
+    })
+    envelope["v"] = True
+    response = relay.client.post(
+        relay.bridge.channel_url + "/requests",
+        headers={"Authorization": "Bearer " + keys.phone_auth},
+        json=envelope,
+        timeout=4,
+    )
+    assert response.status_code == 400
+    info = relay.broker.channels[keys.channel]
+    assert identifier not in info["jobs"]
+    assert identifier not in info["queue"]
+    assert relay.handler.messages == []
+
+
 def test_python_android_crypto_vector_and_direction_binding():
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     keys=RelayKeys('A'*43)

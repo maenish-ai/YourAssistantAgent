@@ -17,6 +17,14 @@ public class RelayCryptoTest {
         }
     }
 
+    @Test public void base64urlRoundTripsAcrossAllPaddingBoundaries() {
+        for (int size = 0; size <= 256; size++) {
+            byte[] raw = new byte[size];
+            for (int index = 0; index < size; index++) raw[index] = (byte) ((index * 37 + size) & 0xff);
+            assertArrayEquals(raw, RelayCrypto.decode(RelayCrypto.encode(raw)));
+        }
+    }
+
     @Test public void matchesPythonEnvelopeVector()throws Exception{
         RelayCrypto keys=new RelayCrypto("A".repeat(43));
         assertEquals("ec5631b9363f44ff891f50059b369184",keys.channel);

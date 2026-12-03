@@ -26,3 +26,11 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - Keep the scanner's guarantee narrow: it is a preflight heuristic, not an exhaustive secret scanner, malware detector or execution sandbox. Callers still own broader scanning and review.
 - Keep project source inert. No archive member is executed and the module does not read arbitrary host paths.
 - Exact-head code is verified at `39ae126`; PR #5 remains Draft. Main remains at `0bbcd679`.
+
+
+## 2026-12-03 — encrypted named-secret storage
+
+- Add a reusable SecurityManager secret store before expanding provider configuration. Use AES-GCM with the unlocked profile master key and bind each file to its validated secret name through associated data.
+- Keep names path-safe, values and reads bounded, writes atomic, and symlinked storage paths rejected. Never log plaintext values.
+- Store encrypted files under the profile config directory so the existing encrypted backup container includes them. Provider runtime/settings migration remains a separate next step.
+- Exact-head hosted CI at `935d3c2`: Windows 1,273 passed, 4 skipped; Android build and API 35 emulator startup passed; dependency/static security checks passed.

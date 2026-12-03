@@ -839,3 +839,14 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - Security checks passed: pip-audit found no known vulnerabilities, Bandit reported no issues, compileall and actionlint passed.
 - Windows Setup artifact `15702814571` SHA-256 `ae9340471c809ad8d711fee70b879cf9155ec170850e6d26e91c84bd74aa5993`; Android Debug and unsigned Release artifacts `15704403162` and `15702829239`.
 - All artifacts are unsigned. Physical device, real model-quality, external relay/browser/audio, independent security review and production signing gates remain open. Do not mark V3.0 100% complete.
+
+
+## Encrypted secret-store foundation — 2026-12-03 — exact head `935d3c2`
+
+- Added AES-GCM encrypted named-secret storage using the unlocked profile master key and name-bound associated data.
+- Added strict secret-name validation, atomic file writes, bounded secret size and reads, symlink/path rejection, load/delete operations and regression tests.
+- Exact Windows run [47078223673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223673): **1,273 passed, 4 skipped, 0 failed**; packaged EXE, Inno Setup, SHA-256 and artifact upload passed.
+- Exact Android run [47078223568](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223568): unit tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed.
+- Security: pip-audit no known vulnerabilities; Bandit no issues; compileall and actionlint passed.
+- Windows artifact `15704994285` SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c`; Android artifacts `15705640584` and `15705895204`.
+- The vault is a foundation only. It is not yet wired into provider runtime/settings; no production security certification or 100% V3.0 claim.

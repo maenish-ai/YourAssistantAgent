@@ -53,3 +53,24 @@
 The exact-head regression suite verifies rejection of common credential filenames, `.git` metadata, private-key PEM markers and high-confidence AWS, GitHub, Google, Slack, Stripe and OpenAI token patterns. It also verifies that a non-secret `.env.example` and a public certificate can be included. These are high-confidence heuristics only: they do not replace a full secret scanner, malware scan, manual source review, or OS-isolated build. The archive utility consumes only explicitly supplied bytes and does not read the project filesystem or execute source files.
 
 The cited hosted results are for exact code head `39ae126`; they are not local tests or physical-device certification. Windows Setup and Android APK artifacts are unsigned. Production signing, real local embedding-model relevance, physical devices, external relay/network/browser/audio tests and independent security review remain open.
+
+
+## Exact-head encrypted secret-store verification — 2026-12-03 — `935d3c2`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47078223673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223673) | **1,273 passed, 4 skipped, 0 failed** in 314.36 seconds |
+| Encrypted secret-store regressions | Same Windows suite; `tests/test_security_secret_store.py` | Included in passing suite: encrypted round trip, no plaintext in stored file, name-bound AAD, profile-key isolation, invalid names, size bounds, deletion and unsafe path checks |
+| Windows startup / UI / extension | Same workflow | Passed |
+| Synthetic bilingual lexical-memory probe | Same workflow: `tools/evaluate_lexical_memory.py` | 10/10 expected Top-1 results and 2/2 correct abstentions; synthetic lexical evidence only |
+| Windows Setup | Same workflow | PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and upload passed; unsigned |
+| Windows Setup artifact | Artifact ID `15704994285` | 55,191,461 bytes; SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c` |
+| Android unit tests / lint / Debug / unsigned Release | [Workflow 47078223568](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223568) | Passed; Gradle `BUILD SUCCESSFUL` |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; `MainActivity` started successfully |
+| Android Debug artifact | Artifact ID `15705640584` | 128,868,981 bytes; SHA-256 `d609757e81ff6b27bc09fd063e139f7b49fa2fd9cf5a2dffcc774e4b932436e7` |
+| Android unsigned Release artifact | Artifact ID `15705895204` | 127,341,462 bytes; SHA-256 `5fe16a199a89c212cddccb495d0b853432694cf278f4b1a3ae965e2017958454` |
+| Dependency / static security | Security job in Windows workflow 47078223673 | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+
+## Secret-store integration boundary
+
+The named-secret vault is a reusable SecurityManager primitive. It is not yet used by Groq, OpenAI-compatible providers or Settings UI; existing provider credentials still follow their current configuration path until that integration is completed. AES-GCM at-rest storage and hosted regression tests do not constitute OS credential-manager integration, provider interoperability testing, or production security certification.

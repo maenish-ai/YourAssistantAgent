@@ -159,3 +159,12 @@ On exact main commit `161c54d1c5179019af2f8cd31f9a25d069ae31c4`, Windows workflo
 The deterministic source archive utility rejects known credential filenames (including environment-specific files, package-manager credential files and private-key containers), Git metadata, PEM private-key markers and high-confidence token patterns for common AWS, GitHub, Google, Slack, Stripe and OpenAI credentials. Regression tests also confirm that a placeholder `.env.example` and public certificate are not rejected.
 
 **Limitations:** these are high-confidence pattern checks, not exhaustive secret detection. They do not detect every generic password, proprietary token, encoded credential, malicious dependency or malware payload. The caller must still perform broader secret scanning, dependency review and source review before packaging or executing a project. The utility accepts explicitly supplied file bytes, creates an inert ZIP and never reads the host filesystem or executes included source. It is not a sandbox and does not certify generated code as safe. Exact-head Windows CI for `39ae126` passed the regression suite and packaging pipeline; no physical-device or independent security review is implied.
+
+
+## Encrypted named-secret vault — 2026-12-03
+
+The SecurityManager now provides a reusable secret-file API. Secret values are encrypted with AES-GCM using the unlocked 32-byte profile master key. Authenticated associated data binds each ciphertext to its validated name. Names are restricted to a short lowercase allowlist; writes use a unique temporary file and atomic replace; reads are size-bounded; symlinked store/file paths are rejected; deletion is supported. The regression suite checks ciphertext is not plaintext, name and profile-key binding, bounds and unsafe paths.
+
+The files live under the profile config directory. The existing backup routine archives the config directory inside its already encrypted backup container, so these encrypted secret files are included in that backup path.
+
+**Limitations:** this primitive is not yet integrated into the AI provider runtime or Settings UI, so existing provider credentials have not all migrated. It is application-level encryption at rest, not a Windows Credential Manager/DPAPI integration, independent security review or production certification. Exact-head hosted CI `935d3c2` passed; physical-device acceptance and production signing remain open.

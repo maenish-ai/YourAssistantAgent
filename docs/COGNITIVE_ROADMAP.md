@@ -332,3 +332,13 @@ The V3.0 roadmap is not complete. Continue from the exact source baseline in `do
 - Remaining priorities: encrypted provider credentials and user-selectable provider registry; trusted real embedding model and measured Arabic relevance; actual project-generation and OS-isolated build backend; physical device, external network, browser/audio, independent security and signing gates.
 
 This exact-head CI is a software verification milestone, not 100% V3.0 acceptance.
+
+
+## V3.0 continuation — encrypted secret-store foundation — 2026-12-03 — `935d3c2`
+
+- Added reusable named-secret storage to `SecurityManager`: AES-GCM under the unlocked profile master key, per-name associated data, strict name validation, atomic encrypted writes, bounded values/reads, safe-path checks and delete support.
+- Added regression tests for round-trip encryption, plaintext absence, name/profile-key binding, invalid names, size limits, deletion and symlink/path rejection.
+- Exact-head Windows CI: 1,273 passed, 4 skipped, 0 failed; packaged EXE and Inno Setup passed. Android tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed. Security audit passed. Exact run IDs and artifact hashes are in `TEST_EVIDENCE.md`.
+- The secret vault is not yet connected to provider settings or runtime; no claim is made that Groq/API credentials already use it.
+- Main remains `0bbcd679`; PR #5 remains Draft and unmerged.
+- Next: integrate encrypted credentials with a selectable Groq/local/OpenAI-compatible provider registry and Settings UI, then add provider-specific compatibility tests. Native Responses/Anthropic/Gemini adapters, real multilingual embeddings, isolated factory builds and physical acceptance remain later gates.

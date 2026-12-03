@@ -503,3 +503,15 @@ These are scoped findings from the inspected tree/files, not a complete proof th
 | Integrated V3.0 / production readiness | Multiple core capabilities and external acceptance gates remain open | NOT ACCEPTED |
 
 Do not infer full software-factory completion from source ZIP packaging or secret-pattern checks. Arbitrary project generation, dependency policy, isolated execution, generated-project test/debug loops and artifact delivery remain open.
+
+
+## Exact-head encrypted secret-store update — 2026-12-03 — `935d3c2`
+
+| Capability | Evidence | Status / remaining boundary |
+| --- | --- | --- |
+| Encrypted named-secret storage | AES-GCM with profile master key, AAD name binding, allowlisted names, atomic write, size limits, deletion and unsafe-path rejection; Windows suite passed | VERIFIED as a reusable primitive; not yet integrated into provider runtime or Settings UI |
+| Provider credential migration | Groq still uses current environment/config path; no selectable provider UI or vault-backed credential loading yet | OPEN |
+| Windows / Android hosted builds | Windows 1,273 passed, 4 skipped; Android unit tests, lint, Debug/unsigned Release and API 35 startup passed | VERIFIED on exact head `935d3c2`; artifacts unsigned |
+| Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint | VERIFIED in hosted CI only |
+
+Do not treat the encrypted secret-store primitive as proof that all app credentials are now encrypted. Provider settings integration, migration of existing secrets, OS-level hardening, independent security review and production signing remain open.

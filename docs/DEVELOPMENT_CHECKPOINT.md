@@ -78,3 +78,24 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 4. Continue physical Windows/Android, external relay, browser, microphone/audio and security acceptance when owner hardware and credentials are available.
 
 **Status:** exact-head hosted CI is green for `39ae126`; V3.0 product acceptance is still partial, not 100%.
+
+
+## Encrypted secret-store checkpoint — 2026-12-03 — `935d3c2`
+
+- Development head `935d3c2` is **13 commits ahead and 0 behind** current `main` `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`. PR #5 remains open and Draft; no main changes were made.
+- Added a reusable encrypted named-secret store to `SecurityManager`. It requires the unlocked 32-byte profile master key, uses AES-GCM authenticated encryption, binds ciphertext to a validated secret name with associated data, writes atomically, caps values and reads, rejects unsafe/symlinked paths, and supports deletion.
+- The encrypted files are stored beneath the config directory; the existing encrypted backup routine walks the config directory, so the secret files are included inside the already encrypted backup container. Provider settings/UI have **not** yet been connected to this vault.
+- Exact-head Windows CI [47078223673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223673): **1,273 passed, 4 skipped, 0 failed** in 314.36 seconds. Startup, UI/extension syntax, lexical-memory synthetic probe (10/10 Top-1 and 2/2 correct abstentions), cloud-only payload, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact `15704994285`, 55,191,461 bytes; SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c`.
+- Exact-head Android CI [47078223568](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223568): unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator launched MainActivity. Debug artifact `15705640584`; unsigned Release artifact `15705895204`.
+- Dependency/security CI passed: pip-audit reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint passed.
+
+## Next engineering priorities
+
+1. Wire the encrypted secret store into a provider registry and Settings UI. Keep API keys out of `settings.json` and logs; support Groq, local loopback and an OpenAI-compatible endpoint with URL validation and mocked request/response tests.
+2. Add native OpenAI Responses, Anthropic and Gemini adapters only with their current API schemas and tool-call translation tests.
+3. Evaluate a trusted real multilingual embedding model and measure Arabic/Jordanian retrieval; synthetic lexical probes do not satisfy this gate.
+4. Extend the factory from inert source packaging to reviewed project manifests, generation, dependency scanning and an OS-isolated build backend. Keep execution disabled when a real sandbox is unavailable.
+5. Continue physical Windows/Android, external relay, browser, microphone/audio and independent security acceptance when owner hardware and credentials are available.
+
+**Status:** encrypted credential storage foundation and hosted CI are verified; provider UI integration and full V3.0 acceptance remain open.

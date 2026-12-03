@@ -294,3 +294,16 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Trusted multilingual embedding model and real Arabic relevance | Cognitive / Owner | Trusted model endpoint and consent policy | BLOCKED pending configured model and evaluation |
 | OS-isolated generated-project build backend | Factory / Security | Project manifest, dependency policy and sandbox backend | OPEN |
 | Physical Windows/Android/network/browser/audio acceptance | Platforms / Owner | Owner hardware and external test network | BLOCKED |
+
+
+## V3.0 continuation — encrypted credential foundation — 2026-12-03 — `935d3c2`
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Encrypted named-secret store | Security | Existing SecurityManager master key and AES-GCM | VERIFIED in exact-head hosted Windows CI |
+| Provider runtime and Settings UI integration | Cognitive / Security / UI | Encrypted secret store | NEXT — not yet integrated |
+| Groq/local/OpenAI-compatible provider selection and endpoint validation | Cognitive / UI | Provider configuration and vault integration | OPEN |
+| Native OpenAI Responses, Anthropic and Gemini adapters | Cognitive | Current provider schemas and tool-call translation tests | OPEN |
+| Trusted multilingual embedding model and real Arabic relevance | Cognitive / Owner | Trusted model endpoint and evaluation data | BLOCKED |
+| OS-isolated generated-project build backend | Factory / Security | Project manifest, dependency policy and sandbox backend | OPEN |
+| Physical Windows/Android/network/browser/audio acceptance | Platforms / Owner | Owner hardware and external test network | BLOCKED |

@@ -642,11 +642,14 @@ class _OpenAICompatibleProvider:
     def __init__(self, model: str, base_url: str, api_key: str):
         self.model = model.strip()
         self.endpoint = _validated_compatible_endpoint(base_url)
-        self.api_key = api_key
-        if not self.model or len(self.model) > 160 or not self.api_key:
-            raise LocalAIError("Configure a model name and API key.", code="provider_configuration")
+        self.api_key = api_key.strip() if isinstance(api_key, str) else ""
+        if not self.model or len(self.model) > 160:
+            raise LocalAIError("Configure a valid model name.", code="provider_configuration")
 
     def post(self, payload, timeout, status, write_log):
+        if not self.api_key:
+            raise LocalAIError("The configured AI provider API key is missing. Add it in Settings > AI.",
+                               code="missing_key")
         if status:
             status("OpenAI-compatible provider is thinking…")
         headers = {"Content-Type": "application/json", "User-Agent": "YourAssistantAgent/3.0"}
@@ -787,7 +790,7 @@ class LocalAIRuntime:
         if self.provider_id == "openai_compatible":
             if self.security is None or not getattr(self.security, "unlocked", False):
                 raise LocalAIError("Unlock the app before using encrypted provider credentials.", code="locked")
-            key = self.security.load_secret("ai-provider-custom", required=True)
+            key = self.security.load_secret("ai-provider-custom", required=False)
             return _OpenAICompatibleProvider(self.provider_model, self.provider_base_url, key)
         return _GroqProvider(self.security)
 

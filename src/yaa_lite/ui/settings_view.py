@@ -724,8 +724,11 @@ class SettingsView(ttk.Frame):
             updated.ai_base_url=str(self._value("ai_base_url","")).strip()[:512]
             api_key=str(self._value("ai_provider_api_key","")).strip()
             if updated.ai_provider == "openai_compatible":
-                from ..ai.runtime import _validated_compatible_endpoint
-                _validated_compatible_endpoint(updated.ai_base_url)
+                from ..ai.runtime import LocalAIError, _validated_compatible_endpoint
+                try:
+                    _validated_compatible_endpoint(updated.ai_base_url)
+                except LocalAIError as exc:
+                    raise ValueError(str(exc)) from exc
                 if not updated.ai_model:
                     raise ValueError(self.t("أدخل اسم النموذج.", "Enter a model name."))
                 if api_key:

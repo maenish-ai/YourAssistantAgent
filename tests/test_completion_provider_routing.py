@@ -217,3 +217,21 @@ def test_openai_compatible_startup_probe_does_not_require_groq_credentials(monke
     engine.ensure_started(QWEN)
     assert engine.loaded_profile == "test-model"
     assert requests_made[0][0] == "https://api.example.test/v1/chat/completions"
+
+
+
+def test_openai_compatible_missing_secret_fails_closed_without_groq_fallback(monkeypatch, tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = SecurityManager(tmp_path)
+    security.setup("synthetic password", "every_launch")
+    monkeypatch.setattr(runtime, "get_groq_api_key",
+                        lambda **_kwargs: pytest.fail("Custom provider must not fall back to Groq"))
+    engine = runtime.LocalAIRuntime(
+        retry_count=0, security=security, provider_id="openai_compatible",
+        provider_model="test-model", provider_base_url="https://api.example.test/v1",
+    )
+
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.chat(QWEN, [], 128, 12)
+    assert exc.value.code == "missing_key"

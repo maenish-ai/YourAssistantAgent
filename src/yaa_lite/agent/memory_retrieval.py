@@ -15,6 +15,7 @@ from .intent import normalized_command
 from .memory_consent import note_is_enabled
 
 _TOKEN = re.compile(r"[\w]+", re.UNICODE)
+_MAX_NOTE_CHARS = 8000
 _STOP = frozenset({
     # Arabic question framing and common Jordanian conversational fillers.
     "من", "في", "على", "عن", "الى", "إلى", "شو", "ما", "بدي", "اريد", "أريد",

@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,7 +37,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           # The action's default includes the retired SDK package "tools".
-          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0 emulator system-images;android-35;google_apis;x86_64'
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
@@ -97,6 +97,44 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Boot Android 35 emulator and smoke-test application startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "no" | avdmanager create avd --force --name yaa-ci-api35 --package "system-images;android-35;google_apis;x86_64" --device pixel_2
+          nohup emulator -avd yaa-ci-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/yaa-emulator.log" 2>&1 &
+          adb wait-for-device
+          booted=false
+          for attempt in $(seq 1 60); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              booted=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$booted" != "true" ]; then
+            cat "$RUNNER_TEMP/yaa-emulator.log"
+            exit 1
+          fi
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -c
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell am start -W -n ai.maenish.yourassistant/.MainActivity
+          sleep 8
+          pid="$(adb shell pidof ai.maenish.yourassistant | tr -d '\r')"
+          if [ -z "$pid" ]; then
+            adb logcat -d -s AndroidRuntime:E
+            exit 1
+          fi
+          crash_log="$(adb logcat -d -s AndroidRuntime:E)"
+          if printf '%s' "$crash_log" | grep -E 'FATAL EXCEPTION|Process: ai.maenish.yourassistant'; then
+            exit 1
+          fi
+          echo "MainActivity started successfully on API 35 emulator (pid $pid)"
 
   cleanup_runs:
     name: Retain one Windows and one Android CI run

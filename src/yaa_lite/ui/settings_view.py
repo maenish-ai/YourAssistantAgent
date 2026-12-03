@@ -184,11 +184,8 @@ class SettingsView(ttk.Frame):
         ttk.Label(b,text=self.t("Groq يستخدم الإعداد الافتراضي الحالي. OpenAI-compatible يتطلب HTTPS ومفتاحاً مشفراً. HTTP مسموح فقط على localhost.",
                                "Groq uses the current default. OpenAI-compatible requires HTTPS and an encrypted key. HTTP is allowed only for loopback."),
                   style="Muted.TLabel",wraplength=700).grid(row=6,column=0,columnspan=2,sticky="w",pady=(0,8))
-        ttk.Label(b,text=self.t("الموديل","Model")).grid(row=1,column=0,sticky="w",pady=6);ttk.Label(b,text=HAMMER_MODEL_LABEL,style="CardTitle.TLabel").grid(row=1,column=1,sticky="w")
-        ttk.Label(b,text=self.t("الترخيص","License")).grid(row=2,column=0,sticky="w",pady=6);ttk.Label(b,text=f"{HAMMER_LICENSE} • {self.t('غير تجاري', 'non-commercial')}",style="Muted.TLabel").grid(row=2,column=1,sticky="w")
-        self._row_combo(b,3,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
-        self._row_combo(b,4,self.t("إخراج Hammer من RAM بعد","Unload after idle"),"hammer_idle_minutes",self.settings.hammer_idle_minutes,[0,5,15,30])
-        self._row_combo(b,5,self.t("محاولات إعادة التشغيل","Automatic restart retries"),"hammer_retry_count",self.settings.hammer_retry_count,[0,1,2])
+        self._row_combo(b,7,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
+        self._row_combo(b,8,self.t("إعادة المحاولة","Automatic retries"),"hammer_retry_count",self.settings.hammer_retry_count,[0,1,2])
         p=self._section(self.t("إعدادات متقدمة للأداء","Advanced performance"))
         self._row_combo(p,1,"Context","context_tokens",self.settings.context_tokens,[768,1024,1536,2048])
         self._row_combo(p,2,"CPU threads","threads",self.settings.threads,[1,2])

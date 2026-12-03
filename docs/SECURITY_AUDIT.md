@@ -131,3 +131,19 @@ A failed Android companion bind/TLS initialization now closes the encrypted desk
 - The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
 - Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
 - Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.
+
+## Bounded bilingual owner-note retrieval — 2026-12-03
+
+The local lexical fallback now recognizes a deliberately fixed set of common Arabic/English concepts and strips at most three Arabic conjunction/preposition/article prefixes for vocabulary lookup only. Original stored note text and exact lexical tokens are not rewritten. The compound `جواز السفر` is handled so `السفر` remains independently searchable as a travel concept. Query matching still requires all recognized concepts for concept-only fallback; unknown entities/constraints do not qualify. Retrieval skips note content above 8,000 characters, processes at most 200 candidate rows, and query text is capped at 300 characters. Regression coverage includes false-positive/abstention cases, disabled notes, cross-language paraphrases, adversarial repeated prefixes and oversized note content.
+
+The hosted Windows suite passed 1,211 tests (2 skipped) and the synthetic bilingual lexical probe passed 12/12 on `ec91bbd`; Android unit tests, lint and Debug/unsigned Release builds passed. This is a targeted code-level bound and synthetic test result, not a real embedding relevance study or independent security audit. Real provider quality, physical device acceptance and independent review remain open.
+
+## Exact-head hosted verification — 2026-12-03 — `ec91bbd`
+
+- Windows [run 47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) completed successfully on this exact head: **1,211 passed, 2 skipped in 212.30 seconds**. The separate synthetic bilingual lexical-memory probe passed **12/12** (10/10 expected top results and 2/2 correct abstentions).
+- Windows startup self-test, UI/extension syntax, cloud-only runtime payload check, PyInstaller app-folder build, packaged EXE startup, Inno Setup installer, SHA-256 sidecar generation and artifact upload all passed.
+- Windows Setup artifact `15689475818`: 53,431,624 bytes; uploaded archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`.
+- Android [run 47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) completed successfully on the same head: unit tests, lint, Debug and unsigned Release builds passed.
+- Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
+- Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
+- These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.

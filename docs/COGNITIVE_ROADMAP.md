@@ -14,19 +14,19 @@
 
 See the [parallel task graph](PARALLEL_TASK_GRAPH.md) for current ownership and dependencies, and the [acceptance matrix](ACCEPTANCE_MATRIX.md) for verified evidence and physical-device gaps.
 
-## Status snapshot — 2026-12-02 (supersedes earlier snapshots below)
+## Status snapshot — 2026-12-03 (supersedes earlier snapshots below)
 
 | Phase | Status | Evidence / remaining boundary |
 | --- | --- | --- |
 | 0 — Inventory and durable records | SUBSTANTIALLY COMPLETE | Roadmap, task graph, acceptance matrix, progress log and preliminary security audit exist. |
-| 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist; broader provider compatibility and cross-platform model evaluation remain. |
-| 2 — Memory | PARTIAL | Consent-gated owner notes now enter bounded context only from the current source chat. The app tries an explicitly configured loopback embedding model first, then falls back to local bilingual lexical ranking; no cloud embedding fallback or cross-chat note loading is used. Shared canonical consent validation, source-session filtering, encrypted primary/auxiliary storage and migration/backup/restore regressions exist. A trusted embedding model/relevance evaluation and broader cross-session controls remain. |
+| 1 — Decisions and evidence | PARTIAL | Allowlisted tool contracts, bounded context and task receipts exist. Recursive provider schema validation and explicit completed tool-call dispatch passed exact-head Windows/Android CI at `ec91bbd`; broader provider compatibility and real cross-platform model evaluation remain. |
+| 2 — Memory | PARTIAL | Consent-gated owner notes enter bounded context only from the current source chat. An explicitly configured loopback embedding model is tried first, then local bilingual/Jordanian-Arabic lexical ranking; no cloud embedding fallback or cross-chat note loading is used. The synthetic lexical acceptance probe passes 12/12 (10 top-1 positives, 2 correct abstentions). Arabic prefix expansion is capped at three removals and note text at 8,000 characters. Shared canonical consent validation, source-session filtering, encrypted primary/auxiliary storage and migration/backup/restore regressions exist. Trusted real embedding-model relevance and broader cross-session controls remain. |
 | 3 — Planning and recovery | PARTIAL | A bounded mixed read/write DAG executor supports typed outputs, encrypted checkpoints, fresh approval and safe resume. Hierarchical groups now flatten into the same DAG with inherited group barriers and up to two group levels; general loops, broader tool coverage and target-platform recovery acceptance remain open. |
 | 4 — Cross-device state | PARTIAL | Android companion protocol, token-scoped encrypted desktop-text receipts and encrypted relay replay stores are implemented. Real multi-network/device acceptance remains. |
 | 5 — Voice and vision | PARTIAL | Dictation, voice output and local OCR paths exist; live device quality, latency and interruption tests remain. |
 | 6 — Reusable procedures | PARTIAL | Versioned owner-reviewed sequential and dependency-graph procedures support five fixed read-only observations (windows, apps, active UI, browser tabs and file metadata), exact run evidence and fresh approval. Parameterized and write procedures remain disabled. |
 | 7 — Security and performance | IN PROGRESS | Primary and auxiliary SQLite files are encrypted at rest with authenticated snapshots, atomic publication, process locks, migration/restore regressions and an external master-key-authenticated marker that rejects database-only plaintext downgrade and missing-file recreation. A bounded 500-commit benchmark measured 1.75 ms per commit on this Linux container. Independent review, target-platform security tests, OS pagefile/crash-dump threat assessment and broader performance measurements remain. |
-| 8 — Release candidate | PARTIAL / CODE HEAD `00117a4` VERIFIED; RETENTION FOLLOW-UP CI PENDING | Windows run `46954762734` passed source tests, packaged EXE startup, Inno Setup, checksum and artifact upload. Android run `46954762762` passed unit tests, lint, Debug and unsigned Release builds. CI-retention hardening at `110a1aa` is undergoing exact-head CI. Artifacts remain unsigned; physical Windows/Android acceptance, trusted local-model relevance, external relay verification and independent security review remain. |
+| 8 — Release candidate | PARTIAL / EXACT HEAD `ec91bbd` VERIFIED IN HOSTED CI | Windows run `47041999874` passed 1,211 tests (2 skipped), the lexical probe (12/12), source startup, UI/extension checks, cloud-only payload verification, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 sidecar and artifact upload. Android run `47041999847` passed unit tests, lint, Debug and unsigned Release builds, with both APK artifacts uploaded. Artifacts remain unsigned; physical Windows/Android acceptance, trusted local-model relevance, external relay verification and independent security review remain. |
 
 A phase is not complete merely because a code path or mocked test exists. Physical-device, independent security and signed-release requirements remain explicit blockers.
 
@@ -275,3 +275,14 @@ Owner notes are now retrieved into the model context from the active chat only. 
 - The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
 - Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
 - Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.
+
+
+## Exact-head hosted verification — 2026-12-03 — `ec91bbd`
+
+- Windows [run 47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) completed successfully on this exact head: **1,211 passed, 2 skipped in 212.30 seconds**. The separate synthetic bilingual lexical-memory probe passed **12/12** (10/10 expected top results and 2/2 correct abstentions).
+- Windows startup self-test, UI/extension syntax, cloud-only runtime payload check, PyInstaller app-folder build, packaged EXE startup, Inno Setup installer, SHA-256 sidecar generation and artifact upload all passed.
+- Windows Setup artifact `15689475818`: 53,431,624 bytes; uploaded archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`.
+- Android [run 47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) completed successfully on the same head: unit tests, lint, Debug and unsigned Release builds passed.
+- Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
+- Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
+- These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.

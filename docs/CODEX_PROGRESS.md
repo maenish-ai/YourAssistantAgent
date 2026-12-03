@@ -777,3 +777,23 @@ The same-chat context regression now asserts that retrieved owner-note content i
 - The code head includes the Android server startup-failure cleanup/retry regression and private temporary-upload handling. The POSIX file-mode assertion is conditional and was not exercised by the Windows runner; Windows ACL behavior still requires target-device review.
 - Follow-up commit `110a1aa` changes CI retention to preserve the latest successful run, latest completed non-success run, and latest active attempt for each platform. Exact-head Windows/Android CI is running; do not mark that follow-up verified until both jobs complete.
 - Artifacts are unsigned. Physical Windows/Android, external relay, microphone/browser and independent security acceptance remain separate gates.
+
+## Bilingual lexical-memory improvement and exact-head CI — 2026-12-03 — `ec91bbd`
+
+- Expanded the fixed, local-only concept vocabulary for common Jordanian Arabic/English paraphrases (appointments, travel, passport, preferences, car keys, meetings, colors, desk/table, university registration and city names). Added conservative Arabic article/preposition stripping for concept lookup without rewriting stored notes or lexical tokens.
+- Kept `السفر` searchable as a travel concept while treating it as part of the compound `جواز السفر` when a passport term is present. Added regressions for both meanings and for unknown multi-concept constraints.
+- Added `tools/evaluate_lexical_memory.py` and a CI acceptance step. The synthetic dataset passes 12/12: 10/10 expected top results and 2/2 correct abstentions. This is a small synthetic baseline, not proof of real-world semantic understanding or embedding-model quality.
+- Bounded Arabic concept expansion to at most three prefix/article removals and skipped owner-note text above 8,000 characters during lexical ranking. Regression tests cover adversarial long prefixes and oversized notes.
+- Windows run [47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) on exact head `ec91bbd`: **1,211 passed, 2 skipped in 212.30 seconds**; lexical probe 12/12; source startup, UI/extension checks, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 sidecar and artifact upload passed. Setup artifact `15689475818` (53,431,624 bytes; archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`).
+- Android run [47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) on the same head passed unit tests, lint, Debug and unsigned Release builds. Debug artifact `15688867244`; unsigned Release artifact `15689900428`.
+- The development PR remains Draft; `main` remains unchanged. Artifacts are unsigned. Physical device/network/audio acceptance, trusted real embedding-model relevance, Render deployment verification and independent security review remain open.
+
+## Exact-head hosted verification — 2026-12-03 — `ec91bbd`
+
+- Windows [run 47041999874](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999874) completed successfully on this exact head: **1,211 passed, 2 skipped in 212.30 seconds**. The separate synthetic bilingual lexical-memory probe passed **12/12** (10/10 expected top results and 2/2 correct abstentions).
+- Windows startup self-test, UI/extension syntax, cloud-only runtime payload check, PyInstaller app-folder build, packaged EXE startup, Inno Setup installer, SHA-256 sidecar generation and artifact upload all passed.
+- Windows Setup artifact `15689475818`: 53,431,624 bytes; uploaded archive SHA-256 `81830082c46809b49ca79db65c46f3944c9070cdca5d13c19b02d579993b697b`.
+- Android [run 47041999847](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47041999847) completed successfully on the same head: unit tests, lint, Debug and unsigned Release builds passed.
+- Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
+- Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
+- These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.

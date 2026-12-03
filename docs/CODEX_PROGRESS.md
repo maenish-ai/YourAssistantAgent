@@ -850,3 +850,15 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - Security: pip-audit no known vulnerabilities; Bandit no issues; compileall and actionlint passed.
 - Windows artifact `15704994285` SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c`; Android artifacts `15705640584` and `15705895204`.
 - The vault is a foundation only. It is not yet wired into provider runtime/settings; no production security certification or 100% V3.0 claim.
+
+
+## Provider registry and native Anthropic — 2026-12-03 — exact head `bf71809`
+
+- Connected encrypted named-secret storage to provider Settings and runtime. Selectable: GroqCloud, local loopback, OpenAI-compatible and Anthropic Claude. API keys are stored under encrypted secret names; not in settings.json.
+- Added HTTPS/loopback endpoint validation, fail-closed missing-key handling, localized combobox ID mapping, and provider refresh after credential changes.
+- Added native Anthropic Messages adapter with tool_use/tool_result mapping and mocked startup/tool-loop tests. Gemini native remains deferred until provider-specific thought-signature continuation can be persisted.
+- Exact Windows CI [47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): **1,290 passed, 3 skipped, 0 failed**; installer and artifact upload passed.
+- Exact Android CI [47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561): unit tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed.
+- Security: pip-audit no known vulnerabilities; Bandit no issues; compileall/actionlint passed. Artifact hashes and IDs are in TEST_EVIDENCE.md.
+- Main remains unchanged at `0bbcd679`; PR #5 remains Draft; development head `bf71809` is 22 commits ahead and 0 behind.
+- V3.0 remains partial: real embedding-model evaluation, project generation/isolated builds, live provider checks, physical device/external service acceptance, independent security review and production signing remain open.

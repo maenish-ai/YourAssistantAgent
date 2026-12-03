@@ -307,3 +307,21 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | Trusted multilingual embedding model and real Arabic relevance | Cognitive / Owner | Trusted model endpoint and evaluation data | BLOCKED |
 | OS-isolated generated-project build backend | Factory / Security | Project manifest, dependency policy and sandbox backend | OPEN |
 | Physical Windows/Android/network/browser/audio acceptance | Platforms / Owner | Owner hardware and external test network | BLOCKED |
+
+
+## V3.0 continuation — provider integration — 2026-12-03 — `bf71809`
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Encrypted named-secret store integration with provider runtime and Settings | Cognitive / Security / UI | SecurityManager vault and Settings lifecycle | VERIFIED in exact-head Windows CI |
+| Groq/local/OpenAI-compatible selection and URL validation | Cognitive / UI | Provider contract and vault | VERIFIED in hosted tests; live endpoints not all verified |
+| Native Anthropic Messages tool loop | Cognitive | Canonical tool contract and encrypted key store | IMPLEMENTED / MOCK-TESTED; live API unverified |
+| Provider credential refresh and localized setting IDs | Cognitive / UI | Settings callback and combobox maps | VERIFIED in exact-head Windows CI |
+| Native Gemini GenerateContent continuation | Cognitive | Persist/replay provider-native thoughtSignature and response parts | DEFERRED |
+| Real multilingual embedding model and Arabic/Jordanian relevance | Cognitive / Owner | Trusted local model and consented evaluation corpus | BLOCKED |
+| Project manifest, generation and isolated build backend | Factory / Security | Threat model, dependency policy, OS sandbox | OPEN |
+| Windows/Android hosted build and emulator smoke test | Platforms | Exact-head source | VERIFIED — artifacts unsigned |
+| Physical devices, external relay/network/browser/audio | Platforms / Owner | Owner hardware and external test environment | BLOCKED |
+| Independent security review and production signing | Security / Owner | Review and signing credentials | OPEN / BLOCKED |
+
+The three workstreams remain a coordination map, not a claim that independent worker processes are currently running.

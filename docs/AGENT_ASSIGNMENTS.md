@@ -101,3 +101,15 @@ Publication policy: develop on `codex/cognitive-development`; publish coherent v
 | `/root/windows` | وحدة حزم المصنع واختباراتها | ZIP حتمي وبصمة SHA-256، 25 اختبارًا |
 | `/root/android_three` | Android | حل ترتيب تحديث الإملاء والموافقات في صفحة الأحداث |
 | المنسّق | الدمج والسجلات | مراجعة التغييرات والاختبارات والنشر كدفعة واحدة |
+
+
+## Current workstream checkpoint — exact head `bf71809` — 2026-12-03
+
+| Workstream | Current verified progress | Next bounded task | Execution truth |
+| --- | --- | --- | --- |
+| Agent 1 — Intelligence and Cognitive Architecture | Encrypted provider settings/runtime; Groq, local, OpenAI-compatible and Anthropic adapters; mocked tool-loop and credential-refresh tests | Trusted real multilingual embedding evaluation; provider-native Gemini continuation persistence | Work integrated by the supervisor; no independent agent process is claimed |
+| Agent 2 — Autonomous Software Factory | Inert source ZIP and heuristic credential preflight remain the current factory boundary | Reviewed project manifests, generation, dependency policy and OS-isolated build backend | Workstream assigned; no independent agent process is claimed |
+| Agent 3 — Platforms, Cloud and Infrastructure | Exact-head Windows/Android CI, unsigned packages and API 35 emulator startup passed | Physical-device, external relay/network, browser/audio, signing and independent security acceptance | Workstream assigned; no independent agent process is claimed |
+| Central supervisor — ChatGPT | Reviewed provider boundaries, credential refresh, localized setting IDs, test evidence and release gates | Keep the next batch isolated and update acceptance evidence | Active supervisory role; no claim of three parallel native workers |
+
+PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-development`; main remains unchanged. The next coherent implementation batch should focus on real multilingual embedding evaluation or the factory's sandbox design, not claim V3.0 production readiness.

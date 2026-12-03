@@ -99,3 +99,26 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 5. Continue physical Windows/Android, external relay, browser, microphone/audio and independent security acceptance when owner hardware and credentials are available.
 
 **Status:** encrypted credential storage foundation and hosted CI are verified; provider UI integration and full V3.0 acceptance remain open.
+
+
+## V3.0 continuation — encrypted provider registry and native Anthropic — 2026-12-03 — exact head `bf71809`
+
+- Development branch `codex/cognitive-development` is **22 commits ahead and 0 behind** `main` (`0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`). PR #5 remains open and Draft, targets `main`, is mergeable, and has not been merged. Main was not modified.
+- Connected the encrypted named-secret vault to provider runtime and Settings. Selectable providers: GroqCloud, local loopback, OpenAI-compatible HTTPS endpoint, and native Anthropic Claude. Provider IDs and model/base URL are ordinary settings; API keys are stored as encrypted named secrets, not in `settings.json`.
+- Added fail-closed handling for missing provider keys, HTTPS-only validation for remote OpenAI-compatible endpoints (HTTP only for explicit loopback), localized combobox value resolution, and runtime provider refresh when a saved credential changes.
+- Added a native Anthropic Messages adapter. It translates the canonical tool schema into Anthropic tools/input schemas, assistant tool proposals into `tool_use`, and tool results into `tool_result` with the original call ID. Request/response compatibility is verified with mocked regression tests; no live Anthropic account/API call was performed.
+- Native Gemini GenerateContent remains deliberately deferred: provider-native thought signatures are not yet retained and replayed through the app's provider-neutral tool-call history. The Gemini OpenAI-compatible endpoint can be configured through the existing custom endpoint field, but live Gemini interoperability is not yet verified.
+- Exact-head Windows CI [47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): **1,290 passed, 3 skipped, 0 failed** in 276.85 seconds. Startup self-test, UI/extension syntax, current tests, synthetic bilingual lexical probe (12/12: 10/10 positive Top-1 and 2/2 correct abstentions), cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact `15710355248`: 55,203,742 bytes; SHA-256 `c308ab845f940e36417fd35f93781a2cfdf688d1ecb36529b685dcd9d9790d90`. Artifact is unsigned.
+- Exact-head Android CI [47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561): Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator MainActivity startup passed. Debug artifact `15709406443` (128,868,984 bytes; SHA-256 `3c7ce3fe5bf1402191e0d9abd4066ba245938c10c9dc5c257f76fd280e527659`); unsigned Release artifact `15710186021` (127,341,462 bytes; SHA-256 `dc37520c48f5c5e63c0672ed75a216e85d38cc45d39bb4aa9d9a50349905c09a`).
+- Dependency/security job in Windows workflow: `pip-audit --strict` found no known vulnerabilities; Bandit reported no issues; compileall and actionlint completed successfully.
+- These are exact-head hosted software checks. Provider live interoperability, real embedding-model relevance, physical devices, external relay/network/browser/audio, independent security review, OS credential-manager integration and production signing remain open.
+
+## Next engineering priorities
+
+1. Evaluate a trusted real multilingual embedding model and calibrate Arabic/Jordanian retrieval using a representative, consented evaluation set. The 12/12 lexical probe is synthetic and is not evidence of embedding-model quality.
+2. Extend the factory from inert ZIP packaging and heuristic secret preflight to reviewed project manifests, generation, dependency scanning and an OS-isolated build backend. Do not execute generated source when a real sandbox is unavailable.
+3. Add provider-native Gemini continuation only after durable provider-specific response parts/thought signatures can be stored and replayed; then perform live provider acceptance with authorized credentials.
+4. Continue physical Windows/Android, external relay, browser, microphone/audio, independent security and production signing acceptance when owner hardware and credentials are available.
+
+**Status:** provider selection and native Anthropic adapter are implemented and hosted-tested. V3.0 is still **PARTIAL / NOT 100% ACCEPTED**.

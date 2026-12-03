@@ -515,3 +515,23 @@ Do not infer full software-factory completion from source ZIP packaging or secre
 | Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint | VERIFIED in hosted CI only |
 
 Do not treat the encrypted secret-store primitive as proof that all app credentials are now encrypted. Provider settings integration, migration of existing secrets, OS-level hardening, independent security review and production signing remain open.
+
+
+## Latest exact-head acceptance update — 2026-12-03 — `bf71809`
+
+| Gate | Latest evidence | Status |
+| --- | --- | --- |
+| Provider registry and encrypted credentials | Groq/local/OpenAI-compatible/Anthropic selection; named-secret vault; key refresh; URL validation; mocked regression suite | PARTIAL / HOSTED TESTS PASSED |
+| Native Anthropic tool loop | Messages API adapter; tool_use/tool_result translation and startup probe mocked tests | IMPLEMENTED / LIVE API NOT VERIFIED |
+| Native Gemini tool loop | Provider-native thoughtSignature persistence/replay not implemented | DEFERRED |
+| Windows build | [Workflow 47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): 1,290 passed, 3 skipped; EXE startup, installer, SHA and upload passed | VERIFIED on exact head `bf71809`; unsigned |
+| Android build / emulator | [Workflow 47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561): tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed | VERIFIED on exact head `bf71809`; unsigned |
+| Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint passed | VERIFIED in hosted CI only |
+| Real embedding-model relevance | Only synthetic bilingual lexical probe (12/12); no trusted real model evaluation | OPEN / BLOCKED |
+| Software factory generation and isolated builds | Current source archive is inert packaging/preflight, not project generation or sandbox execution | OPEN |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and external test network | BLOCKED |
+| Live provider interoperability / independent review | No live API validation or independent security review | OPEN / BLOCKED |
+| Production signing | Authorized signing credentials are not configured | BLOCKED |
+| Integrated V3.0 / production readiness | Core capabilities and external acceptance gates remain open | NOT ACCEPTED |
+
+Do not infer 100% completion from hosted CI, mocked provider tests, or successful unsigned package generation.

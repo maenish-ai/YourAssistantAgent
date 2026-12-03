@@ -342,3 +342,14 @@ This exact-head CI is a software verification milestone, not 100% V3.0 acceptanc
 - The secret vault is not yet connected to provider settings or runtime; no claim is made that Groq/API credentials already use it.
 - Main remains `0bbcd679`; PR #5 remains Draft and unmerged.
 - Next: integrate encrypted credentials with a selectable Groq/local/OpenAI-compatible provider registry and Settings UI, then add provider-specific compatibility tests. Native Responses/Anthropic/Gemini adapters, real multilingual embeddings, isolated factory builds and physical acceptance remain later gates.
+
+
+## V3.0 continuation — provider registry and Anthropic adapter — 2026-12-03 — `bf71809`
+
+- Provider registry: **PARTIAL / VERIFIED IN HOSTED CI** — GroqCloud, local loopback, OpenAI-compatible and native Anthropic are selectable. API keys use encrypted named secrets. Missing keys fail closed; custom remote URLs require HTTPS; runtime refreshes a changed secret.
+- Anthropic: **IMPLEMENTED / MOCK-TESTED** — native Messages API adapter maps tool schemas, tool_use and tool_result. Live API interoperability remains unverified.
+- Gemini native: **DEFERRED** — thoughtSignature/response-part persistence is needed before safe multi-turn tool continuation. Gemini's OpenAI-compatible endpoint is configurable but not live-verified.
+- Exact-head Windows and Android CI passed on `bf71809`; run IDs, test count and artifact digests are recorded in `TEST_EVIDENCE.md`.
+- Main remains `0bbcd679`; PR #5 remains open Draft; development branch is 22 commits ahead and 0 behind.
+
+The next gates are real multilingual embedding evaluation, actual project generation plus OS-isolated builds, provider live acceptance, physical device/external network/audio acceptance, independent security review and production signing. The current hosted CI does not close these gates and does not constitute 100% V3.0 acceptance.

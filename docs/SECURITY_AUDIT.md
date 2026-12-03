@@ -168,3 +168,12 @@ The SecurityManager now provides a reusable secret-file API. Secret values are e
 The files live under the profile config directory. The existing backup routine archives the config directory inside its already encrypted backup container, so these encrypted secret files are included in that backup path.
 
 **Limitations:** this primitive is not yet integrated into the AI provider runtime or Settings UI, so existing provider credentials have not all migrated. It is application-level encryption at rest, not a Windows Credential Manager/DPAPI integration, independent security review or production certification. Exact-head hosted CI `935d3c2` passed; physical-device acceptance and production signing remain open.
+
+
+## Provider credential integration checkpoint — 2026-12-03 — exact head `bf71809`
+
+- The named-secret AES-GCM vault is now connected to Groq, OpenAI-compatible and Anthropic provider runtime paths. Secret names include `ai-provider-groq`, `ai-provider-custom` and `ai-provider-anthropic`. API keys are not written to `settings.json`; the selected provider/model/base URL are non-secret settings.
+- The runtime reloads the selected provider after Settings save so key rotation takes effect. Missing custom/Anthropic keys fail closed and do not fall back to Groq. OpenAI-compatible remote endpoints require HTTPS; plain HTTP is allowed only for explicit loopback.
+- The Anthropic Messages adapter has mocked request/response tests for tool_use/tool_result and startup. No real provider API call was made. Gemini native GenerateContent remains deferred until provider-native continuation data can be persisted.
+- Exact-head hosted security checks [47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): pip-audit reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint passed.
+- Security boundary: keys necessarily exist in process memory while requests are sent. The named-secret vault is not an OS credential manager; live provider interoperability, target-platform storage/ACL review, independent security review and production signing remain open. These CI results are not a security certification.

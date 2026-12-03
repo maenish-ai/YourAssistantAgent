@@ -74,3 +74,25 @@ The cited hosted results are for exact code head `39ae126`; they are not local t
 ## Secret-store integration boundary
 
 The named-secret vault is a reusable SecurityManager primitive. It is not yet used by Groq, OpenAI-compatible providers or Settings UI; existing provider credentials still follow their current configuration path until that integration is completed. AES-GCM at-rest storage and hosted regression tests do not constitute OS credential-manager integration, provider interoperability testing, or production security certification.
+
+
+## Exact-head provider integration and native Anthropic verification — 2026-12-03 — `bf71809`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552) | **1,290 passed, 3 skipped, 0 failed** in 276.85 seconds |
+| Provider registry regressions | Same Windows suite; `tests/test_completion_provider_routing.py` and `tests/test_settings_provider_choice.py` | Passed: provider URL validation, local profile readiness, no Groq fallback for custom/Anthropic, encrypted-key refresh, Groq-to-Anthropic switching, localized provider selection, Anthropic Messages tool_use/tool_result translation and startup probe |
+| Synthetic bilingual lexical probe | Same Windows workflow: `tools/evaluate_lexical_memory.py` | 12/12 synthetic cases; 10/10 positive Top-1 and 2/2 correct abstentions. This is not real embedding-model relevance evidence. |
+| Windows startup / UI / extension | Same Windows workflow | Passed |
+| Cloud-only payload and Windows packaging | Same Windows workflow | Passed: cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload |
+| Windows Setup artifact | Artifact ID `15710355248` | 55,203,742 bytes; SHA-256 `c308ab845f940e36417fd35f93781a2cfdf688d1ecb36529b685dcd9d9790d90`; unsigned |
+| Android unit tests / lint / Debug / unsigned Release | [Workflow 47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561) | Passed; Gradle `BUILD SUCCESSFUL` |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; `MainActivity` started successfully |
+| Android Debug artifact | Artifact ID `15709406443` | 128,868,984 bytes; SHA-256 `3c7ce3fe5bf1402191e0d9abd4066ba245938c10c9dc5c257f76fd280e527659` |
+| Android unsigned Release artifact | Artifact ID `15710186021` | 127,341,462 bytes; SHA-256 `dc37520c48f5c5e63c0672ed75a216e85d38cc45d39bb4aa9d9a50349905c09a` |
+| Dependency / static security | Security job in Windows workflow 47087074552 | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+| Live provider interoperability | No real Anthropic/OpenAI-compatible/Gemini API credentials or live request used | NOT VERIFIED; mocked transport tests only |
+| Native Gemini tool continuation | Provider-native thought signatures are not preserved in current generic conversation state | DEFERRED |
+| Production signing | Authenticode and Android signing secrets are not configured | BLOCKED; all generated artifacts above are unsigned |
+
+The exact-head results above are hosted CI evidence, not a physical-device certificate, live provider interoperability test, independent security review, or production-readiness approval.

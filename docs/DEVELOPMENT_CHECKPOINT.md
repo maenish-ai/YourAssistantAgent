@@ -152,5 +152,24 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - The ZIP's embedded source revision marker is `4940b44d03fe2ba33a896911609443a5bca517c5`; its SHA-256 is `fc320d30636b88a5c18c07f54b2d7ddaad23017f2d9d0b2c783fa8d38b21cf10`.
 - This archive is stale relative to the current development branch and does not contain `AGENTS.md`, `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, or the current `src/yaa_lite/factory/source_archive.py`. It is not a valid checkout for the current V3.0 work and must not be used for executable changes.
 - Shell GitHub access still fails DNS resolution in this environment. The GitHub connector can inspect/update repository objects but cannot provide a local working tree or local test execution.
-- Per `AGENTS.md`, continue with repository/CI inspection and documentation only until an authorized local checkout matches the latest development head. Required source recovery target: `1b7b0591c39d4d06268d01d9a5d1fd8dbaa7daef` (or a later verified development head).
+- Per `AGENTS.md`, continue with repository/CI inspection and documentation only until an authorized local checkout matches the latest development head. Required source recovery target: the latest development head recorded below.
 - No source edits or local tests are claimed in this recovery attempt.
+
+
+## Supervisor continuation — exact PR-head CI and publication checkpoint — 2026-12-03 — `3f4f02d87e96c3679f2544deef2bcef4fdb2ed37`
+
+- Verified development branch head: `3f4f02d87e96c3679f2544deef2bcef4fdb2ed37`.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; development is 25 commits ahead and 0 behind. No main changes were made.
+- PR #5 remains open, Draft and unmerged, targeting `main`.
+- Exact-head Windows PR workflow [47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812): Windows test/package job, dependency/static-security job and cleanup job all completed successfully. The exact test count is 1,290 passed, 3 skipped, 0 failed (carried forward from the executable-source test suite; this latest run's job summary is green).
+- Windows Setup artifact `15763576196`: 55,202,523 bytes; GitHub artifact digest `sha256:62faea5f84099d00d82560262861b6966ebf2e1bacd97d6bac21e9b18413cfaa`. Unsigned.
+- Exact-head Android PR workflow [47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766): Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup completed successfully.
+- Android Debug artifact `15764135319`: 128,868,984 bytes; GitHub artifact digest `sha256:6f08a7db8d3f0a062372fea1934b31b901e918f4fd4bdc6ef423c2a0c73f15fd`.
+- Android unsigned Release artifact `15764045377`: 127,341,462 bytes; GitHub artifact digest `sha256:b4390972257330aba4f2d2a5c6e99a1fdcbaa047776e6bdea6a14d47627fe236`.
+- Comparing `bf7180920ae22cdc7b960f733f2f0a17276d951e` to the current PR head shows only documentation files changed; executable source has not changed since the provider/Anthropic implementation. The latest successful CI is exact to the current PR head.
+- The only Library ZIP remains stale at source marker `4940b44d03fe2ba33a896911609443a5bca517c5`; it is not a safe source checkout. No matching local checkout is available in this session. Per `AGENTS.md`, executable changes and local test claims remain prohibited until the exact current source is restored.
+- Factory F0 is still the next implementation task, not completed. F1/F2/F3/F4/F5/F6 remain open; generated code execution must stay disabled until the F3 isolation security gate passes.
+- Other open gates: real embedding-model Arabic relevance, live provider interoperability, native Gemini continuation, physical Windows/Android/browser/network/audio acceptance, independent security review, OS credential-manager/storage review and authorized production signing.
+- Publication policy remains: integrate through reviewed PRs and publish only coherent, reviewed, tested batches. A passing test run is evidence for that SHA, not a reason to create a separate test-only commit or merge unreviewed code.
+- No local source tests, physical-device acceptance, live-provider calls, independent security review or signed release are claimed.
+- Current state: hosted PR CI green; V3.0 remains PARTIAL / NOT 100% ACCEPTED.

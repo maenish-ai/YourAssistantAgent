@@ -552,3 +552,19 @@ Do not infer 100% completion from hosted CI, mocked provider tests, or successfu
 | Factory execution safety | Adversarial tests prove generated code cannot run on the host and worker cleanup/resource controls hold | NOT ACCEPTED |
 
 Do not enable generated-source execution until the isolated worker passes the F3 security gate. A subprocess, working-directory restriction or Windows Job Object alone is not an accepted sandbox.
+
+
+## Latest exact PR-head CI — 2026-12-03 — `3f4f02d`
+
+| Gate | Latest evidence | Status |
+| --- | --- | --- |
+| Windows hosted build and test | [Run 47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812); Windows build/test, security and cleanup jobs succeeded | VERIFIED IN HOSTED CI; unchanged executable suite: 1,290 passed, 3 skipped |
+| Android hosted build and emulator | [Run 47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766); tests, lint, Debug/unsigned Release and API 35 startup succeeded | VERIFIED IN HOSTED CI |
+| Current PR source delta | `bf71809` to `3f4f02d` is documentation-only | NO EXECUTABLE SOURCE DELTA |
+| Factory F0–F6 | F0 contract and F1–F6 implementation/acceptance not delivered | OPEN / NOT ACCEPTED |
+| Real embedding relevance / live providers / Gemini continuation | No trusted real-model evaluation or live provider acceptance | OPEN / BLOCKED |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and external test environment | BLOCKED |
+| Independent security review / OS storage review / signing | Not completed; signing credentials absent | OPEN / BLOCKED |
+| Integrated V3.0 / production readiness | Core implementation and external acceptance gates remain open | NOT ACCEPTED |
+
+The latest green hosted CI is not 100% product acceptance. Do not merge the Draft PR or claim production readiness without the required source review and acceptance evidence.

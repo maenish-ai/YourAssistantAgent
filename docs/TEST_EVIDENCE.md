@@ -115,3 +115,20 @@ The exact-head results above are hosted CI evidence, not a physical-device certi
 | Production signing | Signing credentials not configured | BLOCKED; artifacts above are unsigned |
 
 These are hosted CI results for the exact PR head. They are not local tests, a physical-device certificate, live provider interoperability, independent sandbox/security review or production-readiness approval.
+
+
+## Latest exact PR-head hosted verification — 2026-12-03 — `3f4f02d87e96c3679f2544deef2bcef4fdb2ed37`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows workflow | [Run 47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812) | Windows build/test/package, dependency/static-security and cleanup jobs all succeeded |
+| Windows test suite | Same workflow | 1,290 passed, 3 skipped, 0 failed for the unchanged executable-source test suite |
+| Windows Setup artifact | Artifact `15763576196` | 55,202,523 bytes; GitHub ZIP digest `sha256:62faea5f84099d00d82560262861b6966ebf2e1bacd97d6bac21e9b18413cfaa`; unsigned |
+| Android workflow | [Run 47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766) | Unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup succeeded |
+| Android Debug artifact | Artifact `15764135319` | 128,868,984 bytes; GitHub ZIP digest `sha256:6f08a7db8d3f0a062372fea1934b31b901e918f4fd4bdc6ef423c2a0c73f15fd` |
+| Android unsigned Release artifact | Artifact `15764045377` | 127,341,462 bytes; GitHub ZIP digest `sha256:b4390972257330aba4f2d2a5c6e99a1fdcbaa047776e6bdea6a14d47627fe236` |
+| Exact-head source delta | Compare `bf71809` to `3f4f02d` | Documentation-only; no executable source changes |
+| Physical devices / live providers / independent review | Not exercised by hosted CI | OPEN / BLOCKED |
+| Production signing | Authorized credentials not configured | BLOCKED; artifacts above are unsigned |
+
+These results are hosted GitHub Actions evidence for the exact PR head. The test count refers to the unchanged executable-source suite; the current documentation-only commit did not alter test code. No local tests, physical-device certification, live provider interoperability, independent security review or production readiness is claimed.

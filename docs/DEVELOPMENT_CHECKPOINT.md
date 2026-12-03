@@ -173,3 +173,19 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - Publication policy remains: integrate through reviewed PRs and publish only coherent, reviewed, tested batches. A passing test run is evidence for that SHA, not a reason to create a separate test-only commit or merge unreviewed code.
 - No local source tests, physical-device acceptance, live-provider calls, independent security review or signed release are claimed.
 - Current state: hosted PR CI green; V3.0 remains PARTIAL / NOT 100% ACCEPTED.
+
+
+## Exact PR-head hosted CI verification — 2026-12-03 — code and PR head `9225e3bc55836ff67c5627b03128a8673e497522`
+
+- Windows [workflow 47189811574](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811574): **1,289 passed, 4 skipped, 0 failed** in 233.51 seconds. Startup self-test, UI/extension syntax, synthetic bilingual lexical probe, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all passed. Dependency/static security job also passed: pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint passed.
+- The lexical probe is synthetic: 12/12 cases passed, comprising 10/10 positive Top-1 matches and 2/2 correct abstentions. It does not prove real embedding-model or broad Arabic semantic quality.
+- Windows Setup artifact `15768760660`: 55,200,204 bytes; GitHub artifact digest `sha256:6205bb9eda3c551cf8a9a31bfcdb5e39a6f9e12c7e5caba698eb3307b385b265`. Unsigned.
+- Android [workflow 47189811654](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811654): Gradle unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator installed the APK and started MainActivity successfully.
+- Android Debug artifact `15768655274`: 128,868,989 bytes; GitHub artifact digest `sha256:980b55b332b61f208a1e1c1137d23c0ddbd3bec5f2c99e464cce3578e92e1ae4`.
+- Android unsigned Release artifact `15766947513`: 127,341,462 bytes; GitHub artifact digest `sha256:91ba8de5cfeea7090473bc5cbb3292b7e55f465b41350bac3ae542bc2c6f6ff2`.
+- Authenticode signing steps were skipped; Android Release is unsigned.
+- This verifies hosted CI only. No local tests, physical-device certification, live provider interoperability, real embedding-model relevance, independent security review or production readiness is claimed.
+
+### Next execution boundary
+
+The current workspace still has no local checkout matching this branch. The available Library ZIP is based on `4940b44` and is stale. `AGENTS.md` therefore continues to prohibit executable-source edits in this session. The next source task remains Factory F0 after exact-source recovery; do not use a stale archive or claim local tests.

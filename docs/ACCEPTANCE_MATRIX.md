@@ -568,3 +568,17 @@ Do not enable generated-source execution until the isolated worker passes the F3
 | Integrated V3.0 / production readiness | Core implementation and external acceptance gates remain open | NOT ACCEPTED |
 
 The latest green hosted CI is not 100% product acceptance. Do not merge the Draft PR or claim production readiness without the required source review and acceptance evidence.
+
+
+## Exact PR-head verification — 2026-12-03 — `9225e3b`
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Windows tests/build/package | [Run 47189811574](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811574): 1,289 passed, 4 skipped, 0 failed; app folder, packaged startup, Inno Setup and artifact upload passed | VERIFIED IN HOSTED CI |
+| Windows dependency/static security | Same workflow: pip-audit, Bandit, compileall and actionlint passed | VERIFIED IN HOSTED CI |
+| Synthetic bilingual lexical probe | 12/12; 10/10 positive Top-1 and 2/2 abstentions | SYNTHETIC ONLY; real embedding quality OPEN |
+| Android tests/lint/build/emulator | [Run 47189811654](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811654): Gradle tests, lint, Debug/unsigned Release and API 35 startup passed | VERIFIED IN HOSTED CI |
+| Production signing | Authenticode steps skipped; Android Release unsigned | BLOCKED |
+| Factory generation and OS-isolated execution | No generator or accepted sandbox implementation | OPEN / NOT ACCEPTED |
+| Live provider / real embedding quality / physical device and network acceptance | No live/physical evidence | OPEN / BLOCKED |
+| Independent security review and integrated V3.0 readiness | Not completed | OPEN / NOT ACCEPTED |

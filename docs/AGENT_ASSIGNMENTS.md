@@ -131,3 +131,11 @@ PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-developm
 - Current executable code remains at the previously tested provider/factory source baseline `bf71809`; commits through `3f4f02d` add documentation only.
 - The local workspace remains unavailable at the exact development head. No executable edits or local tests are claimed. Factory F0 cannot be safely implemented until exact-source recovery.
 - PR #5 remains Draft; `main` is unchanged. Continue publication through reviewed PRs only after coherent batch review and exact-SHA checks.
+
+
+## Exact PR-head verification — 2026-12-03 — `9225e3b`
+
+- Windows 1,289 passed / 4 skipped, all Windows build/package and dependency/static-security jobs passed; Android tests, lint, Debug/unsigned Release and API 35 emulator startup passed.
+- Artifacts and exact GitHub digests are recorded in `TEST_EVIDENCE.md`.
+- This is hosted CI only. Physical devices, live providers, real embedding quality, independent security review and production signing remain open.
+- The current Library ZIP is stale and no matching local checkout is available. No executable edits or local test claims are made.

@@ -80,3 +80,15 @@ Ownership is scoped to this integration batch. Shared contracts are reviewed bef
 - `/root/windows_receipt` تحقق من هوية الملف بعد نقله إلى مجلد الاسترداد.
 - `/root/android_three` راجع أذونات الاستماع عند وصول إجراءات مؤجلة.
 - المنسّق فصل سجل نتيجة نقل الملف عن إشعار المحادثة الذي قد يصبح قديمًا.
+
+
+## MASTER DEVELOPMENT PROMPT V3.0 — current workstream map (2026-12-03)
+
+| Workstream | Ownership | Immediate focus | Execution status |
+| --- | --- | --- | --- |
+| Agent 1 — Intelligence and Cognitive Architecture | Provider contracts, reasoning, context, semantic/episodic memory, planning, tool selection and continuity | Audit provider abstraction and obtain a real trusted local embedding/model evaluation path | Assigned as a workstream; no independent agent process is claimed in this session |
+| Agent 2 — Autonomous Software Factory | Requirements-to-plan, project scaffolding, code generation, test/debug loop, build/package and documentation | Audit existing workflow/task graph and identify sandboxed build/packaging gaps | Assigned as a workstream; no independent agent process is claimed in this session |
+| Agent 3 — Platforms, Cloud and Infrastructure | Windows, Android, relay/cloud, secure transfer, deployment, monitoring and CI | Audit post-merge Windows/Android evidence and external device/relay acceptance gaps | Assigned as a workstream; no independent agent process is claimed in this session |
+| Central supervisor — ChatGPT | Shared contracts, dependency ordering, review, integration, regressions, evidence and publication | Maintain one checkpoint and prevent overlapping implementation | Active supervisory role; no claim of three parallel native workers |
+
+Publication policy: develop on `codex/cognitive-development`; publish coherent verified batches to `main` through reviewed PRs, normally every 20 minutes (15–30 minute allowed window). No force-push or unverified source publication.

@@ -1,0 +1,13 @@
+# Engineering decisions log
+
+## 2026-12-03 — V3.0 execution baseline
+- **Publication destination:** the repository owner most recently directed that completed changes reach `main`. Keep `codex/cognitive-development` as the isolated development/integration branch and publish to `main` through reviewed pull requests. This reconciles the current owner instruction with the repository's no-direct-push safety rule.
+- **No force-push:** preserve branch history and use expected-SHA/fast-forward checks.
+- **Batch cadence:** 20-minute default, within 15–30 minutes. Only publish coherent, reviewed, tested batches; defer if validation is incomplete.
+- **Three workstreams:** cognitive intelligence/memory; autonomous software factory; Windows/Android/cloud infrastructure. ChatGPT owns integration and acceptance. Independent parallel agents are claimed only when actually available and launched.
+- **Local-first:** a workspace must match the current source SHA. The old mounted ZIP is stale and not a Git checkout; no executable edits are made against it.
+- **Test evidence:** CI, local tests, physical-device checks, model-quality evaluation, signing and independent review are separate evidence categories.
+- **Release safety:** no production signing or production release without authorized credentials and acceptance of the outstanding gates.
+
+## Superseded historical instructions
+Older repository notes that say PR #2 is still Draft or that main is unchanged describe the pre-merge state. PR #2 is now merged and main points to `161c54d1c5179019af2f8cd31f9a25d069ae31c4`. Historical test counts remain historical unless tied to the exact SHA.

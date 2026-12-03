@@ -147,3 +147,8 @@ The hosted Windows suite passed 1,211 tests (2 skipped) and the synthetic biling
 - Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
 - Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
 - These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.
+
+
+## Hosted static-security checks on merged main — 2026-12-03
+
+On exact main commit `161c54d1c5179019af2f8cd31f9a25d069ae31c4`, Windows workflow run [47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823) completed the dependency/static-security job successfully. `pip-audit --strict` reported **No known vulnerabilities found**; Bandit reported **No issues identified**; Python `compileall` and actionlint passed. This is automated dependency/static analysis evidence only. It is not an independent cryptographic review, penetration test, physical Windows/Android ACL/storage assessment, or OS pagefile/crash-dump threat review. Those remain open.

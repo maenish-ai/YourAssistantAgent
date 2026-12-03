@@ -441,3 +441,23 @@ Same-chat owner-note context integration, strict shared consent validation and c
 - Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
 - Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
 - These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.
+
+
+## Exact-main acceptance after PR #2 merge — 2026-12-03 — `161c54d1c5179019af2f8cd31f9a25d069ae31c4`
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Windows automated suite | Run [47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823): 1,218 passed, 2 skipped, 0 failed | VERIFIED — hosted CI |
+| Windows startup and extension syntax | Launcher self-test and browser-extension syntax steps passed | VERIFIED — hosted CI |
+| Windows package and installer | PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed | VERIFIED — unsigned artifact |
+| Android automated build | Run [47057725909](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725909): unit tests, lint, Debug build passed | VERIFIED — hosted CI |
+| Android API 35 startup | Emulator boot, install and MainActivity startup passed | VERIFIED — emulator smoke test |
+| Dependency/static security | pip-audit no known vulnerabilities; Bandit no issues; compileall and actionlint passed | VERIFIED — hosted CI only |
+| Production signing | Windows certificate unavailable; Android signed Release step skipped | BLOCKED |
+| Real local embedding / Arabic semantic relevance | No accepted real-model evaluation evidence for this exact main baseline | OPEN / BLOCKED |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and real external-network tests | BLOCKED |
+| Live Render relay | `autoDeploy: false`; live health/control path not verified | OPEN |
+| Independent security review / OS memory threat review | No independent review evidence | BLOCKED |
+| Release acceptance | CI does not satisfy the external gates above | NOT ACCEPTED |
+
+Interpretation: the exact merged main commit is green for the recorded hosted Windows, Android and static-security checks. This is not 100% product acceptance or production readiness.

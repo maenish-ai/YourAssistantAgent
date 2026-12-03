@@ -385,6 +385,8 @@ class SecurityManager:
                 raise SecurityError("Required secret is not configured")
             return None
         try:
+            if path.stat().st_size > _SECRET_MAX_BYTES + 64:
+                raise SecurityError("Stored secret is damaged")
             blob = path.read_bytes()
             if not blob.startswith(b"YAA2") or len(blob) > _SECRET_MAX_BYTES + 64:
                 raise SecurityError("Stored secret is damaged")

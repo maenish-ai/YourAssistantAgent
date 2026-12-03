@@ -66,3 +66,13 @@ def test_secret_store_rejects_symlinked_store_directory(tmp_path):
         pytest.skip("Directory symlinks are unavailable on this platform")
     with pytest.raises(SecurityError, match="unsafe"):
         manager.save_secret("provider-key", "secret")
+
+
+def test_secret_store_rejects_oversized_ciphertext_before_reading(tmp_path):
+    manager = SecurityManager(tmp_path)
+    manager.setup("synthetic password", "every_launch")
+    path = tmp_path / "secrets" / "provider-key.yaa"
+    path.parent.mkdir()
+    path.write_bytes(b"YAA2" + b"x" * 9000)
+    with pytest.raises(SecurityError, match="damaged"):
+        manager.load_secret("provider-key")

@@ -526,3 +526,13 @@ The same-chat context test now asserts the exact JSON-array framing of retrieved
 - Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
 - Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
 - These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.
+
+
+## Exact-main CI after PR #2 merge — 2026-12-03 — `161c54d1c5179019af2f8cd31f9a25d069ae31c4`
+
+- Windows [run 47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823): **1,218 passed, 2 skipped, 0 failed** in 233.22 seconds. Startup self-test, extension syntax, lexical-memory acceptance step, PyInstaller app-folder build, packaged EXE startup, Inno Setup, SHA-256 generation and artifact upload all passed.
+- Windows artifact ID `15695896288`, 55,184,486 bytes; uploaded archive SHA-256 `f9a64f91457290a088cb2549b12e5d6cd90be09cdde4d7e9d0f165114a35af7c`. Signing was not performed; logs explicitly say no code-signing certificate is configured.
+- Android [run 47057725909](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725909): Gradle `BUILD SUCCESSFUL` in 2m 7s; unit-test task, lint and Debug build passed. API 35 emulator booted, installed the APK and launched MainActivity successfully.
+- The Android main workflow did not build or upload a signed Release artifact; signed and unsigned Release upload steps were skipped. Do not infer Release signing from the Debug build.
+- Security checks in the Windows workflow passed: pip-audit reported no known vulnerabilities, Bandit reported no issues, Python compileall and actionlint passed.
+- These are hosted CI results on the exact main merge commit. They are not local source-test, physical-device, real model-quality, live relay, independent security-review or production-signing evidence.

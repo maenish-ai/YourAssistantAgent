@@ -797,3 +797,15 @@ The same-chat context regression now asserts that retrieved owner-note content i
 - Android Debug artifact `15688867244`: 128,869,622 bytes; archive SHA-256 `d1d67b2a5b1e688b0da763f9870d1757a1386b183e52e2fc1e616f01f3fc50b2`.
 - Android unsigned Release artifact `15689900428`: 127,341,520 bytes; archive SHA-256 `71d913d6dbab543bf01c2a138cd17d3b562a909ab997e853393f5c6d8e8b4530`.
 - These are hosted build and synthetic-test results only. Artifacts are unsigned. Physical-device/network/audio acceptance, real local embedding-model relevance, Render deployment verification and independent security review remain open.
+
+
+## MASTER DEVELOPMENT PROMPT V3.0 — post-merge bootstrap checkpoint — 2026-12-03
+
+- PR #2 was merged to `main` at merge commit `161c54d1c5179019af2f8cd31f9a25d069ae31c4`; the development branch was fast-forwarded to the same SHA without force-push.
+- Exact-main hosted CI: Windows run [47057725823](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725823) passed **1,218 tests, 2 skipped, 0 failed** in 233.22 seconds; startup, extension syntax, lexical-memory acceptance step, packaged EXE, installer, SHA-256 and artifact upload passed. Artifact ID `15695896288`; archive SHA-256 `f9a64f91457290a088cb2549b12e5d6cd90be09cdde4d7e9d0f165114a35af7c`. The EXE/Setup are unsigned because no certificate is configured.
+- Exact-main Android run [47057725909](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47057725909) passed unit-test, lint and Debug build tasks. API 35 emulator startup smoke test passed and MainActivity started. Signed/unsigned Release upload steps were skipped; no signed Release is claimed.
+- The Windows security job passed: pip-audit found no known vulnerabilities, Bandit reported no issues, compileall and actionlint passed.
+- Added the V3 master specification, decision log, test-evidence record and development checkpoint. Updated agent/workstream assignments, acceptance matrix, test report, roadmap and security audit. This is a documentation/bootstrap batch; no executable source code was changed.
+- Workspace limitation: mounted ZIP extraction is stale and has no Git metadata; shell GitHub access fails DNS. No local code tests or three-agent parallel execution are claimed.
+- Remaining gates: real multilingual embedding-model relevance; physical Windows/Android/browser/network/audio acceptance; live Render relay verification; independent security review and target-platform storage/OS-memory review; authorized Windows/Android production signing.
+- Next step: restore an authorized local checkout matching `161c54d1c5179019af2f8cd31f9a25d069ae31c4`, complete file-level V3 audit, then resume the three workstreams in dependency order. Product completion is not 100%.

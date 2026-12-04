@@ -180,3 +180,6 @@ F2.1 acceptance now includes a caller-supplied non-empty SPDX LicensePolicy allo
 ## F2.1 integration checkpoint — 2026-12-04
 
 The signed-catalog verifier and caller-supplied SPDX LicensePolicy are now merged into `codex/cognitive-development` at `01468df`; exact-head Windows/security and Android CI passed. The next factory workstream is the authoritative publisher and durable trust-root lifecycle. F3 remains a hard prerequisite before execution. No production publisher, signing key, or independent agent run is claimed.
+
+
+Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `boolean.py==5.0` integration against SPDX List 3.26, exception-aware allowlisting, unknown-ID rejection, pip-audit and exact-head Windows/Android CI. Do not reuse the earlier `01468df` CI result for this new code/dependency head.

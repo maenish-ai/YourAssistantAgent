@@ -7,6 +7,8 @@ import re
 import sys
 import threading
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Callable, Protocol
 from urllib.parse import urlsplit, urlunsplit
@@ -18,6 +20,7 @@ from .profiles import AgentProfile
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL = "openai/gpt-oss-120b"
+_MAX_AUTOMATIC_RETRY_WAIT = 10.0
 
 
 class LocalAIError(RuntimeError):
@@ -38,23 +41,32 @@ class LocalAIError(RuntimeError):
     ):
         super().__init__(message)
         self.code = code
-        self.retryable = retryable is True
         self.retry_after = (
-            min(10.0, max(0.0, float(retry_after)))
+            max(0.0, float(retry_after))
             if type(retry_after) in {int, float} and math.isfinite(retry_after)
             else None
+        )
+        self.retryable = retryable is True and (
+            self.retry_after is None or self.retry_after <= _MAX_AUTOMATIC_RETRY_WAIT
         )
 
 
 def _retry_after_seconds(response) -> float | None:
-    """Read a bounded numeric Retry-After value without trusting response text."""
+    """Read Retry-After without shortening the provider's requested delay."""
+    header = response.headers.get("Retry-After") if hasattr(response, "headers") else None
+    if not isinstance(header, str):
+        return None
     try:
-        value = float(response.headers.get("Retry-After"))
-    except (AttributeError, TypeError, ValueError):
-        return None
-    if not math.isfinite(value):
-        return None
-    return min(10.0, max(0.0, value))
+        value = float(header)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(header)
+            if retry_at.tzinfo is None:
+                return None
+            value = (retry_at - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return None
+    return max(0.0, value) if math.isfinite(value) else None
 
 
 def _groq_http_error(response) -> LocalAIError:

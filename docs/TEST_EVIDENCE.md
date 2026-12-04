@@ -240,3 +240,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 - Unknown identifiers, malformed expressions and custom LicenseRef/DocumentRef expressions are rejected by catalog schema v1.
 - PyPI reports no provenance attestation for these two parser distributions. Exact versions are pinned; the next pip-audit run is required. This is recorded as a supply-chain caveat, not as verified provenance.
 - The prior green results for `01468df` predate this dependency/parser change and must not be reused. The new exact-head Windows/security and Android CI is pending.
+
+## احترام مهلة إعادة المحاولة للمزوّد
+
+نجح 29 اختبارًا موجّهًا باستخدام `pytest -q tests/test_completion_provider_routing.py tests/test_local_model_provider.py tests/test_runtime.py tests/test_groq_cloud_v230.py` بملف مستخدم مؤقت. شملت الاختبارات مهلة رقمية وتاريخ HTTP، وتحقق الاختبار من إرسال طلب واحد فقط إذا تجاوزت مهلة المزوّد حد الانتظار التلقائي. لا طلبات API مدفوعة في هذا الفحص. البناء المستضاف والقبول على الأجهزة يعتمدان على فحوص منفصلة.

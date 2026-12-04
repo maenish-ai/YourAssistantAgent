@@ -1,3 +1,5 @@
+from email.utils import formatdate
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -412,3 +414,26 @@ def test_runtime_can_switch_from_groq_to_anthropic(monkeypatch, tmp_path):
     assert engine.provider_id == "anthropic"
     assert engine._provider.name == "Anthropic Claude"
     assert engine._provider.api_key == "synthetic-anthropic-key"
+
+
+@pytest.mark.parametrize("http_date", [False, True])
+def test_groq_does_not_retry_before_long_provider_cooldown(monkeypatch, http_date):
+    header = formatdate(time.time() + 120, usegmt=True) if http_date else "60"
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append(url)
+        return SimpleNamespace(ok=False, status_code=429, headers={"Retry-After": header})
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    monkeypatch.setattr(runtime.time, "sleep", lambda delay: pytest.fail("Long cooldown was slept or shortened"))
+    engine = runtime.LocalAIRuntime(retry_count=2)
+    engine._write_log = lambda _message: None
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.chat(QWEN, [], 128, 12)
+
+    assert exc.value.code == "rate_limit"
+    assert exc.value.retry_after >= 60
+    assert requests_made == [runtime.GROQ_API_URL]

@@ -172,7 +172,7 @@ def test_only_canonical_https_pypi_source_url_is_accepted():
 
 
 def test_invalid_spdx_expressions_are_rejected():
-    for expression in ("", "MIT AND", "OR MIT", "MIT WITH", "MIT ??? Apache-2.0", "(MIT OR Apache-2.0"):
+    for expression in ("", "MIT AND", "OR MIT", "MIT WITH", "MIT ??? Apache-2.0", "(MIT OR Apache-2.0", "(MIT OR Apache-2.0) WITH Classpath-exception-2.0"):
         raw, keys = _signed(_payload(packages=[_package(license_expression=expression)]))
         with pytest.raises(TrustedCatalogError, match="SPDX license"):
             _verify(raw, keys)

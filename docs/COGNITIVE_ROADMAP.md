@@ -405,3 +405,8 @@ Next bounded work:
 2. Implement protected production trust-root custody, durable per-catalog sequence storage, audited key rotation and emergency revocation distribution.
 3. Keep F3 OS-isolated build/test worker review mandatory before any package installation or generated-code execution.
 4. Continue F4 orchestration, F5 verified artifact delivery and F6 platform UX only behind their own acceptance gates.
+
+
+### SPDX metadata correctness gate
+
+Before implementing the live publisher, strict SPDX identifier validation is required. The candidate now uses pinned `license-expression==30.4.4` / `boolean.py==5.0`, SPDX List 3.26, canonical alias normalization and exception-aware allowlisting. Custom LicenseRef/DocumentRef remains unsupported in catalog v1. Exact-head CI and pip-audit are pending.

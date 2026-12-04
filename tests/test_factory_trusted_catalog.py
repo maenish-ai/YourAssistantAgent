@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from yaa_lite.factory.trusted_catalog import (
+    LicensePolicy,
     TrustedCatalogError,
     evaluate_dependency_catalog,
     verify_signed_catalog,
@@ -75,11 +76,14 @@ def _lock(*dependencies):
 def _verify(raw, keys, **kwargs):
     return verify_signed_catalog(raw, keys, minimum_sequence=7, now=NOW, **kwargs)
 
+def _license_policy():
+    return LicensePolicy("permissive-v1", frozenset({"Apache-2.0", "MIT"}))
+
 
 def test_valid_signed_catalog_verifies_and_allows_exact_clean_lock():
     raw, keys = _signed()
     catalog = _verify(raw, keys)
-    result = evaluate_dependency_catalog(_lock(), catalog)
+    result = evaluate_dependency_catalog(_lock(), catalog, license_policy=_license_policy())
     assert result.allowed is True
     assert result.blockers == ()
     assert result.catalog_id == "pypi-security-catalog"
@@ -210,7 +214,7 @@ def test_affected_and_unknown_advisory_statuses_block_release():
     ):
         raw, keys = _signed(_payload(packages=[_package(advisory_status=status, advisory_ids=ids)]))
         catalog = _verify(raw, keys)
-        result = evaluate_dependency_catalog(_lock(), catalog)
+        result = evaluate_dependency_catalog(_lock(), catalog, license_policy=_license_policy())
         assert result.allowed is False
         assert expected in result.blockers[0]
 
@@ -257,6 +261,28 @@ def test_catalog_size_and_input_type_are_bounded():
         verify_signed_catalog(object(), {}, minimum_sequence=1, now=NOW)
 
 
+def test_release_gate_requires_explicit_license_policy_and_blocks_disallowed_ids():
+    raw, keys = _signed()
+    catalog = _verify(raw, keys)
+    missing_policy = evaluate_dependency_catalog(_lock(), catalog)
+    assert missing_policy.allowed is False
+    assert "explicit license policy is required" in missing_policy.blockers[0]
+
+    gpl = _package(license_expression="GPL-3.0-only")
+    raw, keys = _signed(_payload(packages=[gpl]))
+    catalog = _verify(raw, keys)
+    blocked = evaluate_dependency_catalog(_lock(), catalog, license_policy=_license_policy())
+    assert blocked.allowed is False
+    assert "GPL-3.0-only" in blocked.blockers[0]
+
+
+def test_license_policy_must_be_explicit_and_well_formed():
+    with pytest.raises(TrustedCatalogError, match="non-empty allowlist"):
+        LicensePolicy("empty-v1", frozenset())
+    with pytest.raises(TrustedCatalogError, match="invalid SPDX identifier"):
+        LicensePolicy("bad-v1", frozenset({"MIT", "OR"}))
+
+
 def _real_dependency_lock():
     from yaa_lite.factory.contract import parse_manifest
     from yaa_lite.factory.dependency_lock import create_dependency_lock
@@ -287,7 +313,7 @@ def test_existing_dependency_release_gate_accepts_only_verified_catalog_metadata
     assert evaluate_dependency_release_gate(lock).allowed is False
     raw, keys = _signed()
     catalog = _verify(raw, keys)
-    result = evaluate_dependency_release_gate(lock, catalog=catalog)
+    result = evaluate_dependency_release_gate(lock, catalog=catalog, license_policy=_license_policy())
     assert result.allowed is True
     assert result.blockers == ()
     assert result.lock_sha256 == lock.lock_sha256
@@ -299,7 +325,7 @@ def test_release_gate_blocks_catalog_digest_mismatch_and_forged_catalog():
     lock = _real_dependency_lock()
     raw, keys = _signed(_payload(packages=[_package(sha256="c" * 64)]))
     catalog = _verify(raw, keys)
-    result = evaluate_dependency_release_gate(lock, catalog=catalog)
+    result = evaluate_dependency_release_gate(lock, catalog=catalog, license_policy=_license_policy())
     assert result.allowed is False
     assert "digest does not match" in result.blockers[0]
     forged = SimpleNamespace(catalog_id="fake", sequence=7, packages=())
@@ -321,7 +347,7 @@ def test_spdx_uses_signed_catalog_metadata_without_hiding_advisory_findings():
     assert package["licenseDeclared"] == "Apache-2.0 OR MIT"
     assert "advisory status affected" in package["sourceInfo"]
     assert "CVE-2026-12345" in package["sourceInfo"]
-    assert evaluate_dependency_release_gate(lock, catalog=catalog).allowed is False
+    assert evaluate_dependency_release_gate(lock, catalog=catalog, license_policy=_license_policy()).allowed is False
 
 
 def test_spdx_refuses_catalog_metadata_that_does_not_match_lock_hashes():

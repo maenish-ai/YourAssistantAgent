@@ -11,6 +11,7 @@ import shutil
 import stat
 import tempfile
 import threading
+from unicodedata import normalize
 import zipfile
 from .desktop import AmbiguousDesktopAction
 
@@ -504,20 +505,20 @@ class RemoteFiles:
                         raw = member.orig_filename
                         if not raw or raw.startswith('/') or '\\' in raw or '\x00' in raw:
                             raise FileError('ZIP يحتوي مساراً غير صالح.')
-                        parts = raw.rstrip('/').split('/')
+                        parts = raw.removesuffix('/').split('/')
                         for part in parts:
                             self.name(part)
                         for size in range(1, len(parts) + 1):
                             spelling = '/'.join(parts[:size])
-                            previous = path_spellings.setdefault(spelling.casefold(), spelling)
+                            previous = path_spellings.setdefault(normalize('NFC', spelling).casefold(), spelling)
                             if previous != spelling:
-                                raise FileError('ZIP يحتوي مسارات تختلف بحالة الأحرف فقط وتتعارض على Windows.')
+                                raise FileError('ZIP يحتوي مسارات متعارضة في كتابة الأحرف أو تطبيع Unicode.')
                         mode = member.external_attr >> 16
                         kind = stat.S_IFMT(mode)
                         if kind not in (0, stat.S_IFREG, stat.S_IFDIR) or member.flag_bits & 1:
                             raise FileError('ZIP يحتوي رابطاً أو عنصراً خاصاً أو ملفاً مشفراً غير مدعوم.')
                         directory = member.is_dir()
-                        canonical = '/'.join(parts).casefold()
+                        canonical = normalize('NFC', '/'.join(parts)).casefold()
                         if canonical in seen:
                             raise FileError('ZIP يحتوي أسماء مكررة قد تتعارض على Windows.')
                         seen[canonical] = directory
@@ -529,7 +530,7 @@ class RemoteFiles:
                         validated.append((member, parts, directory))
                     for _, parts, _ in validated:
                         for size in range(1, len(parts)):
-                            if seen.get('/'.join(parts[:size]).casefold()) is False:
+                            if seen.get(normalize('NFC', '/'.join(parts[:size])).casefold()) is False:
                                 raise FileError('ZIP يحتوي ملفاً ومجلداً بالمسار نفسه.')
                     temporary = Path(tempfile.mkdtemp(prefix='.yaa-extract-', dir=target.parent))
                     file_count = 0

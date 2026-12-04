@@ -43,3 +43,12 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - Decision: treat Anthropic provider integration as blocking / not accepted; remove unsupported sampling fields and add request-body regression tests before merge. Preserve temperature behavior for Groq and OpenAI-compatible providers.
 - Mocked provider tests are insufficient for live interoperability acceptance.
 - PR #5 returned to Draft. `main` remains unchanged.
+
+
+## 2026-12-04 — Anthropic Messages API sampling-parameter allow-list
+
+- The adapter uses Anthropic API version `2026-10-21`, which removes `temperature`, `top_p` and `top_k`.
+- Decision: construct the Anthropic request body from supported fields only. Do not map shared OpenAI-shaped sampling parameters into the Anthropic Messages body. Preserve the existing sampling payload for Groq and OpenAI-compatible providers.
+- Implementation: removed temperature forwarding in `_AnthropicProvider.post()` and added direct adapter regression coverage for all three fields plus assertions on both normal native tool-loop requests.
+- Validation: 27 provider/settings regression tests, startup self-test, synthetic lexical probe 12/12, Python compilation and diff whitespace checks passed locally. Full local suite timed out and remains unclaimed.
+- Required next gate: corrected exact-head Windows/security and Android hosted CI, followed by live Anthropic interoperability only with authorized credentials. PR #5 stays Draft until CI is green and review is complete.

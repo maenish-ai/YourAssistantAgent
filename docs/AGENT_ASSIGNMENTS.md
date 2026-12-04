@@ -139,3 +139,15 @@ PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-developm
 - Artifacts and exact GitHub digests are recorded in `TEST_EVIDENCE.md`.
 - This is hosted CI only. Physical devices, live providers, real embedding quality, independent security review and production signing remain open.
 - The current Library ZIP is stale and no matching local checkout is available. No executable edits or local test claims are made.
+
+
+## Exact-source recovery and API blocker fix — 2026-12-04
+
+| Workstream | Current verified progress | Next bounded task | Execution truth |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Anthropic adapter now omits removed sampling fields; direct request-body regression covers temperature/top_p/top_k | Verify corrected exact-head CI; perform live Anthropic acceptance only with authorized credentials | Implemented by central supervisor in the exact recovered checkout; no independent agent process claimed |
+| Autonomous Software Factory | Inert source archive remains the only implemented factory primitive; sandbox design is a proposal | Resume F0 strict manifest/backend contract only after provider fix is published and verified | No generator or sandbox execution implementation is claimed |
+| Platforms, Cloud and Infrastructure | Exact source tree recovered; base-head Windows and Android hosted checks were green | Verify corrected commit on Windows/security and Android CI | Local Python checks only; no physical-device acceptance claimed |
+| Central supervisor | Supplied ZIP tree exactly matches commit `115f4f1`; Anthropic compatibility fix and regression tests added locally | Publish one coherent reviewed commit, inspect exact-head CI, then resume Factory F0 | Sequential workstream coordination; no independent workers claimed |
+
+`main` remains unchanged. PR #5 remains Draft pending corrected exact-head CI and review. V3.0 is not 100% accepted.

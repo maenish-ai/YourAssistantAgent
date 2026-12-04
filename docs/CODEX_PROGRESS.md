@@ -862,3 +862,15 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - Security: pip-audit no known vulnerabilities; Bandit no issues; compileall/actionlint passed. Artifact hashes and IDs are in TEST_EVIDENCE.md.
 - Main remains unchanged at `0bbcd679`; PR #5 remains Draft; development head `bf71809` is 22 commits ahead and 0 behind.
 - V3.0 remains partial: real embedding-model evaluation, project generation/isolated builds, live provider checks, physical device/external service acceptance, independent security review and production signing remain open.
+
+
+## استعادة نسخة التطوير وإصلاح Anthropic — 2026-12-04 — المصدر `115f4f1`
+
+- استلمنا ZIP من فرع `codex/cognitive-development`. بصمة الملف SHA-256: `729e1e4b6dc97ffe5d6fa82e328b090fc5816702b52210611ab0fb05d4a170fa`.
+- فحصت ملفات المشروع وأعدت بناء Git tree محلياً. البصمة `6999cb427ec11499cff6b2c01489a5a6eb3979d1` تطابق تماماً شجرة الالتزام البعيد `115f4f11327653a069a0dd560e64ada521a1e579`، أي إن الملفات الـ468 المطابقة للمستودع استُعيدت من النسخة الصحيحة.
+- أصلحت خلل Anthropic: لم يعد adapter يرسل `temperature`، ويستبعد حقول `temperature` و`top_p` و`top_k` من جسم طلب Messages API بإصدار `2026-10-21`.
+- أضفت اختباراً يمرر الحقول الثلاثة إلى الحمولة الداخلية ويتأكد من عدم إرسالها، وعززت اختبار دورة الأدوات ليتحقق من الطلبين.
+- الاختبارات المحلية: مجموعة المزودات والإعدادات **27 ناجحة**؛ فحص بدء التشغيل ناجح؛ اختبار الذاكرة الاصطناعي **12/12**؛ و`py_compile` و`git diff --check` ناجحان.
+- الاختبار المحلي الكامل لم ينتهِ ضمن مهلة 300 ثانية في بيئة Linux الحالية؛ لا أسجله كنجاح كامل ولا كفشل.
+- آخر CI قبل الإصلاح على `115f4f1`: Windows **1290 ناجحاً و3 متخطاة**، فحوص الأمان ناجحة، Android build/lint/tests ومحاكي API 35 ناجحة. يجب إعادة CI على الالتزام المصحح.
+- لم أنشر التعديل بعد في هذا السجل. `main` بقي دون تغيير، وPR #5 يبقى Draft إلى أن تنجح اختبارات الالتزام المصحح. تكامل Anthropic الحي وباقي بوابات V3.0 ما زالت غير مقبولة.

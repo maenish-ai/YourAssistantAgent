@@ -238,6 +238,35 @@ def test_openai_compatible_missing_secret_fails_closed_without_groq_fallback(mon
 
 
 
+def test_anthropic_adapter_omits_removed_sampling_parameters(monkeypatch):
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append((url, options))
+        return SimpleNamespace(ok=True, json=lambda: {
+            "content": [{"type": "text", "text": "ready"}],
+            "stop_reason": "end_turn",
+        })
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    provider = runtime._AnthropicProvider("claude-test-model", "synthetic-anthropic-key")
+    provider.post({
+        "messages": [{"role": "user", "content": "Reply ready."}],
+        "max_completion_tokens": 128,
+        # These are accepted by the shared OpenAI-shaped runtime payload, but
+        # must never leak into the Anthropic 2026-10-21 Messages API body.
+        "temperature": 0.15,
+        "top_p": 0.8,
+        "top_k": 40,
+    }, timeout=12, status=None, write_log=lambda _message: None)
+
+    assert len(requests_made) == 1
+    url, options = requests_made[0]
+    assert url == "https://api.anthropic.com/v1/messages"
+    body = options["json"]
+    assert not {"temperature", "top_p", "top_k"}.intersection(body)
+
+
 def test_anthropic_provider_maps_native_tool_use_and_tool_results(monkeypatch, tmp_path):
     from yaa_lite.security.manager import SecurityManager
 
@@ -304,8 +333,10 @@ def test_anthropic_provider_maps_native_tool_use_and_tool_results(monkeypatch, t
     assert body["system"] == QWEN.system_prompt
     assert body["tools"][0]["input_schema"] == {"type": "object", "properties": {}}
     assert body["tool_choice"] == {"type": "auto"}
+    assert not {"temperature", "top_p", "top_k"}.intersection(body)
 
     second_body = requests_made[1][1]["json"]
+    assert not {"temperature", "top_p", "top_k"}.intersection(second_body)
     assert second_body["messages"][1]["content"][1] == {
         "type": "tool_use", "id": "toolu_123", "name": "list_windows", "input": {},
     }

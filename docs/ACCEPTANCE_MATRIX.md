@@ -599,3 +599,20 @@ The latest green hosted CI is not 100% product acceptance. Do not merge the Draf
 | Integrated V3.0 readiness | Above blocker and acceptance gates remain open | NOT ACCEPTED |
 
 Do not merge PR #5 until the Anthropic request body is compatible with the pinned API version and exact-head CI is green after the fix.
+
+
+## Anthropic API version 2026-10-21 compatibility fix — 2026-12-04
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Exact-source recovery | Supplied ZIP Git tree `6999cb427ec11499cff6b2c01489a5a6eb3979d1` equals source commit `115f4f11327653a069a0dd560e64ada521a1e579` tree | VERIFIED |
+| Anthropic removed sampling fields | Adapter no longer forwards `temperature`; strict body construction excludes `temperature`, `top_p`, `top_k` | IMPLEMENTED LOCALLY |
+| Regression coverage | Direct adapter test supplies all three removed fields and asserts absence; native tool-loop asserts both turns omit them | VERIFIED LOCALLY |
+| Provider/settings regression group | 27 passed | VERIFIED LOCALLY |
+| Startup and lexical probes | Startup self-test passed; synthetic lexical probe 12/12 | VERIFIED LOCALLY |
+| Full local suite | Execution exceeded the container's 300-second limit; no final result | INCOMPLETE / NOT CLAIMED |
+| Corrected exact-head hosted Windows/security and Android CI | Must run after publishing the corrected commit | PENDING |
+| Live Anthropic interoperability | No authorized live API request performed | OPEN / BLOCKED |
+| Remaining V3.0 gates | Real embedding relevance, Gemini continuation, project generation, OS-isolated backend, physical-device/external service tests, independent security review, OS storage review and production signing | OPEN / BLOCKED |
+
+Do not merge or claim production readiness until the corrected exact-head CI is green and the remaining external gates are explicitly accepted.

@@ -775,9 +775,9 @@ class _AnthropicProvider:
         }
         if system_parts:
             body["system"] = "\n\n".join(system_parts)
-        temperature = payload.get("temperature")
-        if type(temperature) in {int, float} and math.isfinite(temperature):
-            body["temperature"] = float(temperature)
+        # Keep the Anthropic request body allow-listed. API version 2026-10-21
+        # removed temperature, top_p and top_k; never forward OpenAI-shaped
+        # sampling fields from the shared runtime payload.
 
         tools = []
         for item in payload.get("tools") or []:

@@ -273,3 +273,10 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 5. Keep F3 OS isolation, F4 orchestration, F5 delivery, F6 UX, live model/embedding evaluation, physical-device tests, independent security review and production signing open until evidence exists.
 
 No production readiness or 100% completion is claimed.
+
+
+## 2026-12-04 — F2.1 license-policy hardening
+
+The release gate now requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. A missing policy blocks dependency release; any identifier outside the allowlist blocks; no implicit default license approval exists. SPDX SBOM output may still record signed declared-license metadata and advisory findings without hiding them.
+
+The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), security checks and Android Debug/API 35 smoke, but that run predates this LicensePolicy change. The current staging head must pass a fresh exact-head CI run before integration into `codex/cognitive-development`.

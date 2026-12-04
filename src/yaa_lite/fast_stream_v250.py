@@ -105,7 +105,7 @@ def apply_stream_v250():
         provider = self._provider
         if status is None or not isinstance(provider, _GroqProvider):
             return original(self, profile, messages, tools, max_tokens, timeout, status=status)
-        self._check_provider_cooldown(provider)
+        self._check_provider_ready(provider)
         key = provider.api_key()
         compact = _compact_native_messages(messages)
         payload = {
@@ -124,6 +124,7 @@ def apply_stream_v250():
         status("GroqCloud is handling the request…")
         for output_attempt in range(2):
             try:
+                self._check_provider_ready(provider)
                 with requests.post(
                     GROQ_API_URL,
                     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
@@ -149,7 +150,9 @@ def apply_stream_v250():
         if not turn["content"] and not turn["tool_calls"]:
             raise LocalAIError("GroqCloud stream ended without a usable response.", code="invalid_response")
         _validate_tool_contract(turn["tool_calls"], tools)
-        self.last_used_monotonic = time.monotonic()
+        with self._lock:
+            if self._provider is provider:
+                self.last_used_monotonic = time.monotonic()
         return turn
 
     LocalAIRuntime.native_turn = native_turn

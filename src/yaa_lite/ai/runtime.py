@@ -1126,8 +1126,10 @@ class LocalAIRuntime:
             out["name"] = str(message["name"])
         return out
 
-    def _check_provider_cooldown(self, provider):
+    def _check_provider_ready(self, provider):
         with self._lock:
+            if provider is not self._provider:
+                raise LocalAIError("The AI provider changed. Please resend the request.", code="provider_changed")
             cooldown = self._provider_cooldown
             if cooldown is not None and cooldown[0] is provider:
                 remaining = cooldown[1] - time.monotonic()
@@ -1145,9 +1147,10 @@ class LocalAIRuntime:
                 if previous is None or previous[0] is not provider or until > previous[1]:
                     self._provider_cooldown = (provider, until, str(error), error.code)
 
-    def _post(self, payload: dict, timeout: int, status=None) -> dict:
-        provider = self._provider
-        self._check_provider_cooldown(provider)
+    def _post(self, payload: dict, timeout: int, status=None, *, provider=None) -> dict:
+        if provider is None:
+            provider = self._provider
+        self._check_provider_ready(provider)
         try:
             data = provider.post(payload, timeout, status, self._write_log)
         except LocalAIError as exc:
@@ -1155,9 +1158,10 @@ class LocalAIRuntime:
             raise
         if provider.is_local and data["choices"][0].get("finish_reason") == "length":
             return data
-        self.last_used_monotonic = time.monotonic()
         with self._lock:
-            self._profile_key = provider.model
+            if self._provider is provider:
+                self.last_used_monotonic = time.monotonic()
+                self._profile_key = provider.model
         return data
 
     def _run_with_retry(self, fn, status=None):
@@ -1207,10 +1211,11 @@ class LocalAIRuntime:
         temperature: float = 0.25,
         system_prompt: str | None = None,
         *,
+        provider=None,
         local_provider: _LoopbackProvider | None = None,
     ) -> str:
         system = system_prompt if system_prompt is not None else profile.system_prompt
-        provider = local_provider or self._provider
+        provider = local_provider or provider or self._provider
         payload = {
             "model": provider.model,
             "messages": [{"role": "system", "content": system}] + [
@@ -1222,7 +1227,7 @@ class LocalAIRuntime:
             "stream": False,
         }
         data = (local_provider.post(payload, timeout, status, self._write_log) if local_provider
-                else self._post(payload, timeout=timeout, status=status))
+                else self._post(payload, timeout=timeout, status=status, provider=provider))
         choice = (data.get("choices") or [{}])[0] if isinstance(data, dict) else {}
         message = choice.get("message") if isinstance(choice, dict) else None
         text = str(message.get("content") or "") if isinstance(message, dict) else ""
@@ -1242,6 +1247,7 @@ class LocalAIRuntime:
         timeout: int,
         status: Callable[[str], None] | None = None,
     ) -> str:
+        provider = self._provider
         compact = _compact_messages(messages, total_chars=18000, per_message=5000, max_messages=20)
 
         def run(safe_mode: int):
@@ -1253,6 +1259,7 @@ class LocalAIRuntime:
                 status=status,
                 safe_mode=safe_mode,
                 temperature=0.25,
+                provider=provider,
             )
 
         return self._run_with_retry(run, status=status)
@@ -1278,11 +1285,12 @@ class LocalAIRuntime:
         timeout: int,
         status: Callable[[str], None] | None = None,
     ) -> dict:
+        provider = self._provider
         compact = _compact_native_messages(messages)
 
         def run(safe_mode: int):
             payload: dict = {
-                "model": self._provider.model,
+                "model": provider.model,
                 "messages": [{"role": "system", "content": profile.system_prompt}]
                 + [self._api_message(m) for m in compact],
                 "temperature": 0.15,
@@ -1297,37 +1305,37 @@ class LocalAIRuntime:
                 payload["tool_choice"] = "auto"
                 payload["parallel_tool_calls"] = False
             if status:
-                status(f"{self._provider.name} is handling the request…")
+                status(f"{provider.name} is handling the request…")
 
             for output_attempt in range(2):
-                data = self._post(payload, timeout=timeout, status=None)
+                data = self._post(payload, timeout=timeout, status=None, provider=provider)
                 choices = data.get("choices") if isinstance(data, dict) else None
                 choice = choices[0] if isinstance(choices, list) and choices else {}
                 if not isinstance(choice, dict) or choice.get("finish_reason") != "length":
                     break
                 if output_attempt or payload["max_completion_tokens"] >= 4096:
-                    raise LocalAIError(f"{self._provider.name} reached the response length limit.",
-                                       code="local_response" if self.using_local_model else "output_limit")
+                    raise LocalAIError(f"{provider.name} reached the response length limit.",
+                                       code="local_response" if provider.is_local else "output_limit")
                 payload["max_completion_tokens"] = 4096
-                self._write_log(f"{self._provider.name} output limit reached; retrying before tool execution.")
+                self._write_log(f"{provider.name} output limit reached; retrying before tool execution.")
                 if status:
-                    status(f"{self._provider.name} is completing the tool request…")
+                    status(f"{provider.name} is completing the tool request…")
             message = choice.get("message") if isinstance(choice, dict) else None
             if not isinstance(message, dict):
-                raise LocalAIError(f"{self._provider.name} returned an invalid chat message.", code="invalid_response")
+                raise LocalAIError(f"{provider.name} returned an invalid chat message.", code="invalid_response")
 
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])
-            tool_error = "local_response" if self.using_local_model else "tool_call"
+            tool_error = "local_response" if provider.is_local else "tool_call"
             if normalized_calls and choice.get("finish_reason") != "tool_calls":
                 raise LocalAIError("The model did not finish its tool proposal.", code=tool_error)
             _validate_tool_contract(normalized_calls, tools, code=tool_error)
 
             if not content and not normalized_calls:
-                raise LocalAIError(f"{self._provider.name} returned neither text nor a tool call.",
-                                   code="local_response" if self.using_local_model else "invalid_response")
+                raise LocalAIError(f"{provider.name} returned neither text nor a tool call.",
+                                   code="local_response" if provider.is_local else "invalid_response")
             self._write_log(
-                f"{self._provider.name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
+                f"{provider.name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
             )
             return {"content": content, "tool_calls": normalized_calls}
 

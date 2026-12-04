@@ -541,3 +541,24 @@ def test_explicit_local_chat_uses_only_configured_loopback_and_keeps_provider(mo
     assert "headers" not in options
     assert options["json"]["model"] == "local-chat"
     assert "tools" not in options["json"]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_provider_change_during_native_request_does_not_send_to_either_provider(monkeypatch, streaming):
+    from yaa_lite import fast_stream_v250 as stream
+
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    monkeypatch.setattr(runtime.requests, "post", lambda *a, **kw: pytest.fail("Provider was contacted"))
+    engine = runtime.LocalAIRuntime()
+    if streaming:
+        monkeypatch.setattr(stream, "_APPLIED", False)
+        monkeypatch.setattr(runtime.LocalAIRuntime, "native_turn", runtime.LocalAIRuntime.native_turn)
+        stream.apply_stream_v250()
+
+    def select_local(_):
+        engine.reconfigure(engine.context_tokens, engine.threads, provider_id="local", provider_model="local-chat")
+
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.native_turn(QWEN, [], None, 128, 12, status=select_local)
+    assert exc.value.code == "provider_changed"

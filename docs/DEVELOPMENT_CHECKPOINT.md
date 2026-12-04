@@ -289,5 +289,5 @@ The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), se
 - Android run `47291795302`: Gradle unit tests, lint, Debug and Release builds passed; MainActivity startup passed on API 35 emulator.
 - Windows Setup artifact `15821011343`; Android Debug `15819074600`; Android unsigned Release `15819159346`. Exact sizes/digests are recorded in `TEST_EVIDENCE.md`.
 - Authenticode signing and Android release signing were skipped. The Android Release APK is unsigned.
-- `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; development branch is two commits ahead. PR #6 remains Draft and unmerged.
+- `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; after tested code commit `01468df`, subsequent branch commits only update documentation and do not alter runtime code. PR #6 remains Draft and unmerged.
 - F2.1 verifier/policy core is integrated and CI-verified. Production catalog publisher/live feed, source reconciliation, production key custody, durable anti-rollback, audited rotation/revocation and F3 OS isolation remain open. No dependency execution is enabled and no 100% completion claim is made.

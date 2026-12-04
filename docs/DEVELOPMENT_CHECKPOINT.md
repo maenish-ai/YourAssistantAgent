@@ -280,3 +280,14 @@ No production readiness or 100% completion is claimed.
 The release gate now requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. A missing policy blocks dependency release; any identifier outside the allowlist blocks; no implicit default license approval exists. SPDX SBOM output may still record signed declared-license metadata and advisory findings without hiding them.
 
 The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), security checks and Android Debug/API 35 smoke, but that run predates this LicensePolicy change. The current staging head must pass a fresh exact-head CI run before integration into `codex/cognitive-development`.
+
+
+## 2026-12-04 — F2.1 integrated and exact-head verified
+
+- PR #7 was squash-merged into `codex/cognitive-development`; exact code head: `01468df836b7bcd37d2f5086487a5df823d3e85b`.
+- Windows/security run `47291797495`: 1,370 passed, 3 skipped, 0 failed; EXE startup and Inno Setup succeeded; pip-audit, Bandit, compileall and actionlint passed.
+- Android run `47291795302`: Gradle unit tests, lint, Debug and Release builds passed; MainActivity startup passed on API 35 emulator.
+- Windows Setup artifact `15821011343`; Android Debug `15819074600`; Android unsigned Release `15819159346`. Exact sizes/digests are recorded in `TEST_EVIDENCE.md`.
+- Authenticode signing and Android release signing were skipped. The Android Release APK is unsigned.
+- `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; development branch is two commits ahead. PR #6 remains Draft and unmerged.
+- F2.1 verifier/policy core is integrated and CI-verified. Production catalog publisher/live feed, source reconciliation, production key custody, durable anti-rollback, audited rotation/revocation and F3 OS isolation remain open. No dependency execution is enabled and no 100% completion claim is made.

@@ -10,9 +10,9 @@ import time
 
 import requests
 
-from .ai.runtime import (GROQ_API_URL, GROQ_MODEL, LocalAIError, LocalAIRuntime,
+from .ai.runtime import (GROQ_API_URL, LocalAIError, LocalAIRuntime, _GroqProvider,
                          _compact_native_messages, _groq_http_error,
-                         _normalize_tool_calls, _strip_reasoning, _validate_tool_contract, get_groq_api_key)
+                         _normalize_tool_calls, _strip_reasoning, _validate_tool_contract)
 
 _APPLIED = False
 PREFIX = "__YAA_STREAM_V250__:"
@@ -102,12 +102,14 @@ def apply_stream_v250():
     original = LocalAIRuntime.native_turn
 
     def native_turn(self, profile, messages, tools, max_tokens, timeout, status=None):
-        if status is None or self.using_local_model:
+        provider = self._provider
+        if status is None or not isinstance(provider, _GroqProvider):
             return original(self, profile, messages, tools, max_tokens, timeout, status=status)
-        key = get_groq_api_key(required=True)
+        self._check_provider_cooldown(provider)
+        key = provider.api_key()
         compact = _compact_native_messages(messages)
         payload = {
-            "model": GROQ_MODEL,
+            "model": provider.model,
             "messages": [{"role": "system", "content": profile.system_prompt}] +
                         [self._api_message(m) for m in compact],
             "temperature": 0.15,
@@ -130,6 +132,7 @@ def apply_stream_v250():
                 ) as response:
                     if not response.ok:
                         error = _groq_http_error(response)
+                        self._record_provider_cooldown(provider, error)
                         self._write_log(f"GroqCloud HTTP {response.status_code}; code={error.code}")
                         raise error
                     turn = assemble_stream(response.iter_lines(),

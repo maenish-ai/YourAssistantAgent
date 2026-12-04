@@ -614,13 +614,17 @@ class _GroqProvider:
     def __init__(self, security=None):
         self.security = security
 
-    def post(self, payload, timeout, status, write_log):
+    def api_key(self):
         key = None
         if self.security is not None and getattr(self.security, "unlocked", False):
             key = self.security.load_secret("ai-provider-groq")
         key = key or get_groq_api_key(required=False)
         if not key:
             raise LocalAIError("GroqCloud API key is missing. Add it in Settings > AI.", code="missing_key")
+        return key
+
+    def post(self, payload, timeout, status, write_log):
+        key = self.api_key()
         if status:
             status("GroqCloud is thinking…")
         r = requests.post(
@@ -982,6 +986,7 @@ class LocalAIRuntime:
                            and self.security.load_secret("ai-provider-groq"))
             self._profile_key = self._provider.model if (has_key or get_groq_api_key(required=False)) else None
         self._lock = threading.RLock()
+        self._provider_cooldown = None
         self._safe_mode = 0
         self._port = None
         self._proc = None
@@ -1109,9 +1114,33 @@ class LocalAIRuntime:
             out["name"] = str(message["name"])
         return out
 
+    def _check_provider_cooldown(self, provider):
+        with self._lock:
+            cooldown = self._provider_cooldown
+            if cooldown is not None and cooldown[0] is provider:
+                remaining = cooldown[1] - time.monotonic()
+                if remaining > 0:
+                    raise LocalAIError(cooldown[2], code=cooldown[3], retry_after=remaining)
+                self._provider_cooldown = None
+
+    def _record_provider_cooldown(self, provider, error):
+        if not error.retry_after or error.retryable:
+            return
+        with self._lock:
+            if self._provider is provider:
+                until = time.monotonic() + error.retry_after
+                previous = self._provider_cooldown
+                if previous is None or previous[0] is not provider or until > previous[1]:
+                    self._provider_cooldown = (provider, until, str(error), error.code)
+
     def _post(self, payload: dict, timeout: int, status=None) -> dict:
         provider = self._provider
-        data = provider.post(payload, timeout, status, self._write_log)
+        self._check_provider_cooldown(provider)
+        try:
+            data = provider.post(payload, timeout, status, self._write_log)
+        except LocalAIError as exc:
+            self._record_provider_cooldown(provider, exc)
+            raise
         if provider.is_local and data["choices"][0].get("finish_reason") == "length":
             return data
         self.last_used_monotonic = time.monotonic()

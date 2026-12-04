@@ -159,7 +159,7 @@ def completion(arguments='{"query":"سوريا"}', finish="tool_calls"):
 tools = [{"type": "function", "function": {"name": "search_facebook_pages", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}}}]
 messages = [{"role": "user", "content": "ابحث عن صفحة ومجموعات سوريا"}]
 logs = []
-with patch("yaa_lite.ai.runtime.get_groq_api_key", return_value="offline-test-key"), patch("yaa_lite.fast_stream_v250.get_groq_api_key", return_value="offline-test-key"):
+with patch("yaa_lite.ai.runtime.get_groq_api_key", return_value="offline-test-key"):
     rt = LocalAIRuntime(retry_count=0)
     rt._write_log = logs.append
     for status in (None, lambda text: None):

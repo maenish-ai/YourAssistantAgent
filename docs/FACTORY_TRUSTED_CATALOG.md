@@ -16,14 +16,14 @@ A catalog is accepted only when all of the following are true:
 6. The issue/expiry window is valid and no longer than 30 days.
 7. Advisory check timestamps are no older than seven days and are not in the future.
 8. Package entries are uniquely sorted after PEP 503 name normalization, pinned to exact versions and SHA-256 digests, and use the canonical HTTPS PyPI project URL.
-9. License metadata has a bounded SPDX-expression syntax; advisory status is explicitly clear, affected or unknown.
+9. License metadata has bounded SPDX-expression syntax, and release requires an explicit caller-supplied SPDX identifier allowlist; no license is implicitly approved. Advisory status is explicitly clear, affected or unknown.
 
 The application must persist the highest accepted sequence for each catalog identity outside the catalog itself. The verifier deliberately requires the caller to provide that floor; it does not pretend that an in-memory default prevents replay across restarts. Key rotation and revocation are performed by updating the externally protected trust store and revocation set. No production public or private key is embedded in the repository.
 
 ## Application integration
 
 - verify_signed_catalog(...) returns a VerifiedCatalog only after signature and payload validation.
-- evaluate_dependency_release_gate(lock, catalog=...) allows non-empty dependencies only when every locked name/version/SHA-256 tuple matches the verified catalog, the registry is approved and advisory status is clear.
+- evaluate_dependency_release_gate(lock, catalog=..., license_policy=...) allows non-empty dependencies only when every locked name/version/SHA-256 tuple matches the verified catalog, the registry is approved, every SPDX identifier is in the explicit LicensePolicy allowlist and advisory status is clear. Omitting the policy blocks release.
 - Missing, mismatched, affected or unknown metadata blocks the dependency release gate.
 - create_spdx_sbom(..., catalog=...) includes verified source URLs and declared license expressions. Advisory status and IDs are preserved in SPDX sourceInfo, including affected findings; SBOM generation does not conceal a vulnerability finding.
 - Without a verified catalog, existing fail-closed behavior remains: non-empty dependency sets are blocked and SBOM metadata stays NOASSERTION.
@@ -43,4 +43,4 @@ A valid signature proves that the configured key signed the payload; it does not
 
 ## Verification coverage
 
-The focused verifier tests use ephemeral Ed25519 test keys and cover signature tampering, unknown/revoked keys, strict JSON, canonical base64, expiry/future timestamps, sequence rollback, stale advisory data, source URL restrictions, SPDX syntax, package-name normalization, digest mismatch, missing metadata and affected/unknown advisories. Hosted exact-head Windows/security and Android CI remains required for the integrated candidate.
+The 20 focused standalone verifier/policy tests use ephemeral Ed25519 test keys and cover signature tampering, unknown/revoked keys, strict JSON, canonical base64, expiry/future timestamps, sequence rollback, stale advisory data, source URL restrictions, SPDX syntax, package-name normalization, digest mismatch, missing metadata and affected/unknown advisories. Hosted exact-head Windows/security and Android CI remains required for the integrated candidate.

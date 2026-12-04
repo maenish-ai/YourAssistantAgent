@@ -88,3 +88,12 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - PR #6 remains Draft. No merge to `main` is authorized; `main` remains at `8fcbeae`.
 - F2.1 verifier/policy core is accepted as an engineering increment, not as a production catalog service. Authoritative publisher/feed, protected keys, persistent sequence floor, audited key rotation/revocation and F3 OS isolation remain open.
 - Windows Authenticode and Android release signing were skipped. Artifacts are unsigned where indicated; do not describe them as production-signed.
+
+
+## Decision — 2026-12-04 — strict SPDX identifiers for catalog v1
+
+- A hand-written grammar-only SPDX parser is insufficient because it accepts syntactically shaped but unknown identifiers.
+- Pin `license-expression==30.4.4` and `boolean.py==5.0`; parse in strict validation mode against SPDX License List 3.26, canonicalize aliases, and include WITH exception symbols in the policy allowlist check.
+- Catalog v1 rejects custom LicenseRef/DocumentRef identifiers until the associated license text can be bound and independently reviewed.
+- PyPI currently reports no provenance attestation for these parser distributions. Pinning and pip-audit reduce but do not eliminate this supply-chain risk; record the caveat and do not claim provenance.
+- This change postdates tested code commit `01468df`; exact-head Windows/security and Android CI must pass before integration is considered verified.

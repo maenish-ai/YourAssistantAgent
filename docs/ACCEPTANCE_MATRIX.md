@@ -640,8 +640,8 @@ The focused local factory/provider/settings suite passed 124 tests. Exact-head W
 | PR #6 head Windows tests/build | [Run 47283035432](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035432), source `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`: **1,346 passed, 3 skipped, 0 failed**; packaged EXE, installer and artifact upload passed | VERIFIED IN HOSTED CI |
 | PR #6 head security | Same Windows/security workflow: pip-audit found no known vulnerabilities; Bandit reported no issues at configured high-severity/high-confidence threshold; compileall and actionlint passed | VERIFIED IN HOSTED CI |
 | PR #6 head Android | [Run 47283035411](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035411): Gradle tests, lint, Debug and unsigned Release builds, and API 35 emulator MainActivity startup passed | VERIFIED IN HOSTED CI |
-| F2.1 signed catalog verifier | Ed25519 verifier, strict catalog parsing, PyPI-only source policy, sequence/expiry/advisory freshness checks, exact lock hash matching, explicit SPDX license allowlist enforcement and fail-closed gate/SBOM integration staged on `codex/f2.1-trusted-catalog-staging` | IMPLEMENTED; INTEGRATED CI PENDING |
-| F2.1 standalone verifier tests | 20 focused tests passed locally on Python 3.13.5; compileall passed | VERIFIED LOCALLY; PINNED-ENV CI PENDING |
+| F2.1 signed catalog verifier | Ed25519 verifier, strict catalog parsing, PyPI-only source policy, sequence/expiry/advisory freshness checks, exact lock hash matching, explicit SPDX license allowlist enforcement and fail-closed gate/SBOM integration staged on `codex/f2.1-trusted-catalog-staging` | IMPLEMENTED; VERIFIED ON DEVELOPMENT HEAD 01468df |
+| F2.1 standalone verifier tests | 20 focused tests passed locally on Python 3.13.5; integrated suite passed on development head 01468df; compileall passed | VERIFIED LOCALLY; PINNED-ENV CI PENDING |
 | Authoritative catalog publisher/feed | No live PyPI/license/advisory ingestion or publisher signing service exists yet | OPEN / NOT ACCEPTED |
 | Production trust-root lifecycle | Persistent anti-rollback storage, protected key custody, audited rotation and emergency revocation distribution remain external responsibilities | OPEN / BLOCKING |
 | F3 sandbox | No independently reviewed OS-isolated build/test worker | OPEN / BLOCKING BEFORE EXECUTION |
@@ -653,3 +653,8 @@ The exact-head green baseline above belongs to `eb51cd3`, not the newer F2.1 sta
 ### F2.1 pre-policy hosted candidate evidence
 
 The earlier staging head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e` passed Windows **1,368 passed / 3 skipped / 0 failed**, security checks, and Android Debug/API 35 emulator smoke. Artifact evidence is in `TEST_EVIDENCE.md`. That SHA predates the explicit SPDX LicensePolicy requirement. The current staging head is a different candidate and remains **CI PENDING**; do not reuse the earlier green status as acceptance for it.
+
+
+### F2.1 development-branch acceptance boundary
+
+The Ed25519 verifier, explicit SPDX LicensePolicy gate, exact lock digest matching and SPDX metadata integration are implemented and passed exact-head hosted CI on `01468df`. This accepts the verifier/policy core only. The authoritative publisher, live source reconciliation, production trust-root custody, durable anti-rollback persistence, audited rotation/revocation and F3 OS isolation remain OPEN and BLOCKING for package execution.

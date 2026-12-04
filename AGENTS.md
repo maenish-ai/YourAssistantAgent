@@ -4,6 +4,7 @@
 - Repository: `maenish-ai/YourAssistantAgent`.
 - Read `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, `docs/CODEX_PROGRESS.md`, `docs/ACCEPTANCE_MATRIX.md`, `docs/COGNITIVE_ROADMAP.md`, `docs/AGENT_ASSIGNMENTS.md`, `docs/DECISIONS_LOG.md`, and `docs/TEST_EVIDENCE.md` before resuming.
 - Verify the actual branch, commit, CI state and working-tree state. Repository records, not conversational memory, are authoritative.
+- Read `docs/CHATGPT_FIRST_WORKFLOW.md` before starting a development task; it defines the ChatGPT-first/Codex-minimal delegation and cost policy.
 - Preserve the existing Groq integration and all verified Windows/Android functionality.
 
 ## Branch and publication policy
@@ -19,6 +20,14 @@
 - ChatGPT is the central architecture, integration and acceptance supervisor.
 - Use isolated, authorized workspaces and disjoint file ownership when native parallel agents are actually available. If they are not available, state that limitation and coordinate the workstreams sequentially; never claim that independent agents ran when they did not.
 - Agents/workstreams must not publish conflicting changes independently.
+
+## ChatGPT-first and Codex-minimal execution
+- Use ChatGPT and authorized GitHub/repository tools for architecture, analysis, documentation, code review and supported source changes by default.
+- Use Codex only for work that genuinely requires its local environment, such as Windows-specific execution, Android builds, emulator/device tests, hardware access or local debugging unavailable elsewhere.
+- Before delegating, provide a narrow task brief with the verified commit, exact scope, commands and acceptance criteria. Do not repeat repository-wide analysis or run unnecessary agents.
+- Never claim local execution or physical-device validation from code inspection or hosted CI. Record measured credit usage only when reliable provider data exists; do not invent savings.
+- Never enable paid services or incur new charges without explicit owner approval.
+- Follow `docs/CHATGPT_FIRST_WORKFLOW.md` for the complete policy.
 
 ## Local-first engineering
 - Use a local checkout that matches the recorded source commit. Preserve unrelated work.

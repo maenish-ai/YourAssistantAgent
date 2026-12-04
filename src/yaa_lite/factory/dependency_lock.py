@@ -15,6 +15,13 @@ from typing import Mapping
 
 from .contract import ProjectManifest, validate_manifest
 from .generator import manifest_digest
+from .trusted_catalog import (
+    TrustedCatalogError,
+    VerifiedCatalog,
+    catalog_metadata_for_lock,
+    evaluate_dependency_catalog,
+    normalize_package_name,
+)
 
 MAX_LOCK_BYTES = 256 * 1024
 MAX_CACHED_ARTIFACT_BYTES = 64 * 1024 * 1024
@@ -269,9 +276,25 @@ def verify_cached_artifacts(lock: DependencyLock, cache: Mapping[str, bytes]) ->
     return tuple(CachedArtifact(item.name, item.version, item.sha256, sizes[item.sha256]) for item in lock.dependencies)
 
 
-def create_spdx_sbom(lock: DependencyLock, *, created_at: str) -> bytes:
-    """Create a deterministic SPDX 2.3 JSON SBOM; unknown metadata stays NOASSERTION."""
+def create_spdx_sbom(
+    lock: DependencyLock,
+    *,
+    created_at: str,
+    catalog: VerifiedCatalog | None = None,
+) -> bytes:
+    """Create an SPDX 2.3 SBOM, optionally enriching it from a verified catalog.
+
+    Catalog data is included only when its signature is verified and every
+    package identity and SHA-256 digest matches this dependency lock. Advisory
+    findings are preserved in sourceInfo; they are never hidden by SBOM output.
+    """
     _validate_lock_object(lock)
+    catalog_metadata = {}
+    if catalog is not None:
+        try:
+            catalog_metadata = catalog_metadata_for_lock(lock, catalog)
+        except TrustedCatalogError as exc:
+            raise DependencyLockError("Signed catalog metadata does not match the dependency lock.") from exc
     if not isinstance(created_at, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", created_at):
         raise DependencyLockError("SBOM creation time must be an RFC 3339 UTC timestamp ending in Z.")
     try:
@@ -282,17 +305,26 @@ def create_spdx_sbom(lock: DependencyLock, *, created_at: str) -> bytes:
     relationships = []
     for index, item in enumerate(lock.dependencies, start=1):
         spdx_id = f"SPDXRef-Package-{index}"
-        packages.append({
+        metadata = catalog_metadata.get((normalize_package_name(item.name), item.version))
+        package = {
             "name": item.name,
             "SPDXID": spdx_id,
             "versionInfo": item.version,
-            "downloadLocation": "NOASSERTION",
+            "downloadLocation": metadata.source_url if metadata else "NOASSERTION",
             "filesAnalyzed": False,
             "licenseConcluded": "NOASSERTION",
-            "licenseDeclared": "NOASSERTION",
+            "licenseDeclared": metadata.license_expression if metadata else "NOASSERTION",
             "copyrightText": "NOASSERTION",
             "checksums": [{"algorithm": "SHA256", "checksumValue": item.sha256}],
-        })
+        }
+        if metadata is not None:
+            advisory_ids = ", ".join(metadata.advisory_ids) if metadata.advisory_ids else "none"
+            package["sourceInfo"] = (
+                f"Signed catalog {catalog.catalog_id} sequence {catalog.sequence}; "
+                f"registry {metadata.registry_id}; advisory status {metadata.advisory_status}; "
+                f"checked at {metadata.advisory_checked_at}; advisory IDs: {advisory_ids}"
+            )
+        packages.append(package)
         relationships.append({
             "spdxElementId": "SPDXRef-DOCUMENT",
             "relationshipType": "DESCRIBES",
@@ -314,9 +346,19 @@ def create_spdx_sbom(lock: DependencyLock, *, created_at: str) -> bytes:
     return _canonical_json(document)
 
 
-def evaluate_dependency_release_gate(lock: DependencyLock) -> DependencyGateResult:
-    """Fail closed while registry, license and vulnerability metadata are unknown."""
+def evaluate_dependency_release_gate(
+    lock: DependencyLock,
+    *,
+    catalog: VerifiedCatalog | None = None,
+) -> DependencyGateResult:
+    """Fail closed without signed, current source/license/advisory evidence."""
     _validate_lock_object(lock)
+    if catalog is not None:
+        try:
+            result = evaluate_dependency_catalog(lock, catalog)
+        except TrustedCatalogError as exc:
+            return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
+        return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)
     blockers = []
     for item in lock.dependencies:
         blockers.extend((

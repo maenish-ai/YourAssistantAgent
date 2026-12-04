@@ -389,3 +389,8 @@ Next order:
 4. Keep F4 orchestration, F5 verified artifact delivery and F6 platform UX separate and unaccepted until their own evidence is recorded.
 
 The baseline `eb51cd3` CI passed, but those results do not transfer to the F2.1 staging commits. `main` remains unchanged.
+
+
+### F2.1 policy hardening
+
+Dependency release now requires an explicit caller-owned SPDX LicensePolicy allowlist. A syntactically valid or signed license expression is not automatically approved. Missing policy and any non-allowlisted identifier block release. The 20 standalone verifier/policy tests pass locally; the new integrated candidate needs fresh exact-head Windows/security and Android CI. The prior green CI head predates this change.

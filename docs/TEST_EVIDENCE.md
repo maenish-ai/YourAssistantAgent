@@ -219,3 +219,15 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 - Android [run 47289218586](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218586): Gradle build/tests/lint succeeded and MainActivity started on API 35 emulator.
 - Android Debug artifact `15819016526`: 128,868,990 bytes; archive digest `sha256:b92dcdc717573d308a0fd665cfc17b71a14b2c91dfc30dd4cd0d3a6908991592`. Release APK was not built on this temporary staging head.
 - **Important:** these hosted results belong to `c4da6e5`, before the subsequent explicit LicensePolicy hardening. They are not evidence for the current staging head. The current candidate has 20 focused standalone tests passing locally; its four integrated regression tests and full Windows/security/Android workflows must pass again on its exact SHA before merge.
+
+
+## Integrated F2.1 development-branch head — 2026-12-04 — `01468df836b7bcd37d2f5086487a5df823d3e85b`
+
+- PR #7 was squash-merged into `codex/cognitive-development`; this is the exact tested development-branch head. PR #6 remains Draft.
+- Windows [run 47291797495](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47291797495): **1,370 passed, 3 skipped, 0 failed** in 247.81 seconds. App-folder build, packaged EXE startup, Inno Setup installer and artifact upload succeeded.
+- Windows security job in the same run: pip-audit reported no known vulnerabilities; Bandit reported no findings at `-lll -iii`; Python compileall and actionlint passed.
+- Windows Setup artifact `15821011343`: 55,200,541 bytes; GitHub artifact archive digest `sha256:bb7867e99454cfab05a90231e1c5885036b02553ffd02ae7f1074912eaadcafc`. Both optional Authenticode signing steps were skipped.
+- Android [run 47291795302](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47291795302): Gradle unit tests, lint, Debug and Release APK builds succeeded; MainActivity started successfully on the API 35 emulator.
+- Android Debug artifact `15819074600`: 128,868,986 bytes; archive digest `sha256:4ae9e9c156e0cc90e1ca69d2d38b749ccc96bdf810d29021674490276fafd6a3`.
+- Android unsigned Release artifact `15819159346`: 127,341,462 bytes; archive digest `sha256:20f3403f00d739fb0e92952000235e6757c3be40c91d32bdb43997473383ee8e`. Android signing-key restore and signed-release upload were skipped; the Release APK is unsigned.
+- The exact tested head is `01468df`. Later documentation-only commits do not change this code evidence. No physical-device certification, production signing, authoritative live catalog feed or overall V3.0 acceptance is claimed.

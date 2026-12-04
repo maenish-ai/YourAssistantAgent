@@ -262,7 +262,7 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 ### F2.1 implementation candidate
 - Added an offline Ed25519 verifier for a strict signed catalog, with explicit caller-managed trust keys/revocations, mandatory anti-rollback floor, 30-day maximum catalog validity, seven-day advisory freshness, canonical PyPI source URLs, exact version/digest matching and bounded SPDX-expression syntax.
 - Connected verified catalog data to the dependency release gate and SPDX SBOM output. Missing/mismatched/affected/unknown metadata remains fail-closed.
-- Local focused verifier tests: 18 passed; module compileall passed. Four integrated regression tests were added but await the exact staging-head CI.
+- Local focused verifier and explicit SPDX license-policy tests: 20 passed; module compileall passed. Four integrated regression tests were added but await the exact staging-head CI.
 - This is a verifier core, **not** a live authoritative publisher. No production key custody, persistent sequence store, ingestion pipeline, independent source reconciliation or emergency revocation service exists yet.
 
 ### Remaining gates and next action

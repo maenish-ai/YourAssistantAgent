@@ -172,3 +172,6 @@ PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-developm
 | Central supervisor | Sequential coordination and evidence review | Integrate only after exact-head CI; maintain checkpoint, roadmap, acceptance and test evidence | No independent agents are claimed as running |
 
 The temporary staging branch is `codex/f2.1-trusted-catalog-staging`. The intended integration target remains `codex/cognitive-development`; `main` stays unchanged.
+
+
+F2.1 acceptance now includes a caller-supplied non-empty SPDX LicensePolicy allowlist. No implicit license approval is permitted; the gate blocks missing or disallowed policy. Current policy-hardened staging candidate is awaiting fresh exact-head CI; the earlier green candidate is not reusable evidence.

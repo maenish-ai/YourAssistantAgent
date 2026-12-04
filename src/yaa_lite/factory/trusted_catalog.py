@@ -34,6 +34,7 @@ _VERSION = re.compile(
     r"(?:\+[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$"
 )
 _CATALOG_ID = re.compile(r"^[a-z][a-z0-9._-]{0,63}$")
+_LICENSE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+:-]{0,127}$")
 _ADVISORY_ID = re.compile(r"^(?:CVE-\d{4}-\d{4,}|GHSA-[A-Za-z0-9-]{4,})$")
 _LICENSE_TOKEN = re.compile(r"\s*(\(|\)|AND\b|OR\b|WITH\b|[A-Za-z0-9][A-Za-z0-9.+:-]*)", re.I)
 _VERIFIED_MARKER = object()
@@ -61,6 +62,29 @@ class CatalogPackage:
 
 
 @dataclass(frozen=True)
+class LicensePolicy:
+    """Caller-owned SPDX identifier allowlist; no implicit license is approved."""
+
+    policy_id: str
+    allowed_license_ids: frozenset[str]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.policy_id, str) or not _CATALOG_ID.fullmatch(self.policy_id):
+            raise TrustedCatalogError("License policy ID is invalid.")
+        values = self.allowed_license_ids
+        if not isinstance(values, (set, frozenset)) or not values:
+            raise TrustedCatalogError("License policy must contain an explicit non-empty allowlist.")
+        normalized = frozenset(values)
+        if any(
+            not isinstance(item, str) or not _LICENSE_ID.fullmatch(item)
+            or item.upper() in {"AND", "OR", "WITH"}
+            for item in normalized
+        ):
+            raise TrustedCatalogError("License policy contains an invalid SPDX identifier.")
+        object.__setattr__(self, "allowed_license_ids", normalized)
+
+
+@dataclass(frozen=True)
 class VerifiedCatalog:
     catalog_id: str
     sequence: int
@@ -80,6 +104,7 @@ class CatalogGateResult:
     sequence: int
     payload_sha256: str
     key_id: str
+    license_policy_id: str | None = None
 
 
 def normalize_package_name(name: str) -> str:
@@ -212,6 +237,17 @@ def _license_expression_is_valid(expression: object) -> bool:
         return True
 
     return parse_or() and index == len(tokens)
+
+
+def _license_expression_identifiers(expression: str) -> frozenset[str]:
+    if not _license_expression_is_valid(expression):
+        raise TrustedCatalogError("Catalog package SPDX license expression is invalid.")
+    identifiers = set()
+    for match in _LICENSE_TOKEN.finditer(expression):
+        token = match.group(1)
+        if token not in {"(", ")"} and token.upper() not in {"AND", "OR", "WITH"}:
+            identifiers.add(token)
+    return frozenset(identifiers)
 
 
 def _validate_source_url(name: str, version: str, source_url: object) -> str:
@@ -423,8 +459,13 @@ def catalog_metadata_for_lock(lock: object, catalog: VerifiedCatalog) -> Mapping
     return MappingProxyType(matched)
 
 
-def evaluate_dependency_catalog(lock: object, catalog: VerifiedCatalog) -> CatalogGateResult:
-    """Allow pinned dependencies only when signed source, license and advisory data pass."""
+def evaluate_dependency_catalog(
+    lock: object,
+    catalog: VerifiedCatalog,
+    *,
+    license_policy: LicensePolicy | None = None,
+) -> CatalogGateResult:
+    """Require signed source/advisory data and an explicit SPDX license allowlist."""
     verified = _require_verified(catalog)
     blockers = []
     try:
@@ -433,6 +474,12 @@ def evaluate_dependency_catalog(lock: object, catalog: VerifiedCatalog) -> Catal
         matched = {}
         blockers.append(str(exc))
     dependencies = getattr(lock, "dependencies", ())
+    if not isinstance(dependencies, tuple):
+        dependencies = ()
+    if dependencies and license_policy is None:
+        blockers.append("An explicit license policy is required for dependency release.")
+    elif license_policy is not None and not isinstance(license_policy, LicensePolicy):
+        blockers.append("Dependency release requires a validated license policy.")
     for dependency in dependencies:
         try:
             normalized = normalize_package_name(dependency.name)
@@ -443,6 +490,13 @@ def evaluate_dependency_catalog(lock: object, catalog: VerifiedCatalog) -> Catal
             continue
         if package.registry_id != "pypi.org":
             blockers.append(f"{package.name}: source registry is not an approved registry")
+        if isinstance(license_policy, LicensePolicy):
+            license_ids = _license_expression_identifiers(package.license_expression)
+            disallowed = sorted(license_ids - license_policy.allowed_license_ids)
+            if disallowed:
+                blockers.append(
+                    f"{package.name}: license IDs are not allowed by {license_policy.policy_id}: {', '.join(disallowed)}"
+                )
         if package.advisory_status != "clear":
             if package.advisory_status == "affected":
                 identifiers = ", ".join(package.advisory_ids)
@@ -456,12 +510,14 @@ def evaluate_dependency_catalog(lock: object, catalog: VerifiedCatalog) -> Catal
         sequence=verified.sequence,
         payload_sha256=verified.payload_sha256,
         key_id=verified.key_id,
+        license_policy_id=license_policy.policy_id if isinstance(license_policy, LicensePolicy) else None,
     )
 
 
 __all__ = [
     "CatalogGateResult",
     "CatalogPackage",
+    "LicensePolicy",
     "TrustedCatalogError",
     "VerifiedCatalog",
     "catalog_metadata_for_lock",

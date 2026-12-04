@@ -178,11 +178,15 @@ def _license_expression_is_valid(expression: object) -> bool:
 
     def parse_with() -> bool:
         nonlocal index
+        atom_start = index
         if not parse_atom():
             return False
+        # SPDX WITH applies to one license identifier, not a parenthesized expression.
         if index < len(tokens) and tokens[index].upper() == "WITH":
+            if tokens[atom_start] == "(":
+                return False
             index += 1
-            if index >= len(tokens) or tokens[index] in {"AND", "OR", "WITH", "(", ")"}:
+            if index >= len(tokens) or tokens[index].upper() in {"AND", "OR", "WITH"} or tokens[index] in {"(", ")"}:
                 return False
             index += 1
         return True

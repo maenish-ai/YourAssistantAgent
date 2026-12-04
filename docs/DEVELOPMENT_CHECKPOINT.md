@@ -291,3 +291,8 @@ The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), se
 - Authenticode signing and Android release signing were skipped. The Android Release APK is unsigned.
 - `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; after tested code commit `01468df`, subsequent branch commits only update documentation and do not alter runtime code. PR #6 remains Draft and unmerged.
 - F2.1 verifier/policy core is integrated and CI-verified. Production catalog publisher/live feed, source reconciliation, production key custody, durable anti-rollback, audited rotation/revocation and F3 OS isolation remain open. No dependency execution is enabled and no 100% completion claim is made.
+
+
+## 2026-12-04 — strict SPDX parser hardening candidate
+
+The grammar-only parser was replaced with pinned `license-expression==30.4.4` and `boolean.py==5.0`. Catalog expressions are validated against SPDX License List 3.26 in strict mode; aliases are canonicalized and WITH exceptions are included in policy evaluation. Custom LicenseRef/DocumentRef expressions are intentionally rejected in schema v1. The earlier `01468df` CI does not cover this dependency/code change. Run exact-head Windows/security and Android CI before accepting it.

@@ -46,6 +46,16 @@ from .dependency_lock import (
     verify_cached_artifacts,
     verify_dependency_lock,
 )
+from .trusted_catalog import (
+    CatalogGateResult,
+    CatalogPackage,
+    TrustedCatalogError,
+    VerifiedCatalog,
+    catalog_metadata_for_lock,
+    evaluate_dependency_catalog,
+    normalize_package_name,
+    verify_signed_catalog,
+)
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
@@ -61,6 +71,8 @@ __all__ = [
     "BuildResult",
     "BuildState",
     "CachedArtifact",
+    "CatalogGateResult",
+    "CatalogPackage",
     "DependencyGateResult",
     "DependencyLock",
     "DependencyLockError",
@@ -73,16 +85,21 @@ __all__ = [
     "ProjectTemplate",
     "RuntimeProfile",
     "TEMPLATES",
+    "TrustedCatalogError",
+    "VerifiedCatalog",
     "TemplateMismatchError",
     "TemplateNotFoundError",
     "SourceArchive",
     "SourceFileSpec",
     "build_source_archive",
+    "catalog_metadata_for_lock",
+    "evaluate_dependency_catalog",
     "create_dependency_lock",
     "create_spdx_sbom",
     "evaluate_dependency_release_gate",
     "generate_project",
     "manifest_digest",
+    "normalize_package_name",
     "parse_dependency_lock",
     "parse_manifest",
     "require_backend_ready",
@@ -91,4 +108,5 @@ __all__ = [
     "validate_manifest",
     "verify_cached_artifacts",
     "verify_dependency_lock",
+    "verify_signed_catalog",
 ]

@@ -175,11 +175,36 @@ def test_only_canonical_https_pypi_source_url_is_accepted():
             _verify(raw, keys)
 
 
-def test_invalid_spdx_expressions_are_rejected():
-    for expression in ("", "MIT AND", "OR MIT", "MIT WITH", "MIT ??? Apache-2.0", "(MIT OR Apache-2.0", "(MIT OR Apache-2.0) WITH Classpath-exception-2.0"):
+def test_invalid_spdx_expressions_and_unknown_identifiers_are_rejected():
+    for expression in (
+        "", "MIT AND", "OR MIT", "MIT WITH", "MIT ??? Apache-2.0",
+        "(MIT OR Apache-2.0", "(MIT OR Apache-2.0) WITH Classpath-exception-2.0",
+        "Use-it-after-midnight", "Apache-2.0 OR 2-BSD-Clause",
+        "LicenseRef-Proprietary", "MIT WITH MIT",
+    ):
         raw, keys = _signed(_payload(packages=[_package(license_expression=expression)]))
         with pytest.raises(TrustedCatalogError, match="SPDX license"):
             _verify(raw, keys)
+
+
+def test_spdx_parser_normalizes_known_aliases_and_rejects_unknown_ids():
+    expression = "GPL-2.0 or LGPL-2.1 and mit"
+    raw, keys = _signed(_payload(packages=[_package(license_expression=expression)]))
+    catalog = _verify(raw, keys)
+    assert catalog.packages[0].license_expression == "GPL-2.0-only OR (LGPL-2.1-only AND MIT)"
+
+
+def test_spdx_with_exception_requires_allowlisting_the_exception_too():
+    expression = "GPL-2.0-or-later WITH Classpath-exception-2.0"
+    raw, keys = _signed(_payload(packages=[_package(license_expression=expression)]))
+    catalog = _verify(raw, keys)
+    license_only = LicensePolicy("gpl-only-v1", frozenset({"GPL-2.0-or-later"}))
+    assert evaluate_dependency_catalog(_lock(), catalog, license_policy=license_only).allowed is False
+    full_policy = LicensePolicy(
+        "gpl-exception-v1",
+        frozenset({"GPL-2.0-or-later", "Classpath-exception-2.0"}),
+    )
+    assert evaluate_dependency_catalog(_lock(), catalog, license_policy=full_policy).allowed is True
 
 
 def test_catalog_packages_must_be_sorted_and_unique_after_pep503_normalization():
@@ -279,8 +304,10 @@ def test_release_gate_requires_explicit_license_policy_and_blocks_disallowed_ids
 def test_license_policy_must_be_explicit_and_well_formed():
     with pytest.raises(TrustedCatalogError, match="non-empty allowlist"):
         LicensePolicy("empty-v1", frozenset())
-    with pytest.raises(TrustedCatalogError, match="invalid SPDX identifier"):
+    with pytest.raises(TrustedCatalogError, match="invalid or unsupported SPDX identifier"):
         LicensePolicy("bad-v1", frozenset({"MIT", "OR"}))
+    with pytest.raises(TrustedCatalogError, match="invalid or unsupported SPDX identifier"):
+        LicensePolicy("unknown-v1", frozenset({"Use-it-after-midnight"}))
 
 
 def _real_dependency_lock():

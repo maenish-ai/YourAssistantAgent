@@ -901,6 +901,6 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 
 - دُمجت دفعة F2.1 عبر PR #7 بدمج squash في `codex/cognitive-development`، والالتزام الناتج `01468df`.
 - على رأس الفرع نفسه: Windows **1,370 ناجحاً، 3 متخطاة، 0 فشل**؛ فحوص pip-audit وBandit وcompileall وactionlint ناجحة؛ Android tests/lint وبناء Debug وRelease غير الموقّع ومحاكي API 35 ناجحة.
-- `main` بقي عند `8fcbeae` دون تغيير، والفرع متقدم بالتزامين. PR #6 ما زال Draft.
+- `main` بقي عند `8fcbeae` دون تغيير، والفرع عند `ba7a78ce` ومتقدم بـ11 التزاماً (بما فيها تحديثات توثيقية لاحقة). الالتزام البرمجي المختبَر هو `01468df`. PR #6 ما زال Draft.
 - تم قبول نواة التحقق Ed25519 وسياسة SPDX فقط. publisher حي، مصدر بيانات authoritative، مفاتيح إنتاج، تخزين sequence دائم، تدوير/إلغاء المفاتيح، وF3 OS isolation ما زالت مفتوحة.
 - لا ندّعي اكتمال المشروع 100%، ولا نسمح بتنفيذ الاعتماديات أو الكود المولّد قبل F3.

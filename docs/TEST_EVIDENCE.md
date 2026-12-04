@@ -175,3 +175,17 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 - Before this fix, exact-head hosted CI for source `115f4f1` passed: Windows **1,290 passed, 3 skipped**; dependency/static security checks passed (pip-audit no known vulnerabilities, Bandit no issues, compileall/actionlint); Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup passed. Artifacts: Windows `15770076758`, SHA-256 `1b044323b5bc123f9902dae7b85bf683a294170422761ceb757b0401c33f0b61`; Android Debug `15769356603`, SHA-256 `af4d0d26666fa0a775af49f2990b4c6d29155587c67f3a3d416602f312afa605`; Android unsigned Release `15769196835`, SHA-256 `4e9c1c2f4aaef05ffd71889487ce7078de53a81ebd47c8c162038e2d8e67e621`.
 - The fix is local and not yet published in this checkpoint. Exact-head Windows/security and Android CI must run on the new commit before merge. Live Anthropic interoperability remains unverified without an authorized live API test.
 - `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; do not merge until the corrected exact-head workflows pass and the remaining acceptance gates are addressed. V3.0 remains PARTIAL / NOT 100% ACCEPTED.
+
+## Software Factory F0–F2 local candidate — 2026-12-04 — base 8fcbeae
+
+| Check | Scope | Result |
+| --- | --- | --- |
+| Factory + provider/settings regression group | F0 contract/hardening, source archive, F1 generator, F2 dependency lock/cache/SBOM, provider and settings tests | **124 passed** in 20.42 s |
+| Application startup | python launcher.py --self-test | Passed |
+| Python compilation | compileall and factory py_compile | Passed |
+| Browser extension syntax | Node syntax checks for background.js and options.js | Passed |
+| Full Python suite | Not completed in this candidate | INCOMPLETE / NOT CLAIMED |
+| Bandit / pip-audit | Not installed in local environment | NOT RUN LOCALLY |
+| Android Gradle / exact-head CI | Candidate must be published first | PENDING |
+
+The default build backend is unavailable. No network/dependency acquisition, package extraction/installation, generated-code execution, physical-device acceptance, independent sandbox review or production signing is claimed.

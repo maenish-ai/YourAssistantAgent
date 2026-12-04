@@ -151,3 +151,12 @@ PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-developm
 | Central supervisor | Supplied ZIP tree exactly matches commit `115f4f1`; Anthropic compatibility fix and regression tests added locally | Publish one coherent reviewed commit, inspect exact-head CI, then resume Factory F0 | Sequential workstream coordination; no independent workers claimed |
 
 `main` remains unchanged. PR #5 remains Draft pending corrected exact-head CI and review. V3.0 is not 100% accepted.
+
+## 2026-12-04 — Factory F0–F2 local batch (sequential supervision)
+
+| Workstream | Local result | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing merged provider/Anthropic compatibility baseline retained | Live provider and real Arabic embedding evaluation | No live credentials or model-quality acceptance claimed |
+| Autonomous Software Factory | F0 contract, F1 inert Windows source-ZIP generator and F2 lock/cache/SBOM foundation implemented locally | Publish coherent PR, exact-head CI, then F2.1 trusted catalog and F3 isolation | No dependency install or generated-code execution |
+| Platforms, Cloud and Infrastructure | Existing hosted Windows/Android baseline retained | Re-run Windows/security and Android CI on this candidate SHA | No physical-device acceptance claimed |
+| Central supervisor | 124 focused tests passed; startup/compile/extension syntax passed | Publish development-branch candidate and inspect exact-head CI | Sequential work only; no independent agent process claimed |

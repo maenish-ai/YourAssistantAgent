@@ -171,3 +171,13 @@ After a local checkout matching the current development head is available:
 5. Review the full diff and record evidence before the next coherent publication batch.
 
 **Current decision:** F0 is a proposed next task, not an implemented feature. The software factory remains **OPEN / NOT ACCEPTED**.
+
+## F0–F2 implementation checkpoint — 2026-12-04
+
+The following inert software-factory slices are included in the current development candidate:
+
+- **F0:** closed schema-versioned manifest, exact source/dependency pins and hashes, fixed target/runtime/build/resource/network profiles, portable-path and credential-name checks, bounded inputs, explicit state transitions and a narrow backend protocol. The default backend remains unavailable and fails closed unless a future backend proves reviewed VM/hardened-container isolation, offline networking and enforced resource limits.
+- **F1:** one built-in, versioned python_cli Windows template. Generation verifies the exact template digest and manifest path/hash/size set, then emits a deterministic in-memory source ZIP with provenance. No files are written and no generated source is executed.
+- **F2:** deterministic manifest-bound dependency lock, bounded in-memory SHA-256 cache verification and SPDX 2.3 output. Registry/license/advisory metadata remains NOASSERTION/unknown; every non-empty dependency set is blocked by the release gate until trusted metadata exists.
+
+No network access, dependency download/extraction/installation, subprocess, project build, generated-code execution or artifact delivery is enabled. F2.1 signed catalog and authoritative feed integration is the next slice; F3 OS-isolated worker security review remains mandatory before execution. This candidate is local until exact-head CI passes.

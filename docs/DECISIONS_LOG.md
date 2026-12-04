@@ -52,3 +52,11 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - Implementation: removed temperature forwarding in `_AnthropicProvider.post()` and added direct adapter regression coverage for all three fields plus assertions on both normal native tool-loop requests.
 - Validation: 27 provider/settings regression tests, startup self-test, synthetic lexical probe 12/12, Python compilation and diff whitespace checks passed locally. Full local suite timed out and remains unclaimed.
 - Required next gate: corrected exact-head Windows/security and Android hosted CI, followed by live Anthropic interoperability only with authorized credentials. PR #5 stays Draft until CI is green and review is complete.
+
+## Decision — 2026-12-04 — F0/F1/F2 inert factory boundary
+
+- Start with a closed manifest and a fixed reviewed template, not arbitrary model-supplied scripts or templates.
+- F1 produces only an inert deterministic source ZIP. It does not write to host paths, install dependencies, launch subprocesses or execute generated code.
+- F2 locks exact dependency versions and SHA-256 values, verifies cached bytes in memory, and emits SPDX 2.3. Until signed authoritative registry/license/advisory metadata exists, unknown metadata remains NOASSERTION and the release gate blocks non-empty dependency sets.
+- The default backend remains unavailable. A subprocess or working-directory restriction is not an accepted sandbox; F3 independent OS-isolation review is mandatory before builds/tests.
+- This candidate requires exact-head Windows/security and Android CI before acceptance. No production readiness is inferred from focused local tests.

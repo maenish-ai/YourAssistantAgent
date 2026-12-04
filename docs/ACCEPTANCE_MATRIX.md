@@ -616,3 +616,18 @@ Do not merge PR #5 until the Anthropic request body is compatible with the pinne
 | Remaining V3.0 gates | Real embedding relevance, Gemini continuation, project generation, OS-isolated backend, physical-device/external service tests, independent security review, OS storage review and production signing | OPEN / BLOCKED |
 
 Do not merge or claim production readiness until the corrected exact-head CI is green and the remaining external gates are explicitly accepted.
+
+## Software Factory F0–F2 — local implementation status — 2026-12-04
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| F0 contract | Closed manifest, fixed profiles/policies, bounds, portable path checks, state model and unavailable default backend | IMPLEMENTED LOCALLY; CI pending |
+| F1 generation | Pinned python_cli Windows template; deterministic in-memory source ZIP; exact source/template hashes | IMPLEMENTED LOCALLY; CI pending |
+| F2 dependencies | Manifest-bound lock, in-memory SHA-256 cache verification and SPDX 2.3 baseline | IMPLEMENTED LOCALLY; unknown metadata blocks dependencies |
+| F2.1 trusted catalog | No signed production catalog publisher or authoritative source integration in this candidate | OPEN |
+| F3 sandbox | No independently reviewed OS-isolated build/test worker | OPEN / BLOCKING before execution |
+| F4 orchestration | Approval, cancellation, limits, run ledger and uncertain-state recovery | OPEN |
+| F5 artifact delivery | Verified EXE/APK provenance and safe delivery | OPEN |
+| F6 platform UX | Factory review/approval/progress UI and physical-device acceptance | OPEN |
+
+The focused local factory/provider/settings suite passed 124 tests. Exact-head Windows/security and Android CI are pending; the factory is not production-ready or 100% accepted.

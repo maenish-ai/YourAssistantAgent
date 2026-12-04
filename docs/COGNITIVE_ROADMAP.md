@@ -370,3 +370,7 @@ Implementation order:
 6. **F5/F6 — delivery and UX:** verified artifacts/provenance, safe export and physical Windows/Android acceptance.
 
 The next bounded implementation task is F0 after restoring an exact local checkout. These are design gates, not completed capabilities.
+
+## Software Factory continuation — 2026-12-04 — F0–F2 local checkpoint
+
+F0 manifest/backend contracts, F1 deterministic Windows Python CLI source-ZIP generation and F2 dependency lock/cache/SBOM foundation are implemented locally. Unknown registry/license/advisory metadata remains blocked. No package or generated project is executed. Next: F2.1 trusted signed catalog and authoritative provenance, then F3 independently reviewed OS isolation; F4–F6 remain open. Exact-head CI is pending publication.

@@ -231,3 +231,12 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 - Android Debug artifact `15819074600`: 128,868,986 bytes; archive digest `sha256:4ae9e9c156e0cc90e1ca69d2d38b749ccc96bdf810d29021674490276fafd6a3`.
 - Android unsigned Release artifact `15819159346`: 127,341,462 bytes; archive digest `sha256:20f3403f00d739fb0e92952000235e6757c3be40c91d32bdb43997473383ee8e`. Android signing-key restore and signed-release upload were skipped; the Release APK is unsigned.
 - The exact tested head is `01468df`. Later documentation-only commits do not change this code evidence. No physical-device certification, production signing, authoritative live catalog feed or overall V3.0 acceptance is claimed.
+
+
+## Strict SPDX parser follow-up — current candidate pending CI
+
+- Replaced the grammar-only SPDX parser with pinned `license-expression==30.4.4` and `boolean.py==5.0`.
+- Strict parsing validates SPDX identifiers against the bundled SPDX License List 3.26, canonicalizes aliases and includes WITH exception identifiers in the allowlist check.
+- Unknown identifiers, malformed expressions and custom LicenseRef/DocumentRef expressions are rejected by catalog schema v1.
+- PyPI reports no provenance attestation for these two parser distributions. Exact versions are pinned; the next pip-audit run is required. This is recorded as a supply-chain caveat, not as verified provenance.
+- The prior green results for `01468df` predate this dependency/parser change and must not be reused. The new exact-head Windows/security and Android CI is pending.

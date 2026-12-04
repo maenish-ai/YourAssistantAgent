@@ -49,6 +49,7 @@ from .dependency_lock import (
 from .trusted_catalog import (
     CatalogGateResult,
     CatalogPackage,
+    LicensePolicy,
     TrustedCatalogError,
     VerifiedCatalog,
     catalog_metadata_for_lock,
@@ -73,6 +74,7 @@ __all__ = [
     "CachedArtifact",
     "CatalogGateResult",
     "CatalogPackage",
+    "LicensePolicy",
     "DependencyGateResult",
     "DependencyLock",
     "DependencyLockError",

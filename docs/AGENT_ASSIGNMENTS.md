@@ -160,3 +160,15 @@ PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-developm
 | Autonomous Software Factory | F0 contract, F1 inert Windows source-ZIP generator and F2 lock/cache/SBOM foundation implemented locally | Publish coherent PR, exact-head CI, then F2.1 trusted catalog and F3 isolation | No dependency install or generated-code execution |
 | Platforms, Cloud and Infrastructure | Existing hosted Windows/Android baseline retained | Re-run Windows/security and Android CI on this candidate SHA | No physical-device acceptance claimed |
 | Central supervisor | 124 focused tests passed; startup/compile/extension syntax passed | Publish development-branch candidate and inspect exact-head CI | Sequential work only; no independent agent process claimed |
+
+
+## 2026-12-04 — current supervised assignments
+
+| Workstream | Current state | Next bounded gate | Acceptance boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider and Anthropic compatibility baseline retained; exact baseline CI green | Real provider interoperability and measured Arabic/multilingual embedding relevance | No live credentials or real-model quality acceptance claimed |
+| Autonomous Software Factory | F0–F2 on development baseline; F2.1 Ed25519 catalog verifier staged for review | Exact-head CI, then authoritative catalog publisher/trust-root lifecycle; F3 OS isolation after independent review | No dependency acquisition, installation, build worker or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows/security and Android CI passed on baseline `eb51cd3` | Re-run both workflows on the integrated F2.1 exact head; physical device/network/audio checks remain | Baseline CI is not physical-device acceptance or production signing |
+| Central supervisor | Sequential coordination and evidence review | Integrate only after exact-head CI; maintain checkpoint, roadmap, acceptance and test evidence | No independent agents are claimed as running |
+
+The temporary staging branch is `codex/f2.1-trusted-catalog-staging`. The intended integration target remains `codex/cognitive-development`; `main` stays unchanged.

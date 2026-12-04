@@ -16,7 +16,7 @@ A catalog is accepted only when all of the following are true:
 6. The issue/expiry window is valid and no longer than 30 days.
 7. Advisory check timestamps are no older than seven days and are not in the future.
 8. Package entries are uniquely sorted after PEP 503 name normalization, pinned to exact versions and SHA-256 digests, and use the canonical HTTPS PyPI project URL.
-9. License metadata has bounded SPDX-expression syntax, and release requires an explicit caller-supplied SPDX identifier allowlist; no license is implicitly approved. Advisory status is explicitly clear, affected or unknown.
+9. License metadata is parsed with pinned license-expression 30.4.4 against SPDX License List 3.26 in strict validation mode; aliases are canonicalized and unknown identifiers are rejected. Custom LicenseRef/DocumentRef expressions are intentionally unsupported in catalog v1. Release additionally requires an explicit caller-supplied SPDX identifier allowlist; no license is implicitly approved. Advisory status is explicitly clear, affected or unknown.
 
 The application must persist the highest accepted sequence for each catalog identity outside the catalog itself. The verifier deliberately requires the caller to provide that floor; it does not pretend that an in-memory default prevents replay across restarts. Key rotation and revocation are performed by updating the externally protected trust store and revocation set. No production public or private key is embedded in the repository.
 
@@ -49,3 +49,8 @@ The 20 focused standalone verifier/policy tests use ephemeral Ed25519 test keys 
 ## Integrated verification record
 
 The verifier/policy core was squash-merged into `codex/cognitive-development` at `01468df`. Windows/security and Android exact-head CI passed; see `docs/TEST_EVIDENCE.md` for run IDs, test counts, artifact IDs and digests. This does not certify a production catalog publisher or production signing.
+
+
+## Strict SPDX parser hardening — pending exact-head CI
+
+The ad-hoc grammar-only parser has been replaced by `license-expression==30.4.4` (with `boolean.py==5.0` pinned). The library's bundled SPDX License List 3.26 is newer than PEP 639's minimum 3.17 requirement. Catalog v1 deliberately rejects custom LicenseRef/DocumentRef expressions until the associated license text can be independently bound and reviewed. The exact-head CI rerun is required before this change is accepted. PyPI currently reports no provenance attestation for these parser distributions; exact versions are pinned and pip-audit must pass, but provenance remains a supply-chain caveat.

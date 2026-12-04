@@ -43,4 +43,9 @@ A valid signature proves that the configured key signed the payload; it does not
 
 ## Verification coverage
 
-The 20 focused standalone verifier/policy tests use ephemeral Ed25519 test keys and cover signature tampering, unknown/revoked keys, strict JSON, canonical base64, expiry/future timestamps, sequence rollback, stale advisory data, source URL restrictions, SPDX syntax, package-name normalization, digest mismatch, missing metadata and affected/unknown advisories. Hosted exact-head Windows/security and Android CI remains required for the integrated candidate.
+The 20 focused standalone verifier/policy tests use ephemeral Ed25519 test keys and cover signature tampering, unknown/revoked keys, strict JSON, canonical base64, expiry/future timestamps, sequence rollback, stale advisory data, source URL restrictions, SPDX syntax, package-name normalization, digest mismatch, missing metadata and affected/unknown advisories. The integrated verifier/policy core passed exact-head Windows/security and Android CI on development commit 01468df. Production publisher, live feed, key custody, persistent sequence storage and audited rotation/revocation remain open.
+
+
+## Integrated verification record
+
+The verifier/policy core was squash-merged into `codex/cognitive-development` at `01468df`. Windows/security and Android exact-head CI passed; see `docs/TEST_EVIDENCE.md` for run IDs, test counts, artifact IDs and digests. This does not certify a production catalog publisher or production signing.

@@ -79,3 +79,12 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - The dependency release gate requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. If the policy is omitted, malformed, or any identifier in a package expression is not allow-listed, the dependency gate blocks.
 - The SPDX SBOM may still record verified declared-license metadata and advisory findings; SBOM generation must not hide a disallowed or affected package.
 - No implicit global license allowlist is embedded. Policy ownership and review remain explicit; source-publisher correctness and authoritative feed ingestion remain separate open gates.
+
+
+## Decision — 2026-12-04 — F2.1 core integrated into development only
+
+- PR #7 was squash-merged into `codex/cognitive-development` as `01468df` after the staging candidate passed exact-head Windows/security and Android CI.
+- The merged development head then passed Windows/security (1,370 passed, 3 skipped) and Android Debug/unsigned Release build plus API 35 emulator startup.
+- PR #6 remains Draft. No merge to `main` is authorized; `main` remains at `8fcbeae`.
+- F2.1 verifier/policy core is accepted as an engineering increment, not as a production catalog service. Authoritative publisher/feed, protected keys, persistent sequence floor, audited key rotation/revocation and F3 OS isolation remain open.
+- Windows Authenticode and Android release signing were skipped. Artifacts are unsigned where indicated; do not describe them as production-signed.

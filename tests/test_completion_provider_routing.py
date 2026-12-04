@@ -498,13 +498,21 @@ def test_ui_progress_callback_uses_selected_non_groq_provider(monkeypatch):
     assert sent == ["selected"]
 
 
-def test_explicit_local_chat_uses_only_configured_loopback_and_keeps_provider(monkeypatch):
+@pytest.mark.parametrize("settings_source", ["environment", "saved", "reconfigured"])
+def test_explicit_local_chat_uses_only_configured_loopback_and_keeps_provider(monkeypatch, settings_source):
     monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
     monkeypatch.setenv("YAA_LOCAL_CHAT_MODEL", "local-chat")
     monkeypatch.setenv("YAA_LOCAL_PORT", "8081")
     monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
     monkeypatch.setattr(runtime.requests, "post", lambda *a, **kw: pytest.fail("Cloud request attempted"))
-    engine = runtime.LocalAIRuntime()
+    local_settings = {}
+    if settings_source != "environment":
+        monkeypatch.setenv("YAA_LOCAL_CHAT_MODEL", "ignored-model")
+        monkeypatch.setenv("YAA_LOCAL_PORT", "9999")
+        local_settings = {"local_chat_model": "local-chat", "local_chat_port": "8081"}
+    engine = runtime.LocalAIRuntime(**(local_settings if settings_source == "saved" else {}))
+    if settings_source == "reconfigured":
+        engine.reconfigure(engine.context_tokens, engine.threads, **local_settings)
     configured = engine._provider
     observed = []
 

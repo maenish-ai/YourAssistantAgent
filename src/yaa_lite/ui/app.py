@@ -194,6 +194,8 @@ class App(tk.Tk):
                 provider_id=self.settings_obj.ai_provider,
                 provider_model=self.settings_obj.ai_model,
                 provider_base_url=self.settings_obj.ai_base_url,
+                local_chat_model=self.settings_obj.local_chat_model,
+                local_chat_port=self.settings_obj.local_chat_port,
             )
         if self.browser_bridge is None:
             try:
@@ -571,6 +573,8 @@ class App(tk.Tk):
             retry_count=settings.hammer_retry_count, performance_mode=settings.performance_mode,
             provider_id=settings.ai_provider, provider_model=settings.ai_model,
             provider_base_url=settings.ai_base_url,
+            local_chat_model=settings.local_chat_model,
+            local_chat_port=settings.local_chat_port,
             refresh_provider=True,
         )
         self.facebook.update_settings(settings)

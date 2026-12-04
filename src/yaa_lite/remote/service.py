@@ -2159,7 +2159,7 @@ class RemoteAssistant:
             try:
                 reply = local_chat(QWEN, parts[1])
             except LocalAIError as exc:
-                reply = ('اضبط YAA_LOCAL_CHAT_MODEL ومنفذ YAA_LOCAL_PORT على الكمبيوتر.'
+                reply = ('على الكمبيوتر، افتح إعدادات الذكاء الاصطناعي ثم أدخل اسم النموذج ومنفذه في قسم المحادثة المحلية.'
                          if exc.code == 'local_configuration'
                          else 'تعذّر الحصول على جواب من النموذج المحلي.')
             with self._lock:

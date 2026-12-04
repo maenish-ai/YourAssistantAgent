@@ -193,6 +193,12 @@ class SettingsView(ttk.Frame):
                   style="Muted.TLabel",wraplength=700).grid(row=6,column=0,columnspan=2,sticky="w",pady=(0,8))
         self._row_combo(b,7,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
         self._row_combo(b,8,self.t("إعادة المحاولة","Automatic retries"),"hammer_retry_count",self.settings.hammer_retry_count,[0,1,2])
+        local = self._section(self.t("المحادثة المحلية", "Local chat"), self.t(
+            "استخدم /local من الهاتف لإرسال سؤالك إلى خادم النموذج على هذا الكمبيوتر. المنفذ الافتراضي 8080.",
+            "Use /local from your phone to send a question to the model server on this computer. The default port is 8080."
+        ))
+        self._row_entry(local, 1, self.t("اسم النموذج المحلي", "Local model name"), "local_chat_model", self.settings.local_chat_model)
+        self._row_entry(local, 2, self.t("منفذ الخادم المحلي", "Local server port"), "local_chat_port", self.settings.local_chat_port, width=12)
         p=self._section(self.t("إعدادات متقدمة للأداء","Advanced performance"))
         self._row_combo(p,1,"Context","context_tokens",self.settings.context_tokens,[768,1024,1536,2048])
         self._row_combo(p,2,"CPU threads","threads",self.settings.threads,[1,2])
@@ -730,6 +736,11 @@ class SettingsView(ttk.Frame):
                 raise ValueError(self.t("مزود غير مدعوم.", "Unsupported provider."))
             updated.ai_model=str(self._value("ai_model","")).strip()[:160]
             updated.ai_base_url=str(self._value("ai_base_url","")).strip()[:512]
+            updated.local_chat_model = str(self._value("local_chat_model", self.settings.local_chat_model)).strip()[:160]
+            port = str(self._value("local_chat_port", self.settings.local_chat_port)).strip()
+            if port and (not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535):
+                raise ValueError(self.t("أدخل منفذاً محلياً بين 1 و65535.", "Enter a local port between 1 and 65535."))
+            updated.local_chat_port = port
             api_key=str(self._value("ai_provider_api_key","")).strip()
             secret_name = {
                 "openai_compatible": "ai-provider-custom",

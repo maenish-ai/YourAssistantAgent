@@ -966,6 +966,8 @@ class LocalAIRuntime:
         provider_id: str = "groq",
         provider_model: str = "",
         provider_base_url: str = "",
+        local_chat_model: str = "",
+        local_chat_port: str = "",
     ):
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else "balanced"
         # Legacy settings are retained so old settings/tests remain compatible.
@@ -978,6 +980,8 @@ class LocalAIRuntime:
         self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "anthropic", "local"} else "groq"
         self.provider_model = provider_model.strip()
         self.provider_base_url = provider_base_url.strip()
+        self.local_chat_model = local_chat_model.strip()
+        self.local_chat_port = local_chat_port.strip()
         self._provider: _CompletionProvider = self._build_provider()
         # A selected local/custom model is not an active profile until its
         # first successful probe or completion. Preserve the legacy UI contract.
@@ -1037,6 +1041,9 @@ class LocalAIRuntime:
         provider_model: str | None = None,
         provider_base_url: str | None = None,
         refresh_provider: bool = False,
+        *,
+        local_chat_model: str | None = None,
+        local_chat_port: str | None = None,
     ) -> None:
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else self.performance_mode
         changed = False
@@ -1046,6 +1053,10 @@ class LocalAIRuntime:
         if provider_model is not None and provider_model != self.provider_model:
             self.provider_model = provider_model.strip()
             changed = True
+        if local_chat_model is not None:
+            self.local_chat_model = local_chat_model.strip()
+        if local_chat_port is not None:
+            self.local_chat_port = local_chat_port.strip()
         if provider_base_url is not None and provider_base_url != self.provider_base_url:
             self.provider_base_url = provider_base_url.strip()
             changed = True
@@ -1248,10 +1259,11 @@ class LocalAIRuntime:
 
     def chat_local(self, profile: AgentProfile, text: str, *, timeout: int = 20) -> str:
         """Reply using only an explicitly configured localhost model."""
-        model = os.environ.get("YAA_LOCAL_CHAT_MODEL", "").strip()
+        model = self.local_chat_model or os.environ.get("YAA_LOCAL_CHAT_MODEL", "").strip()
         if not model:
             raise LocalAIError("Configure YAA_LOCAL_CHAT_MODEL for local-only chat.", code="local_configuration")
-        provider = _LoopbackProvider(model, os.environ.get("YAA_LOCAL_PORT", "8080").strip())
+        port = self.local_chat_port or os.environ.get("YAA_LOCAL_PORT", "8080").strip()
+        provider = _LoopbackProvider(model, port)
         return self._chat_completion(
             profile, [{"role": "user", "content": text[:3000]}], 512, timeout,
             status=None, safe_mode=0, local_provider=provider,

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from license_expression import ExpressionError, ExpressionParseError, get_spdx_licensing
 
 MAX_CATALOG_BYTES = 1024 * 1024
 MAX_CATALOG_PACKAGES = 4096
@@ -34,9 +35,9 @@ _VERSION = re.compile(
     r"(?:\+[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$"
 )
 _CATALOG_ID = re.compile(r"^[a-z][a-z0-9._-]{0,63}$")
-_LICENSE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+:-]{0,127}$")
+_LICENSE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]{0,127}$")
 _ADVISORY_ID = re.compile(r"^(?:CVE-\d{4}-\d{4,}|GHSA-[A-Za-z0-9-]{4,})$")
-_LICENSE_TOKEN = re.compile(r"\s*(\(|\)|AND\b|OR\b|WITH\b|[A-Za-z0-9][A-Za-z0-9.+:-]*)", re.I)
+_SPDX_LICENSING = get_spdx_licensing()
 _VERIFIED_MARKER = object()
 
 
@@ -75,12 +76,8 @@ class LicensePolicy:
         if not isinstance(values, (set, frozenset)) or not values:
             raise TrustedCatalogError("License policy must contain an explicit non-empty allowlist.")
         normalized = frozenset(values)
-        if any(
-            not isinstance(item, str) or not _LICENSE_ID.fullmatch(item)
-            or item.upper() in {"AND", "OR", "WITH"}
-            for item in normalized
-        ):
-            raise TrustedCatalogError("License policy contains an invalid SPDX identifier.")
+        if any(not _is_known_spdx_policy_identifier(item) for item in normalized):
+            raise TrustedCatalogError("License policy contains an invalid or unsupported SPDX identifier.")
         object.__setattr__(self, "allowed_license_ids", normalized)
 
 
@@ -169,85 +166,49 @@ def _parse_timestamp(value: object, field_name: str) -> datetime:
         raise TrustedCatalogError(f"Catalog {field_name} is not a valid UTC timestamp.") from exc
 
 
+def _parse_spdx_expression(expression: object):
+    """Parse only strict SPDX License List identifiers; custom LicenseRef is not supported in v1."""
+    if (
+        not isinstance(expression, str)
+        or not expression
+        or len(expression) > 256
+        or re.search(r"\\b(?:DocumentRef|LicenseRef)-", expression, re.I)
+    ):
+        return None
+    try:
+        return _SPDX_LICENSING.parse(expression, validate=True, strict=True)
+    except (ExpressionError, ExpressionParseError, TypeError, ValueError):
+        return None
+
+
 def _license_expression_is_valid(expression: object) -> bool:
-    """Validate the conservative SPDX expression grammar (IDs, AND/OR/WITH, parentheses)."""
-    if not isinstance(expression, str) or not expression or len(expression) > 256:
-        return False
-    tokens = []
-    position = 0
-    while position < len(expression):
-        match = _LICENSE_TOKEN.match(expression, position)
-        if not match:
-            return False
-        tokens.append(match.group(1))
-        position = match.end()
-    if not tokens:
-        return False
-    index = 0
-
-    def parse_atom() -> bool:
-        nonlocal index
-        if index >= len(tokens):
-            return False
-        token = tokens[index]
-        if token == "(":
-            index += 1
-            if not parse_or() or index >= len(tokens) or tokens[index] != ")":
-                return False
-            index += 1
-            return True
-        if token in {"AND", "OR", "WITH", ")", "("}:
-            return False
-        index += 1
-        return True
-
-    def parse_with() -> bool:
-        nonlocal index
-        atom_start = index
-        if not parse_atom():
-            return False
-        # SPDX WITH applies to one license identifier, not a parenthesized expression.
-        if index < len(tokens) and tokens[index].upper() == "WITH":
-            if tokens[atom_start] == "(":
-                return False
-            index += 1
-            if index >= len(tokens) or tokens[index].upper() in {"AND", "OR", "WITH"} or tokens[index] in {"(", ")"}:
-                return False
-            index += 1
-        return True
-
-    def parse_and() -> bool:
-        nonlocal index
-        if not parse_with():
-            return False
-        while index < len(tokens) and tokens[index].upper() == "AND":
-            index += 1
-            if not parse_with():
-                return False
-        return True
-
-    def parse_or() -> bool:
-        nonlocal index
-        if not parse_and():
-            return False
-        while index < len(tokens) and tokens[index].upper() == "OR":
-            index += 1
-            if not parse_and():
-                return False
-        return True
-
-    return parse_or() and index == len(tokens)
+    return _parse_spdx_expression(expression) is not None
 
 
 def _license_expression_identifiers(expression: str) -> frozenset[str]:
-    if not _license_expression_is_valid(expression):
+    parsed = _parse_spdx_expression(expression)
+    if parsed is None:
         raise TrustedCatalogError("Catalog package SPDX license expression is invalid.")
-    identifiers = set()
-    for match in _LICENSE_TOKEN.finditer(expression):
-        token = match.group(1)
-        if token not in {"(", ")"} and token.upper() not in {"AND", "OR", "WITH"}:
-            identifiers.add(token)
-    return frozenset(identifiers)
+    return frozenset(symbol.key for symbol in _SPDX_LICENSING.license_symbols(parsed))
+
+
+def _is_known_spdx_policy_identifier(identifier: object) -> bool:
+    if (
+        not isinstance(identifier, str)
+        or not _LICENSE_ID.fullmatch(identifier)
+        or identifier.upper() in {"AND", "OR", "WITH"}
+    ):
+        return False
+    parsed = _parse_spdx_expression(identifier)
+    if parsed is not None:
+        symbols = _SPDX_LICENSING.license_symbols(parsed)
+        if len(symbols) == 1 and symbols[0].key == identifier:
+            return True
+    # SPDX exceptions are valid only after WITH; validate them in that grammar.
+    exception_expression = _parse_spdx_expression(f"MIT WITH {identifier}")
+    if exception_expression is None:
+        return False
+    return any(symbol.key == identifier for symbol in _SPDX_LICENSING.license_symbols(exception_expression))
 
 
 def _validate_source_url(name: str, version: str, source_url: object) -> str:
@@ -288,9 +249,10 @@ def _parse_package(value: object, issued_at: datetime, now: datetime) -> Catalog
     if value["registry_id"] != "pypi.org":
         raise TrustedCatalogError("Only the explicitly supported pypi.org registry is accepted.")
     source_url = _validate_source_url(name, version, value["source_url"])
-    license_expression = value["license_expression"]
-    if not _license_expression_is_valid(license_expression):
-        raise TrustedCatalogError("Catalog package SPDX license expression is invalid.")
+    parsed_license = _parse_spdx_expression(value["license_expression"])
+    if parsed_license is None:
+        raise TrustedCatalogError("Catalog package SPDX license expression is invalid or uses an unsupported custom LicenseRef.")
+    license_expression = str(parsed_license)
     status = value["advisory_status"]
     if not isinstance(status, str) or status not in {"clear", "affected", "unknown"}:
         raise TrustedCatalogError("Catalog advisory status is invalid.")

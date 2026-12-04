@@ -439,7 +439,8 @@ def test_groq_does_not_retry_before_long_provider_cooldown(monkeypatch, http_dat
     assert requests_made == [runtime.GROQ_API_URL]
 
 
-def test_provider_cooldown_blocks_later_requests_until_expiration(monkeypatch):
+@pytest.mark.parametrize("cooldown", [3, 60])
+def test_provider_cooldown_blocks_later_requests_until_expiration(monkeypatch, cooldown):
     monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
     monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
     now = [100.0]
@@ -449,12 +450,12 @@ def test_provider_cooldown_blocks_later_requests_until_expiration(monkeypatch):
     def post(url, **options):
         sent.append(url)
         if len(sent) == 1:
-            return SimpleNamespace(ok=False, status_code=429, headers={"Retry-After": "60"})
+            return SimpleNamespace(ok=False, status_code=429, headers={"Retry-After": str(cooldown)})
         return SimpleNamespace(ok=True, json=lambda: {"choices": [{"message": {"content": "ready"}}]})
 
     monkeypatch.setattr(runtime.requests, "post", post)
     engine = runtime.LocalAIRuntime(retry_count=0)
-    for instant in (100, 159):
+    for instant in (100, 100 + cooldown - 1):
         now[0] = instant
         with pytest.raises(runtime.LocalAIError) as exc:
             engine.chat(QWEN, [], 128, 12)
@@ -469,7 +470,7 @@ def test_provider_cooldown_blocks_later_requests_until_expiration(monkeypatch):
     assert exc.value.code == "rate_limit"
     assert sent == [runtime.GROQ_API_URL]
 
-    now[0] = 160
+    now[0] = 100 + cooldown
     assert engine.chat(QWEN, [], 128, 12) == "ready"
     assert len(sent) == 2
 

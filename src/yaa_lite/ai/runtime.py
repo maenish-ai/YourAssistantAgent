@@ -46,7 +46,8 @@ class LocalAIError(RuntimeError):
             if type(retry_after) in {int, float} and math.isfinite(retry_after)
             else None
         )
-        self.retryable = retryable is True and (
+        self.transient = retryable is True
+        self.retryable = self.transient and (
             self.retry_after is None or self.retry_after <= _MAX_AUTOMATIC_RETRY_WAIT
         )
 
@@ -1124,7 +1125,7 @@ class LocalAIRuntime:
                 self._provider_cooldown = None
 
     def _record_provider_cooldown(self, provider, error):
-        if not error.retry_after or error.retryable:
+        if not error.transient or not error.retry_after:
             return
         with self._lock:
             if self._provider is provider:

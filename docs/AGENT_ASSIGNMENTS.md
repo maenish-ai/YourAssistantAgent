@@ -175,3 +175,8 @@ The temporary staging branch is `codex/f2.1-trusted-catalog-staging`. The intend
 
 
 F2.1 acceptance now includes a caller-supplied non-empty SPDX LicensePolicy allowlist. No implicit license approval is permitted; the gate blocks missing or disallowed policy. Current policy-hardened staging candidate is awaiting fresh exact-head CI; the earlier green candidate is not reusable evidence.
+
+
+## F2.1 integration checkpoint — 2026-12-04
+
+The signed-catalog verifier and caller-supplied SPDX LicensePolicy are now merged into `codex/cognitive-development` at `01468df`; exact-head Windows/security and Android CI passed. The next factory workstream is the authoritative publisher and durable trust-root lifecycle. F3 remains a hard prerequisite before execution. No production publisher, signing key, or independent agent run is claimed.

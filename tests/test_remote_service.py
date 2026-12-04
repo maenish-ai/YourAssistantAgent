@@ -2850,3 +2850,23 @@ def test_local_calculator_bypasses_model_and_preserves_approval(conversation, mo
     assistant.text('/calc 1/0')
     assert 'القسمة على صفر' in conversation.events[-1]['text']
     assert assistant._approval is approval
+
+
+def test_explicit_local_chat_does_not_consume_approval_or_persist_private_text(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    prompt = 'سؤال محلي خاص'
+    result = 'جواب محلي خاص'
+
+    def chat_local(profile, text):
+        assert text == prompt
+        return result
+
+    assistant.runtime = SimpleNamespace(chat_local=chat_local)
+    assistant.text('/local ' + prompt)
+    assert conversation.events[-1]['text'] == result
+    assert assistant._approval is approval
+    history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+    assert prompt not in history and result not in history

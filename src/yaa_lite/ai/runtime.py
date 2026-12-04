@@ -1195,10 +1195,13 @@ class LocalAIRuntime:
         safe_mode: int | bool,
         temperature: float = 0.25,
         system_prompt: str | None = None,
+        *,
+        local_provider: _LoopbackProvider | None = None,
     ) -> str:
         system = system_prompt if system_prompt is not None else profile.system_prompt
+        provider = local_provider or self._provider
         payload = {
-            "model": self._provider.model,
+            "model": provider.model,
             "messages": [{"role": "system", "content": system}] + [
                 {"role": str(m.get("role") or "user"), "content": str(m.get("content") or "")}
                 for m in messages
@@ -1207,16 +1210,17 @@ class LocalAIRuntime:
             "max_completion_tokens": max(64, min(int(max_tokens), 4096)),
             "stream": False,
         }
-        data = self._post(payload, timeout=timeout, status=status)
+        data = (local_provider.post(payload, timeout, status, self._write_log) if local_provider
+                else self._post(payload, timeout=timeout, status=status))
         choice = (data.get("choices") or [{}])[0] if isinstance(data, dict) else {}
         message = choice.get("message") if isinstance(choice, dict) else None
         text = str(message.get("content") or "") if isinstance(message, dict) else ""
         text = _strip_reasoning(text)
         if not text:
-            if self.using_local_model:
+            if provider.is_local:
                 raise LocalAIError("The local model returned no usable text.", code="local_response")
-            raise RuntimeError(f"{self._provider.name} returned an empty completion.")
-        self._write_log(f"{self._provider.name} reply received: chars={len(text)}")
+            raise RuntimeError(f"{provider.name} returned an empty completion.")
+        self._write_log(f"{provider.name} reply received: chars={len(text)}")
         return text
 
     def chat(
@@ -1241,6 +1245,17 @@ class LocalAIRuntime:
             )
 
         return self._run_with_retry(run, status=status)
+
+    def chat_local(self, profile: AgentProfile, text: str, *, timeout: int = 20) -> str:
+        """Reply using only an explicitly configured localhost model."""
+        model = os.environ.get("YAA_LOCAL_CHAT_MODEL", "").strip()
+        if not model:
+            raise LocalAIError("Configure YAA_LOCAL_CHAT_MODEL for local-only chat.", code="local_configuration")
+        provider = _LoopbackProvider(model, os.environ.get("YAA_LOCAL_PORT", "8080").strip())
+        return self._chat_completion(
+            profile, [{"role": "user", "content": text[:3000]}], 512, timeout,
+            status=None, safe_mode=0, local_provider=provider,
+        )
 
     def native_turn(
         self,

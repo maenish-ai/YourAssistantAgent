@@ -2146,6 +2146,26 @@ class RemoteAssistant:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
         parts = text.split(maxsplit=1)
+        if parts[0].casefold() == '/local':
+            if len(parts) != 2 or len(parts[1]) > 3000:
+                self._reply('أرسل /local ثم سؤالًا من 3000 حرف أو أقل.')
+                return
+            from ..ai.runtime import LocalAIError
+
+            local_chat = getattr(self.runtime, 'chat_local', None)
+            if not callable(local_chat):
+                self._reply('النموذج المحلي غير متاح في هذه الجلسة.')
+                return
+            try:
+                reply = local_chat(QWEN, parts[1])
+            except LocalAIError as exc:
+                reply = ('اضبط YAA_LOCAL_CHAT_MODEL ومنفذ YAA_LOCAL_PORT على الكمبيوتر.'
+                         if exc.code == 'local_configuration'
+                         else 'تعذّر الحصول على جواب من النموذج المحلي.')
+            with self._lock:
+                if self.session_id == request_session_id and self._reply_generation == reply_generation:
+                    self._reply(reply, persist=False)
+            return
         if parts[0].casefold() in {'/calc', '/احسب'}:
             from ..agent.calculator import calculate
 
@@ -2379,7 +2399,7 @@ class RemoteAssistant:
                         f'{status.get("done", 0)}/{status.get("total", 0)}\n'
                         'أرسل طلبك أو ZIP. راجع المعاينة واضغط موافق؛ كلمة نعم وحدها لا تنفّذ عملية.\n'
                         'محادثة جديدة: /new — إلغاء المعاينة: /cancel — الحالة: /status\n'
-                        'حساب محلي: /calc (٢ + ٣) × ٤')
+                        'حساب محلي: /calc (٢ + ٣) × ٤ — سؤال للنموذج المحلي: /local')
             return
         from .desktop_intent import is_desktop_request
         # A short ordinal reply can answer the immediately preceding computer

@@ -256,3 +256,9 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### حفظ المهلات القصيرة
 
 تُحفظ مهلة `Retry-After` الإيجابية للأخطاء المؤقتة داخل المشغّل حتى عند تعطيل إعادة المحاولة التلقائية. نجح 75 اختبارًا موجّهًا في `test_completion_provider_routing` و`test_model_tool_contract` و`test_groq_failure_diagnostics` و`test_local_model_provider`. اختُبرت مهلة 3 ثوانٍ و60 ثانية بساعة محاكاة، دون اتصال مدفوع.
+
+## سؤال محلي صريح من الهاتف
+
+`/local السؤال` يستخدم خادم إكمال محليًا على Windows عبر `127.0.0.1`. اضبط `YAA_LOCAL_CHAT_MODEL` باسم النموذج، و`YAA_LOCAL_PORT` عند اختلافه عن 8080. لا يُستدعى أي مزوّد آخر لهذه العملية، ولا تُرسل بيانات المحادثة السابقة أو مخطط الأدوات. لا يُضاف السؤال ولا الرد إلى سجل SQLite بواسطة خدمة الهاتف، ويظل الرد مرئيًا في أحداث المحادثة. لا يتغيّر اختيار المزوّد المعتاد.
+
+نجح 192 اختبارًا عبر `pytest -q --import-mode=importlib tests/test_completion_provider_routing.py tests/test_remote_service.py tests/test_local_model_provider.py tests/test_local_calculator.py` مع ملف مستخدم مؤقت. يشمل الاختبار طلب loopback محاكى، وبقاء الموافقة المعلّقة، ومسارات المزودين الحالية. لم تُختبر جودة نموذج محلي فعلي أو هاتف Windows/Android في هذه الدفعة.

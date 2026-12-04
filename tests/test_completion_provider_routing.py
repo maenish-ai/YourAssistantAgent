@@ -496,3 +496,40 @@ def test_ui_progress_callback_uses_selected_non_groq_provider(monkeypatch):
     result = engine.native_turn(QWEN, [], None, 128, 12, status=lambda _: None)
     assert result["content"] == "selected provider reply"
     assert sent == ["selected"]
+
+
+def test_explicit_local_chat_uses_only_configured_loopback_and_keeps_provider(monkeypatch):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setenv("YAA_LOCAL_CHAT_MODEL", "local-chat")
+    monkeypatch.setenv("YAA_LOCAL_PORT", "8081")
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    monkeypatch.setattr(runtime.requests, "post", lambda *a, **kw: pytest.fail("Cloud request attempted"))
+    engine = runtime.LocalAIRuntime()
+    configured = engine._provider
+    observed = []
+
+    class Session:
+        trust_env = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, **options):
+            observed.append((url, options))
+            assert self.trust_env is False
+            return SimpleNamespace(status_code=200, json=lambda: {
+                "choices": [{"message": {"content": "جواب محلي"}}],
+            })
+
+    monkeypatch.setattr(runtime.requests, "Session", Session)
+    assert engine.chat_local(QWEN, "سؤال خاص") == "جواب محلي"
+    assert engine._provider is configured
+    [(url, options)] = observed
+    assert url == "http://127.0.0.1:8081/v1/chat/completions"
+    assert options["allow_redirects"] is False
+    assert "headers" not in options
+    assert options["json"]["model"] == "local-chat"
+    assert "tools" not in options["json"]

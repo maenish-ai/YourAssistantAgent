@@ -2145,6 +2145,17 @@ class RemoteAssistant:
         if len(text) > 5000:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
+        parts = text.split(maxsplit=1)
+        if parts[0].casefold() in {'/calc', '/احسب'}:
+            from ..agent.calculator import calculate
+
+            try:
+                result = calculate(parts[1] if len(parts) == 2 else '')
+            except ValueError:
+                self._reply('أرسل عملية حسابية، مثل /calc (٢ + ٣) × ٤. القسمة على صفر غير صالحة.')
+            else:
+                self._reply(f'الناتج: {result}')
+            return
         if text.casefold() in {"/stop_file_plan", "/stop_mixed_plan"}:
             with self._lock:
                 active = bool(self._active_file_action_runs or self._active_mixed_workflow_runs)
@@ -2367,7 +2378,8 @@ class RemoteAssistant:
                         f'المهمة: {status.get("step", "idle")} '
                         f'{status.get("done", 0)}/{status.get("total", 0)}\n'
                         'أرسل طلبك أو ZIP. راجع المعاينة واضغط موافق؛ كلمة نعم وحدها لا تنفّذ عملية.\n'
-                        'محادثة جديدة: /new — إلغاء المعاينة: /cancel — الحالة: /status')
+                        'محادثة جديدة: /new — إلغاء المعاينة: /cancel — الحالة: /status\n'
+                        'حساب محلي: /calc (٢ + ٣) × ٤')
             return
         from .desktop_intent import is_desktop_request
         # A short ordinal reply can answer the immediately preceding computer

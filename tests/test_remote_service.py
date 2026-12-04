@@ -2832,3 +2832,21 @@ def test_semantic_memory_requires_consent_and_rechecks_visibility(conversation, 
     before = len(conversation.events)
     assistant.text('/memory_semantic موعد الجامعة')
     assert all('university appointment' not in r['text'] for r in conversation.events[before:])
+
+
+def test_local_calculator_bypasses_model_and_preserves_approval(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+
+    def unexpected_model(*args, **kwargs):
+        pytest.fail('Calculator invoked the model')
+
+    monkeypatch.setattr(conversation.controller, 'handle', unexpected_model)
+    assistant.text('/احسب (٢ + ٣) × ٤')
+    assert conversation.events[-1]['text'] == 'الناتج: 20'
+    assert assistant._approval is approval
+    assistant.text('/calc 1/0')
+    assert 'القسمة على صفر' in conversation.events[-1]['text']
+    assert assistant._approval is approval

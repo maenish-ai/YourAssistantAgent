@@ -244,3 +244,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ## احترام مهلة إعادة المحاولة للمزوّد
 
 نجح 29 اختبارًا موجّهًا باستخدام `pytest -q tests/test_completion_provider_routing.py tests/test_local_model_provider.py tests/test_runtime.py tests/test_groq_cloud_v230.py` بملف مستخدم مؤقت. شملت الاختبارات مهلة رقمية وتاريخ HTTP، وتحقق الاختبار من إرسال طلب واحد فقط إذا تجاوزت مهلة المزوّد حد الانتظار التلقائي. لا طلبات API مدفوعة في هذا الفحص. البناء المستضاف والقبول على الأجهزة يعتمدان على فحوص منفصلة.
+
+## الحساب المحلي من محادثة الهاتف
+
+نجح 16 اختبارًا موجّهًا عبر `pytest -q tests/test_local_calculator.py tests/test_remote_service.py -k 'calculator or arithmetic'`. تغطي الاختبارات الأرقام العربية والفارسية، الحساب العشري، الطلبات غير الصالحة والحفاظ على الموافقة المعلقة. يتحقق اختبار التكامل من تجاوز مسار النموذج. يدعم الأمر العمليات الأربع والأقواس بدقة عشرية تصل إلى 34 رقمًا معنويًا.

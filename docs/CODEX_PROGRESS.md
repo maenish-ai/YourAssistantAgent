@@ -897,3 +897,10 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 
 - تحديث F2.1: بوابة الاعتماديات صارت تشترط LicensePolicy صريحة تحتوي قائمة SPDX مسموحة وغير فارغة؛ غيابها أو وجود معرّف غير مسموح يمنع الإصدار. لا توجد موافقة ضمنية على أي ترخيص.
 - 20 اختباراً منفصلاً للمدقق والسياسة نجحت محلياً. نتائج CI السابقة (1,368 ناجحاً و3 متخطاة) تخص الالتزام `c4da6e5` قبل هذا التعديل؛ المرشح الحالي يحتاج إعادة Windows/security وAndroid على SHA الجديد.
+
+
+- دُمجت دفعة F2.1 عبر PR #7 بدمج squash في `codex/cognitive-development`، والالتزام الناتج `01468df`.
+- على رأس الفرع نفسه: Windows **1,370 ناجحاً، 3 متخطاة، 0 فشل**؛ فحوص pip-audit وBandit وcompileall وactionlint ناجحة؛ Android tests/lint وبناء Debug وRelease غير الموقّع ومحاكي API 35 ناجحة.
+- `main` بقي عند `8fcbeae` دون تغيير، والفرع متقدم بالتزامين. PR #6 ما زال Draft.
+- تم قبول نواة التحقق Ed25519 وسياسة SPDX فقط. publisher حي، مصدر بيانات authoritative، مفاتيح إنتاج، تخزين sequence دائم، تدوير/إلغاء المفاتيح، وF3 OS isolation ما زالت مفتوحة.
+- لا ندّعي اكتمال المشروع 100%، ولا نسمح بتنفيذ الاعتماديات أو الكود المولّد قبل F3.

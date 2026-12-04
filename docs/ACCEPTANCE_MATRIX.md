@@ -631,3 +631,25 @@ Do not merge or claim production readiness until the corrected exact-head CI is 
 | F6 platform UX | Factory review/approval/progress UI and physical-device acceptance | OPEN |
 
 The focused local factory/provider/settings suite passed 124 tests. Exact-head Windows/security and Android CI are pending; the factory is not production-ready or 100% accepted.
+
+
+## Development-branch baseline and F2.1 staging — 2026-12-04
+
+| Gate | Exact evidence | Status |
+| --- | --- | --- |
+| PR #6 head Windows tests/build | [Run 47283035432](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035432), source `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`: **1,346 passed, 3 skipped, 0 failed**; packaged EXE, installer and artifact upload passed | VERIFIED IN HOSTED CI |
+| PR #6 head security | Same Windows/security workflow: pip-audit found no known vulnerabilities; Bandit reported no issues at configured high-severity/high-confidence threshold; compileall and actionlint passed | VERIFIED IN HOSTED CI |
+| PR #6 head Android | [Run 47283035411](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035411): Gradle tests, lint, Debug and unsigned Release builds, and API 35 emulator MainActivity startup passed | VERIFIED IN HOSTED CI |
+| F2.1 signed catalog verifier | Ed25519 verifier, strict catalog parsing, PyPI-only source policy, sequence/expiry/advisory freshness checks, exact lock hash matching, explicit SPDX license allowlist enforcement and fail-closed gate/SBOM integration staged on `codex/f2.1-trusted-catalog-staging` | IMPLEMENTED; INTEGRATED CI PENDING |
+| F2.1 standalone verifier tests | 20 focused tests passed locally on Python 3.13.5; compileall passed | VERIFIED LOCALLY; PINNED-ENV CI PENDING |
+| Authoritative catalog publisher/feed | No live PyPI/license/advisory ingestion or publisher signing service exists yet | OPEN / NOT ACCEPTED |
+| Production trust-root lifecycle | Persistent anti-rollback storage, protected key custody, audited rotation and emergency revocation distribution remain external responsibilities | OPEN / BLOCKING |
+| F3 sandbox | No independently reviewed OS-isolated build/test worker | OPEN / BLOCKING BEFORE EXECUTION |
+| F4–F6 | Orchestration, verified artifact delivery and physical-platform UX remain incomplete | OPEN |
+
+The exact-head green baseline above belongs to `eb51cd3`, not the newer F2.1 staging candidate. Do not transfer those test results to the staging branch. Keep PR #6 Draft and keep `main` unchanged until the owner explicitly authorizes a release after the remaining acceptance gates.
+
+
+### F2.1 pre-policy hosted candidate evidence
+
+The earlier staging head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e` passed Windows **1,368 passed / 3 skipped / 0 failed**, security checks, and Android Debug/API 35 emulator smoke. Artifact evidence is in `TEST_EVIDENCE.md`. That SHA predates the explicit SPDX LicensePolicy requirement. The current staging head is a different candidate and remains **CI PENDING**; do not reuse the earlier green status as acceptance for it.

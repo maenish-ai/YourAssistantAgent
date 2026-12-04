@@ -242,3 +242,41 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 - F2 adds a canonical manifest-bound dependency lock, in-memory SHA-256 cache verification and SPDX 2.3 SBOM. Unverified registry/license/advisory fields remain unknown and block non-empty dependency sets.
 - Focused factory/provider/settings verification: **124 passed**. Startup self-test, Python compilation and browser-extension syntax checks passed locally. The full suite and local Android Gradle build are not claimed; local Bandit/pip-audit are unavailable.
 - No dependency is downloaded, extracted or installed; no generated code or package is executed. F2.1 authoritative catalog ingestion and F3 OS isolation remain open. Exact-head Windows/security and Android CI are required before acceptance.
+
+
+## 2026-12-04 — verified baseline and F2.1 continuation
+
+### Source of truth
+- Repository: `maenish-ai/YourAssistantAgent`.
+- Protected integration branch: `codex/cognitive-development`, baseline head `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`.
+- `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; no direct write or merge to main is authorized by this checkpoint.
+- PR #6 remains Draft, base `main`, head `codex/cognitive-development`. Keep it Draft while product and external acceptance gates remain open.
+- A temporary review branch `codex/f2.1-trusted-catalog-staging` contains the F2.1 implementation candidate. It is not yet merged into `codex/cognitive-development`.
+
+### Exact baseline evidence
+- Windows CI on `eb51cd3`: 1,346 passed, 3 skipped, 0 failed; packaged EXE and Inno Setup succeeded.
+- Security checks on the same SHA: pip-audit no known vulnerabilities, Bandit no configured high-severity/high-confidence findings, compileall and actionlint passed.
+- Android CI on the same SHA: Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator MainActivity startup passed.
+- Artifact IDs and archive digests are recorded in `TEST_EVIDENCE.md`. Authenticode was skipped and Android Release remains unsigned.
+
+### F2.1 implementation candidate
+- Added an offline Ed25519 verifier for a strict signed catalog, with explicit caller-managed trust keys/revocations, mandatory anti-rollback floor, 30-day maximum catalog validity, seven-day advisory freshness, canonical PyPI source URLs, exact version/digest matching and bounded SPDX-expression syntax.
+- Connected verified catalog data to the dependency release gate and SPDX SBOM output. Missing/mismatched/affected/unknown metadata remains fail-closed.
+- Local focused verifier and explicit SPDX license-policy tests: 20 passed; module compileall passed. Four integrated regression tests were added but await the exact staging-head CI.
+- This is a verifier core, **not** a live authoritative publisher. No production key custody, persistent sequence store, ingestion pipeline, independent source reconciliation or emergency revocation service exists yet.
+
+### Remaining gates and next action
+1. Run exact-head Windows/security and Android CI on the complete F2.1 staging candidate.
+2. Fix any regression and repeat CI on the corrected exact SHA.
+3. Only after green exact-head evidence, merge the staging PR into `codex/cognitive-development` using a normal non-force update; keep `main` untouched.
+4. Implement authoritative catalog ingestion and durable trust-root lifecycle as separate gates.
+5. Keep F3 OS isolation, F4 orchestration, F5 delivery, F6 UX, live model/embedding evaluation, physical-device tests, independent security review and production signing open until evidence exists.
+
+No production readiness or 100% completion is claimed.
+
+
+## 2026-12-04 — F2.1 license-policy hardening
+
+The release gate now requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. A missing policy blocks dependency release; any identifier outside the allowlist blocks; no implicit default license approval exists. SPDX SBOM output may still record signed declared-license metadata and advisory findings without hiding them.
+
+The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), security checks and Android Debug/API 35 smoke, but that run predates this LicensePolicy change. The current staging head must pass a fresh exact-head CI run before integration into `codex/cognitive-development`.

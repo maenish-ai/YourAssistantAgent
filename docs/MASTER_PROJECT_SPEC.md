@@ -2,7 +2,7 @@
 
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
-**Integration target:** `main` through reviewed pull requests  
+**Integration target:** `codex/cognitive-development`; keep `main` unchanged until explicit owner release approval  
 **Status:** Active development; not yet accepted as production-ready
 
 ## 1. Product objective

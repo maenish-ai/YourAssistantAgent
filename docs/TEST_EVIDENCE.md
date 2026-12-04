@@ -189,3 +189,33 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 | Android Gradle / exact-head CI | Candidate must be published first | PENDING |
 
 The default build backend is unavailable. No network/dependency acquisition, package extraction/installation, generated-code execution, physical-device acceptance, independent sandbox review or production signing is claimed.
+
+
+## Exact PR #6 head CI — 2026-12-04 — `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`
+
+- Windows [workflow 47283035432](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035432): **1,346 passed, 3 skipped, 0 failed** in 247.35 seconds. App startup self-test, UI/extension syntax, lexical-memory probe, packaged EXE startup, Inno Setup, SHA-256 and artifact upload succeeded.
+- Windows dependency/static-security job: pip-audit reported no known vulnerabilities; Bandit reported no issues at the configured `-lll -iii` threshold; Python compileall and actionlint passed.
+- Windows Setup artifact `15815889369`: 55,205,223 bytes; GitHub artifact archive digest `sha256:3d8c3d8989ad67499385cacc050a01ab000594631aeaf0c562b60698e96ace5`. Authenticode signing was skipped.
+- Android [workflow 47283035411](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035411): Gradle unit tests, lint, Debug and unsigned Release builds, plus API 35 emulator startup/MainActivity smoke test succeeded.
+- Android Debug artifact `15815484770`: 128,868,983 bytes; GitHub artifact archive digest `sha256:038486c63d6bb07b8125a94cd88de14210c4d156a02e501f210fda08515c5626`.
+- Android unsigned Release artifact `15816741167`: 127,341,462 bytes; GitHub artifact archive digest `sha256:4b429c968abd440bb2816dde7abde7b57e908c114122838ac2e17fa6f2b0e499`.
+- These are exact-head hosted CI results for `eb51cd3`. They are not evidence for later commits, physical-device certification, production signing, live provider interoperability or overall V3.0 acceptance.
+
+## F2.1 signed catalog verifier — local focused evidence and pending integration
+
+- Added an offline Ed25519 signed-catalog verifier with strict duplicate-key JSON parsing, canonical-payload signature verification, explicit caller-supplied trust keys, revoked-key rejection, required anti-rollback sequence floor, bounded expiry, fresh advisory metadata, canonical PyPI source URLs, exact versions/SHA-256, SPDX-expression syntax checks and PEP 503 package-name normalization.
+- Added fail-closed integration to the dependency release gate and optional signed metadata enrichment for SPDX 2.3 output. Affected/unknown advisory findings remain visible and block release.
+- Focused standalone verifier and license-policy suite: **20 passed** on Python 3.13.5 in an isolated local harness; module compileall passed. Local cryptography runtime was 46.0.4, not the repository's pinned CI environment. Bandit is not installed in this local harness.
+- Four integration regression tests were added for the real manifest/lock/gate/SBOM path. They have **not yet run** locally; the staging candidate must pass exact-head Windows/security and Android CI before it is merged into the development branch.
+- No production catalog publisher, authoritative live metadata feed, protected signing key, durable sequence store, or key-rotation/revocation service is included. A signature authenticates the configured publisher only; it does not establish that publisher data is complete or correct.
+- Staging work is isolated on `codex/f2.1-trusted-catalog-staging`; `codex/cognitive-development` and `main` are not changed by this staging work.
+
+
+## F2.1 pre-policy integration candidate — exact head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e`
+
+- Windows [run 47289218512](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218512): **1,368 passed, 3 skipped, 0 failed** in 268.49 seconds. EXE startup, installer build and artifact upload succeeded.
+- Security job in the same run: pip-audit reported no known vulnerabilities; Bandit reported no issues at `-lll -iii`; compileall and actionlint passed.
+- Windows Setup artifact `15819943490`: 55,197,412 bytes; archive digest `sha256:756229b5130660fa20b52b23d758d27e017e6e608c888728dac8ecbe4296b61c`. Authenticode signing was skipped.
+- Android [run 47289218586](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218586): Gradle build/tests/lint succeeded and MainActivity started on API 35 emulator.
+- Android Debug artifact `15819016526`: 128,868,990 bytes; archive digest `sha256:b92dcdc717573d308a0fd665cfc17b71a14b2c91dfc30dd4cd0d3a6908991592`. Release APK was not built on this temporary staging head.
+- **Important:** these hosted results belong to `c4da6e5`, before the subsequent explicit LicensePolicy hardening. They are not evidence for the current staging head. The current candidate has 20 focused standalone tests passing locally; its four integrated regression tests and full Windows/security/Android workflows must pass again on its exact SHA before merge.

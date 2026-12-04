@@ -60,3 +60,22 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - F2 locks exact dependency versions and SHA-256 values, verifies cached bytes in memory, and emits SPDX 2.3. Until signed authoritative registry/license/advisory metadata exists, unknown metadata remains NOASSERTION and the release gate blocks non-empty dependency sets.
 - The default backend remains unavailable. A subprocess or working-directory restriction is not an accepted sandbox; F3 independent OS-isolation review is mandatory before builds/tests.
 - This candidate requires exact-head Windows/security and Android CI before acceptance. No production readiness is inferred from focused local tests.
+
+
+## Decision — 2026-12-04 — development-branch-only publication and F2.1 trust boundary
+
+- The current owner instruction is to continue on `codex/cognitive-development`, publish only coherent batches after exact-head tests, and keep `main` stable. This supersedes older wording that treated main as the routine integration destination.
+- Do not write directly to `main` or merge PR #6 into main while the owner is asking to preserve it. Main remains at `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd` at this checkpoint.
+- F2.1 uses Ed25519 signatures over canonical JSON. Public trust keys and revoked key IDs are caller-supplied; the module embeds no production keys. The caller must persist and supply a per-catalog anti-rollback sequence floor.
+- Only pypi.org is supported in this initial schema. No live publisher or authoritative feed is included. Signature verification alone does not validate source-data completeness or publisher correctness.
+- Dependency release remains blocked for absent, mismatched, affected or unknown catalog metadata. SPDX output preserves advisory findings.
+- F3 OS-isolated execution remains mandatory before any package installation, build, test or generated-code execution. F2.1 does not relax that boundary.
+- The F2.1 staging branch is temporary review infrastructure; merge it into `codex/cognitive-development` only after exact-head Windows/security and Android CI passes. No force-push.
+
+
+## Decision — 2026-12-04 — explicit dependency license policy
+
+- A valid signature and syntactically valid SPDX expression do not themselves approve a dependency license.
+- The dependency release gate requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. If the policy is omitted, malformed, or any identifier in a package expression is not allow-listed, the dependency gate blocks.
+- The SPDX SBOM may still record verified declared-license metadata and advisory findings; SBOM generation must not hide a disallowed or affected package.
+- No implicit global license allowlist is embedded. Policy ownership and review remain explicit; source-publisher correctness and authoritative feed ingestion remain separate open gates.

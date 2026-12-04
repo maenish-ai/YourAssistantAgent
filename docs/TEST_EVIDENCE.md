@@ -262,3 +262,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 `/local السؤال` يستخدم خادم إكمال محليًا على Windows عبر `127.0.0.1`. أدخل اسم النموذج والمنفذ في إعدادات الذكاء الاصطناعي، ضمن قسم «المحادثة المحلية». إذا تركت الحقول فارغة، يستخدم التطبيق متغيري البيئة `YAA_LOCAL_CHAT_MODEL` و`YAA_LOCAL_PORT` عند توفرهما. المنفذ الافتراضي هو 8080. لا يُستدعى أي مزوّد آخر لهذه العملية، ولا تُرسل بيانات المحادثة السابقة أو مخطط الأدوات. لا يُضاف السؤال ولا الرد إلى سجل SQLite بواسطة خدمة الهاتف، ويظل الرد مرئيًا في أحداث المحادثة. لا يتغيّر اختيار المزوّد المعتاد.
 
 نجح 192 اختبارًا عبر `pytest -q --import-mode=importlib tests/test_completion_provider_routing.py tests/test_remote_service.py tests/test_local_model_provider.py tests/test_local_calculator.py` مع ملف مستخدم مؤقت. يشمل الاختبار طلب loopback محاكى، وبقاء الموافقة المعلّقة، ومسارات المزودين الحالية. لم تُختبر جودة نموذج محلي فعلي أو هاتف Windows/Android في هذه الدفعة.
+
+### إعداد المحادثة المحلية من ويندوز
+
+تغطي اختبارات التعديل `39f0789` الحقول المحفوظة، وتطبيقها أثناء تشغيل التطبيق، والرجوع إلى متغيرات البيئة. نجح 1389 اختبارًا محليًا وتُخطّي 12. نجح بناء مثبت ويندوز وفحوص الأمان في [Windows CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47379314783)، وبناء التطبيق في [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47379314876). لم تُستخدم أجهزة فعلية في هذا الفحص.

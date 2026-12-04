@@ -663,3 +663,7 @@ The Ed25519 verifier, explicit SPDX LicensePolicy gate, exact lock digest matchi
 ### Strict SPDX identifier validation follow-up
 
 The catalog parser now uses the pinned SPDX-aware `license-expression` library, validates identifiers against SPDX License List 3.26 and canonicalizes aliases. Custom LicenseRef/DocumentRef is deliberately rejected in schema v1. This is a code/dependency change after `01468df`; the earlier CI result is not evidence for this new head. Exact-head Windows/security and Android CI must pass before this follow-up is accepted.
+
+### إعداد النموذج المحلي من ويندوز
+
+الإعدادات المحفوظة للأمر `/local` مطبقة ومختبرة على `39f0789`. نجح بناء ويندوز وأندرويد لهذا التعديل. يبقى الاقتران على أجهزة فعلية واختبار الكتابة والصوت عبر شبكة خارجية مفتوحًا. راجع `TEST_EVIDENCE.md` لنتائج البناء.

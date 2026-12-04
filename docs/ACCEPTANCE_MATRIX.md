@@ -648,3 +648,8 @@ The focused local factory/provider/settings suite passed 124 tests. Exact-head W
 | F4–F6 | Orchestration, verified artifact delivery and physical-platform UX remain incomplete | OPEN |
 
 The exact-head green baseline above belongs to `eb51cd3`, not the newer F2.1 staging candidate. Do not transfer those test results to the staging branch. Keep PR #6 Draft and keep `main` unchanged until the owner explicitly authorizes a release after the remaining acceptance gates.
+
+
+### F2.1 pre-policy hosted candidate evidence
+
+The earlier staging head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e` passed Windows **1,368 passed / 3 skipped / 0 failed**, security checks, and Android Debug/API 35 emulator smoke. Artifact evidence is in `TEST_EVIDENCE.md`. That SHA predates the explicit SPDX LicensePolicy requirement. The current staging head is a different candidate and remains **CI PENDING**; do not reuse the earlier green status as acceptance for it.

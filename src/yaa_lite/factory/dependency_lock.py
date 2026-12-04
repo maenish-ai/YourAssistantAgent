@@ -1,8 +1,8 @@
 """F2 deterministic dependency locks, content-cache verification and SPDX output.
 
 This module intentionally does not fetch, install, unpack or execute packages.
-Registry, license and advisory metadata remain NOASSERTION until a separately
-verified catalog integration is implemented.
+Registry, license and advisory metadata remain NOASSERTION unless a separately
+verified catalog and explicit license policy are supplied.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from typing import Mapping
 from .contract import ProjectManifest, validate_manifest
 from .generator import manifest_digest
 from .trusted_catalog import (
+    LicensePolicy,
     TrustedCatalogError,
     VerifiedCatalog,
     catalog_metadata_for_lock,
@@ -350,12 +351,13 @@ def evaluate_dependency_release_gate(
     lock: DependencyLock,
     *,
     catalog: VerifiedCatalog | None = None,
+    license_policy: LicensePolicy | None = None,
 ) -> DependencyGateResult:
     """Fail closed without signed, current source/license/advisory evidence."""
     _validate_lock_object(lock)
     if catalog is not None:
         try:
-            result = evaluate_dependency_catalog(lock, catalog)
+            result = evaluate_dependency_catalog(lock, catalog, license_policy=license_policy)
         except TrustedCatalogError as exc:
             return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
         return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)

@@ -181,3 +181,8 @@ The following inert software-factory slices are included in the current developm
 - **F2:** deterministic manifest-bound dependency lock, bounded in-memory SHA-256 cache verification and SPDX 2.3 output. Without a verified signed catalog, registry/license/advisory metadata remains NOASSERTION and non-empty dependency sets are blocked. With a verified catalog, release additionally requires exact lock digest matching, a caller-supplied non-empty SPDX LicensePolicy allowlist and clear, fresh advisory status.
 
 No network access, dependency download/extraction/installation, subprocess, project build, generated-code execution or artifact delivery is enabled. F2.1 now has a signed-catalog verifier core and explicit SPDX license allowlist enforcement, but authoritative feed/publisher integration and production trust-root lifecycle remain open; F3 OS-isolated worker security review remains mandatory before execution. This candidate is local until exact-head CI passes.
+
+
+## F2.1 verifier core — development acceptance
+
+The Ed25519 signed-catalog verifier, caller-supplied SPDX LicensePolicy, exact lock hash matching, fail-closed release gate and SPDX metadata enrichment are integrated at `01468df` and passed exact-head Windows/security and Android CI. This is not an authoritative catalog service. Publisher ingestion, independent source reconciliation, production key custody, durable anti-rollback storage, audited rotation/revocation and emergency revocation remain open. F3 OS-isolated execution remains mandatory before dependency or generated-code execution.

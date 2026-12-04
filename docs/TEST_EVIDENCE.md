@@ -209,3 +209,13 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 - Four integration regression tests were added for the real manifest/lock/gate/SBOM path. They have **not yet run** locally; the staging candidate must pass exact-head Windows/security and Android CI before it is merged into the development branch.
 - No production catalog publisher, authoritative live metadata feed, protected signing key, durable sequence store, or key-rotation/revocation service is included. A signature authenticates the configured publisher only; it does not establish that publisher data is complete or correct.
 - Staging work is isolated on `codex/f2.1-trusted-catalog-staging`; `codex/cognitive-development` and `main` are not changed by this staging work.
+
+
+## F2.1 pre-policy integration candidate — exact head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e`
+
+- Windows [run 47289218512](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218512): **1,368 passed, 3 skipped, 0 failed** in 268.49 seconds. EXE startup, installer build and artifact upload succeeded.
+- Security job in the same run: pip-audit reported no known vulnerabilities; Bandit reported no issues at `-lll -iii`; compileall and actionlint passed.
+- Windows Setup artifact `15819943490`: 55,197,412 bytes; archive digest `sha256:756229b5130660fa20b52b23d758d27e017e6e608c888728dac8ecbe4296b61c`. Authenticode signing was skipped.
+- Android [run 47289218586](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218586): Gradle build/tests/lint succeeded and MainActivity started on API 35 emulator.
+- Android Debug artifact `15819016526`: 128,868,990 bytes; archive digest `sha256:b92dcdc717573d308a0fd665cfc17b71a14b2c91dfc30dd4cd0d3a6908991592`. Release APK was not built on this temporary staging head.
+- **Important:** these hosted results belong to `c4da6e5`, before the subsequent explicit LicensePolicy hardening. They are not evidence for the current staging head. The current candidate has 20 focused standalone tests passing locally; its four integrated regression tests and full Windows/security/Android workflows must pass again on its exact SHA before merge.

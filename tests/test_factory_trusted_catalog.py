@@ -325,10 +325,10 @@ def test_spdx_uses_signed_catalog_metadata_without_hiding_advisory_findings():
 
 
 def test_spdx_refuses_catalog_metadata_that_does_not_match_lock_hashes():
-    from yaa_lite.factory.dependency_lock import create_spdx_sbom
+    from yaa_lite.factory.dependency_lock import DependencyLockError, create_spdx_sbom
 
     lock = _real_dependency_lock()
     raw, keys = _signed(_payload(packages=[_package(sha256="c" * 64)]))
     catalog = _verify(raw, keys)
-    with pytest.raises(Exception, match="catalog metadata"):
+    with pytest.raises(DependencyLockError, match="Signed catalog metadata"):
         create_spdx_sbom(lock, created_at="2026-12-04T12:00:00Z", catalog=catalog)

@@ -315,3 +315,58 @@ The V3.0 roadmap is not complete. Continue from the exact source baseline in `do
 - The current workflow graph is a bounded approval-gated task/file executor, not a general software factory. Project generation, isolated builds, generated-project tests and artifact delivery need a separate design and implementation.
 - Existing PyInstaller/Gradle workflows package the current assistant/Android companion; they do not prove arbitrary user-requested software generation.
 - Remote code review is complete for this checkpoint; local call-graph, full tests and safe implementation await a current checkout.
+
+## أول تنفيذ محلي من d99809d
+
+- المرحلة 3 بدأت بعقد نقل الطلبات مع Groq وloopback.
+- المرحلة 5 بدأت بوحدة ZIP لمصدر مشروع مقدّم صراحةً. توليد المشاريع وعزل تشغيلها بندان مستقلان مفتوحان.
+- المرحلة 7 تضم حماية الموافقة من الإرسال الصوتي التلقائي عند وصولهما في صفحة أحداث واحدة.
+
+
+## V3.0 continuation — provider resilience and source archive preflight — 2026-12-03 — `39ae126`
+
+- Provider retry policy is now bounded and provider-aware: transient HTTP 408/429/5xx responses and transport errors can retry; authentication errors do not; numeric Retry-After is capped at ten seconds; local inference never silently switches to cloud.
+- The inert source ZIP utility now blocks common credential files, Git metadata, private-key markers and high-confidence API-token patterns. It still does not perform exhaustive secret detection, malware scanning, project generation or build execution.
+- Exact-head Windows CI passed 1,270 tests (2 skipped), startup, lexical-memory synthetic probe (12/12), PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload. Android unit tests, lint, Debug/unsigned Release and API 35 emulator startup passed. Security checks passed. Exact workflow IDs and artifact hashes are recorded in `TEST_EVIDENCE.md`.
+- Main remains unchanged at `0bbcd679`; PR #5 remains Draft and targets main. Current development head is `39ae126`, 10 commits ahead and 0 behind.
+- Remaining priorities: encrypted provider credentials and user-selectable provider registry; trusted real embedding model and measured Arabic relevance; actual project-generation and OS-isolated build backend; physical device, external network, browser/audio, independent security and signing gates.
+
+This exact-head CI is a software verification milestone, not 100% V3.0 acceptance.
+
+
+## V3.0 continuation — encrypted secret-store foundation — 2026-12-03 — `935d3c2`
+
+- Added reusable named-secret storage to `SecurityManager`: AES-GCM under the unlocked profile master key, per-name associated data, strict name validation, atomic encrypted writes, bounded values/reads, safe-path checks and delete support.
+- Added regression tests for round-trip encryption, plaintext absence, name/profile-key binding, invalid names, size limits, deletion and symlink/path rejection.
+- Exact-head Windows CI: 1,273 passed, 4 skipped, 0 failed; packaged EXE and Inno Setup passed. Android tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed. Security audit passed. Exact run IDs and artifact hashes are in `TEST_EVIDENCE.md`.
+- The secret vault is not yet connected to provider settings or runtime; no claim is made that Groq/API credentials already use it.
+- Main remains `0bbcd679`; PR #5 remains Draft and unmerged.
+- Next: integrate encrypted credentials with a selectable Groq/local/OpenAI-compatible provider registry and Settings UI, then add provider-specific compatibility tests. Native Responses/Anthropic/Gemini adapters, real multilingual embeddings, isolated factory builds and physical acceptance remain later gates.
+
+
+## V3.0 continuation — provider registry and Anthropic adapter — 2026-12-03 — `bf71809`
+
+- Provider registry: **PARTIAL / VERIFIED IN HOSTED CI** — GroqCloud, local loopback, OpenAI-compatible and native Anthropic are selectable. API keys use encrypted named secrets. Missing keys fail closed; custom remote URLs require HTTPS; runtime refreshes a changed secret.
+- Anthropic: **IMPLEMENTED / MOCK-TESTED** — native Messages API adapter maps tool schemas, tool_use and tool_result. Live API interoperability remains unverified.
+- Gemini native: **DEFERRED** — thoughtSignature/response-part persistence is needed before safe multi-turn tool continuation. Gemini's OpenAI-compatible endpoint is configurable but not live-verified.
+- Exact-head Windows and Android CI passed on `bf71809`; run IDs, test count and artifact digests are recorded in `TEST_EVIDENCE.md`.
+- Main remains `0bbcd679`; PR #5 remains open Draft; development branch is 22 commits ahead and 0 behind.
+
+The next gates are real multilingual embedding evaluation, actual project generation plus OS-isolated builds, provider live acceptance, physical device/external network/audio acceptance, independent security review and production signing. The current hosted CI does not close these gates and does not constitute 100% V3.0 acceptance.
+
+
+## Autonomous Software Factory — current design and implementation gates
+
+The current factory boundary is only an inert deterministic ZIP utility with bounded path/size checks and heuristic secret preflight. It does not generate projects, resolve dependencies, execute tests/builds or provide an OS isolation boundary. The existing approved file-action graph is not a code sandbox.
+
+See [FACTORY_SANDBOX_DESIGN.md](FACTORY_SANDBOX_DESIGN.md) for the threat model, proposed manifest, worker/backend contract, network/secret policy, artifact verification and detailed acceptance plan.
+
+Implementation order:
+1. **F0 — contract:** strict versioned manifest, fixed build-profile IDs, run states and a backend protocol that fails closed when no supported sandbox exists.
+2. **F1 — generation:** deterministic output from reviewed, pinned templates; no execution.
+3. **F2 — dependencies:** hash-pinned lockfiles, trusted cache, SBOM and vulnerability/license policy; no host package installation.
+4. **F3 — isolation:** one target-specific disposable worker backend with proven filesystem, process, network and resource boundaries. No project execution before this gate passes.
+5. **F4 — orchestration:** owner approval, cancellation, bounded logs/resources and uncertain-completion recovery.
+6. **F5/F6 — delivery and UX:** verified artifacts/provenance, safe export and physical Windows/Android acceptance.
+
+The next bounded implementation task is F0 after restoring an exact local checkout. These are design gates, not completed capabilities.

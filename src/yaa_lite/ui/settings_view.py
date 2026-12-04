@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
+
+
+def _resolve_combo_choice(combo_maps: dict, name: str, value):
+    """Convert a localized combobox label back to its stable settings value."""
+    return combo_maps.get(name, {}).get(str(value), value)
 from dataclasses import replace
 from pathlib import Path
 
@@ -118,7 +123,9 @@ class SettingsView(ttk.Frame):
             "system": ("حسب Windows","System"), "light": ("فاتح","Light"), "dark": ("داكن","Dark"),
             "message": ("نفس لغة رسالتي","Same as my message"), "interface": ("نفس لغة الواجهة","Same as interface"), "ar": ("العربية","Arabic"), "en": ("الإنجليزية","English"),
             "jordanian": ("أردني","Jordanian"), "msa": ("عربي فصيح","Modern Standard Arabic"), "gulf": ("خليجي","Gulf Arabic"), "egyptian": ("مصري","Egyptian"),
-            "local": ("محلي","Local"), "cloud": ("سحابي","Cloud"), "voice_if_started": ("صوت إذا بدأت بالصوت","Voice if started by voice"), "text": ("نص فقط","Text only"),
+            "local": ("محلي","Local"), "cloud": ("سحابي","Cloud"), "groq": ("GroqCloud","GroqCloud"),
+            "openai_compatible": ("متوافق مع OpenAI","OpenAI-compatible"), "anthropic": ("أنثروبيك كلود","Anthropic Claude"),
+            "voice_if_started": ("صوت إذا بدأت بالصوت","Voice if started by voice"), "text": ("نص فقط","Text only"),
             "soft_friendly": ("ناعم وودود","Soft & friendly"), "warm": ("دافئ","Warm"),
             "low": ("منخفض","Low"), "medium": ("متوسط","Medium"), "high": ("مرتفع","High"),
             "7d": ("7 أيام","7 days"), "30d": ("30 يوم","30 days"), "90d": ("90 يوم","90 days"), "forever": ("دائمًا","Forever"), "size": ("حسب الحجم","By size"),
@@ -167,12 +174,25 @@ class SettingsView(ttk.Frame):
         self._row_entry(b2,3,self.t("وصف مخصص للشخصية","Custom personality"),"personality_prompt",self.settings.personality_prompt)
 
     def _page_ai(self):
-        b=self._section(self.t("العقل الرئيسي","Primary brain"),self.t("Hammer هو النموذج الوحيد للمحادثة وفهم الأوامر. لا يوجد موديل احتياطي مخفي.","Hammer is the only model for conversation and command understanding. No hidden fallback model."))
-        ttk.Label(b,text=self.t("الموديل","Model")).grid(row=1,column=0,sticky="w",pady=6);ttk.Label(b,text=HAMMER_MODEL_LABEL,style="CardTitle.TLabel").grid(row=1,column=1,sticky="w")
-        ttk.Label(b,text=self.t("الترخيص","License")).grid(row=2,column=0,sticky="w",pady=6);ttk.Label(b,text=f"{HAMMER_LICENSE} • {self.t('غير تجاري', 'non-commercial')}",style="Muted.TLabel").grid(row=2,column=1,sticky="w")
-        self._row_combo(b,3,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
-        self._row_combo(b,4,self.t("إخراج Hammer من RAM بعد","Unload after idle"),"hammer_idle_minutes",self.settings.hammer_idle_minutes,[0,5,15,30])
-        self._row_combo(b,5,self.t("محاولات إعادة التشغيل","Automatic restart retries"),"hammer_retry_count",self.settings.hammer_retry_count,[0,1,2])
+        b=self._section(self.t("مزود الذكاء الاصطناعي","AI provider"),self.t(
+            "اختر Groq أو Claude أو خادماً محلياً أو واجهة متوافقة مع OpenAI. تُحفظ المفاتيح مشفّرة ولا تُكتب في settings.json.",
+            "Choose Groq, Anthropic Claude, a local server, or an OpenAI-compatible API. Keys are encrypted and never stored in settings.json."
+        ))
+        self._row_combo(b,1,self.t("المزود","Provider"),"ai_provider",self.settings.ai_provider,
+                        ["groq","openai_compatible","anthropic","local"],width=28)
+        self._row_entry(b,2,self.t("اسم النموذج","Model name"),"ai_model",self.settings.ai_model)
+        self._row_entry(b,3,self.t("عنوان API الأساسي (للواجهة المتوافقة)","API base URL (compatible API only)"),"ai_base_url",self.settings.ai_base_url)
+        ttk.Label(b,text=self.t("مفتاح API (يُحفظ مشفراً)","API key (encrypted at rest)")).grid(row=4,column=0,sticky="w",pady=6)
+        key_var=self._str("ai_provider_api_key","")
+        ttk.Entry(b,textvariable=key_var,show="•",width=48).grid(row=4,column=1,sticky="ew",pady=6)
+        ttk.Label(b,text=self.t("اترك المفتاح فارغاً للاحتفاظ بالمفتاح المحفوظ. يتطلب حفظ مفتاح جديد فتح قفل التطبيق.",
+                               "Leave blank to keep the saved key. Saving a new key requires the app to be unlocked."),
+                  style="Muted.TLabel",wraplength=700).grid(row=5,column=0,columnspan=2,sticky="w",pady=(0,8))
+        ttk.Label(b,text=self.t("Claude يستخدم Messages API الرسمي. Gemini يمكن تجربته عبر OpenAI-compatible: https://generativelanguage.googleapis.com/v1beta/openai (Bearer key). المسار الأصلي لـGemini مؤجل حتى حفظ بيانات استمرارية التفكير.",
+                               "Claude uses the native Messages API. Gemini may be tried via OpenAI-compatible: https://generativelanguage.googleapis.com/v1beta/openai (Bearer key). Native Gemini is deferred until provider continuation state is preserved."),
+                  style="Muted.TLabel",wraplength=700).grid(row=6,column=0,columnspan=2,sticky="w",pady=(0,8))
+        self._row_combo(b,7,self.t("وضع الأداء","Performance mode"),"performance_mode",self.settings.performance_mode,["eco","balanced","performance"])
+        self._row_combo(b,8,self.t("إعادة المحاولة","Automatic retries"),"hammer_retry_count",self.settings.hammer_retry_count,[0,1,2])
         p=self._section(self.t("إعدادات متقدمة للأداء","Advanced performance"))
         self._row_combo(p,1,"Context","context_tokens",self.settings.context_tokens,[768,1024,1536,2048])
         self._row_combo(p,2,"CPU threads","threads",self.settings.threads,[1,2])
@@ -664,6 +684,8 @@ class SettingsView(ttk.Frame):
         v=self.vars.get(name);return v.get() if v is not None else default
 
     def save(self):
+        if self.current == "ai":
+            return self._save_ai_settings()
         if self.current == "pairing":return self._save_pairing(show_qr=True)
         if self.current == "desktop":
             try:
@@ -696,6 +718,44 @@ class SettingsView(ttk.Frame):
         if self.security and self.security.configured:
             self.settings.password_mode=self.security.mode()
         self.settings.save();self.on_save(self.settings);self.status.config(text=self.t("تم الحفظ","Saved"))
+
+    def _save_ai_settings(self):
+        try:
+            if not self.security or not self.security.unlocked:
+                raise SecurityError(self.t("افتح قفل البرنامج أولاً لإعداد مزود الذكاء.", "Unlock the app before configuring an AI provider."))
+            updated=replace(self.settings)
+            selected_provider=self._value("ai_provider","groq")
+            updated.ai_provider=str(_resolve_combo_choice(self.combo_maps,"ai_provider",selected_provider)).strip()
+            if updated.ai_provider not in {"groq","openai_compatible","anthropic","local"}:
+                raise ValueError(self.t("مزود غير مدعوم.", "Unsupported provider."))
+            updated.ai_model=str(self._value("ai_model","")).strip()[:160]
+            updated.ai_base_url=str(self._value("ai_base_url","")).strip()[:512]
+            api_key=str(self._value("ai_provider_api_key","")).strip()
+            secret_name = {
+                "openai_compatible": "ai-provider-custom",
+                "anthropic": "ai-provider-anthropic",
+            }.get(updated.ai_provider)
+            if secret_name:
+                if not updated.ai_model:
+                    raise ValueError(self.t("أدخل اسم النموذج.", "Enter a model name."))
+                if updated.ai_provider == "openai_compatible":
+                    from ..ai.runtime import LocalAIError, _validated_compatible_endpoint
+                    try:
+                        _validated_compatible_endpoint(updated.ai_base_url)
+                    except LocalAIError as exc:
+                        raise ValueError(str(exc)) from exc
+                if api_key:
+                    self.security.save_secret(secret_name,api_key)
+                elif not self.security.load_secret(secret_name):
+                    raise ValueError(self.t("أدخل مفتاح API.", "Enter an API key."))
+            elif updated.ai_provider == "groq" and api_key:
+                self.security.save_secret("ai-provider-groq",api_key)
+            updated.save()
+            self.settings=updated
+            self.on_save(updated)
+            self.status.configure(text=self.t("تم حفظ إعدادات مزود الذكاء بشكل آمن.", "AI provider settings saved securely."))
+        except (ValueError,OSError,SecurityError) as exc:
+            self.status.configure(text=str(exc))
 
     def _save_remote_settings(self):
         from ..github_upload_v430 import GitHubUploadError, validate_repository

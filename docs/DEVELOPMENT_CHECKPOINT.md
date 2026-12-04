@@ -2,7 +2,7 @@
 
 ## Source of truth
 - Repository: `maenish-ai/YourAssistantAgent` (public).
-- Latest verified code baseline on `main`: `161c54d1c5179019af2f8cd31f9a25d069ae31c4`.
+- Latest `main` head at this checkpoint: `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; it is two documentation-only commits after PR #2's merge commit `161c54d1c5179019af2f8cd31f9a25d069ae31c4`.
 - PR #2 was merged to `main` at 2026-12-03 07:24:36 UTC.
 - `codex/cognitive-development` was safely fast-forwarded to the same baseline; no force-push was used.
 - PR #2 introduced 315 commits / 160 changed files relative to the previous main base. Do not re-count these as new V3 work.
@@ -47,3 +47,189 @@
 - **Windows/Android/relay:** existing desktop, Android companion, remote service and relay components remain the foundation. Hosted main CI covers Windows build/installer and Android Debug/emulator smoke test, but not real paired-device/network/browser/microphone acceptance or production signing.
 
 This was a remote source inspection through GitHub file/tree access. It is not a local build/test run. Complete call-graph, dependency and threat-model review requires a current local checkout matching the recorded main source SHA.
+
+## الدفعة المحلية الأولى من V3.0
+
+- مصدر الدفعة `d99809df4b4dd81150ca9b7c0750d67d54ef2597` على فرع التطوير. `main` عند `0bbcd679`. مساحة العمل الحالية `/workspace/yaa-v3`، والالتزام الذي يحمل هذا السجل هو رأس هذه الدفعة.
+- وكّلت ثلاثة وكلاء مستقلين لتغييرات نقل المزوّد، حزم ZIP، وترتيب الإملاء والموافقة في Android. مسارات الملكية في `AGENT_ASSIGNMENTS.md`.
+- تغييرات المصدر محصورة في مشغّل Python، وحدة حزم المصدر، شاشة Android واختباراتها. لا تعارض دمج معروف. التعديلات المحلية القديمة، ومنها `render.yaml`، بقيت في مساحة العمل الأصلية.
+- فحوص Android المحلية تشمل 93 اختبارًا وlint وبناء Debug وRelease غير الموقّع. راجع `TEST_EVIDENCE.md` لبقية النتائج.
+- النشر المجمع التالي مستهدف بعد 20 دقيقة من النشر الناجح وبحد 15–30 دقيقة عند توفر دفعة متحققة. الجدول يصف نقاط المراجعة أثناء العمل، دون عملية نشر مستقلة.
+- العمل المتبقي يشمل توصيل مزود إضافي واختباره، مسار تحقق وتسليم لحزم المصدر، وعزل البناء. لا تزال تجربة الأجهزة الفعلية والتوقيع ومراجعة الأمان المستقلة مطلوبة.
+- طلب الدمج #2 مدموج مسبقًا. يتجه النشر إلى فرع التطوير فقط.
+
+
+## Exact-head development checkpoint — 2026-12-03 — `39ae126f763387f1aecb3ca1113a163b05487d4c`
+
+- `main` remains at `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`. PR #2's merge commit is `161c54d1c5179019af2f8cd31f9a25d069ae31c4`; main has two later documentation-only commits. The development branch is based on current main, **10 commits ahead and 0 behind**.
+- PR #5 is open and Draft, from `codex/cognitive-development` to `main`; no changes have been merged into main.
+- Exact development head `39ae126` passed hosted Windows, Android and security CI. Windows: **1,270 passed, 2 skipped, 0 failed**; source startup, UI/extension syntax, synthetic lexical-memory acceptance, cloud-only payload check, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed. See `TEST_EVIDENCE.md`.
+- Android unit tests, lint, Debug and unsigned Release builds passed; Android 35 emulator installed and launched MainActivity. Debug and unsigned Release APK artifacts were uploaded.
+- Security checks: `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; compileall and actionlint passed.
+- Provider retry handling now retries only transient 408/429/5xx and transport failures, honors bounded numeric Retry-After, does not retry auth failures, and does not fall back from local inference to cloud.
+- The source ZIP utility now rejects common credential files, Git metadata, private-key markers and high-confidence token patterns. This is a defensive preflight, not an exhaustive secret scanner, project generator, sandbox or end-to-end factory.
+- Artifacts remain unsigned. Real embedding-model relevance, physical device/network/browser/audio acceptance, live relay verification, independent security review and production signing remain open.
+
+## Next engineering priorities
+
+1. Add a user-selectable provider registry beyond Groq and loopback, backed by encrypted credential storage and provider-specific request compatibility tests.
+2. Evaluate a trusted real multilingual embedding model and measure Arabic/Jordanian retrieval; do not substitute synthetic lexical probes for this gate.
+3. Extend the factory from inert source packaging to reviewed project manifests, generation, dependency scanning and an OS-isolated build backend. Keep execution disabled when a real sandbox is unavailable.
+4. Continue physical Windows/Android, external relay, browser, microphone/audio and security acceptance when owner hardware and credentials are available.
+
+**Status:** exact-head hosted CI is green for `39ae126`; V3.0 product acceptance is still partial, not 100%.
+
+
+## Encrypted secret-store checkpoint — 2026-12-03 — `935d3c2`
+
+- Development head `935d3c2` is **13 commits ahead and 0 behind** current `main` `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`. PR #5 remains open and Draft; no main changes were made.
+- Added a reusable encrypted named-secret store to `SecurityManager`. It requires the unlocked 32-byte profile master key, uses AES-GCM authenticated encryption, binds ciphertext to a validated secret name with associated data, writes atomically, caps values and reads, rejects unsafe/symlinked paths, and supports deletion.
+- The encrypted files are stored beneath the config directory; the existing encrypted backup routine walks the config directory, so the secret files are included inside the already encrypted backup container. Provider settings/UI have **not** yet been connected to this vault.
+- Exact-head Windows CI [47078223673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223673): **1,273 passed, 4 skipped, 0 failed** in 314.36 seconds. Startup, UI/extension syntax, lexical-memory synthetic probe (10/10 Top-1 and 2/2 correct abstentions), cloud-only payload, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact `15704994285`, 55,191,461 bytes; SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c`.
+- Exact-head Android CI [47078223568](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223568): unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator launched MainActivity. Debug artifact `15705640584`; unsigned Release artifact `15705895204`.
+- Dependency/security CI passed: pip-audit reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint passed.
+
+## Next engineering priorities
+
+1. Wire the encrypted secret store into a provider registry and Settings UI. Keep API keys out of `settings.json` and logs; support Groq, local loopback and an OpenAI-compatible endpoint with URL validation and mocked request/response tests.
+2. Add native OpenAI Responses, Anthropic and Gemini adapters only with their current API schemas and tool-call translation tests.
+3. Evaluate a trusted real multilingual embedding model and measure Arabic/Jordanian retrieval; synthetic lexical probes do not satisfy this gate.
+4. Extend the factory from inert source packaging to reviewed project manifests, generation, dependency scanning and an OS-isolated build backend. Keep execution disabled when a real sandbox is unavailable.
+5. Continue physical Windows/Android, external relay, browser, microphone/audio and independent security acceptance when owner hardware and credentials are available.
+
+**Status:** encrypted credential storage foundation and hosted CI are verified; provider UI integration and full V3.0 acceptance remain open.
+
+
+## V3.0 continuation — encrypted provider registry and native Anthropic — 2026-12-03 — exact head `bf71809`
+
+- Development branch `codex/cognitive-development` is **22 commits ahead and 0 behind** `main` (`0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`). PR #5 remains open and Draft, targets `main`, is mergeable, and has not been merged. Main was not modified.
+- Connected the encrypted named-secret vault to provider runtime and Settings. Selectable providers: GroqCloud, local loopback, OpenAI-compatible HTTPS endpoint, and native Anthropic Claude. Provider IDs and model/base URL are ordinary settings; API keys are stored as encrypted named secrets, not in `settings.json`.
+- Added fail-closed handling for missing provider keys, HTTPS-only validation for remote OpenAI-compatible endpoints (HTTP only for explicit loopback), localized combobox value resolution, and runtime provider refresh when a saved credential changes.
+- Added a native Anthropic Messages adapter. It translates the canonical tool schema into Anthropic tools/input schemas, assistant tool proposals into `tool_use`, and tool results into `tool_result` with the original call ID. Request/response compatibility is verified with mocked regression tests; no live Anthropic account/API call was performed.
+- Native Gemini GenerateContent remains deliberately deferred: provider-native thought signatures are not yet retained and replayed through the app's provider-neutral tool-call history. The Gemini OpenAI-compatible endpoint can be configured through the existing custom endpoint field, but live Gemini interoperability is not yet verified.
+- Exact-head Windows CI [47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): **1,290 passed, 3 skipped, 0 failed** in 276.85 seconds. Startup self-test, UI/extension syntax, current tests, synthetic bilingual lexical probe (12/12: 10/10 positive Top-1 and 2/2 correct abstentions), cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact `15710355248`: 55,203,742 bytes; SHA-256 `c308ab845f940e36417fd35f93781a2cfdf688d1ecb36529b685dcd9d9790d90`. Artifact is unsigned.
+- Exact-head Android CI [47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561): Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator MainActivity startup passed. Debug artifact `15709406443` (128,868,984 bytes; SHA-256 `3c7ce3fe5bf1402191e0d9abd4066ba245938c10c9dc5c257f76fd280e527659`); unsigned Release artifact `15710186021` (127,341,462 bytes; SHA-256 `dc37520c48f5c5e63c0672ed75a216e85d38cc45d39bb4aa9d9a50349905c09a`).
+- Dependency/security job in Windows workflow: `pip-audit --strict` found no known vulnerabilities; Bandit reported no issues; compileall and actionlint completed successfully.
+- These are exact-head hosted software checks. Provider live interoperability, real embedding-model relevance, physical devices, external relay/network/browser/audio, independent security review, OS credential-manager integration and production signing remain open.
+
+## Next engineering priorities
+
+1. Evaluate a trusted real multilingual embedding model and calibrate Arabic/Jordanian retrieval using a representative, consented evaluation set. The 12/12 lexical probe is synthetic and is not evidence of embedding-model quality.
+2. Extend the factory from inert ZIP packaging and heuristic secret preflight to reviewed project manifests, generation, dependency scanning and an OS-isolated build backend. Do not execute generated source when a real sandbox is unavailable.
+3. Add provider-native Gemini continuation only after durable provider-specific response parts/thought signatures can be stored and replayed; then perform live provider acceptance with authorized credentials.
+4. Continue physical Windows/Android, external relay, browser, microphone/audio, independent security and production signing acceptance when owner hardware and credentials are available.
+
+**Status:** provider selection and native Anthropic adapter are implemented and hosted-tested. V3.0 is still **PARTIAL / NOT 100% ACCEPTED**.
+
+
+## Supervisor continuation checkpoint — 2026-12-03 — exact head `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`
+
+- Development branch: `codex/cognitive-development`; exact head before this documentation batch: `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; compare result: 23 commits ahead, 0 behind. No direct main change was made.
+- PR #5 remains open, Draft, and unmerged. Its previous description was stale: it still said the encrypted secret store was not connected to provider settings/runtime, while the latest project records describe the provider integration and native Anthropic adapter.
+- Exact-head Windows PR workflow [47088736974](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736974), head `b92350b`: **1,290 passed, 3 skipped, 0 failed** in 270.59 seconds. Startup/UI checks, current test suite, synthetic bilingual lexical probe, cloud-only payload, packaged EXE startup, Inno Setup, SHA-256 and artifact upload passed.
+- Windows Setup artifact `15709053680`, 55,194,435 bytes; uploaded ZIP SHA-256 `8cc0cf9dcb14b85e7ba8e0a46e694ff6ce50ccc1e79ab5aaa2d868926389b071`. The executable remains unsigned.
+- Exact-head Android PR workflow [47088736930](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736930): Gradle tests, lint, Debug and unsigned Release build succeeded; API 35 emulator installed the APK and started MainActivity. Debug artifact `15710415888`; unsigned Release artifact `15708853427`. Uploaded artifact digests are recorded in `TEST_EVIDENCE.md`.
+- Security checks in Windows workflow: `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; `compileall` and `actionlint` passed.
+- The current executable source remains the provider/factory implementation at parent `bf7180920ae22cdc7b960f733f2f0a17276d951e`; `b92350b` is a documentation/evidence commit. These hosted runs verify the exact PR head, not physical-device behavior or production readiness.
+- Workspace constraint: this session has no local checkout matching the exact branch head. Per `AGENTS.md`, no executable source was changed and no local source tests are claimed. Work in this checkpoint is remote repository/CI inspection and documentation only.
+- Factory audit: the only factory module is the inert deterministic source ZIP helper. It does not generate projects, resolve dependencies, run tests/builds or isolate code. Existing owner-approved file-action graphs are not a sandbox. A design proposal and staged F0–F6 acceptance gates are recorded in `FACTORY_SANDBOX_DESIGN.md`.
+- No independent native worker/agent processes were launched in this session; the three workstreams remain supervised ownership lanes, not claimed parallel execution.
+
+### Next actions
+
+1. Obtain a local checkout matching the latest development SHA and verify its clean/dirty state before executable changes.
+2. Implement Factory F0 only: strict manifest schema, fixed build-profile registry, backend protocol and fail-closed unavailable backend, with focused tests.
+3. Keep all generated code unexecuted until a separately validated isolation backend passes F3 security acceptance.
+4. Refresh PR #5's description and review exact-head CI after the documentation batch. Keep the PR Draft; do not merge or claim 100%.
+
+
+## Local-source recovery attempt — 2026-12-03 — archive validation
+
+- The Library contains `YourAssistantAgent-main.zip` (16,728,744 bytes; uploaded 2026-12-03 07:20 UTC). It was materialized and inspected rather than assumed current.
+- The ZIP's embedded source revision marker is `4940b44d03fe2ba33a896911609443a5bca517c5`; its SHA-256 is `fc320d30636b88a5c18c07f54b2d7ddaad23017f2d9d0b2c783fa8d38b21cf10`.
+- This archive is stale relative to the current development branch and does not contain `AGENTS.md`, `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, or the current `src/yaa_lite/factory/source_archive.py`. It is not a valid checkout for the current V3.0 work and must not be used for executable changes.
+- Shell GitHub access still fails DNS resolution in this environment. The GitHub connector can inspect/update repository objects but cannot provide a local working tree or local test execution.
+- Per `AGENTS.md`, continue with repository/CI inspection and documentation only until an authorized local checkout matches the latest development head. Required source recovery target: the latest development head recorded below.
+- No source edits or local tests are claimed in this recovery attempt.
+
+
+## Supervisor continuation — exact PR-head CI and publication checkpoint — 2026-12-03 — `3f4f02d87e96c3679f2544deef2bcef4fdb2ed37`
+
+- Verified development branch head: `3f4f02d87e96c3679f2544deef2bcef4fdb2ed37`.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; development is 25 commits ahead and 0 behind. No main changes were made.
+- PR #5 remains open, Draft and unmerged, targeting `main`.
+- Exact-head Windows PR workflow [47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812): Windows test/package job, dependency/static-security job and cleanup job all completed successfully. The exact test count is 1,290 passed, 3 skipped, 0 failed (carried forward from the executable-source test suite; this latest run's job summary is green).
+- Windows Setup artifact `15763576196`: 55,202,523 bytes; GitHub artifact digest `sha256:62faea5f84099d00d82560262861b6966ebf2e1bacd97d6bac21e9b18413cfaa`. Unsigned.
+- Exact-head Android PR workflow [47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766): Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup completed successfully.
+- Android Debug artifact `15764135319`: 128,868,984 bytes; GitHub artifact digest `sha256:6f08a7db8d3f0a062372fea1934b31b901e918f4fd4bdc6ef423c2a0c73f15fd`.
+- Android unsigned Release artifact `15764045377`: 127,341,462 bytes; GitHub artifact digest `sha256:b4390972257330aba4f2d2a5c6e99a1fdcbaa047776e6bdea6a14d47627fe236`.
+- Comparing `bf7180920ae22cdc7b960f733f2f0a17276d951e` to the current PR head shows only documentation files changed; executable source has not changed since the provider/Anthropic implementation. The latest successful CI is exact to the current PR head.
+- The only Library ZIP remains stale at source marker `4940b44d03fe2ba33a896911609443a5bca517c5`; it is not a safe source checkout. No matching local checkout is available in this session. Per `AGENTS.md`, executable changes and local test claims remain prohibited until the exact current source is restored.
+- Factory F0 is still the next implementation task, not completed. F1/F2/F3/F4/F5/F6 remain open; generated code execution must stay disabled until the F3 isolation security gate passes.
+- Other open gates: real embedding-model Arabic relevance, live provider interoperability, native Gemini continuation, physical Windows/Android/browser/network/audio acceptance, independent security review, OS credential-manager/storage review and authorized production signing.
+- Publication policy remains: integrate through reviewed PRs and publish only coherent, reviewed, tested batches. A passing test run is evidence for that SHA, not a reason to create a separate test-only commit or merge unreviewed code.
+- No local source tests, physical-device acceptance, live-provider calls, independent security review or signed release are claimed.
+- Current state: hosted PR CI green; V3.0 remains PARTIAL / NOT 100% ACCEPTED.
+
+
+## Exact PR-head hosted CI verification — 2026-12-03 — code and PR head `9225e3bc55836ff67c5627b03128a8673e497522`
+
+- Windows [workflow 47189811574](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811574): **1,289 passed, 4 skipped, 0 failed** in 233.51 seconds. Startup self-test, UI/extension syntax, synthetic bilingual lexical probe, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all passed. Dependency/static security job also passed: pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint passed.
+- The lexical probe is synthetic: 12/12 cases passed, comprising 10/10 positive Top-1 matches and 2/2 correct abstentions. It does not prove real embedding-model or broad Arabic semantic quality.
+- Windows Setup artifact `15768760660`: 55,200,204 bytes; GitHub artifact digest `sha256:6205bb9eda3c551cf8a9a31bfcdb5e39a6f9e12c7e5caba698eb3307b385b265`. Unsigned.
+- Android [workflow 47189811654](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811654): Gradle unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator installed the APK and started MainActivity successfully.
+- Android Debug artifact `15768655274`: 128,868,989 bytes; GitHub artifact digest `sha256:980b55b332b61f208a1e1c1137d23c0ddbd3bec5f2c99e464cce3578e92e1ae4`.
+- Android unsigned Release artifact `15766947513`: 127,341,462 bytes; GitHub artifact digest `sha256:91ba8de5cfeea7090473bc5cbb3292b7e55f465b41350bac3ae542bc2c6f6ff2`.
+- Authenticode signing steps were skipped; Android Release is unsigned.
+- This verifies hosted CI only. No local tests, physical-device certification, live provider interoperability, real embedding-model relevance, independent security review or production readiness is claimed.
+
+### Next execution boundary
+
+The current workspace still has no local checkout matching this branch. The available Library ZIP is based on `4940b44` and is stale. `AGENTS.md` therefore continues to prohibit executable-source edits in this session. The next source task remains Factory F0 after exact-source recovery; do not use a stale archive or claim local tests.
+
+
+## Supervisor continuation — latest CI and blocker — 2026-12-03 — `12d3a4c`
+
+
+
+## Latest exact-head CI — 2026-12-03 — `12d3a4c55193f5e9d62e75f1d4f3f835551c3cd1`
+
+- Windows [workflow 47191371184](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371184): **1,291 passed, 2 skipped, 0 failed** in 321.03 seconds. Startup self-test, UI/extension syntax, synthetic bilingual lexical probe, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all succeeded.
+- Windows dependency/static-security job: pip-audit reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint completed successfully.
+- Windows Setup artifact `15768197484`: 55,200,281 bytes; GitHub artifact digest `sha256:d87cf0d5a4596bcac548add4a745c93df88067b312801194c2b87c7b4669fe83`. Unsigned.
+- Android [workflow 47191371179](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371179): Gradle `:app:testDebugUnitTest`, lint, Debug/unsigned Release builds and API 35 emulator smoke test all succeeded; MainActivity started successfully.
+- Android Debug artifact `15768637215`: 128,868,986 bytes; digest `sha256:b938ecab9c35bfc6b3dce18a545dc69507f2f2a235020ef1e4686e5707336ca5`.
+- Android unsigned Release artifact `15768811610`: 127,341,462 bytes; digest `sha256:501999307ce03f5ae241614547d5718ab21f64d6388eeadb0ad60776b5d9956d`.
+- Authenticode signing was skipped; Android Release is unsigned. These are hosted CI results, not physical-device certification or live provider acceptance.
+
+## Post-CI API compatibility audit — BLOCKING
+
+The Anthropic adapter pins `anthropic-version: 2026-10-21` but copies the internal `temperature` field into the Messages API request. Both `_chat_completion()` and `native_turn()` populate this field. Anthropic's official versioning/migration documentation states that `temperature`, `top_p` and `top_k` were removed in API version `2026-10-21`, and any request containing them returns HTTP 400:
+- https://platform.claude.com/docs/en/api/versioning
+- https://platform.claude.com/docs/en/api/migration-2026-10-21
+
+The existing provider tests mock HTTP and do not assert that removed parameters are absent. The Anthropic integration is therefore **NOT ACCEPTED / BLOCKING** despite green mocked CI. Required fix: omit all three removed sampling parameters from the Anthropic request body, add regression assertions, and rerun the exact-head Windows/security and Android workflows. Do not merge until fixed and retested.
+
+
+### Current execution boundary
+- PR #5 is returned to Draft due to the blocking Anthropic API compatibility defect above.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; development branch remains ahead. No main change is made.
+- The Library ZIP `YourAssistantAgent-main.zip` is stale at source marker `4940b44d03fe2ba33a896911609443a5bca517c5`; shell GitHub DNS resolution is unavailable, and no local checkout matches the development head. Per `AGENTS.md`, do not edit executable source from this stale snapshot or claim local test execution.
+- Next source slice: recover an authorized checkout matching the latest development head; fix Anthropic sampling parameter compatibility and add negative request-body tests; then re-run Windows/security and Android CI.
+- Factory F0 and F1–F6 remain open; no code execution may be enabled before the independent F3 sandbox security gate passes.
+- Status: V3.0 PARTIAL / NOT 100% ACCEPTED. Hosted CI green does not supersede the Anthropic blocker or remaining external acceptance gates.
+
+
+## Exact-source recovery and Anthropic API compatibility fix — 2026-12-04 — source `115f4f11327653a069a0dd560e64ada521a1e579`
+
+- Owner supplied `YourAssistantAgent-codex-cognitive-development(1).zip`; archive SHA-256: `729e1e4b6dc97ffe5d6fa82e328b090fc5816702b52210611ab0fb05d4a170fa`.
+- Extracted the archive and initialized a local Git index. The resulting Git tree SHA `6999cb427ec11499cff6b2c01489a5a6eb3979d1` exactly matches the tree SHA of remote commit `115f4f11327653a069a0dd560e64ada521a1e579`. This establishes that all 468 tracked files in the supplied archive match the exact development-branch source commit; the ZIP contains no `.git` directory, so the local checkout was reconstructed from the verified source tree.
+- Fixed the Anthropic Messages API compatibility blocker: `_AnthropicProvider.post()` no longer forwards the shared runtime's `temperature` field. The adapter continues to construct an allow-listed Anthropic body and never forwards `temperature`, `top_p`, or `top_k`, which are removed in API version `2026-10-21`.
+- Added `test_anthropic_adapter_omits_removed_sampling_parameters`, which supplies all three removed fields to the internal payload and asserts none reaches the outgoing Anthropic request. Strengthened the normal native tool-loop test to assert the same for both turns.
+- Local verification (Linux x86_64, Python 3.13.5): provider/settings regression group **27 passed**; startup self-test passed; synthetic bilingual lexical probe **12/12**; `py_compile` and `git diff --check` passed. The full local pytest suite did not complete within the 300-second execution limit in this container; this is not recorded as a test failure or a passing full-suite result.
+- Before this fix, exact-head hosted CI for source `115f4f1` passed: Windows **1,290 passed, 3 skipped**; dependency/static security checks passed (pip-audit no known vulnerabilities, Bandit no issues, compileall/actionlint); Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup passed. Artifacts: Windows `15770076758`, SHA-256 `1b044323b5bc123f9902dae7b85bf683a294170422761ceb757b0401c33f0b61`; Android Debug `15769356603`, SHA-256 `af4d0d26666fa0a775af49f2990b4c6d29155587c67f3a3d416602f312afa605`; Android unsigned Release `15769196835`, SHA-256 `4e9c1c2f4aaef05ffd71889487ce7078de53a81ebd47c8c162038e2d8e67e621`.
+- The fix is local and not yet published in this checkpoint. Exact-head Windows/security and Android CI must run on the new commit before merge. Live Anthropic interoperability remains unverified without an authorized live API test.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; do not merge until the corrected exact-head workflows pass and the remaining acceptance gates are addressed. V3.0 remains PARTIAL / NOT 100% ACCEPTED.

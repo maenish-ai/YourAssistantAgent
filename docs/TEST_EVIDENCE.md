@@ -24,3 +24,154 @@
 - A previous synthetic lexical-memory acceptance step passed in CI, but this is not a substitute for real embedding-model or real-world Arabic semantic relevance evaluation.
 - No physical Windows/Android, live external relay, real browser/microphone/audio, independent security review or production signing result is claimed.
 - The main source baseline has not been locally checked out in this execution environment; the mounted ZIP is stale. No local code-test result is claimed.
+
+## الدفعة المحلية الأولى من V3.0
+
+- Linux، Python 3.12، pytest 9.2، Pillow 13، cryptography 50.0.2 وXvfb. نجح 1,246 اختبارًا وتخطّى اختبار RichEdit المخصص لـWindows. فشل تشغيل أولي لفحص OCR بسبب نسخة Pillow أقدم من متطلبات الفرع؛ أعيد الاختبار بالإصدار المطلوب.
+- نجح 50 اختبارًا موجّهًا للمزوّد بما فيه خادم HTTP محلي وGroq محاكى، و25 اختبارًا لـZIP.
+- نجح فحص المشغّل الذاتي و`compileall` وفحص JavaScript. أعاد Bandit عند مستوى الخطورة والثقة المرتفعين صفر نتائج مطابقة.
+- Android محليًا: 93 اختبارًا، وlint وبناء Debug وRelease غير الموقّع. لا قياس على هاتف فعلي أو اتصال بمزوّد سحابي حقيقي في هذه الدفعة.
+
+
+## Exact-head V3.0 provider resilience and source archive preflight — 2026-12-03 — `39ae126`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47075731499](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731499), job `Build Windows v6.0.0` | **1,270 passed, 2 skipped, 0 failed** in 248.01 seconds |
+| Windows startup / UI / extension | Same workflow: launcher self-test and JavaScript syntax | Passed |
+| Synthetic bilingual lexical-memory probe | Same workflow: `tools/evaluate_lexical_memory.py` | 10/10 expected Top-1 results and 2/2 correct abstentions (12/12); synthetic lexical evidence only |
+| Windows package | Same workflow: cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and upload | Passed |
+| Windows Setup artifact | Artifact ID `15702814571` | 55,190,657 bytes; SHA-256 `ae9340471c809ad8d711fee70b879cf9155ec170850e6d26e91c84bd74aa5993`; unsigned |
+| Android unit tests / lint / Debug / unsigned Release | [Workflow 47075731382](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731382) | Passed; Gradle `BUILD SUCCESSFUL` |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; `MainActivity` started successfully |
+| Android Debug artifact | Artifact ID `15704403162` | 128,868,987 bytes; SHA-256 `44f115a8e25327e63af418a99f98ab25bad466ee4086044e9b777c64744c048c` |
+| Android unsigned Release artifact | Artifact ID `15702829239` | 127,341,462 bytes; SHA-256 `b7fcf2c56bdcfe852825a6e80642b4fdc3296453aa34bce55cae2feaf0157032` |
+| Dependency / static security | Security job in Windows workflow 47075731499 | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+
+## Source archive preflight scope and limitations
+
+The exact-head regression suite verifies rejection of common credential filenames, `.git` metadata, private-key PEM markers and high-confidence AWS, GitHub, Google, Slack, Stripe and OpenAI token patterns. It also verifies that a non-secret `.env.example` and a public certificate can be included. These are high-confidence heuristics only: they do not replace a full secret scanner, malware scan, manual source review, or OS-isolated build. The archive utility consumes only explicitly supplied bytes and does not read the project filesystem or execute source files.
+
+The cited hosted results are for exact code head `39ae126`; they are not local tests or physical-device certification. Windows Setup and Android APK artifacts are unsigned. Production signing, real local embedding-model relevance, physical devices, external relay/network/browser/audio tests and independent security review remain open.
+
+
+## Exact-head encrypted secret-store verification — 2026-12-03 — `935d3c2`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47078223673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223673) | **1,273 passed, 4 skipped, 0 failed** in 314.36 seconds |
+| Encrypted secret-store regressions | Same Windows suite; `tests/test_security_secret_store.py` | Included in passing suite: encrypted round trip, no plaintext in stored file, name-bound AAD, profile-key isolation, invalid names, size bounds, deletion and unsafe path checks |
+| Windows startup / UI / extension | Same workflow | Passed |
+| Synthetic bilingual lexical-memory probe | Same workflow: `tools/evaluate_lexical_memory.py` | 10/10 expected Top-1 results and 2/2 correct abstentions; synthetic lexical evidence only |
+| Windows Setup | Same workflow | PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and upload passed; unsigned |
+| Windows Setup artifact | Artifact ID `15704994285` | 55,191,461 bytes; SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c` |
+| Android unit tests / lint / Debug / unsigned Release | [Workflow 47078223568](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223568) | Passed; Gradle `BUILD SUCCESSFUL` |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; `MainActivity` started successfully |
+| Android Debug artifact | Artifact ID `15705640584` | 128,868,981 bytes; SHA-256 `d609757e81ff6b27bc09fd063e139f7b49fa2fd9cf5a2dffcc774e4b932436e7` |
+| Android unsigned Release artifact | Artifact ID `15705895204` | 127,341,462 bytes; SHA-256 `5fe16a199a89c212cddccb495d0b853432694cf278f4b1a3ae965e2017958454` |
+| Dependency / static security | Security job in Windows workflow 47078223673 | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+
+## Secret-store integration boundary
+
+The named-secret vault is a reusable SecurityManager primitive. It is not yet used by Groq, OpenAI-compatible providers or Settings UI; existing provider credentials still follow their current configuration path until that integration is completed. AES-GCM at-rest storage and hosted regression tests do not constitute OS credential-manager integration, provider interoperability testing, or production security certification.
+
+
+## Exact-head provider integration and native Anthropic verification — 2026-12-03 — `bf71809`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552) | **1,290 passed, 3 skipped, 0 failed** in 276.85 seconds |
+| Provider registry regressions | Same Windows suite; `tests/test_completion_provider_routing.py` and `tests/test_settings_provider_choice.py` | Passed: provider URL validation, local profile readiness, no Groq fallback for custom/Anthropic, encrypted-key refresh, Groq-to-Anthropic switching, localized provider selection, Anthropic Messages tool_use/tool_result translation and startup probe |
+| Synthetic bilingual lexical probe | Same Windows workflow: `tools/evaluate_lexical_memory.py` | 12/12 synthetic cases; 10/10 positive Top-1 and 2/2 correct abstentions. This is not real embedding-model relevance evidence. |
+| Windows startup / UI / extension | Same Windows workflow | Passed |
+| Cloud-only payload and Windows packaging | Same Windows workflow | Passed: cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload |
+| Windows Setup artifact | Artifact ID `15710355248` | 55,203,742 bytes; SHA-256 `c308ab845f940e36417fd35f93781a2cfdf688d1ecb36529b685dcd9d9790d90`; unsigned |
+| Android unit tests / lint / Debug / unsigned Release | [Workflow 47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561) | Passed; Gradle `BUILD SUCCESSFUL` |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; `MainActivity` started successfully |
+| Android Debug artifact | Artifact ID `15709406443` | 128,868,984 bytes; SHA-256 `3c7ce3fe5bf1402191e0d9abd4066ba245938c10c9dc5c257f76fd280e527659` |
+| Android unsigned Release artifact | Artifact ID `15710186021` | 127,341,462 bytes; SHA-256 `dc37520c48f5c5e63c0672ed75a216e85d38cc45d39bb4aa9d9a50349905c09a` |
+| Dependency / static security | Security job in Windows workflow 47087074552 | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+| Live provider interoperability | No real Anthropic/OpenAI-compatible/Gemini API credentials or live request used | NOT VERIFIED; mocked transport tests only |
+| Native Gemini tool continuation | Provider-native thought signatures are not preserved in current generic conversation state | DEFERRED |
+| Production signing | Authenticode and Android signing secrets are not configured | BLOCKED; all generated artifacts above are unsigned |
+
+The exact-head results above are hosted CI evidence, not a physical-device certificate, live provider interoperability test, independent security review, or production-readiness approval.
+
+
+## Exact PR-head verification — 2026-12-03 — `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows Python suite | [Workflow 47088736974](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736974), job `Build Windows v6.0.0` | **1,290 passed, 3 skipped, 0 failed** in 270.59 seconds |
+| Windows startup / UI / extension | Same workflow | Passed |
+| Windows packaging | Same workflow: cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and upload | Passed |
+| Windows Setup artifact | Artifact `15709053680` | 55,194,435 bytes; uploaded ZIP SHA-256 `8cc0cf9dcb14b85e7ba8e0a46e694ff6ce50ccc1e79ab5aaa2d868926389b071`; unsigned |
+| Android unit tests / lint / builds | [Workflow 47088736930](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47088736930) | Gradle BUILD SUCCESSFUL; Debug and unsigned Release builds passed |
+| Android API 35 emulator | Same Android workflow | Emulator booted; APK installed; MainActivity started successfully |
+| Android Debug artifact | Artifact `15710415888` | 128,868,986 bytes; uploaded artifact SHA-256 `3289b907d36a418927da18d3d3763740f3eed102a4e33a4d941b22281c4e1fd1` |
+| Android unsigned Release artifact | Artifact `15708853427` | 127,341,462 bytes; uploaded artifact SHA-256 `31f711b7d1350a392cd2c98876744725f2edf42b861ca1a2b271e36d50213cd7` |
+| Dependency/static security | Security job in Windows workflow | `pip-audit --strict`: no known vulnerabilities; Bandit: no issues; compileall and actionlint passed |
+| Physical devices / live providers / independent review | Not exercised by these workflows | OPEN / BLOCKED |
+| Production signing | Signing credentials not configured | BLOCKED; artifacts above are unsigned |
+
+These are hosted CI results for the exact PR head. They are not local tests, a physical-device certificate, live provider interoperability, independent sandbox/security review or production-readiness approval.
+
+
+## Latest exact PR-head hosted verification — 2026-12-03 — `3f4f02d87e96c3679f2544deef2bcef4fdb2ed37`
+
+| Platform / check | Exact evidence | Result |
+| --- | --- | --- |
+| Windows workflow | [Run 47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812) | Windows build/test/package, dependency/static-security and cleanup jobs all succeeded |
+| Windows test suite | Same workflow | 1,290 passed, 3 skipped, 0 failed for the unchanged executable-source test suite |
+| Windows Setup artifact | Artifact `15763576196` | 55,202,523 bytes; GitHub ZIP digest `sha256:62faea5f84099d00d82560262861b6966ebf2e1bacd97d6bac21e9b18413cfaa`; unsigned |
+| Android workflow | [Run 47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766) | Unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup succeeded |
+| Android Debug artifact | Artifact `15764135319` | 128,868,984 bytes; GitHub ZIP digest `sha256:6f08a7db8d3f0a062372fea1934b31b901e918f4fd4bdc6ef423c2a0c73f15fd` |
+| Android unsigned Release artifact | Artifact `15764045377` | 127,341,462 bytes; GitHub ZIP digest `sha256:b4390972257330aba4f2d2a5c6e99a1fdcbaa047776e6bdea6a14d47627fe236` |
+| Exact-head source delta | Compare `bf71809` to `3f4f02d` | Documentation-only; no executable source changes |
+| Physical devices / live providers / independent review | Not exercised by hosted CI | OPEN / BLOCKED |
+| Production signing | Authorized credentials not configured | BLOCKED; artifacts above are unsigned |
+
+These results are hosted GitHub Actions evidence for the exact PR head. The test count refers to the unchanged executable-source suite; the current documentation-only commit did not alter test code. No local tests, physical-device certification, live provider interoperability, independent security review or production readiness is claimed.
+
+
+## Exact PR-head hosted CI verification — 2026-12-03 — code and PR head `9225e3bc55836ff67c5627b03128a8673e497522`
+
+- Windows [workflow 47189811574](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811574): **1,289 passed, 4 skipped, 0 failed** in 233.51 seconds. Startup self-test, UI/extension syntax, synthetic bilingual lexical probe, cloud-only payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all passed. Dependency/static security job also passed: pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint passed.
+- The lexical probe is synthetic: 12/12 cases passed, comprising 10/10 positive Top-1 matches and 2/2 correct abstentions. It does not prove real embedding-model or broad Arabic semantic quality.
+- Windows Setup artifact `15768760660`: 55,200,204 bytes; GitHub artifact digest `sha256:6205bb9eda3c551cf8a9a31bfcdb5e39a6f9e12c7e5caba698eb3307b385b265`. Unsigned.
+- Android [workflow 47189811654](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811654): Gradle unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator installed the APK and started MainActivity successfully.
+- Android Debug artifact `15768655274`: 128,868,989 bytes; GitHub artifact digest `sha256:980b55b332b61f208a1e1c1137d23c0ddbd3bec5f2c99e464cce3578e92e1ae4`.
+- Android unsigned Release artifact `15766947513`: 127,341,462 bytes; GitHub artifact digest `sha256:91ba8de5cfeea7090473bc5cbb3292b7e55f465b41350bac3ae542bc2c6f6ff2`.
+- Authenticode signing steps were skipped; Android Release is unsigned.
+- This verifies hosted CI only. No local tests, physical-device certification, live provider interoperability, real embedding-model relevance, independent security review or production readiness is claimed.
+
+
+## Latest exact-head CI — 2026-12-03 — `12d3a4c55193f5e9d62e75f1d4f3f835551c3cd1`
+
+- Windows [workflow 47191371184](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371184): **1,291 passed, 2 skipped, 0 failed** in 321.03 seconds. Startup self-test, UI/extension syntax, synthetic bilingual lexical probe, cloud-only runtime payload, PyInstaller app folder, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all succeeded.
+- Windows dependency/static-security job: pip-audit reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint completed successfully.
+- Windows Setup artifact `15768197484`: 55,200,281 bytes; GitHub artifact digest `sha256:d87cf0d5a4596bcac548add4a745c93df88067b312801194c2b87c7b4669fe83`. Unsigned.
+- Android [workflow 47191371179](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371179): Gradle `:app:testDebugUnitTest`, lint, Debug/unsigned Release builds and API 35 emulator smoke test all succeeded; MainActivity started successfully.
+- Android Debug artifact `15768637215`: 128,868,986 bytes; digest `sha256:b938ecab9c35bfc6b3dce18a545dc69507f2f2a235020ef1e4686e5707336ca5`.
+- Android unsigned Release artifact `15768811610`: 127,341,462 bytes; digest `sha256:501999307ce03f5ae241614547d5718ab21f64d6388eeadb0ad60776b5d9956d`.
+- Authenticode signing was skipped; Android Release is unsigned. These are hosted CI results, not physical-device certification or live provider acceptance.
+
+## Post-CI API compatibility audit — BLOCKING
+
+The Anthropic adapter pins `anthropic-version: 2026-10-21` but copies the internal `temperature` field into the Messages API request. Both `_chat_completion()` and `native_turn()` populate this field. Anthropic's official versioning/migration documentation states that `temperature`, `top_p` and `top_k` were removed in API version `2026-10-21`, and any request containing them returns HTTP 400:
+- https://platform.claude.com/docs/en/api/versioning
+- https://platform.claude.com/docs/en/api/migration-2026-10-21
+
+The existing provider tests mock HTTP and do not assert that removed parameters are absent. The Anthropic integration is therefore **NOT ACCEPTED / BLOCKING** despite green mocked CI. Required fix: omit all three removed sampling parameters from the Anthropic request body, add regression assertions, and rerun the exact-head Windows/security and Android workflows. Do not merge until fixed and retested.
+
+
+## Exact-source recovery and Anthropic API compatibility fix — 2026-12-04 — source `115f4f11327653a069a0dd560e64ada521a1e579`
+
+- Owner supplied `YourAssistantAgent-codex-cognitive-development(1).zip`; archive SHA-256: `729e1e4b6dc97ffe5d6fa82e328b090fc5816702b52210611ab0fb05d4a170fa`.
+- Extracted the archive and initialized a local Git index. The resulting Git tree SHA `6999cb427ec11499cff6b2c01489a5a6eb3979d1` exactly matches the tree SHA of remote commit `115f4f11327653a069a0dd560e64ada521a1e579`. This establishes that all 468 tracked files in the supplied archive match the exact development-branch source commit; the ZIP contains no `.git` directory, so the local checkout was reconstructed from the verified source tree.
+- Fixed the Anthropic Messages API compatibility blocker: `_AnthropicProvider.post()` no longer forwards the shared runtime's `temperature` field. The adapter continues to construct an allow-listed Anthropic body and never forwards `temperature`, `top_p`, or `top_k`, which are removed in API version `2026-10-21`.
+- Added `test_anthropic_adapter_omits_removed_sampling_parameters`, which supplies all three removed fields to the internal payload and asserts none reaches the outgoing Anthropic request. Strengthened the normal native tool-loop test to assert the same for both turns.
+- Local verification (Linux x86_64, Python 3.13.5): provider/settings regression group **27 passed**; startup self-test passed; synthetic bilingual lexical probe **12/12**; `py_compile` and `git diff --check` passed. The full local pytest suite did not complete within the 300-second execution limit in this container; this is not recorded as a test failure or a passing full-suite result.
+- Before this fix, exact-head hosted CI for source `115f4f1` passed: Windows **1,290 passed, 3 skipped**; dependency/static security checks passed (pip-audit no known vulnerabilities, Bandit no issues, compileall/actionlint); Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup passed. Artifacts: Windows `15770076758`, SHA-256 `1b044323b5bc123f9902dae7b85bf683a294170422761ceb757b0401c33f0b61`; Android Debug `15769356603`, SHA-256 `af4d0d26666fa0a775af49f2990b4c6d29155587c67f3a3d416602f312afa605`; Android unsigned Release `15769196835`, SHA-256 `4e9c1c2f4aaef05ffd71889487ce7078de53a81ebd47c8c162038e2d8e67e621`.
+- The fix is local and not yet published in this checkpoint. Exact-head Windows/security and Android CI must run on the new commit before merge. Live Anthropic interoperability remains unverified without an authorized live API test.
+- `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; do not merge until the corrected exact-head workflows pass and the remaining acceptance gates are addressed. V3.0 remains PARTIAL / NOT 100% ACCEPTED.

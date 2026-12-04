@@ -92,3 +92,62 @@ Ownership is scoped to this integration batch. Shared contracts are reviewed bef
 | Central supervisor — ChatGPT | Shared contracts, dependency ordering, review, integration, regressions, evidence and publication | Maintain one checkpoint and prevent overlapping implementation | Active supervisory role; no claim of three parallel native workers |
 
 Publication policy: develop on `codex/cognitive-development`; publish coherent verified batches to `main` through reviewed PRs, normally every 20 minutes (15–30 minute allowed window). No force-push or unverified source publication.
+
+## الدفعة المحلية الأولى من d99809d
+
+| الوكيل | ملكية الملفات | التسليم |
+| --- | --- | --- |
+| `/root/ai_three` | مشغّل Python واختبارات اختيار المزوّد | فصل النقل إلى Groq والنقل المحلي، 50 اختبارًا موجّهًا |
+| `/root/windows` | وحدة حزم المصنع واختباراتها | ZIP حتمي وبصمة SHA-256، 25 اختبارًا |
+| `/root/android_three` | Android | حل ترتيب تحديث الإملاء والموافقات في صفحة الأحداث |
+| المنسّق | الدمج والسجلات | مراجعة التغييرات والاختبارات والنشر كدفعة واحدة |
+
+
+## Current workstream checkpoint — exact head `bf71809` — 2026-12-03
+
+| Workstream | Current verified progress | Next bounded task | Execution truth |
+| --- | --- | --- | --- |
+| Agent 1 — Intelligence and Cognitive Architecture | Encrypted provider settings/runtime; Groq, local, OpenAI-compatible and Anthropic adapters; mocked tool-loop and credential-refresh tests | Trusted real multilingual embedding evaluation; provider-native Gemini continuation persistence | Work integrated by the supervisor; no independent agent process is claimed |
+| Agent 2 — Autonomous Software Factory | Inert source ZIP and heuristic credential preflight remain the current factory boundary | Reviewed project manifests, generation, dependency policy and OS-isolated build backend | Workstream assigned; no independent agent process is claimed |
+| Agent 3 — Platforms, Cloud and Infrastructure | Exact-head Windows/Android CI, unsigned packages and API 35 emulator startup passed | Physical-device, external relay/network, browser/audio, signing and independent security acceptance | Workstream assigned; no independent agent process is claimed |
+| Central supervisor — ChatGPT | Reviewed provider boundaries, credential refresh, localized setting IDs, test evidence and release gates | Keep the next batch isolated and update acceptance evidence | Active supervisory role; no claim of three parallel native workers |
+
+PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-development`; main remains unchanged. The next coherent implementation batch should focus on real multilingual embedding evaluation or the factory's sandbox design, not claim V3.0 production readiness.
+
+
+## Supervisor checkpoint — Factory workstream — 2026-12-03
+
+| Workstream | Current scope | Next bounded task | Execution truth |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Provider registry, encrypted named secrets, Anthropic mocked adapter; live provider and real multilingual embedding evidence remain open | Continue provider-specific acceptance and real-model evaluation when authorized services/data are available | Supervised lane; no independent agent process claimed in this session |
+| Autonomous Software Factory | Inert source archive only; sandbox architecture proposal recorded in `FACTORY_SANDBOX_DESIGN.md` | F0 strict manifest, fixed profile registry, backend protocol and fail-closed tests after exact local checkout is restored | Supervised lane; no independent agent process claimed in this session |
+| Platforms, Cloud and Infrastructure | Hosted Windows/Android CI and emulator smoke test pass; physical devices, external relay/network/audio and signing remain open | Continue physical acceptance when owner hardware and authorized credentials are available | Supervised lane; no independent agent process claimed in this session |
+| Central supervisor | Reconcile PR description, preserve exact-head evidence, review architecture and acceptance gates | Keep the next batch isolated; no code edits without an exact local checkout | Active supervisory role |
+
+
+## Supervisor continuation — latest hosted CI — 2026-12-03 — `3f4f02d`
+
+- Exact PR-head Windows and Android workflows are green: [Windows 47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812), [Android 47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766).
+- Current executable code remains at the previously tested provider/factory source baseline `bf71809`; commits through `3f4f02d` add documentation only.
+- The local workspace remains unavailable at the exact development head. No executable edits or local tests are claimed. Factory F0 cannot be safely implemented until exact-source recovery.
+- PR #5 remains Draft; `main` is unchanged. Continue publication through reviewed PRs only after coherent batch review and exact-SHA checks.
+
+
+## Exact PR-head verification — 2026-12-03 — `9225e3b`
+
+- Windows 1,289 passed / 4 skipped, all Windows build/package and dependency/static-security jobs passed; Android tests, lint, Debug/unsigned Release and API 35 emulator startup passed.
+- Artifacts and exact GitHub digests are recorded in `TEST_EVIDENCE.md`.
+- This is hosted CI only. Physical devices, live providers, real embedding quality, independent security review and production signing remain open.
+- The current Library ZIP is stale and no matching local checkout is available. No executable edits or local test claims are made.
+
+
+## Exact-source recovery and API blocker fix — 2026-12-04
+
+| Workstream | Current verified progress | Next bounded task | Execution truth |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Anthropic adapter now omits removed sampling fields; direct request-body regression covers temperature/top_p/top_k | Verify corrected exact-head CI; perform live Anthropic acceptance only with authorized credentials | Implemented by central supervisor in the exact recovered checkout; no independent agent process claimed |
+| Autonomous Software Factory | Inert source archive remains the only implemented factory primitive; sandbox design is a proposal | Resume F0 strict manifest/backend contract only after provider fix is published and verified | No generator or sandbox execution implementation is claimed |
+| Platforms, Cloud and Infrastructure | Exact source tree recovered; base-head Windows and Android hosted checks were green | Verify corrected commit on Windows/security and Android CI | Local Python checks only; no physical-device acceptance claimed |
+| Central supervisor | Supplied ZIP tree exactly matches commit `115f4f1`; Anthropic compatibility fix and regression tests added locally | Publish one coherent reviewed commit, inspect exact-head CI, then resume Factory F0 | Sequential workstream coordination; no independent workers claimed |
+
+`main` remains unchanged. PR #5 remains Draft pending corrected exact-head CI and review. V3.0 is not 100% accepted.

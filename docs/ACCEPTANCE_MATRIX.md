@@ -477,3 +477,142 @@ Interpretation: the exact merged main commit is green for the recorded hosted Wi
 | Physical platform acceptance | Hosted Windows and Android emulator checks only | BLOCKED — real devices/network/browser/audio required |
 
 These are scoped findings from the inspected tree/files, not a complete proof that no related helper exists elsewhere. Revalidate during the full local checkout audit.
+
+## أول دفعة V3 المحلية
+
+| الميزة | المتحقق | المتبقي |
+| --- | --- | --- |
+| فصل نقل المزوّد | اختبارات اختيار Groq أو loopback والتحقق من عدم الرجوع إلى Groq عند فشل المحلي | مزوّدات سحابية إضافية، اكتشاف النماذج، القياس الفعلي والبث عبر العقد |
+| حزمة مصدر | ZIP متكرر البايتات لنفس المدخل وبصمة SHA-256، وحدود ملفات ومسارات قابلة للنقل | واجهة تسليم وفحص محتوى وأسرار، توليد المشاريع، التنفيذ المعزول وبناء التطبيقات |
+| الإملاء والموافقة | معالجة الموافقة في صفحة الأحداث قبل تحويل الإملاء إلى أمر، والإبقاء على النص قابلًا للتعديل | تجربة هاتف فعلي عبر شبكة خارجية |
+
+
+## Exact-head V3.0 acceptance update — 2026-12-03 — `39ae126`
+
+| Capability | Evidence | Status / remaining boundary |
+| --- | --- | --- |
+| Provider transient-failure handling | Groq and loopback retry regressions cover 408/429/5xx, bounded numeric Retry-After, auth no-retry and no local-to-cloud fallback; Windows suite passed | VERIFIED in hosted CI; additional real provider/model compatibility and latency tests remain |
+| Source archive credential preflight | Credential-file, Git metadata, private-key and common API-token patterns rejected; environment template and public certificate allowed | VERIFIED in hosted Windows CI; high-confidence heuristic only, not exhaustive secret scanning or malware review |
+| Windows build | 1,270 passed, 2 skipped; startup, lexical probe, PyInstaller, packaged EXE, Inno Setup, SHA-256 and artifact upload | VERIFIED on exact head `39ae126`; Setup unsigned |
+| Android build / emulator | Unit tests, lint, Debug and unsigned Release builds; API 35 emulator launched MainActivity | VERIFIED on exact head `39ae126`; APKs unsigned |
+| Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint | VERIFIED in hosted CI only |
+| Real embedding-model relevance | No trusted real multilingual model evaluation | OPEN / BLOCKED |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and external network | BLOCKED |
+| Live relay and independent security review | No current end-to-end or independent review evidence | OPEN / BLOCKED |
+| Production signing | Authorized signing credentials are not configured | BLOCKED |
+| Integrated V3.0 / production readiness | Multiple core capabilities and external acceptance gates remain open | NOT ACCEPTED |
+
+Do not infer full software-factory completion from source ZIP packaging or secret-pattern checks. Arbitrary project generation, dependency policy, isolated execution, generated-project test/debug loops and artifact delivery remain open.
+
+
+## Exact-head encrypted secret-store update — 2026-12-03 — `935d3c2`
+
+| Capability | Evidence | Status / remaining boundary |
+| --- | --- | --- |
+| Encrypted named-secret storage | AES-GCM with profile master key, AAD name binding, allowlisted names, atomic write, size limits, deletion and unsafe-path rejection; Windows suite passed | VERIFIED as a reusable primitive; not yet integrated into provider runtime or Settings UI |
+| Provider credential migration | Groq still uses current environment/config path; no selectable provider UI or vault-backed credential loading yet | OPEN |
+| Windows / Android hosted builds | Windows 1,273 passed, 4 skipped; Android unit tests, lint, Debug/unsigned Release and API 35 startup passed | VERIFIED on exact head `935d3c2`; artifacts unsigned |
+| Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint | VERIFIED in hosted CI only |
+
+Do not treat the encrypted secret-store primitive as proof that all app credentials are now encrypted. Provider settings integration, migration of existing secrets, OS-level hardening, independent security review and production signing remain open.
+
+
+## Latest exact-head acceptance update — 2026-12-03 — `bf71809`
+
+| Gate | Latest evidence | Status |
+| --- | --- | --- |
+| Provider registry and encrypted credentials | Groq/local/OpenAI-compatible/Anthropic selection; named-secret vault; key refresh; URL validation; mocked regression suite | PARTIAL / HOSTED TESTS PASSED |
+| Native Anthropic tool loop | Messages API adapter; tool_use/tool_result translation and startup probe mocked tests | IMPLEMENTED / LIVE API NOT VERIFIED |
+| Native Gemini tool loop | Provider-native thoughtSignature persistence/replay not implemented | DEFERRED |
+| Windows build | [Workflow 47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): 1,290 passed, 3 skipped; EXE startup, installer, SHA and upload passed | VERIFIED on exact head `bf71809`; unsigned |
+| Android build / emulator | [Workflow 47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561): tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed | VERIFIED on exact head `bf71809`; unsigned |
+| Dependency/static security | pip-audit no known vulnerabilities, Bandit no issues, compileall and actionlint passed | VERIFIED in hosted CI only |
+| Real embedding-model relevance | Only synthetic bilingual lexical probe (12/12); no trusted real model evaluation | OPEN / BLOCKED |
+| Software factory generation and isolated builds | Current source archive is inert packaging/preflight, not project generation or sandbox execution | OPEN |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and external test network | BLOCKED |
+| Live provider interoperability / independent review | No live API validation or independent security review | OPEN / BLOCKED |
+| Production signing | Authorized signing credentials are not configured | BLOCKED |
+| Integrated V3.0 / production readiness | Core capabilities and external acceptance gates remain open | NOT ACCEPTED |
+
+Do not infer 100% completion from hosted CI, mocked provider tests, or successful unsigned package generation.
+
+
+## Autonomous Software Factory — explicit acceptance status
+
+| Capability | Required evidence | Current status |
+| --- | --- | --- |
+| Inert source archive | Deterministic ZIP, explicit file map, bounded entries/bytes, portable paths, common credential-file and high-confidence token preflight | PARTIAL / HOSTED-TESTED; not a project generator or exhaustive secret scanner |
+| Requirements and project manifest | Closed, versioned schema; unknown fields/types rejected; approved template/target/profile IDs only | OPEN |
+| Project generation | Reviewed pinned templates; deterministic staging tree; traversal/symlink/collision tests | OPEN |
+| Dependency resolution | Exact versions and hashes, trusted cache/registries, SBOM, vulnerability/license policy | OPEN |
+| Host-isolated build/test worker | Separate validated OS boundary; no host credentials/filesystem; network denied by default; resource quotas | OPEN / BLOCKING |
+| Build orchestration | Owner approval, cancellation, run ledger, fail-closed unavailable backend, uncertain-completion recovery | OPEN |
+| Artifact verification and delivery | Declared outputs only, safe path/type/size validation, SHA-256 provenance, no-overwrite export and owner approval | OPEN |
+| Production signing | Separate protected signing stage and authorized credentials | BLOCKED |
+| Factory execution safety | Adversarial tests prove generated code cannot run on the host and worker cleanup/resource controls hold | NOT ACCEPTED |
+
+Do not enable generated-source execution until the isolated worker passes the F3 security gate. A subprocess, working-directory restriction or Windows Job Object alone is not an accepted sandbox.
+
+
+## Latest exact PR-head CI — 2026-12-03 — `3f4f02d`
+
+| Gate | Latest evidence | Status |
+| --- | --- | --- |
+| Windows hosted build and test | [Run 47181377812](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377812); Windows build/test, security and cleanup jobs succeeded | VERIFIED IN HOSTED CI; unchanged executable suite: 1,290 passed, 3 skipped |
+| Android hosted build and emulator | [Run 47181377766](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47181377766); tests, lint, Debug/unsigned Release and API 35 startup succeeded | VERIFIED IN HOSTED CI |
+| Current PR source delta | `bf71809` to `3f4f02d` is documentation-only | NO EXECUTABLE SOURCE DELTA |
+| Factory F0–F6 | F0 contract and F1–F6 implementation/acceptance not delivered | OPEN / NOT ACCEPTED |
+| Real embedding relevance / live providers / Gemini continuation | No trusted real-model evaluation or live provider acceptance | OPEN / BLOCKED |
+| Physical Windows/Android/browser/network/audio | Requires owner hardware and external test environment | BLOCKED |
+| Independent security review / OS storage review / signing | Not completed; signing credentials absent | OPEN / BLOCKED |
+| Integrated V3.0 / production readiness | Core implementation and external acceptance gates remain open | NOT ACCEPTED |
+
+The latest green hosted CI is not 100% product acceptance. Do not merge the Draft PR or claim production readiness without the required source review and acceptance evidence.
+
+
+## Exact PR-head verification — 2026-12-03 — `9225e3b`
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Windows tests/build/package | [Run 47189811574](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811574): 1,289 passed, 4 skipped, 0 failed; app folder, packaged startup, Inno Setup and artifact upload passed | VERIFIED IN HOSTED CI |
+| Windows dependency/static security | Same workflow: pip-audit, Bandit, compileall and actionlint passed | VERIFIED IN HOSTED CI |
+| Synthetic bilingual lexical probe | 12/12; 10/10 positive Top-1 and 2/2 abstentions | SYNTHETIC ONLY; real embedding quality OPEN |
+| Android tests/lint/build/emulator | [Run 47189811654](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47189811654): Gradle tests, lint, Debug/unsigned Release and API 35 startup passed | VERIFIED IN HOSTED CI |
+| Production signing | Authenticode steps skipped; Android Release unsigned | BLOCKED |
+| Factory generation and OS-isolated execution | No generator or accepted sandbox implementation | OPEN / NOT ACCEPTED |
+| Live provider / real embedding quality / physical device and network acceptance | No live/physical evidence | OPEN / BLOCKED |
+| Independent security review and integrated V3.0 readiness | Not completed | OPEN / NOT ACCEPTED |
+
+
+## Latest CI and blocker — 2026-12-03 — `12d3a4c`
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Windows test/build/package | [Run 47191371184](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371184): 1,291 passed, 2 skipped, 0 failed; app folder, startup, installer and artifact upload passed | VERIFIED IN HOSTED CI |
+| Windows dependency/static security | Same run: pip-audit no known vulnerabilities; Bandit no issues; compileall/actionlint passed | VERIFIED IN HOSTED CI |
+| Android tests/lint/build/emulator | [Run 47191371179](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47191371179): unit tests, lint, Debug/unsigned Release and API 35 startup passed | VERIFIED IN HOSTED CI |
+| Anthropic Messages API 2026-10-21 | Adapter forwards `temperature`, a removed request parameter; mocks fail to detect HTTP 400 | BLOCKING / NOT ACCEPTED |
+| Live provider interoperability | No live API evidence; mock-only tests | OPEN / BLOCKED |
+| Production signing | Authenticode skipped; Android Release unsigned | BLOCKED |
+| Factory generation and OS-isolated execution | No generator or accepted sandbox implementation | OPEN / NOT ACCEPTED |
+| Real embedding relevance, physical devices, network/audio, independent security review, OS credential storage | Not externally validated | OPEN / BLOCKED |
+| Integrated V3.0 readiness | Above blocker and acceptance gates remain open | NOT ACCEPTED |
+
+Do not merge PR #5 until the Anthropic request body is compatible with the pinned API version and exact-head CI is green after the fix.
+
+
+## Anthropic API version 2026-10-21 compatibility fix — 2026-12-04
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| Exact-source recovery | Supplied ZIP Git tree `6999cb427ec11499cff6b2c01489a5a6eb3979d1` equals source commit `115f4f11327653a069a0dd560e64ada521a1e579` tree | VERIFIED |
+| Anthropic removed sampling fields | Adapter no longer forwards `temperature`; strict body construction excludes `temperature`, `top_p`, `top_k` | IMPLEMENTED LOCALLY |
+| Regression coverage | Direct adapter test supplies all three removed fields and asserts absence; native tool-loop asserts both turns omit them | VERIFIED LOCALLY |
+| Provider/settings regression group | 27 passed | VERIFIED LOCALLY |
+| Startup and lexical probes | Startup self-test passed; synthetic lexical probe 12/12 | VERIFIED LOCALLY |
+| Full local suite | Execution exceeded the container's 300-second limit; no final result | INCOMPLETE / NOT CLAIMED |
+| Corrected exact-head hosted Windows/security and Android CI | Must run after publishing the corrected commit | PENDING |
+| Live Anthropic interoperability | No authorized live API request performed | OPEN / BLOCKED |
+| Remaining V3.0 gates | Real embedding relevance, Gemini continuation, project generation, OS-isolated backend, physical-device/external service tests, independent security review, OS storage review and production signing | OPEN / BLOCKED |
+
+Do not merge or claim production readiness until the corrected exact-head CI is green and the remaining external gates are explicitly accepted.

@@ -22,6 +22,9 @@ def test_ai_errors_are_logged_not_dumped_raw_into_chat():
 def test_cloud_runtime_has_retries_and_diagnostics():
     runtime = (ROOT / "src" / "yaa_lite" / "ai" / "runtime.py").read_text(encoding="utf-8")
     assert '"local_ai.log"' in runtime
-    assert "GroqCloud attempt" in runtime
+    assert 'f"{self._provider.name} attempt ' in runtime
+    assert 'f"{self._provider.name} transient HTTP failure; ' in runtime
+    assert "retry_after" in runtime
+    assert "retry_count" in runtime
     assert "retry_count" in runtime
     assert "openai/gpt-oss-120b" in runtime

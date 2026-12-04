@@ -127,3 +127,12 @@ This command applies to the two distinct inventory steps with no stored argument
 
 The loopback Browser Bridge uses a separate random bearer token. The desktop app stores the token encrypted with the local SecurityManager. In Settings > Facebook, choose **Show / copy extension token**, open the Browser Bridge extension options page, paste the token and save. The extension stores it in its own local storage and sends it with every bridge request. Do not share the token. Rotating it in the app revokes the previous extension session and queued commands; paste the new token into extension options. The Android pairing token is separate. CORS preflight is restricted to extension origins and does not authorize commands by itself.
 
+
+
+## Native Anthropic provider and Gemini continuation boundary — 2026-12-03
+
+The desktop runtime now includes a native Anthropic Messages adapter. It maps the application's canonical tool schema to Anthropic tools and input schemas, maps assistant tool proposals to tool_use, and maps completed application tool results back to tool_result using the original tool-use ID. Credentials are stored in the encrypted named-secret vault. The adapter uses the current Messages endpoint and API version documented by Anthropic: https://platform.claude.com/docs/en/api/messages/create.
+
+Native Gemini GenerateContent is deliberately not enabled for tool-using conversations yet. Gemini 2.5/3-series reasoning responses can include provider-native thoughtSignature data that must be preserved and replayed unchanged for multi-turn continuation. The current runtime normalizes tool calls into a provider-neutral structure and does not persist the complete native response parts/signatures. Shipping a native adapter before that persistence work would risk broken tool continuations. See Google's guide: https://ai.google.dev/gemini-api/docs/thought-signatures.
+
+A Gemini OpenAI-compatible endpoint can be entered through the existing OpenAI-compatible provider settings, but that path is not considered live-provider verified by mocked CI. Native Gemini support remains blocked on durable provider-specific continuation state and live acceptance.

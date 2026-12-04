@@ -820,3 +820,57 @@ The same-chat context regression now asserts that retrieved owner-note content i
 - **Windows/Android/relay:** existing desktop, Android companion, remote service and relay components remain the foundation. Hosted main CI covers Windows build/installer and Android Debug/emulator smoke test, but not real paired-device/network/browser/microphone acceptance or production signing.
 
 This was a remote source inspection through GitHub file/tree access. It is not a local build/test run. Complete call-graph, dependency and threat-model review requires a current local checkout matching the recorded main source SHA.
+
+## الدفعة المحلية الأولى من V3.0
+
+- بُنيت الدفعة على `d99809d` من فرع التطوير في مساحة Git منفصلة. بقيت التعديلات السابقة في مساحة العمل الأصلية.
+- فصلنا نقل طلبات Groq والنموذج المحلي عن بقية المشغّل، وحافظنا على اختيار Groq الافتراضي.
+- أضفنا حزم ملفات مصدر مقدّمة صراحةً إلى ZIP حتمي مع بصمة SHA-256.
+- أصلحنا ترتيب استقبال الإملاء والموافقة على Android. إذا جاءت موافقة في صفحة الأحداث نفسها، يبقى النص مسودة.
+
+
+## V3.0 continuation checkpoint — 2026-12-03 — exact development head `39ae126`
+
+- Main is `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; PR #5 is Draft, targets main, and is not merged. The development branch is 10 commits ahead and 0 behind.
+- Provider retry hardening: bounded retries for transient 408/429/5xx and transport errors; bounded numeric Retry-After; no retry on authentication errors; no local-to-cloud fallback.
+- Source archive security preflight: reject known credential filenames, Git metadata, private-key markers and high-confidence common token patterns. Caller-side broader scanning and review remain mandatory.
+- Exact-head Windows run [47075731499](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731499): **1,270 passed, 2 skipped, 0 failed**; startup, lexical-memory probe (12/12 synthetic cases), cloud-only payload, PyInstaller, packaged EXE, Inno Setup, SHA-256 and upload passed.
+- Exact-head Android run [47075731382](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47075731382): unit tests, lint, Debug and unsigned Release passed; API 35 emulator started MainActivity.
+- Security checks passed: pip-audit found no known vulnerabilities, Bandit reported no issues, compileall and actionlint passed.
+- Windows Setup artifact `15702814571` SHA-256 `ae9340471c809ad8d711fee70b879cf9155ec170850e6d26e91c84bd74aa5993`; Android Debug and unsigned Release artifacts `15704403162` and `15702829239`.
+- All artifacts are unsigned. Physical device, real model-quality, external relay/browser/audio, independent security review and production signing gates remain open. Do not mark V3.0 100% complete.
+
+
+## Encrypted secret-store foundation — 2026-12-03 — exact head `935d3c2`
+
+- Added AES-GCM encrypted named-secret storage using the unlocked profile master key and name-bound associated data.
+- Added strict secret-name validation, atomic file writes, bounded secret size and reads, symlink/path rejection, load/delete operations and regression tests.
+- Exact Windows run [47078223673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223673): **1,273 passed, 4 skipped, 0 failed**; packaged EXE, Inno Setup, SHA-256 and artifact upload passed.
+- Exact Android run [47078223568](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47078223568): unit tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed.
+- Security: pip-audit no known vulnerabilities; Bandit no issues; compileall and actionlint passed.
+- Windows artifact `15704994285` SHA-256 `7e3a99e9754fa9b5afd644f619db222400b16380af91b3174fa6c022ef439b8c`; Android artifacts `15705640584` and `15705895204`.
+- The vault is a foundation only. It is not yet wired into provider runtime/settings; no production security certification or 100% V3.0 claim.
+
+
+## Provider registry and native Anthropic — 2026-12-03 — exact head `bf71809`
+
+- Connected encrypted named-secret storage to provider Settings and runtime. Selectable: GroqCloud, local loopback, OpenAI-compatible and Anthropic Claude. API keys are stored under encrypted secret names; not in settings.json.
+- Added HTTPS/loopback endpoint validation, fail-closed missing-key handling, localized combobox ID mapping, and provider refresh after credential changes.
+- Added native Anthropic Messages adapter with tool_use/tool_result mapping and mocked startup/tool-loop tests. Gemini native remains deferred until provider-specific thought-signature continuation can be persisted.
+- Exact Windows CI [47087074552](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074552): **1,290 passed, 3 skipped, 0 failed**; installer and artifact upload passed.
+- Exact Android CI [47087074561](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47087074561): unit tests, lint, Debug/unsigned Release and API 35 MainActivity startup passed.
+- Security: pip-audit no known vulnerabilities; Bandit no issues; compileall/actionlint passed. Artifact hashes and IDs are in TEST_EVIDENCE.md.
+- Main remains unchanged at `0bbcd679`; PR #5 remains Draft; development head `bf71809` is 22 commits ahead and 0 behind.
+- V3.0 remains partial: real embedding-model evaluation, project generation/isolated builds, live provider checks, physical device/external service acceptance, independent security review and production signing remain open.
+
+
+## استعادة نسخة التطوير وإصلاح Anthropic — 2026-12-04 — المصدر `115f4f1`
+
+- استلمنا ZIP من فرع `codex/cognitive-development`. بصمة الملف SHA-256: `729e1e4b6dc97ffe5d6fa82e328b090fc5816702b52210611ab0fb05d4a170fa`.
+- فحصت ملفات المشروع وأعدت بناء Git tree محلياً. البصمة `6999cb427ec11499cff6b2c01489a5a6eb3979d1` تطابق تماماً شجرة الالتزام البعيد `115f4f11327653a069a0dd560e64ada521a1e579`، أي إن الملفات الـ468 المطابقة للمستودع استُعيدت من النسخة الصحيحة.
+- أصلحت خلل Anthropic: لم يعد adapter يرسل `temperature`، ويستبعد حقول `temperature` و`top_p` و`top_k` من جسم طلب Messages API بإصدار `2026-10-21`.
+- أضفت اختباراً يمرر الحقول الثلاثة إلى الحمولة الداخلية ويتأكد من عدم إرسالها، وعززت اختبار دورة الأدوات ليتحقق من الطلبين.
+- الاختبارات المحلية: مجموعة المزودات والإعدادات **27 ناجحة**؛ فحص بدء التشغيل ناجح؛ اختبار الذاكرة الاصطناعي **12/12**؛ و`py_compile` و`git diff --check` ناجحان.
+- الاختبار المحلي الكامل لم ينتهِ ضمن مهلة 300 ثانية في بيئة Linux الحالية؛ لا أسجله كنجاح كامل ولا كفشل.
+- آخر CI قبل الإصلاح على `115f4f1`: Windows **1290 ناجحاً و3 متخطاة**، فحوص الأمان ناجحة، Android build/lint/tests ومحاكي API 35 ناجحة. يجب إعادة CI على الالتزام المصحح.
+- لم أنشر التعديل بعد في هذا السجل. `main` بقي دون تغيير، وPR #5 يبقى Draft إلى أن تنجح اختبارات الالتزام المصحح. تكامل Anthropic الحي وباقي بوابات V3.0 ما زالت غير مقبولة.

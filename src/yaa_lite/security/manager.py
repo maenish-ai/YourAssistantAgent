@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -64,6 +65,9 @@ def _boot_marker() -> str:
     # Good enough fallback for non-Windows development/test environments.
     return f"session:{os.getuid() if hasattr(os, 'getuid') else 0}:{int(time.time()) // 86400}"
 
+
+_SECRET_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+_SECRET_MAX_BYTES = 8192
 
 class SecurityManager:
     """Small local security layer for app unlock and encrypted secrets/backups.
@@ -310,6 +314,100 @@ class SecurityManager:
         self._save(state)
         self.mark_session_unlocked()
 
+
+    @staticmethod
+    def _validate_secret_name(name: str) -> str:
+        if not isinstance(name, str) or not _SECRET_NAME_RE.fullmatch(name):
+            raise SecurityError("Invalid secret name")
+        return name
+
+    def _secret_path(self, name: str, *, create: bool = False):
+        name = self._validate_secret_name(name)
+        directory = self.root / "secrets"
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise SecurityError("Secret storage path is unsafe")
+        if create:
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+            try:
+                os.chmod(directory, 0o700)
+            except OSError:
+                pass
+        elif not directory.exists():
+            return None, None
+        path = directory / f"{name}.yaa"
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise SecurityError("Secret storage file is unsafe")
+        return directory, path
+
+    def save_secret(self, name: str, value: str) -> None:
+        """Store one named secret as an authenticated encrypted file.
+
+        The master key is required. Names are strictly allowlisted to prevent
+        path traversal; associated data binds ciphertext to its secret name.
+        """
+        self.master_key()
+        if not isinstance(value, str):
+            raise SecurityError("Secret value must be text")
+        try:
+            raw = value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise SecurityError("Secret value must be valid UTF-8") from exc
+        if not raw or len(raw) > _SECRET_MAX_BYTES:
+            raise SecurityError("Secret value is empty or exceeds the size limit")
+        directory, path = self._secret_path(name, create=True)
+        encrypted = self.encrypt(raw, aad=f"yaa-secret:v1:{name}".encode("ascii"))
+        temporary = directory / f".{name}.{secrets.token_hex(8)}.tmp"
+        try:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+            descriptor = os.open(str(temporary), flags, 0o600)
+            with os.fdopen(descriptor, "wb") as output:
+                output.write(encrypted)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, path)
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+        except Exception as exc:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise SecurityError("Could not store encrypted secret") from exc
+
+    def load_secret(self, name: str, *, required: bool = False) -> str | None:
+        """Load a named secret only while the matching profile key is unlocked."""
+        self.master_key()
+        _, path = self._secret_path(name)
+        if path is None or not path.exists():
+            if required:
+                raise SecurityError("Required secret is not configured")
+            return None
+        try:
+            if path.stat().st_size > _SECRET_MAX_BYTES + 64:
+                raise SecurityError("Stored secret is damaged")
+            blob = path.read_bytes()
+            if not blob.startswith(b"YAA2") or len(blob) > _SECRET_MAX_BYTES + 64:
+                raise SecurityError("Stored secret is damaged")
+            raw = self.decrypt(blob, aad=f"yaa-secret:v1:{name}".encode("ascii"))
+            return raw.decode("utf-8")
+        except SecurityError:
+            raise
+        except Exception as exc:
+            raise SecurityError("Stored secret is damaged") from exc
+
+    def delete_secret(self, name: str) -> bool:
+        """Delete a named encrypted secret; never follow a symbolic link."""
+        self.master_key()
+        _, path = self._secret_path(name)
+        if path is None or not path.exists():
+            return False
+        try:
+            path.unlink()
+        except OSError as exc:
+            raise SecurityError("Could not delete encrypted secret") from exc
+        return True
 
     def portable_key_envelope(self) -> dict:
         """Return non-secret wrapping metadata suitable for an encrypted backup header.

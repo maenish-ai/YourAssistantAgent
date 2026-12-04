@@ -170,6 +170,37 @@ public class PhoneDictationTest {
         }
     }
 
+    @Test public void transcriptOnSameEventPageAsAnApprovalStaysEditable() throws Exception {
+        for (boolean approvalFirst : new boolean[]{false, true}) {
+            try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+                MainActivity activity = controller.get();
+                ApiClient client = new ApiClient("https://example.test", "A".repeat(43));
+                ReflectionHelpers.setField(activity, "api", client);
+                ReflectionHelpers.setField(activity, "connected", true);
+                ReflectionHelpers.setField(activity, "dictationAllowed", true);
+                ReflectionHelpers.setField(activity, "callMode", true);
+                ReflectionHelpers.setField(activity, "pendingDictationId", "conversational-dictation");
+                JSONObject transcript = new JSONObject().put("type", "dictation")
+                        .put("id", approvalFirst ? 2 : 1)
+                        .put("dictation_id", "conversational-dictation").put("dictation_text", "افتح الملف");
+                JSONObject approval = new JSONObject().put("type", "approval").put("id", approvalFirst ? 1 : 2)
+                        .put("text", "راجع المعاينة").put("token", "approval-with-dictation")
+                        .put("expires_at", System.currentTimeMillis() / 1000.0 + 60);
+                JSONArray events = approvalFirst ? new JSONArray().put(approval).put(transcript)
+                        : new JSONArray().put(transcript).put(approval);
+                ReflectionHelpers.callInstanceMethod(activity, "applyEvents", ReflectionHelpers.ClassParameter.from(
+                        JSONObject.class, new JSONObject().put("events", events).put("cursor", 2)));
+
+                EditText composer = ReflectionHelpers.getField(activity, "composer");
+                assertEquals("افتح الملف", composer.getText().toString());
+                assertFalse((Boolean) ReflectionHelpers.getField(activity, "callMode"));
+                assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+                assertTrue(ReflectionHelpers.<Boolean>callInstanceMethod(activity, "hasUsableApproval"));
+                assertNull(ReflectionHelpers.getField(activity, "pendingDictationId"));
+            }
+        }
+    }
+
     @Test public void silentVoiceCallDiscardsLocalRecordingAtTimeout(){
         try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity a=c.get();

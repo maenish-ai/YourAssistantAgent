@@ -10,4 +10,45 @@
 - **Release safety:** no production signing or production release without authorized credentials and acceptance of the outstanding gates.
 
 ## Superseded historical instructions
-Older repository notes that say PR #2 is still Draft or that main is unchanged describe the pre-merge state. PR #2 is now merged and main points to `161c54d1c5179019af2f8cd31f9a25d069ae31c4`. Historical test counts remain historical unless tied to the exact SHA.
+Older repository notes that say PR #2 is still Draft describe the pre-merge state. PR #2 is merged at `161c54d1c5179019af2f8cd31f9a25d069ae31c4`; main subsequently advanced by two documentation-only commits to `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`. Historical test counts remain tied to their exact source SHAs.
+
+## دفعة V3 المحلية الأولى
+
+- مساحة العمل `/workspace/yaa-v3` مبنية على `d99809d`، رأس فرع التطوير، الذي يتضمن `main` عند `0bbcd67`. مساحة العمل القديمة تحتوي تغييرات محلية وتُترك خارج الدفعة.
+- عقد المزوّد يختار نقل Groq أو النموذج المحلي عند إنشاء المشغّل. هذه المرحلة تخص الطلبات العادية؛ يبقى بث Groq واكتشاف واختيار مزوّدات أخرى من البنود المفتوحة.
+- وحدة حزم المصدر تستقبل مسارات نسبية وبايتات محددة وتعيد ZIP وبصمته؛ هذه نقطة دخول برمجية لتجهيز المادة المصدرية. فحص المحتوى وموافقة النشر والتنفيذ المعزول شروط قبول لمسارات التسليم والبناء المستقبلية.
+- طلب الدمج #2 مدموج مسبقًا. الدفعة تتجه إلى فرع التطوير وفق طلب المستخدم.
+
+
+## 2026-12-03 — source archive preflight boundary
+
+- Reject known credential files, Git metadata and high-confidence common token/private-key patterns before deterministic ZIP creation.
+- Keep the scanner's guarantee narrow: it is a preflight heuristic, not an exhaustive secret scanner, malware detector or execution sandbox. Callers still own broader scanning and review.
+- Keep project source inert. No archive member is executed and the module does not read arbitrary host paths.
+- Exact-head code is verified at `39ae126`; PR #5 remains Draft. Main remains at `0bbcd679`.
+
+
+## 2026-12-03 — encrypted named-secret storage
+
+- Add a reusable SecurityManager secret store before expanding provider configuration. Use AES-GCM with the unlocked profile master key and bind each file to its validated secret name through associated data.
+- Keep names path-safe, values and reads bounded, writes atomic, and symlinked storage paths rejected. Never log plaintext values.
+- Store encrypted files under the profile config directory so the existing encrypted backup container includes them. Provider runtime/settings migration remains a separate next step.
+- Exact-head hosted CI at `935d3c2`: Windows 1,273 passed, 4 skipped; Android build and API 35 emulator startup passed; dependency/static security checks passed.
+
+
+## Decision — 2026-12-03 — Anthropic API version 2026-10-21 compatibility
+
+- Evidence: official Anthropic API versioning and migration docs state `temperature`, `top_p`, and `top_k` are removed and any request containing them returns HTTP 400.
+- Current adapter copies the internal temperature into its Messages API body while both runtime entry points populate that field.
+- Decision: treat Anthropic provider integration as blocking / not accepted; remove unsupported sampling fields and add request-body regression tests before merge. Preserve temperature behavior for Groq and OpenAI-compatible providers.
+- Mocked provider tests are insufficient for live interoperability acceptance.
+- PR #5 returned to Draft. `main` remains unchanged.
+
+
+## 2026-12-04 — Anthropic Messages API sampling-parameter allow-list
+
+- The adapter uses Anthropic API version `2026-10-21`, which removes `temperature`, `top_p` and `top_k`.
+- Decision: construct the Anthropic request body from supported fields only. Do not map shared OpenAI-shaped sampling parameters into the Anthropic Messages body. Preserve the existing sampling payload for Groq and OpenAI-compatible providers.
+- Implementation: removed temperature forwarding in `_AnthropicProvider.post()` and added direct adapter regression coverage for all three fields plus assertions on both normal native tool-loop requests.
+- Validation: 27 provider/settings regression tests, startup self-test, synthetic lexical probe 12/12, Python compilation and diff whitespace checks passed locally. Full local suite timed out and remains unclaimed.
+- Required next gate: corrected exact-head Windows/security and Android hosted CI, followed by live Anthropic interoperability only with authorized credentials. PR #5 stays Draft until CI is green and review is complete.

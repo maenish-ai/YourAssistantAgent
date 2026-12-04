@@ -280,3 +280,48 @@ No workflow result is marked VERIFIED until both current CI jobs complete succes
 | --- | --- | --- | --- |
 | Feed relevant owner notes into bounded context from the active chat only | Memory / Cognitive | Source-session filter, consent and retrieval rankers | IMPLEMENTED — same-chat and memory-disabled regressions added; exact-head CI pending |
 | Prefer explicitly configured loopback semantic ranking with local lexical fallback | Cognitive / Security | Trusted local embedding endpoint and no-cloud policy | IMPLEMENTED — mocked integration regression added; real model relevance pending |
+
+
+## V3.0 continuation — 2026-12-03 — exact head `39ae126`
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Provider transient-failure retries and local/cloud isolation | Cognitive / Orchestrator | Existing provider boundary | VERIFIED in exact-head Windows CI |
+| Source archive credential-file and high-confidence token preflight | Factory / Security | Explicit byte-map ZIP contract | VERIFIED in exact-head Windows CI; heuristic only |
+| Windows installer and SHA-256 artifact | Orchestrator / Platforms | Exact-head Windows CI | VERIFIED — unsigned artifact |
+| Android Debug/unsigned Release and API 35 startup | Android / Platforms | Exact-head Android CI | VERIFIED — unsigned artifacts |
+| Encrypted provider credential vault and user-selectable provider registry | Cognitive / Security / UI | SecurityManager and Settings lifecycle | READY — next implementation slice |
+| Trusted multilingual embedding model and real Arabic relevance | Cognitive / Owner | Trusted model endpoint and consent policy | BLOCKED pending configured model and evaluation |
+| OS-isolated generated-project build backend | Factory / Security | Project manifest, dependency policy and sandbox backend | OPEN |
+| Physical Windows/Android/network/browser/audio acceptance | Platforms / Owner | Owner hardware and external test network | BLOCKED |
+
+
+## V3.0 continuation — encrypted credential foundation — 2026-12-03 — `935d3c2`
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Encrypted named-secret store | Security | Existing SecurityManager master key and AES-GCM | VERIFIED in exact-head hosted Windows CI |
+| Provider runtime and Settings UI integration | Cognitive / Security / UI | Encrypted secret store | NEXT — not yet integrated |
+| Groq/local/OpenAI-compatible provider selection and endpoint validation | Cognitive / UI | Provider configuration and vault integration | OPEN |
+| Native OpenAI Responses, Anthropic and Gemini adapters | Cognitive | Current provider schemas and tool-call translation tests | OPEN |
+| Trusted multilingual embedding model and real Arabic relevance | Cognitive / Owner | Trusted model endpoint and evaluation data | BLOCKED |
+| OS-isolated generated-project build backend | Factory / Security | Project manifest, dependency policy and sandbox backend | OPEN |
+| Physical Windows/Android/network/browser/audio acceptance | Platforms / Owner | Owner hardware and external test network | BLOCKED |
+
+
+## V3.0 continuation — provider integration — 2026-12-03 — `bf71809`
+
+| Task | Owner | Depends on | Status |
+| --- | --- | --- | --- |
+| Encrypted named-secret store integration with provider runtime and Settings | Cognitive / Security / UI | SecurityManager vault and Settings lifecycle | VERIFIED in exact-head Windows CI |
+| Groq/local/OpenAI-compatible selection and URL validation | Cognitive / UI | Provider contract and vault | VERIFIED in hosted tests; live endpoints not all verified |
+| Native Anthropic Messages tool loop | Cognitive | Canonical tool contract and encrypted key store | IMPLEMENTED / MOCK-TESTED; live API unverified |
+| Provider credential refresh and localized setting IDs | Cognitive / UI | Settings callback and combobox maps | VERIFIED in exact-head Windows CI |
+| Native Gemini GenerateContent continuation | Cognitive | Persist/replay provider-native thoughtSignature and response parts | DEFERRED |
+| Real multilingual embedding model and Arabic/Jordanian relevance | Cognitive / Owner | Trusted local model and consented evaluation corpus | BLOCKED |
+| Project manifest, generation and isolated build backend | Factory / Security | Threat model, dependency policy, OS sandbox | OPEN |
+| Windows/Android hosted build and emulator smoke test | Platforms | Exact-head source | VERIFIED — artifacts unsigned |
+| Physical devices, external relay/network/browser/audio | Platforms / Owner | Owner hardware and external test environment | BLOCKED |
+| Independent security review and production signing | Security / Owner | Review and signing credentials | OPEN / BLOCKED |
+
+The three workstreams remain a coordination map, not a claim that independent worker processes are currently running.

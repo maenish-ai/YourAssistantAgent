@@ -190,6 +190,10 @@ class App(tk.Tk):
                 threads=self.settings_obj.threads,
                 retry_count=self.settings_obj.hammer_retry_count,
                 performance_mode=self.settings_obj.performance_mode,
+                security=self.security,
+                provider_id=self.settings_obj.ai_provider,
+                provider_model=self.settings_obj.ai_model,
+                provider_base_url=self.settings_obj.ai_base_url,
             )
         if self.browser_bridge is None:
             try:
@@ -562,7 +566,13 @@ class App(tk.Tk):
         old_appearance = self.settings_obj.appearance
         self.settings_obj = settings
         assert self.runtime and self.facebook and self.backup
-        self.runtime.reconfigure(settings.context_tokens, settings.threads, retry_count=settings.hammer_retry_count, performance_mode=settings.performance_mode)
+        self.runtime.reconfigure(
+            settings.context_tokens, settings.threads,
+            retry_count=settings.hammer_retry_count, performance_mode=settings.performance_mode,
+            provider_id=settings.ai_provider, provider_model=settings.ai_model,
+            provider_base_url=settings.ai_base_url,
+            refresh_provider=True,
+        )
         self.facebook.update_settings(settings)
         self.backup.update_settings(settings)
         self._restart_remote_worker()

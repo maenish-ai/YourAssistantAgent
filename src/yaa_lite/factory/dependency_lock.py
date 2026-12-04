@@ -1,8 +1,9 @@
 """F2 deterministic dependency locks, content-cache verification and SPDX output.
 
 This module intentionally does not fetch, install, unpack or execute packages.
-Registry, license and advisory metadata remain NOASSERTION unless a separately
-verified catalog and explicit license policy are supplied.
+Registry, license and advisory metadata remain NOASSERTION unless a verified
+catalog is supplied; the release gate additionally requires an explicit SPDX
+license policy.
 """
 from __future__ import annotations
 

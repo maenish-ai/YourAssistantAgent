@@ -300,3 +300,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### حفظ مخرج المايك من إعدادات ويندوز
 
 نجح 63 اختبارًا محليًا وتُخطّي 5 في `test_home_hosting.py` و`test_remote_settings.py` و`test_relay.py` و`test_windows_audio_route.py`. يغطي الاختبار توصيل الإعداد المحفوظ إلى الاستضافة المباشرة والوسيط، وأولوية الاسم المحفوظ، وتعطيل معاينة الوسيط عند عدم منح الإذن، وعدم إتاحة المايك عبر اتصال HTTP المحلي. لم تُستخدم أجهزة فعلية.
+
+### اختيار الكابل وفحصه من واجهة ويندوز
+
+نجحت 78 حالة في الاختبارات الموجّهة، ونجح 1417 اختبارًا وتُخطّي واحد في المجموعة الكاملة `pytest -q --import-mode=importlib` مع Xvfb وملف مستخدم مؤقت. اختبر Tk اختيار مخرج WASAPI فريد وفتح المخرج وإغلاقه وحفظ اختيار المستخدم. استخدم الاختبار جهاز صوت محاكى. نجح بناء الدفعة السابقة `87ecbf3` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47483648535) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47483648609).

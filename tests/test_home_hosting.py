@@ -120,6 +120,44 @@ def home_view(security,monkeypatch):
     finally:view.destroy();root.destroy()
 
 
+def test_desktop_audio_settings_list_check_and_save_selected_output(home_view, monkeypatch):
+    import sys
+    from tkinter import ttk
+
+    view, root, saved = home_view
+    closed = []
+    devices = [
+        {'name': 'Virtual cable', 'max_output_channels': 2},
+        {'name': 'Duplicate', 'max_output_channels': 2},
+        {'name': 'Duplicate', 'max_output_channels': 2},
+    ]
+
+    def stream(**options):
+        assert options == {'device': 0, 'samplerate': 48000, 'channels': 2, 'dtype': 'int16'}
+        return SimpleNamespace(close=lambda: closed.append(True))
+
+    monkeypatch.setitem(sys.modules, 'sounddevice', SimpleNamespace(
+        query_devices=lambda: devices,
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0, 1, 2]}],
+        RawOutputStream=stream,
+    ))
+    view.show_category('desktop')
+    root.update()
+    section = next(widget for widget in view.content.winfo_children() if widget.cget('text') == 'Phone microphone')
+    controls = section.winfo_children()
+    next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'List outputs').invoke()
+    combo = next(widget for widget in controls if isinstance(widget, ttk.Combobox))
+    assert tuple(combo['values']) == ('Virtual cable',)
+    assert combo.get() == ''
+    combo.current(0)
+    next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'Test output').invoke()
+    assert closed == [True]
+    view.vars['remote_relay_audio_preview'].set(True)
+    view.save()
+    assert saved[-1].remote_live_audio_output == 'Virtual cable'
+    assert saved[-1].remote_relay_audio_preview is True
+
+
 def test_home_pairing_needs_no_relay_or_external_account_and_shows_real_qr(home_view):
     view,root,calls=home_view
     assert 'Home hosting is stopped' in view._remote_status_label.cget('text')

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
@@ -456,11 +457,10 @@ class SettingsView(ttk.Frame):
         ttk.Label(b,text=self.t("مساعد الكمبيوتر يرسل أسماء وعناصر النافذة المرئية إلى Groq لفهم الأوامر. لا يرسل صور الشاشة أو محتوى الملفات. يطلب موافقة على المهمة قبل تنفيذ خطواتها.",
                                "Computer AI sends visible window labels/elements to Groq. It does not send screenshots or file contents. Approve the task before its steps execute."),wraplength=650).grid(row=3,column=0,columnspan=2,sticky="w",pady=8)
         audio = self._section(self.t("ميكروفون الهاتف", "Phone microphone"), self.t(
-            "أدخل اسم مخرج تشغيل الكابل الصوتي كما يظهر في Windows. اختر مدخل الكابل المقابل داخل ChatGPT أو البرنامج الذي تستخدمه.",
-            "Enter the virtual cable playback endpoint name as shown in Windows. Select the matching cable input in ChatGPT or your target app."
+            "اختر مخرج تشغيل الكابل الصوتي هنا، ثم اختر مدخل الكابل المقابل داخل ChatGPT أو البرنامج الذي تستخدمه.",
+            "Choose the virtual cable playback endpoint here, then select the matching cable input in ChatGPT or your target app."
         ))
-        self._row_entry(audio, 1, self.t("اسم مخرج الكابل الصوتي", "Virtual cable playback endpoint"), "remote_live_audio_output", self.settings.remote_live_audio_output)
-        self._row_check(audio, 2, self.t("السماح بمعاينة المايك عبر الوسيط المشفّر", "Allow microphone preview over the encrypted relay"), "remote_relay_audio_preview", self.settings.remote_relay_audio_preview)
+        self._phone_audio_controls(audio)
         f=self._section(self.t("مجلد الملفات المتاح للهاتف", "Phone file area"),self.t("الافتراضي هو مجلد المستخدم. اختر مجلداً أو قرصاً آخر إذا أردت إتاحته للهاتف. رفع ملف بنفس اسم ملف موجود يُرفض.",
                                                                                   "Defaults to your home folder. Choose another folder or drive to expose it to the phone. Uploads never overwrite existing files."))
         self._row_check(f,0,self.t("إتاحة كل الأقراص المحلية للهاتف", "Expose all local drives to the phone"),"remote_files_all_drives",self.settings.remote_files_all_drives)
@@ -469,6 +469,49 @@ class SettingsView(ttk.Frame):
             folder=filedialog.askdirectory(parent=self,mustexist=True)
             if folder:self.vars['remote_files_root'].set(folder)
         ttk.Button(f,text=self.t("اختيار المجلد أو القرص", "Choose folder or drive"),command=choose).grid(row=2,column=1,sticky='w')
+
+    def _phone_audio_controls(self, box):
+        endpoint = self._str("remote_live_audio_output", self.settings.remote_live_audio_output)
+        ttk.Label(box, text=self.t("مخرج الكابل الصوتي", "Virtual cable playback endpoint")).grid(row=1, column=0, sticky="w")
+        outputs = ttk.Combobox(box, textvariable=endpoint)
+        outputs.grid(row=1, column=1, sticky="ew", pady=6)
+        self._row_check(box, 2, self.t("السماح بمعاينة المايك عبر الوسيط المشفّر", "Allow microphone preview over the encrypted relay"),
+                        "remote_relay_audio_preview", self.settings.remote_relay_audio_preview)
+        feedback = ttk.Label(box, wraplength=520, style="Muted.TLabel")
+        feedback.grid(row=4, column=0, columnspan=2, sticky="w")
+
+        def refresh_outputs():
+            from ..voice.live_output import wasapi_devices
+
+            try:
+                import sounddevice
+                names = [device["name"] for _, device in wasapi_devices(sounddevice, "output")]
+            except Exception:
+                names = []
+            outputs.configure(values=[name for name, count in Counter(names).items() if count == 1])
+            feedback.configure(text="" if outputs["values"] else self.t(
+                "لا توجد مخارج WASAPI متاحة بأسماء مميزة. تأكد من تثبيت الكابل الصوتي.",
+                "No uniquely named WASAPI outputs are available. Check that the audio cable is installed."
+            ))
+
+        def check_output():
+            from ..voice.live_output import check_output_route
+
+            if not endpoint.get().strip():
+                feedback.configure(text=self.t("اختر مخرج الكابل الصوتي أولًا.", "Choose the virtual cable playback endpoint first."))
+                return
+            try:
+                import sounddevice
+                check_output_route(sounddevice, endpoint.get().strip())
+            except Exception:
+                feedback.configure(text=self.t("تعذر فتح المخرج المحدد. افحص اسم الكابل وإعداداته في ويندوز.",
+                                               "Could not open the selected output. Check the cable name and Windows settings."))
+            else:
+                feedback.configure(text=self.t("ويندوز يقدر يفتح المخرج. احفظ الإعدادات ثم جرّب المايك من الهاتف.",
+                                               "Windows could open the output. Save settings, then try the microphone from your phone."))
+
+        ttk.Button(box, text=self.t("عرض المخارج", "List outputs"), command=refresh_outputs).grid(row=3, column=0, sticky="w", pady=6)
+        ttk.Button(box, text=self.t("فحص المخرج", "Test output"), command=check_output).grid(row=3, column=1, sticky="w", pady=6)
 
     def _refresh_remote_status(self):
         label=getattr(self,"_remote_status_label",None)

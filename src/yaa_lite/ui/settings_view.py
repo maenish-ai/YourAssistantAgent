@@ -202,7 +202,7 @@ class SettingsView(ttk.Frame):
         ))
         self._row_entry(local, 1, self.t("اسم النموذج المحلي", "Local model name"), "local_chat_model", self.settings.local_chat_model)
         self._row_entry(local, 2, self.t("منفذ الخادم المحلي", "Local server port"), "local_chat_port", self.settings.local_chat_port, width=12)
-        self._row_check(local, 3, self.t("عالج أسئلة الرأي والتلخيص والترجمة من الهاتف محليًا", "Handle phone advice, summaries and translations locally"),
+        self._row_check(local, 3, self.t("عالج أسئلة الرأي والمهام النصية من الهاتف محليًا", "Handle phone advice and text tasks locally"),
                         "local_chat_for_advice", self.settings.local_chat_for_advice)
         p=self._section(self.t("إعدادات متقدمة للأداء","Advanced performance"))
         self._row_combo(p,1,"Context","context_tokens",self.settings.context_tokens,[768,1024,1536,2048])

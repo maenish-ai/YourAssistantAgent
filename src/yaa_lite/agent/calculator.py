@@ -10,9 +10,11 @@ _OPERATORS = {
     ast.Mult: operator.mul,
     ast.Div: operator.truediv,
 }
-_SYMBOLS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫×÷−', '01234567890123456789.*/-')
+_SYMBOLS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫×÷−٪', '01234567890123456789.*/-%')
 
 _EXPRESSION = re.compile(r'[0-9.()+*/ \t-]+')
+_DECIMAL = r'[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)'
+_PERCENT_OF = re.compile(rf'({_DECIMAL})\s*%\s*(?:من|of)\s+({_DECIMAL})', re.IGNORECASE)
 _SPOKEN_REQUEST = re.compile(
     r'(?:احسب(?:\s+لي)?|أحسب(?:\s+لي)?|كم\s+يساوي|قديش\s+بيطلع|calculate)'
     r'\s+(.+?)[؟?]?',
@@ -29,14 +31,21 @@ def requested_expression(text: str) -> str | None:
     if match:
         expression = match[1].strip()
         normalized = expression.translate(_SYMBOLS)
-        if _EXPRESSION.fullmatch(normalized) and re.search(r'[0-9].*[+*/-].*[0-9]', normalized):
+        if _PERCENT_OF.fullmatch(normalized) or (
+            _EXPRESSION.fullmatch(normalized) and re.search(r'[0-9].*[+*/-].*[0-9]', normalized)
+        ):
             return expression
     return None
 
 
 def calculate(expression: str) -> str:
     expression = expression.translate(_SYMBOLS).strip()
-    if not 1 <= len(expression) <= 160 or not _EXPRESSION.fullmatch(expression):
+    if not 1 <= len(expression) <= 160:
+        raise ValueError('Unsupported arithmetic expression')
+    percent = _PERCENT_OF.fullmatch(expression)
+    if percent:
+        expression = f'({percent[1]}/100)*({percent[2]})'
+    elif not _EXPRESSION.fullmatch(expression):
         raise ValueError('Unsupported arithmetic expression')
 
     def evaluate(node):

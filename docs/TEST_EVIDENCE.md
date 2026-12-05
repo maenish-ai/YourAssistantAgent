@@ -332,3 +332,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### شفافية مسار المحادثة
 
 نجح 198 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py`. يتحقق اختبار التكامل من أن `/route` لا يستدعي النموذج ولا يغير الموافقة المعلقة ولا يعرض مسار محادثة أخرى. نجح بناء `292282e` السابق على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47521994872) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47521994755).
+
+### النسب المئوية وإعادة الصياغة
+
+نجح 222 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_calculator.py` و`test_settings_provider_choice.py`. غطّت الاختبارات علامة النسبة العربية والإنجليزية، والنسب العشرية، وإعادة صياغة نص يحمل صيغة أمر مع بقاء الموافقة المعلّقة وعدم استدعاء أدوات أو مزود سحابي.

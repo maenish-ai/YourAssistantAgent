@@ -9,6 +9,8 @@ from yaa_lite.agent.calculator import calculate, requested_expression
     ('٢×٣÷٤', '1.5'),
     ('−2 * -(3 + 1)', '8'),
     ('-0', '0'),
+    ('١٥٪ من ٢٠٠', '30'),
+    ('7.5% of 240', '18'),
 ])
 def test_local_decimal_arithmetic(expression, result):
     assert calculate(expression) == result
@@ -26,6 +28,7 @@ def test_unsupported_arithmetic_does_not_run(expression):
     "قديش بيطلع الملف 2026-12-05.zip؟",
     "2026-12-05",
     "كم يساوي ١٩٨٤؟",
+    "احسب ١٠٪ من سعر اللابتوب",
 ])
 def test_non_arithmetic_message_keeps_existing_routing(text):
     assert requested_expression(text) is None

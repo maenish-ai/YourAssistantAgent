@@ -2850,6 +2850,7 @@ def test_semantic_memory_requires_consent_and_rechecks_visibility(conversation, 
 @pytest.mark.parametrize("prompt", [
     "/احسب (٢ + ٣) × ٤",
     "احسب لي (٢ + ٣) × ٤",
+    "احسب ٢٥٪ من ٨٠",
     "كم يساوي (٢ + ٣) × ٤؟",
     "قديش بيطلع (٢ + ٣) × ٤",
     "Calculate (2 + 3) * 4?",
@@ -2951,6 +2952,8 @@ def test_local_check_sends_only_a_fixed_probe_and_discards_the_model_output(conv
     ('/local_translate en:', 'Translate the supplied text into English'),
     ('/local_translate ar:', 'Translate the supplied text into Arabic'),
     ('لخّصلي هالنص:', 'Summarize the supplied text'),
+    ('عيد صياغة هالنص:', 'Rewrite the supplied text'),
+    ('/local_rewrite', 'Rewrite the supplied text'),
     ('ترجملي للإنجليزي:', 'Translate the supplied text into English'),
     ('ترجم النص إلى العربية:', 'Translate the supplied text into Arabic'),
 ])

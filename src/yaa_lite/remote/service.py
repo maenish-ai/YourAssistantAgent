@@ -2145,7 +2145,7 @@ class RemoteAssistant:
             label = last[1] if last and last[0] == session_id else 'لم يُسجّل مسار للمحادثة الحالية.'
             automatic = 'مفعّل' if getattr(self.settings, 'local_chat_for_advice', False) else 'متوقف'
             self._reply(
-                f'آخر مسار محادثة: {label}\nالتوجيه المحلي للرأي والتلخيص والترجمة: {automatic}.',
+                f'آخر مسار محادثة: {label}\nالتوجيه المحلي للرأي ومعالجة النصوص: {automatic}.',
                 persist=False,
             )
 
@@ -2213,8 +2213,12 @@ class RemoteAssistant:
             language_request = local_language_command(text)
             if language_request is not None:
                 command, source = language_request
-        if command in {'/local_summary', '/local_translate'}:
-            instruction = 'Summarize the supplied text concisely in its original language.'
+        if command in {'/local_summary', '/local_translate', '/local_rewrite'}:
+            instruction = (
+                'Rewrite the supplied text for clarity in its original language. Preserve its facts and meaning.'
+                if command == '/local_rewrite'
+                else 'Summarize the supplied text concisely in its original language.'
+            )
             if command == '/local_translate':
                 target, separator, source = source.partition(':')
                 languages = {'ar': 'Arabic', 'en': 'English'}
@@ -2470,7 +2474,7 @@ class RemoteAssistant:
                         'أرسل طلبك أو ZIP. راجع المعاينة واضغط موافق؛ كلمة نعم وحدها لا تنفّذ عملية.\n'
                         'محادثة جديدة: /new — إلغاء المعاينة: /cancel — الحالة: /status\n'
                         'حساب محلي: /calc (٢ + ٣) × ٤ — سؤال للنموذج المحلي: /local — فحصه: /local_check\n'
-                        'تلخيص محلي: /local_summary — ترجمة محلية: /local_translate ar: أو en:\n'
+                        'تلخيص محلي: /local_summary — ترجمة محلية: /local_translate ar: أو en: — إعادة صياغة: /local_rewrite\n'
                         'عرض آخر مسار محادثة: /route')
             return
         from .desktop_intent import is_desktop_request

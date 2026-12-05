@@ -32,6 +32,8 @@ def local_language_command(text: str) -> tuple[str, str] | None:
     value = normalized_command(request)
     if re.fullmatch(r'(?:لخص(?:\s*لي)?(?:\s+(?:النص|هالنص|هذا النص))?|summarize(?: this text)?)', value):
         return '/local_summary', source
+    if re.fullmatch(r'(?:اعد صياغة(?: النص| هالنص)?|عيد صياغة(?: النص| هالنص)?|rewrite(?: this text)?)', value):
+        return '/local_rewrite', source
     match = re.fullmatch(
         r'(?:ترجم(?:\s*لي)?\s+(?:النص\s+)?(?:الى\s+)?(?:ال|لل)(عربي(?:ة)?|انجليزي(?:ة)?)'
         r'|translate\s+to\s+(arabic|english))',

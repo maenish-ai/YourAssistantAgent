@@ -328,3 +328,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### صيغ عربية مباشرة للتلخيص والترجمة
 
 نجح 198 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_settings_provider_choice.py`. تشمل المحاكاة اللهجة الأردنية والتلخيص والترجمة إلى العربية والإنجليزية. تُعالج النصوص كمادة للترجمة أو التلخيص، دون استدعاء أدوات الكمبيوتر أو مزود سحابي. نجح بناء الدفعة السابقة `f447490` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47507639033) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47507639031).
+
+### شفافية مسار المحادثة
+
+نجح 198 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py`. يتحقق اختبار التكامل من أن `/route` لا يستدعي النموذج ولا يغير الموافقة المعلقة ولا يعرض مسار محادثة أخرى. نجح بناء `292282e` السابق على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47521994872) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47521994755).

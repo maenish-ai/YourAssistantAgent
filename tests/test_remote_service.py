@@ -2977,3 +2977,31 @@ def test_local_language_commands_keep_source_separate_from_instructions(conversa
     assert conversation.events[-1]['text'] == result
     history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
     assert source not in history and result not in history
+
+
+def test_route_report_is_read_only_and_scoped_to_the_current_chat(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Route report called the controller'))
+    assistant.text('/route')
+    assert 'المحادثة المعتادة' in conversation.events[-1]['text']
+
+    assistant.text('قديش بيطلع ٢ + ٣؟')
+    assistant.text('/route')
+    assert 'حاسبة على الكمبيوتر' in conversation.events[-1]['text']
+    assert assistant._approval is approval
+
+    assistant.runtime = SimpleNamespace(chat_local=lambda *_: 'جواب خاص')
+    assistant.text('/local سؤال خاص')
+    assistant.text('/route')
+    report = conversation.events[-1]['text']
+    assert 'النموذج المحلي' in report
+    assert 'سؤال خاص' not in report and 'جواب خاص' not in report
+    assert assistant._approval is approval
+    assert report not in repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+
+    assistant.text('/new')
+    assistant.text('/route')
+    assert 'لم يُسجّل مسار للمحادثة الحالية' in conversation.events[-1]['text']

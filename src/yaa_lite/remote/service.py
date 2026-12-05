@@ -188,6 +188,7 @@ class RemoteAssistant:
         self._watching: dict[int, int] = {}
         self._notified: set[int] = set()
         self._last_failure: dict | None = None
+        self._last_chat_route: tuple[int, str] | None = None
         self._desktop_history: list[dict] = []
         self._active_inventory_runs: set[int] = set()
         self._active_file_action_runs: set[int] = set()
@@ -2136,6 +2137,18 @@ class RemoteAssistant:
             # durable chat database and model input.
             self.publish('نص مرصود من الصورة:\n' + (text or 'لم أجد نصًا قابلاً للقراءة.'))
 
+    def _show_chat_route(self, session_id: int) -> None:
+        with self._lock:
+            if self._closed or self.session_id != session_id:
+                return
+            last = self._last_chat_route
+            label = last[1] if last and last[0] == session_id else 'لم يُسجّل مسار للمحادثة الحالية.'
+            automatic = 'مفعّل' if getattr(self.settings, 'local_chat_for_advice', False) else 'متوقف'
+            self._reply(
+                f'آخر مسار محادثة: {label}\nالتوجيه المحلي للرأي والتلخيص والترجمة: {automatic}.',
+                persist=False,
+            )
+
     def _answer_local_question(self, question: str, session_id: int, generation: int, *, probe=False, system_prompt=None) -> None:
         from ..ai.runtime import LocalAIError
 
@@ -2163,6 +2176,8 @@ class RemoteAssistant:
                     reply = 'طلب خادم النموذج المحلي مهلة قبل إعادة المحاولة. انتظر قليلًا ثم أعد الطلب.'
         with self._lock:
             if not self._closed and self.session_id == session_id and self._reply_generation == generation:
+                route = 'فحص النموذج المحلي' if probe else 'النموذج المحلي'
+                self._last_chat_route = (session_id, route)
                 self._reply(reply, persist=False)
 
     def text(self, text: str) -> None:
@@ -2178,6 +2193,9 @@ class RemoteAssistant:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
         parts = text.split(maxsplit=1)
+        if text.casefold() == '/route':
+            self._show_chat_route(request_session_id)
+            return
         if parts[0].casefold() == '/local_check':
             if len(parts) == 1:
                 self._answer_local_question('Reply with the word ready.', request_session_id, reply_generation, probe=True)
@@ -2217,7 +2235,10 @@ class RemoteAssistant:
             except ValueError:
                 self._reply('أرسل عملية حسابية، مثل /calc (٢ + ٣) × ٤. القسمة على صفر غير صالحة.')
             else:
-                self._reply(f'الناتج: {result}')
+                with self._lock:
+                    if not self._closed and self.session_id == request_session_id and self._reply_generation == reply_generation:
+                        self._last_chat_route = (request_session_id, 'حاسبة على الكمبيوتر')
+                        self._reply(f'الناتج: {result}')
             return
         if text.casefold() in {"/stop_file_plan", "/stop_mixed_plan"}:
             with self._lock:
@@ -2449,7 +2470,8 @@ class RemoteAssistant:
                         'أرسل طلبك أو ZIP. راجع المعاينة واضغط موافق؛ كلمة نعم وحدها لا تنفّذ عملية.\n'
                         'محادثة جديدة: /new — إلغاء المعاينة: /cancel — الحالة: /status\n'
                         'حساب محلي: /calc (٢ + ٣) × ٤ — سؤال للنموذج المحلي: /local — فحصه: /local_check\n'
-                        'تلخيص محلي: /local_summary — ترجمة محلية: /local_translate ar: أو en:')
+                        'تلخيص محلي: /local_summary — ترجمة محلية: /local_translate ar: أو en:\n'
+                        'عرض آخر مسار محادثة: /route')
             return
         from .desktop_intent import is_desktop_request
         # A short ordinal reply can answer the immediately preceding computer
@@ -2546,6 +2568,8 @@ class RemoteAssistant:
                     if not discussion:
                         self.db.clear_pending_action(self.session_id)
                     return
+                if not self._closed and self.session_id == request_session_id:
+                    self._last_chat_route = (request_session_id, 'المحادثة المعتادة')
                 pending = self.db.get_pending_action(self.session_id)
                 if pending_is_fresh(pending) and not discussion:
                     summary = str(pending.get('summary') or '')

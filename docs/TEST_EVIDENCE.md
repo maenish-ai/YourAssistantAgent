@@ -312,3 +312,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### اختيار النموذج المحلي لأسئلة الرأي
 
 نجح 190 اختبارًا محليًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_settings_provider_choice.py`. تحقّق الاختبار من إجابة سؤال رأي محليًا، ومن عدم الاتصال بالمزوّد المعتاد أو بدء مهمة إذا تعطل النموذج المحلي، ومن الحفاظ على الموافقة المعلقة وعدم كتابة المحادثة في السجل. لم تُستخدم خدمات مدفوعة أو أجهزة فعلية.
+
+### فحص النموذج المحلي من محادثة الهاتف
+
+نجح 192 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_model_provider.py`. يرسل `/local_check` جملة اختبار ثابتة إلى النموذج المحلي فقط ويعرض حالة الرد، من دون إظهار محتوى الرد أو تمرير المحادثة أو محاولة الاتصال بمزوّد سحابي. الاختبارات آلية دون أجهزة فعلية أو خدمات مدفوعة.

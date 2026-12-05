@@ -284,6 +284,8 @@ class RemoteAssistant:
                  f'المجموعات المحفوظة: {self.db.count_groups()}']
         from .home import connection_scope
         lines.append('الوصول من خارج البيت: ' + connection_scope(self.settings))
+        if getattr(self.settings, 'local_chat_for_advice', False):
+            lines.append('أسئلة الرأي: النموذج المحلي — لفحصه أرسل /local_check.')
         report = self._last_failure
         if report:
             lines.extend([f"آخر خطأ خلال هذا التشغيل: {report['code']} / {report['reference']}",
@@ -2134,7 +2136,7 @@ class RemoteAssistant:
             # durable chat database and model input.
             self.publish('نص مرصود من الصورة:\n' + (text or 'لم أجد نصًا قابلاً للقراءة.'))
 
-    def _answer_local_question(self, question: str, session_id: int, generation: int) -> None:
+    def _answer_local_question(self, question: str, session_id: int, generation: int, *, probe=False) -> None:
         from ..ai.runtime import LocalAIError
 
         local_chat = getattr(self.runtime, 'chat_local', None)
@@ -2144,11 +2146,17 @@ class RemoteAssistant:
             reply = 'النموذج المحلي غير متاح في هذه الجلسة.'
         else:
             try:
-                reply = local_chat(QWEN, question)
+                if probe:
+                    local_chat(QWEN, question, timeout=8)
+                    reply = 'النموذج المحلي ردّ على رسالة الفحص.'
+                else:
+                    reply = local_chat(QWEN, question)
             except LocalAIError as exc:
-                reply = ('على الكمبيوتر، افتح إعدادات الذكاء الاصطناعي ثم أدخل اسم النموذج ومنفذه في قسم المحادثة المحلية.'
-                         if exc.code == 'local_configuration'
-                         else 'تعذّر الحصول على جواب من النموذج المحلي.')
+                reply = {
+                    'local_configuration': 'على الكمبيوتر، افتح إعدادات الذكاء الاصطناعي ثم أدخل اسم النموذج ومنفذه في قسم المحادثة المحلية.',
+                    'local_unavailable': 'تعذّر الحصول على جواب من النموذج المحلي. تأكد أن خادم النموذج يعمل على المنفذ المحدد.',
+                    'local_response': 'اتصل المساعد بالخادم المحلي، لكن الرد غير صالح. افحص اسم النموذج وتوافق الخادم.',
+                }.get(exc.code, 'تعذّر الحصول على جواب من النموذج المحلي.')
         with self._lock:
             if not self._closed and self.session_id == session_id and self._reply_generation == generation:
                 self._reply(reply, persist=False)
@@ -2166,6 +2174,12 @@ class RemoteAssistant:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
         parts = text.split(maxsplit=1)
+        if parts[0].casefold() == '/local_check':
+            if len(parts) == 1:
+                self._answer_local_question('Reply with the word ready.', request_session_id, reply_generation, probe=True)
+            else:
+                self._reply('أرسل /local_check وحده لفحص النموذج.', persist=False)
+            return
         if parts[0].casefold() == '/local':
             self._answer_local_question(parts[1] if len(parts) == 2 else '', request_session_id, reply_generation)
             return
@@ -2407,7 +2421,7 @@ class RemoteAssistant:
                         f'{status.get("done", 0)}/{status.get("total", 0)}\n'
                         'أرسل طلبك أو ZIP. راجع المعاينة واضغط موافق؛ كلمة نعم وحدها لا تنفّذ عملية.\n'
                         'محادثة جديدة: /new — إلغاء المعاينة: /cancel — الحالة: /status\n'
-                        'حساب محلي: /calc (٢ + ٣) × ٤ — سؤال للنموذج المحلي: /local')
+                        'حساب محلي: /calc (٢ + ٣) × ٤ — سؤال للنموذج المحلي: /local — فحصه: /local_check')
             return
         from .desktop_intent import is_desktop_request
         # A short ordinal reply can answer the immediately preceding computer

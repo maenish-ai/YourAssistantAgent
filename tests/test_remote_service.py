@@ -2919,7 +2919,28 @@ def test_opted_in_advice_uses_only_local_model_without_affecting_pending_action(
 
     assert assistant._approval is approval
     assert conversation.events[-1]['text'] == (
-        'تعذّر الحصول على جواب من النموذج المحلي.' if unavailable else 'افحص البطارية قبل الشراء.'
+        'تعذّر الحصول على جواب من النموذج المحلي. تأكد أن خادم النموذج يعمل على المنفذ المحدد.' if unavailable else 'افحص البطارية قبل الشراء.'
     )
     history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
     assert prompt not in history and conversation.events[-1]['text'] not in history
+
+
+def test_local_check_sends_only_a_fixed_probe_and_discards_the_model_output(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    calls = []
+
+    def local_chat(profile, text, *, timeout):
+        calls.append((text, timeout))
+        return 'response from local server'
+
+    assistant.runtime = SimpleNamespace(chat_local=local_chat)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Cloud route called'))
+    assistant.text('/local_check also send this')
+    assert calls == []
+    assistant.text('/local_check')
+    assert calls == [('Reply with the word ready.', 8)]
+    assert conversation.events[-1]['text'] == 'النموذج المحلي ردّ على رسالة الفحص.'
+    assert assistant._approval is approval
+    assert 'response from local server' not in repr(conversation.events)

@@ -296,3 +296,12 @@ The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), se
 ## 2026-12-04 — strict SPDX parser hardening candidate
 
 The grammar-only parser was replaced with pinned `license-expression==30.4.4` and `boolean.py==5.0`. Catalog expressions are validated against SPDX License List 3.26 in strict mode; aliases are canonicalized and WITH exceptions are included in policy evaluation. Custom LicenseRef/DocumentRef expressions are intentionally rejected in schema v1. The earlier `01468df` CI does not cover this dependency/code change. Run exact-head Windows/security and Android CI before accepting it.
+
+## 2026-12-05 — دفعة التطوير الجاهزة لتجربة صاحب المشروع
+
+الالتزام البرمجي المختبَر هو `881d54ef488f15979e1f1d781d679c00381c306a` على `codex/cognitive-development`، في [طلب الدمج #6](https://github.com/maenish-ai/YourAssistantAgent/pull/6). تضم الدفعة اختيار وفحص الكابل من ويندوز، وفحص الجاهزية قبل التسجيل، والتحقق من إيصال الصوت، وإدخال مسودة ChatGPT، والحساب والرد المحليين، وتحسينات الأرشيف والكتالوج.
+
+- [مثبت ويندوز 6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47484786953/artifacts/15917808359). نجح 1416 اختبارًا وتُخطّي اثنان، ونجحت فحوص الاعتماديات والأمان والبناء. SHA-256 للمثبت: `07f4ac24173012d61e831c6b27a05a2c833e49576730d521989a4aa5ab1bc4ff`.
+- [أندرويد 1.8.10 التجريبي](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47484787009/artifacts/15917657963). نجح البناء والاختبارات وفحص بدء التطبيق في محاكي API 35. SHA-256 لملف APK: `70a078aaaf702c0d6259b7cf0ac908db561d00d983df18c83df05b18453448c0`.
+
+طابقت حزم التنزيل بصمات GitHub، وطابقت بصمة المثبت ملف التحقق المرفق. هذه نسخة تطوير، وتجربة النص والصوت على الأجهزة الفعلية لصاحب المشروع. لم يُعتمد القبول الكامل لخطة التطوير، بما فيه اختيار النموذج آليًا حسب الكلفة وعزل تشغيل الأكواد المولّدة ومراجعته. يبقى طلب الدمج في حالة مسودة إلى أن تنطبق شروط قبول الدفعة.

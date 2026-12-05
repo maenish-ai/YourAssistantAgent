@@ -40,7 +40,8 @@ def test_application_factory_hosts_https_without_relay_configuration(security,tm
     from yaa_lite.remote.home import HomeWorker
     from yaa_lite.remote.settings import save_remote_token
     token=secrets.token_urlsafe(32);save_remote_token(security,token)
-    handler=SimpleNamespace(capabilities=lambda:{'desktop':False},close=lambda:None)
+    handler=SimpleNamespace(capabilities=lambda:{'desktop':False},close=lambda:None,
+                            recovery_queue_report=lambda: 'snapshot')
     monkeypatch.setattr(service,'RemoteAssistant',lambda *a,**k:handler)
     monkeypatch.setattr(service,'data_dir',lambda:tmp_path)
     settings=Settings(remote_enabled=True,remote_connection_mode='home',remote_home_port=0)
@@ -51,6 +52,11 @@ def test_application_factory_hosts_https_without_relay_configuration(security,tm
         response=session.get('https://127.0.0.1:'+str(worker.server.port)+'/v1/capabilities',
             headers={'Authorization':'Bearer '+token},verify=str(security.root/CERT_FILE),timeout=3)
         assert response.status_code==200 and response.json()=={'desktop':False}
+        queue_url = 'https://127.0.0.1:' + str(worker.server.port) + '/v1/desktop/task-queue'
+        tls_options = {'verify': str(security.root / CERT_FILE), 'timeout': 3}
+        assert session.get(queue_url, **tls_options).status_code == 401
+        queue = session.get(queue_url, headers={'Authorization': 'Bearer ' + token}, **tls_options)
+        assert queue.status_code == 200 and queue.json() == {'text': 'snapshot'}
     finally:session.close();worker.stop()
 
 

@@ -342,3 +342,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 نجح 212 اختبارًا في `test_remote_service.py` و`test_workflow_graph.py`. تحققت المحاكاة بعد إعادة فتح قاعدة البيانات من ترتيب الإجراءات غير المحسومة، وعرض أحدث سجل متابعة دون تكرار السجل الأصلي، وتصفية التجارب، ومنع وصول الجلسة الخاصة أو المختلفة للبيانات. لم تُستخدم أجهزة فعلية.
 
 نجح أيضًا `gradlew --offline :app:testDebugUnitTest` باستخدام JDK 17 وAndroid SDK المحليين، وشمل تجميع واجهة أندرويد المحدّثة.
+
+### قراءة سجل المهام خارج الطابور
+
+نجح 1436 اختبارًا وتُخطّي واحد في `pytest -q --import-mode=importlib` مع Xvfb وملف مستخدم مؤقت، ونجح `gradlew --offline :app:testDebugUnitTest`. يختبر التكامل وصول القائمة عبر الوسيط بينما عامل المحادثة محجوب، ورفض تحديد جلسة من الرابط، والتحقق من مفتاح الاقتران على HTTPS. نجح بناء الدفعة السابقة `7e23564` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47538498284) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47538498272).

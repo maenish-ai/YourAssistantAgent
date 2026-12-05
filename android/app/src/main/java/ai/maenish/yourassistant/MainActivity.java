@@ -61,7 +61,7 @@ public final class MainActivity extends Activity {
     private TextView status;
     private Button connectButton, disconnectButton, diagnosticsButton, sendButton, attachButton, newChatButton, desktopButton, filesButton, computerButton;
     private boolean desktopAllowed, filesAllowed, aiAllowed;
-    private boolean taskStatusAllowed, taskQueueAllowed;
+    private boolean taskStatusAllowed, taskQueueAllowed, taskQueueReadAllowed;
     private boolean dictationAllowed;
     private boolean desktopTextAllowed, windowControlAllowed, liveAudioAllowed, relayAudioPreview;
     private enum RecordingRequest { DRAFT, CALL }
@@ -507,6 +507,7 @@ public final class MainActivity extends Activity {
         aiAllowed = permissions.optBoolean("computer_ai");
         taskStatusAllowed = permissions.optBoolean("task_status");
         taskQueueAllowed = permissions.optBoolean("task_queue");
+        taskQueueReadAllowed = permissions.optBoolean("task_queue_read");
         taskStatusButton.setText(taskQueueAllowed ? "مراجعة المهام" : "حالة آخر مهمة");
         dictationAllowed = permissions.optBoolean("dictation");
         desktopTextAllowed = permissions.optBoolean("desktop_text", desktopAllowed);
@@ -566,6 +567,7 @@ public final class MainActivity extends Activity {
         connected = false;
         taskStatusAllowed = false;
         taskQueueAllowed = false;
+        taskQueueReadAllowed = false;
         busy = false;
         stopPending = false;
         polling = false;
@@ -859,9 +861,36 @@ public final class MainActivity extends Activity {
         }
         new android.app.AlertDialog.Builder(this).setTitle("مراجعة المهام")
                 .setItems(new String[]{"المهام التي تحتاج مراجعة", "حالة آخر مهمة"}, (dialog, option) -> {
-                    if (option == 0) submitTaskReview("/task_queue", "المهام التي تحتاج مراجعة");
+                    if (option == 0 && taskQueueReadAllowed) readTaskQueue();
+                    else if (option == 0) submitTaskReview("/task_queue", "المهام التي تحتاج مراجعة");
                     else submitTaskReview("/task_status", "حالة آخر مهمة");
                 }).show();
+    }
+
+    private void readTaskQueue() {
+        ApiClient client = api;
+        if (!connected || client == null || busy || !taskQueueReadAllowed) return;
+        int requestGeneration = generation;
+        busy = true;
+        updateButtons();
+        network.execute(() -> {
+            String text;
+            try {
+                text = client.desktopTaskQueue().getString("text");
+            } catch (Exception e) {
+                text = "تعذر قراءة قائمة المهام من الكمبيوتر.";
+            }
+            String report = text;
+            main.post(() -> {
+                if (!current(requestGeneration)) return;
+                busy = false;
+                updateButtons();
+                if (resumed) new android.app.AlertDialog.Builder(this)
+                        .setTitle("المهام التي تحتاج مراجعة")
+                        .setMessage(report)
+                        .setPositiveButton("إغلاق", null).show();
+            });
+        });
     }
 
     private void submitTaskReview(String command, String label) {

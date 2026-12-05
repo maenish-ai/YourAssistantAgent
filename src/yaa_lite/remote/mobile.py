@@ -351,6 +351,17 @@ class MobileServer:
                     if companion._live_audio_output and capabilities.get('desktop'):
                         capabilities = {**capabilities, 'live_audio_preview': True}
                     return self._send(200, capabilities)
+                if parsed.path == '/v1/desktop/task-queue':
+                    report = getattr(companion.handler, 'recovery_queue_report', None)
+                    if not callable(report):
+                        return self._send(404, {'error': 'not_found'})
+                    if parsed.query:
+                        return self._send(400, {'error': 'unexpected_query'})
+                    try:
+                        text = report()
+                    except Exception:
+                        return self._send(503, {'error': 'task_queue_unavailable'})
+                    return self._send(200, {'text': text})
                 if parsed.path == '/v1/desktop/text':
                     identifier = parse_qs(parsed.query).get('id', [''])[0]
                     if not _REQUEST_ID.fullmatch(identifier) or len(identifier) > 110:

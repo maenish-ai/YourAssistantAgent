@@ -519,3 +519,30 @@ def test_legacy_plaintext_relay_replay_database_is_migrated_and_removed(tmp_path
     result = keys.open('response', bridge.handle(request))
     assert 'already_processed' in result['error']
     bridge.stop()
+
+
+def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+
+    def busy_chat(_):
+        entered.set()
+        release.wait(10)
+        finished.set()
+
+    monkeypatch.setattr(relay.handler, 'text', busy_chat)
+    relay.handler.recovery_queue_report = lambda: 'مهام تحتاج مراجعة'
+    try:
+        submitted, _ = relay.rpc('http', http_args('POST', '/v1/messages', {'text': 'wait'}))
+        assert submitted['status'] == 202
+        assert entered.wait(3)
+        result, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task-queue'))
+        from yaa_lite.remote.relay_protocol import unb64
+        assert result['status'] == 200
+        assert json.loads(unb64(result['body'])) == {'text': 'مهام تحتاج مراجعة'}
+        invalid, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task-queue?session=123'))
+        assert invalid['status'] == 400
+        assert not finished.is_set()
+    finally:
+        release.set()

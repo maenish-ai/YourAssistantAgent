@@ -121,6 +121,10 @@ final class ApiClient {
         return request("GET", path, null, null, null);
     }
     JSONObject capabilities() throws ApiException { return request("GET", "/v1/capabilities", null, null, null); }
+    JSONObject desktopTaskQueue() throws ApiException {
+        return request("GET", "/v1/desktop/task-queue", null, null, null);
+    }
+
     JSONObject desktopTextStatus(String id) throws ApiException {
         return request("GET", "/v1/desktop/text?id=" + encode(id), null, null, null);
     }

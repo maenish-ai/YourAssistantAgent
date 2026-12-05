@@ -2142,10 +2142,16 @@ class RemoteAssistant:
         with self._lock:
             if self._closed or self.session_id != session_id:
                 return
-            runs = self.db.desktop_recovery_queue(session_id, limit=limit)
+            self._reply(self.recovery_queue_report(limit), persist=False)
+
+    def recovery_queue_report(self, limit: int = 10) -> str:
+        """Read the current chat's ledger without entering the assistant task queue."""
+        with self._lock:
+            if self._closed:
+                return 'جلسة الكمبيوتر مغلقة.'
+            runs = self.db.desktop_recovery_queue(self.session_id, limit=limit)
             if not runs:
-                self._reply('لا توجد مهام تحتاج مراجعة في هذه المحادثة.', persist=False)
-                return
+                return 'لا توجد مهام تحتاج مراجعة في هذه المحادثة.'
             states = {'running': 'النتيجة النهائية غير مسجّلة', 'stopped': 'توقفت',
                       'failed': 'تعذرت', 'unverified': 'النتيجة تحتاج إلى تحقق'}
             kinds = {'inventory': 'حصر', 'read_graph': 'قراءة مترابطة', 'mixed_workflow': 'خطة مختلطة',
@@ -2159,7 +2165,7 @@ class RemoteAssistant:
                 if run['uncertain_step'] is not None:
                     line += f" — تحقّق من أثر الخطوة {run['uncertain_step']} أولًا"
                 lines.append(f"{line} | /task_status {run['id']}")
-            self._reply('\n'.join(lines), persist=False)
+            return '\n'.join(lines)
 
     def _show_chat_route(self, session_id: int) -> None:
         with self._lock:
@@ -2891,7 +2897,7 @@ class RemoteAssistant:
         enabled = bool(getattr(self.settings,'remote_desktop_enabled',False)) and not self._closed
         windows_desktop = enabled and os.name == 'nt'
         return {'desktop': windows_desktop, 'desktop_text': windows_desktop, 'files': enabled,
-                'dictation':not self._closed,'task_status':not self._closed,'task_queue':not self._closed,'window_control':windows_desktop,
+                'dictation':not self._closed,'task_status':not self._closed,'task_queue':not self._closed,'task_queue_read':not self._closed,'window_control':windows_desktop,
                 'computer_ai': enabled and bool(getattr(self.settings,'remote_ai_enabled',False)),
                 'transfer_limit': 256*1024*1024, 'primary_monitor_only': True,
                 'all_drives': bool(getattr(self.settings,'remote_files_all_drives',False)),

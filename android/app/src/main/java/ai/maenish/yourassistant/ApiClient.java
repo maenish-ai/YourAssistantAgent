@@ -125,6 +125,11 @@ final class ApiClient {
         return request("GET", "/v1/desktop/task-queue", null, null, null);
     }
 
+    JSONObject desktopTask(String id) throws ApiException {
+        if (!id.matches("[1-9][0-9]{0,17}")) throw new ApiException("رقم المهمة غير صالح.");
+        return request("GET", "/v1/desktop/task?id=" + id, null, null, null);
+    }
+
     JSONObject desktopTextStatus(String id) throws ApiException {
         return request("GET", "/v1/desktop/text?id=" + encode(id), null, null, null);
     }

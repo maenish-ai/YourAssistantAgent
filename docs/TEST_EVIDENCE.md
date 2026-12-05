@@ -346,3 +346,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### قراءة سجل المهام خارج الطابور
 
 نجح 1436 اختبارًا وتُخطّي واحد في `pytest -q --import-mode=importlib` مع Xvfb وملف مستخدم مؤقت، ونجح `gradlew --offline :app:testDebugUnitTest`. يختبر التكامل وصول القائمة عبر الوسيط بينما عامل المحادثة محجوب، ورفض تحديد جلسة من الرابط، والتحقق من مفتاح الاقتران على HTTPS. نجح بناء الدفعة السابقة `7e23564` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47538498284) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47538498272).
+
+### فتح سجل المهمة من قائمة أندرويد
+
+نجح 209 اختبارات وتُخطّي 6 في `test_remote_service.py` و`test_relay.py` و`test_home_hosting.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. تغطي الاختبارات فتح سجل المتابعة، ورفض السجلات خارج المحادثة، وقراءة التفاصيل عبر الوسيط أثناء انشغال عامل الأوامر. نجح بناء الدفعة السابقة `db90b4a` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47546836189) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47546836192).

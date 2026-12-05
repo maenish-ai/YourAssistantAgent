@@ -532,7 +532,8 @@ def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monke
         finished.set()
 
     monkeypatch.setattr(relay.handler, 'text', busy_chat)
-    relay.handler.recovery_queue_report = lambda: 'مهام تحتاج مراجعة'
+    relay.handler.recovery_queue_snapshot = lambda: {'text': 'مهام تحتاج مراجعة'}
+    relay.handler.recovery_task_snapshot = lambda ident: {'id': '42', 'steps': []} if ident == 42 else None
     try:
         submitted, _ = relay.rpc('http', http_args('POST', '/v1/messages', {'text': 'wait'}))
         assert submitted['status'] == 202
@@ -543,6 +544,13 @@ def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monke
         assert json.loads(unb64(result['body'])) == {'text': 'مهام تحتاج مراجعة'}
         invalid, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task-queue?session=123'))
         assert invalid['status'] == 400
+        task, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42'))
+        assert task['status'] == 200
+        assert json.loads(unb64(task['body'])) == {'id': '42', 'steps': []}
+        missing, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=43'))
+        assert missing['status'] == 404
+        invalid_task, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42&session=1'))
+        assert invalid_task['status'] == 400
         assert not finished.is_set()
     finally:
         release.set()

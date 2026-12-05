@@ -868,29 +868,107 @@ public final class MainActivity extends Activity {
     }
 
     private void readTaskQueue() {
+        readTaskReview(null);
+    }
+
+    private void readTaskReview(String taskId) {
         ApiClient client = api;
         if (!connected || client == null || busy || !taskQueueReadAllowed) return;
         int requestGeneration = generation;
         busy = true;
         updateButtons();
         network.execute(() -> {
-            String text;
+            JSONObject response;
             try {
-                text = client.desktopTaskQueue().getString("text");
+                response = taskId == null ? client.desktopTaskQueue() : client.desktopTask(taskId);
             } catch (Exception e) {
-                text = "تعذر قراءة قائمة المهام من الكمبيوتر.";
+                response = null;
             }
-            String report = text;
+            JSONObject snapshot = response;
             main.post(() -> {
                 if (!current(requestGeneration)) return;
                 busy = false;
                 updateButtons();
-                if (resumed) new android.app.AlertDialog.Builder(this)
-                        .setTitle("المهام التي تحتاج مراجعة")
-                        .setMessage(report)
-                        .setPositiveButton("إغلاق", null).show();
+                if (!resumed) return;
+                if (snapshot == null) {
+                    status.setText("تعذر قراءة سجل المهمة من الكمبيوتر.");
+                } else if (taskId == null) {
+                    showTaskQueue(snapshot);
+                } else {
+                    showTaskDetails(taskId, snapshot);
+                }
             });
         });
+    }
+
+    private void showTaskQueue(JSONObject snapshot) {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<String> ids = new ArrayList<>();
+        JSONArray items = snapshot.optJSONArray("items");
+        if (items != null) {
+            for (int index = 0; index < Math.min(20, items.length()); index++) {
+                JSONObject item = items.optJSONObject(index);
+                if (item == null) continue;
+                String id = item.optString("id"), label = item.optString("label");
+                if (id.matches("[1-9][0-9]{0,17}") && !label.isEmpty()) {
+                    ids.add(id);
+                    labels.add(label);
+                }
+            }
+        }
+        android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("المهام التي تحتاج مراجعة").setNegativeButton("إغلاق", null);
+        if (labels.isEmpty()) {
+            dialog.setMessage(snapshot.optString("text", "لا توجد مهام تحتاج مراجعة."));
+        } else {
+            dialog.setItems(labels.toArray(new String[0]), (view, index) -> readTaskReview(ids.get(index)));
+        }
+        dialog.show();
+    }
+
+    private void showTaskDetails(String taskId, JSONObject snapshot) {
+        if (!taskId.equals(snapshot.optString("id"))) {
+            status.setText("رد تفاصيل المهمة غير مطابق.");
+            return;
+        }
+        StringBuilder report = new StringBuilder("حالة المهمة: ")
+                .append(taskStepLabel(snapshot.optString("state"))).append("\n\n");
+        int headerLength = report.length();
+        JSONArray steps = snapshot.optJSONArray("steps");
+        if (steps != null) {
+            for (int index = 0; index < Math.min(8, steps.length()); index++) {
+                JSONObject step = steps.optJSONObject(index);
+                if (step == null) continue;
+                report.append(step.optInt("step")).append(". ").append(step.optString("tool"))
+                        .append(" — ").append(taskStepLabel(step.optString("state"))).append('\n');
+            }
+        }
+        if (report.length() == headerLength) report.append("لا توجد خطوات مسجّلة.\n");
+        String continuation = snapshot.optString("continuation_id", "");
+        android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("المهمة #" + taskId).setMessage(report.toString().trim())
+                .setNegativeButton("إغلاق", null).setNeutralButton("قائمة المهام", (view, option) -> readTaskQueue());
+        if (continuation.matches("[1-9][0-9]{0,17}")) {
+            dialog.setPositiveButton("المتابعة #" + continuation, (view, option) -> readTaskReview(continuation));
+        }
+        dialog.show();
+    }
+
+    private static String taskStepLabel(String state) {
+        switch (state) {
+            case "running": return "النتيجة النهائية غير مسجّلة";
+            case "done": return "انتهت الخطوات";
+            case "stopped": return "توقفت";
+            case "unverified": return "النتيجة تحتاج إلى تحقق";
+            case "failed":
+            case "rejected": return "تعذّرت";
+            case "planned": return "مخططة";
+            case "pending":
+            case "unknown": return "النتيجة غير مؤكدة";
+            case "returned": return "وصل رد الأداة";
+            case "skipped": return "لم تبدأ";
+            default: return "الحالة غير معروفة";
+        }
     }
 
     private void submitTaskReview(String command, String label) {

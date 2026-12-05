@@ -41,7 +41,7 @@ def test_application_factory_hosts_https_without_relay_configuration(security,tm
     from yaa_lite.remote.settings import save_remote_token
     token=secrets.token_urlsafe(32);save_remote_token(security,token)
     handler=SimpleNamespace(capabilities=lambda:{'desktop':False},close=lambda:None,
-                            recovery_queue_report=lambda: 'snapshot')
+                            recovery_queue_snapshot=lambda: {'text': 'snapshot'})
     monkeypatch.setattr(service,'RemoteAssistant',lambda *a,**k:handler)
     monkeypatch.setattr(service,'data_dir',lambda:tmp_path)
     settings=Settings(remote_enabled=True,remote_connection_mode='home',remote_home_port=0)

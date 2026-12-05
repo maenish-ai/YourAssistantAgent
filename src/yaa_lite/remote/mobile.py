@@ -352,16 +352,27 @@ class MobileServer:
                         capabilities = {**capabilities, 'live_audio_preview': True}
                     return self._send(200, capabilities)
                 if parsed.path == '/v1/desktop/task-queue':
-                    report = getattr(companion.handler, 'recovery_queue_report', None)
-                    if not callable(report):
+                    snapshot = getattr(companion.handler, 'recovery_queue_snapshot', None)
+                    if not callable(snapshot):
                         return self._send(404, {'error': 'not_found'})
                     if parsed.query:
                         return self._send(400, {'error': 'unexpected_query'})
                     try:
-                        text = report()
+                        return self._send(200, snapshot())
                     except Exception:
                         return self._send(503, {'error': 'task_queue_unavailable'})
-                    return self._send(200, {'text': text})
+                if parsed.path == '/v1/desktop/task':
+                    snapshot = getattr(companion.handler, 'recovery_task_snapshot', None)
+                    if not callable(snapshot):
+                        return self._send(404, {'error': 'not_found'})
+                    match = re.fullmatch(r'id=([1-9][0-9]{0,17})', parsed.query)
+                    if not match:
+                        return self._send(400, {'error': 'invalid_task_id'})
+                    try:
+                        task = snapshot(int(match[1]))
+                    except Exception:
+                        return self._send(503, {'error': 'task_queue_unavailable'})
+                    return self._send(200, task) if task else self._send(404, {'error': 'task_not_found'})
                 if parsed.path == '/v1/desktop/text':
                     identifier = parse_qs(parsed.query).get('id', [''])[0]
                     if not _REQUEST_ID.fullmatch(identifier) or len(identifier) > 110:

@@ -2145,18 +2145,22 @@ class RemoteAssistant:
             self._reply(self.recovery_queue_report(limit), persist=False)
 
     def recovery_queue_report(self, limit: int = 10) -> str:
-        """Read the current chat's ledger without entering the assistant task queue."""
+        return self.recovery_queue_snapshot(limit)['text']
+
+    def recovery_queue_snapshot(self, limit: int = 10) -> dict:
+        """Expose only display labels and IDs for the current chat."""
         with self._lock:
             if self._closed:
-                return 'جلسة الكمبيوتر مغلقة.'
+                return {'text': 'جلسة الكمبيوتر مغلقة.', 'items': []}
             runs = self.db.desktop_recovery_queue(self.session_id, limit=limit)
             if not runs:
-                return 'لا توجد مهام تحتاج مراجعة في هذه المحادثة.'
+                return {'text': 'لا توجد مهام تحتاج مراجعة في هذه المحادثة.', 'items': []}
             states = {'running': 'النتيجة النهائية غير مسجّلة', 'stopped': 'توقفت',
                       'failed': 'تعذرت', 'unverified': 'النتيجة تحتاج إلى تحقق'}
             kinds = {'inventory': 'حصر', 'read_graph': 'قراءة مترابطة', 'mixed_workflow': 'خطة مختلطة',
                      'file_action_graph': 'خطة ملفات', 'general': 'مهمة كمبيوتر'}
             lines = ['مهام تحتاج مراجعة في هذه المحادثة:']
+            items = []
             for run in runs:
                 label = kinds.get(run['kind'], 'مهمة كمبيوتر')
                 line = f"#{run['id']} — {label} — {states[run['state']]}"
@@ -2164,8 +2168,23 @@ class RemoteAssistant:
                     line += f" — متابعة للمهمة #{run['source_run_id']}"
                 if run['uncertain_step'] is not None:
                     line += f" — تحقّق من أثر الخطوة {run['uncertain_step']} أولًا"
+                items.append({'id': str(run['id']), 'label': line})
                 lines.append(f"{line} | /task_status {run['id']}")
-            return '\n'.join(lines)
+            return {'text': '\n'.join(lines), 'items': items}
+
+    def recovery_task_snapshot(self, run_id: int) -> dict | None:
+        with self._lock:
+            if self._closed:
+                return None
+            run = self.db.get_desktop_run(self.session_id, run_id)
+            if not run:
+                return None
+            return {
+                'id': str(run['id']),
+                'state': run['state'],
+                'steps': run['steps'][-8:],
+                'continuation_id': str(run['continuation_id']) if run['continuation_id'] is not None else None,
+            }
 
     def _show_chat_route(self, session_id: int) -> None:
         with self._lock:

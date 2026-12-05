@@ -157,10 +157,43 @@ final class ApiClient {
                 writer.write(output);
             }
             int status = connection.getResponseCode();
-            if (status != 200) throw new ApiException("تعذر بث الميكروفون إلى الكمبيوتر (HTTP " + status + ").", status);
+            if (status != 200) throw new ApiException(liveAudioFailureMessage(status), status);
+            try {
+                verifyLiveAudioReceipt(readResponse(connection.getInputStream()), length);
+            } catch (ApiException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new ApiException("تعذر التحقق من نتيجة بث الميكروفون. افحص مدخل الصوت في البرنامج.");
+            }
         } finally {
             active.compareAndSet(connection, null);
             connection.disconnect();
+        }
+    }
+
+    static void verifyLiveAudioReceipt(String body, int length) throws ApiException {
+        try {
+            if (Integer.valueOf(length).equals(new JSONObject(body).opt("received_bytes"))) return;
+        } catch (org.json.JSONException ignored) {
+            // An invalid response cannot confirm playback.
+        }
+        throw new ApiException("لم يؤكد Windows تشغيل المقطع كاملًا. افحص مدخل الصوت في البرنامج.");
+    }
+
+    static String liveAudioFailureMessage(int status) {
+        switch (status) {
+            case 401:
+                return "رفض الكمبيوتر مفتاح الاقتران. أعد الربط قبل تشغيل الميكروفون.";
+            case 403:
+                return "فعّل التحكم بالكمبيوتر من إعدادات المساعد على Windows.";
+            case 404:
+                return "بث الميكروفون غير مفعّل على الكمبيوتر. افحص إعداد مخرج الصوت في Windows.";
+            case 409:
+                return "بث الميكروفون مشغول أو توقف قبل الاكتمال. افحص الاتصال ثم حاول مجددًا.";
+            case 503:
+                return "تعذر تشغيل مخرج الصوت على Windows. افحص الكابل الصوتي وتوفر الجهاز.";
+            default:
+                return "تعذر بث الميكروفون إلى الكمبيوتر (HTTP " + status + ").";
         }
     }
 

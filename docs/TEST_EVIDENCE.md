@@ -282,3 +282,9 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 نجح 191 اختبارًا محليًا في `test_browser_extension_worker.py` و`test_remote_service.py` و`test_remote_computer.py`، وفحص `node --check browser_extension/background.js`. تحاكي الاختبارات الخانة القابلة للتحرير وخانة النص العادية، والتحقق من التركيز قبل إدخال النص، ورفض الطلب المنتهي قبل الإدخال. لم تُجرَ تجربة على موقع ChatGPT الحي أو هاتف ولابتوب فعليين.
 
 نجح بناء تعديل الحساب السابق `563f2a4` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47476103913) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47476103862).
+
+### نتيجة بث الميكروفون المباشر
+
+نجح 94 اختبار Android باستخدام `gradlew --offline :app:testDebugUnitTest` مع JDK 17 وAndroid SDK محليين وبيئة Python لحزم الصوت. نجح 15 اختبارًا وتُخطّي 5 في `test_home_hosting.py` و`test_windows_audio_route.py`. يرفض الهاتف تأكيد اكتمال البث إذا كان رد ويندوز ناقصًا أو غير صالح. لم يُختبر مدخل صوت ChatGPT على أجهزة فعلية.
+
+نجح بناء التعديل السابق `0cb8824` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47479748809) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47479748811).

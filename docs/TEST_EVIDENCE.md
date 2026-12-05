@@ -316,3 +316,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### فحص النموذج المحلي من محادثة الهاتف
 
 نجح 192 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_model_provider.py`. يرسل `/local_check` جملة اختبار ثابتة إلى النموذج المحلي فقط ويعرض حالة الرد، من دون إظهار محتوى الرد أو تمرير المحادثة أو محاولة الاتصال بمزوّد سحابي. الاختبارات آلية دون أجهزة فعلية أو خدمات مدفوعة.
+
+### مهلة إعادة المحاولة للنموذج المحلي
+
+نجح 215 اختبارًا في `test_completion_provider_routing.py` و`test_model_tool_contract.py` و`test_local_model_provider.py` و`test_remote_service.py`. تتحقق المحاكاة من منع الطلبات المحلية قبل انقضاء مهلة الخادم، واستئناف وصولها بعدها، واستمرار المسار المعتاد بشكل مستقل. استُخدمت ساعة وردود محاكية دون طلبات مدفوعة.

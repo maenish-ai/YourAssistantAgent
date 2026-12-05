@@ -991,7 +991,8 @@ class LocalAIRuntime:
                            and self.security.load_secret("ai-provider-groq"))
             self._profile_key = self._provider.model if (has_key or get_groq_api_key(required=False)) else None
         self._lock = threading.RLock()
-        self._provider_cooldown = None
+        self._provider_cooldowns = {}
+        self._local_chat_provider: _LoopbackProvider | None = None
         self._safe_mode = 0
         self._port = None
         self._proc = None
@@ -1126,37 +1127,39 @@ class LocalAIRuntime:
             out["name"] = str(message["name"])
         return out
 
-    def _check_provider_ready(self, provider):
+    def _check_provider_ready(self, provider, *, local_only=False):
         with self._lock:
-            if provider is not self._provider:
+            selected = self._local_chat_provider if local_only else self._provider
+            if provider is not selected:
                 raise LocalAIError("The AI provider changed. Please resend the request.", code="provider_changed")
-            cooldown = self._provider_cooldown
+            cooldown = self._provider_cooldowns.get(local_only)
             if cooldown is not None and cooldown[0] is provider:
                 remaining = cooldown[1] - time.monotonic()
                 if remaining > 0:
                     raise LocalAIError(cooldown[2], code=cooldown[3], retry_after=remaining)
-                self._provider_cooldown = None
+                self._provider_cooldowns.pop(local_only, None)
 
-    def _record_provider_cooldown(self, provider, error):
+    def _record_provider_cooldown(self, provider, error, *, local_only=False):
         if not error.transient or not error.retry_after:
             return
         with self._lock:
-            if self._provider is provider:
+            selected = self._local_chat_provider if local_only else self._provider
+            if selected is provider:
                 until = time.monotonic() + error.retry_after
-                previous = self._provider_cooldown
+                previous = self._provider_cooldowns.get(local_only)
                 if previous is None or previous[0] is not provider or until > previous[1]:
-                    self._provider_cooldown = (provider, until, str(error), error.code)
+                    self._provider_cooldowns[local_only] = (provider, until, str(error), error.code)
 
-    def _post(self, payload: dict, timeout: int, status=None, *, provider=None) -> dict:
+    def _post(self, payload: dict, timeout: int, status=None, *, provider=None, local_only=False) -> dict:
         if provider is None:
             provider = self._provider
-        self._check_provider_ready(provider)
+        self._check_provider_ready(provider, local_only=local_only)
         try:
             data = provider.post(payload, timeout, status, self._write_log)
         except LocalAIError as exc:
-            self._record_provider_cooldown(provider, exc)
+            self._record_provider_cooldown(provider, exc, local_only=local_only)
             raise
-        if provider.is_local and data["choices"][0].get("finish_reason") == "length":
+        if local_only or (provider.is_local and data["choices"][0].get("finish_reason") == "length"):
             return data
         with self._lock:
             if self._provider is provider:
@@ -1226,8 +1229,7 @@ class LocalAIRuntime:
             "max_completion_tokens": max(64, min(int(max_tokens), 4096)),
             "stream": False,
         }
-        data = (local_provider.post(payload, timeout, status, self._write_log) if local_provider
-                else self._post(payload, timeout=timeout, status=status, provider=provider))
+        data = self._post(payload, timeout=timeout, status=status, provider=provider, local_only=local_provider is not None)
         choice = (data.get("choices") or [{}])[0] if isinstance(data, dict) else {}
         message = choice.get("message") if isinstance(choice, dict) else None
         text = str(message.get("content") or "") if isinstance(message, dict) else ""
@@ -1270,7 +1272,11 @@ class LocalAIRuntime:
         if not model:
             raise LocalAIError("Configure YAA_LOCAL_CHAT_MODEL for local-only chat.", code="local_configuration")
         port = self.local_chat_port or os.environ.get("YAA_LOCAL_PORT", "8080").strip()
-        provider = _LoopbackProvider(model, port)
+        with self._lock:
+            provider = self._local_chat_provider
+            if provider is None or (provider.model, provider.port) != (model, port):
+                provider = self._local_chat_provider = _LoopbackProvider(model, port)
+                self._provider_cooldowns.pop(True, None)
         return self._chat_completion(
             profile, [{"role": "user", "content": text[:3000]}], 512, timeout,
             status=None, safe_mode=0, local_provider=provider,

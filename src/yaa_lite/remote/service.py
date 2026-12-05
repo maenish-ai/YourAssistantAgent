@@ -2157,6 +2157,8 @@ class RemoteAssistant:
                     'local_unavailable': 'تعذّر الحصول على جواب من النموذج المحلي. تأكد أن خادم النموذج يعمل على المنفذ المحدد.',
                     'local_response': 'اتصل المساعد بالخادم المحلي، لكن الرد غير صالح. افحص اسم النموذج وتوافق الخادم.',
                 }.get(exc.code, 'تعذّر الحصول على جواب من النموذج المحلي.')
+                if exc.retry_after:
+                    reply = 'طلب خادم النموذج المحلي مهلة قبل إعادة المحاولة. انتظر قليلًا ثم أعد الطلب.'
         with self._lock:
             if not self._closed and self.session_id == session_id and self._reply_generation == generation:
                 self._reply(reply, persist=False)

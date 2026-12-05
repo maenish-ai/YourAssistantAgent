@@ -562,3 +562,35 @@ def test_provider_change_during_native_request_does_not_send_to_either_provider(
     with pytest.raises(runtime.LocalAIError) as exc:
         engine.native_turn(QWEN, [], None, 128, 12, status=select_local)
     assert exc.value.code == "provider_changed"
+
+
+def test_local_chat_cooldown_does_not_block_selected_cloud_provider(monkeypatch):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    clock = [100.0]
+    monkeypatch.setattr(runtime.time, "monotonic", lambda: clock[0])
+    local_calls = []
+
+    def local_post(provider, payload, timeout, status, log):
+        local_calls.append(provider.port)
+        if len(local_calls) == 1:
+            raise runtime.LocalAIError("Busy", code="local_unavailable", retryable=True, retry_after=30)
+        return {"choices": [{"message": {"content": "local reply"}}]}
+
+    monkeypatch.setattr(runtime._LoopbackProvider, "post", local_post)
+    monkeypatch.setattr(runtime.requests, "post", lambda *args, **kwargs: SimpleNamespace(
+        ok=True, json=lambda: {"choices": [{"message": {"content": "cloud reply"}}]},
+    ))
+    engine = runtime.LocalAIRuntime(local_chat_model="local-model", local_chat_port="8081")
+
+    with pytest.raises(runtime.LocalAIError):
+        engine.chat_local(QWEN, "First question")
+    clock[0] = 105.0
+    with pytest.raises(runtime.LocalAIError) as blocked:
+        engine.chat_local(QWEN, "Second question")
+    assert blocked.value.retry_after == 25.0
+    assert local_calls == ["8081"]
+    assert engine.chat(QWEN, [], 128, 12) == "cloud reply"
+    clock[0] = 130.0
+    assert engine.chat_local(QWEN, "Third question") == "local reply"
+    assert local_calls == ["8081", "8081"]

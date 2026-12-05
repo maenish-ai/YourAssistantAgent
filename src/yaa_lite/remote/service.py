@@ -2134,6 +2134,25 @@ class RemoteAssistant:
             # durable chat database and model input.
             self.publish('نص مرصود من الصورة:\n' + (text or 'لم أجد نصًا قابلاً للقراءة.'))
 
+    def _answer_local_question(self, question: str, session_id: int, generation: int) -> None:
+        from ..ai.runtime import LocalAIError
+
+        local_chat = getattr(self.runtime, 'chat_local', None)
+        if not question or len(question) > 3000:
+            reply = 'أرسل سؤالًا للنموذج المحلي من 3000 حرف أو أقل.'
+        elif not callable(local_chat):
+            reply = 'النموذج المحلي غير متاح في هذه الجلسة.'
+        else:
+            try:
+                reply = local_chat(QWEN, question)
+            except LocalAIError as exc:
+                reply = ('على الكمبيوتر، افتح إعدادات الذكاء الاصطناعي ثم أدخل اسم النموذج ومنفذه في قسم المحادثة المحلية.'
+                         if exc.code == 'local_configuration'
+                         else 'تعذّر الحصول على جواب من النموذج المحلي.')
+        with self._lock:
+            if not self._closed and self.session_id == session_id and self._reply_generation == generation:
+                self._reply(reply, persist=False)
+
     def text(self, text: str) -> None:
         with self._lock:
             if self._closed:
@@ -2148,24 +2167,7 @@ class RemoteAssistant:
             return
         parts = text.split(maxsplit=1)
         if parts[0].casefold() == '/local':
-            if len(parts) != 2 or len(parts[1]) > 3000:
-                self._reply('أرسل /local ثم سؤالًا من 3000 حرف أو أقل.')
-                return
-            from ..ai.runtime import LocalAIError
-
-            local_chat = getattr(self.runtime, 'chat_local', None)
-            if not callable(local_chat):
-                self._reply('النموذج المحلي غير متاح في هذه الجلسة.')
-                return
-            try:
-                reply = local_chat(QWEN, parts[1])
-            except LocalAIError as exc:
-                reply = ('على الكمبيوتر، افتح إعدادات الذكاء الاصطناعي ثم أدخل اسم النموذج ومنفذه في قسم المحادثة المحلية.'
-                         if exc.code == 'local_configuration'
-                         else 'تعذّر الحصول على جواب من النموذج المحلي.')
-            with self._lock:
-                if self.session_id == request_session_id and self._reply_generation == reply_generation:
-                    self._reply(reply, persist=False)
+            self._answer_local_question(parts[1] if len(parts) == 2 else '', request_session_id, reply_generation)
             return
         expression = requested_expression(text)
         if expression is not None:
@@ -2189,6 +2191,13 @@ class RemoteAssistant:
             active_file_plan = bool(self._active_file_action_runs or self._active_mixed_workflow_runs)
         if active_file_plan and not text.casefold().startswith("/task_status"):
             self._reply("هناك خطة كمبيوتر قيد التنفيذ. أرسل /task_status لمراجعة حالتها أو /stop_file_plan لإيقاف الخطوات التالية.")
+            return
+        from ..agent.intent import is_discussion_request
+
+        discussion = is_discussion_request(text)
+        if discussion and getattr(self.settings, 'local_chat_for_advice', False):
+            self._desktop_clarification = None
+            self._answer_local_question(text, request_session_id, reply_generation)
             return
         if (self._offer_mixed_workflow_resume(text) or self._offer_file_action_resume(text) or self._offer_read_graph(text)
                 or self._offer_read_plan(text) or self._offer_move_reconciliation(text)
@@ -2346,8 +2355,7 @@ class RemoteAssistant:
             return
         # Saved schedules, active runs, and unapproved previews are distinct.
         # Never silently disable a saved task without its explicit ID.
-        from ..agent.intent import cancel_preview_request, normalized_command, is_discussion_request
-        discussion = is_discussion_request(text)
+        from ..agent.intent import cancel_preview_request, normalized_command
         task_control = re.fullmatch(r'(?:/pause_task\s+|(?:الغ|الغي|اوقف|عطل)\s+(?:المهمه|الجدوله)(?:\s+رقم)?\s*#?\s*)(\d+)', normalized_command(text))
         if task_control:
             rule_id = int(task_control.group(1))

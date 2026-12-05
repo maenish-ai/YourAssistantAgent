@@ -202,6 +202,8 @@ class SettingsView(ttk.Frame):
         ))
         self._row_entry(local, 1, self.t("اسم النموذج المحلي", "Local model name"), "local_chat_model", self.settings.local_chat_model)
         self._row_entry(local, 2, self.t("منفذ الخادم المحلي", "Local server port"), "local_chat_port", self.settings.local_chat_port, width=12)
+        self._row_check(local, 3, self.t("حلّل أسئلة الرأي والنصيحة من الهاتف محليًا", "Answer advice questions from the phone locally"),
+                        "local_chat_for_advice", self.settings.local_chat_for_advice)
         p=self._section(self.t("إعدادات متقدمة للأداء","Advanced performance"))
         self._row_combo(p,1,"Context","context_tokens",self.settings.context_tokens,[768,1024,1536,2048])
         self._row_combo(p,2,"CPU threads","threads",self.settings.threads,[1,2])
@@ -847,6 +849,7 @@ class SettingsView(ttk.Frame):
                 raise ValueError(self.t("مزود غير مدعوم.", "Unsupported provider."))
             updated.ai_model=str(self._value("ai_model","")).strip()[:160]
             updated.ai_base_url=str(self._value("ai_base_url","")).strip()[:512]
+            updated.local_chat_for_advice = bool(self._value("local_chat_for_advice", self.settings.local_chat_for_advice))
             updated.local_chat_model = str(self._value("local_chat_model", self.settings.local_chat_model)).strip()[:160]
             port = str(self._value("local_chat_port", self.settings.local_chat_port)).strip()
             if port and (not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535):

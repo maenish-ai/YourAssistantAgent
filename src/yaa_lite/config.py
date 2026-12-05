@@ -52,6 +52,7 @@ class Settings:
     ai_base_url: str = ""
     local_chat_model: str = ""
     local_chat_port: str = ""
+    local_chat_for_advice: bool = False
     reply_language: str = "message"
     arabic_dialect: str = "jordanian"
     assistant_name: str = "Assistant"
@@ -184,6 +185,7 @@ class Settings:
         obj.ai_base_url = str(obj.ai_base_url or "").strip()[:512]
         obj.local_chat_model = str(obj.local_chat_model or "").strip()[:160]
         obj.local_chat_port = str(obj.local_chat_port or "").strip()
+        obj.local_chat_for_advice = obj.local_chat_for_advice is True
         obj.hammer_idle_minutes = max(0, min(int(obj.hammer_idle_minutes), 60))
         # This release intentionally never reads responses aloud.
         obj.voice_reply_mode = "text"

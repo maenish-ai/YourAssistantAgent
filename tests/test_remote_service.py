@@ -2890,3 +2890,36 @@ def test_explicit_local_chat_does_not_consume_approval_or_persist_private_text(c
     assert assistant._approval is approval
     history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
     assert prompt not in history and result not in history
+
+
+@pytest.mark.parametrize("unavailable", [False, True])
+def test_opted_in_advice_uses_only_local_model_without_affecting_pending_action(conversation, monkeypatch, unavailable):
+    from yaa_lite.ai.runtime import LocalAIError
+
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    assistant.settings.local_chat_for_advice = True
+    prompt = 'شو رأيك بشراء لابتوب مستعمل؟'
+
+    def local_chat(profile, text):
+        assert text == prompt
+        if unavailable:
+            raise LocalAIError('offline', code='local_unavailable')
+        return 'افحص البطارية قبل الشراء.'
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('Advice reached the cloud or a task planner')
+
+    assistant.runtime = SimpleNamespace(chat_local=local_chat)
+    monkeypatch.setattr(conversation.controller, 'handle', forbidden)
+    monkeypatch.setattr(assistant, '_offer_read_graph', forbidden)
+    assistant.text(prompt)
+
+    assert assistant._approval is approval
+    assert conversation.events[-1]['text'] == (
+        'تعذّر الحصول على جواب من النموذج المحلي.' if unavailable else 'افحص البطارية قبل الشراء.'
+    )
+    history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+    assert prompt not in history and conversation.events[-1]['text'] not in history

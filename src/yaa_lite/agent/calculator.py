@@ -12,10 +12,31 @@ _OPERATORS = {
 }
 _SYMBOLS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫×÷−', '01234567890123456789.*/-')
 
+_EXPRESSION = re.compile(r'[0-9.()+*/ \t-]+')
+_SPOKEN_REQUEST = re.compile(
+    r'(?:احسب(?:\s+لي)?|أحسب(?:\s+لي)?|كم\s+يساوي|قديش\s+بيطلع|calculate)'
+    r'\s+(.+?)[؟?]?',
+    flags=re.IGNORECASE,
+)
+
+
+def requested_expression(text: str) -> str | None:
+    """Recognize explicit calculation commands and simple spoken requests."""
+    parts = text.split(maxsplit=1)
+    if parts and parts[0].casefold() in {'/calc', '/احسب'}:
+        return parts[1] if len(parts) == 2 else ''
+    match = _SPOKEN_REQUEST.fullmatch(text)
+    if match:
+        expression = match[1].strip()
+        normalized = expression.translate(_SYMBOLS)
+        if _EXPRESSION.fullmatch(normalized) and re.search(r'[0-9].*[+*/-].*[0-9]', normalized):
+            return expression
+    return None
+
 
 def calculate(expression: str) -> str:
     expression = expression.translate(_SYMBOLS).strip()
-    if not 1 <= len(expression) <= 160 or not re.fullmatch(r'[0-9.()+*/ \t-]+', expression):
+    if not 1 <= len(expression) <= 160 or not _EXPRESSION.fullmatch(expression):
         raise ValueError('Unsupported arithmetic expression')
 
     def evaluate(node):

@@ -2834,7 +2834,14 @@ def test_semantic_memory_requires_consent_and_rechecks_visibility(conversation, 
     assert all('university appointment' not in r['text'] for r in conversation.events[before:])
 
 
-def test_local_calculator_bypasses_model_and_preserves_approval(conversation, monkeypatch):
+@pytest.mark.parametrize("prompt", [
+    "/احسب (٢ + ٣) × ٤",
+    "احسب لي (٢ + ٣) × ٤",
+    "كم يساوي (٢ + ٣) × ٤؟",
+    "قديش بيطلع (٢ + ٣) × ٤",
+    "Calculate (2 + 3) * 4?",
+])
+def test_local_calculator_bypasses_model_and_preserves_approval(conversation, monkeypatch, prompt):
     assistant = conversation.assistant
     assistant.text('draft')
     approval = assistant._approval
@@ -2844,7 +2851,7 @@ def test_local_calculator_bypasses_model_and_preserves_approval(conversation, mo
         pytest.fail('Calculator invoked the model')
 
     monkeypatch.setattr(conversation.controller, 'handle', unexpected_model)
-    assistant.text('/احسب (٢ + ٣) × ٤')
+    assistant.text(prompt)
     assert conversation.events[-1]['text'] == 'الناتج: 20'
     assert assistant._approval is approval
     assistant.text('/calc 1/0')

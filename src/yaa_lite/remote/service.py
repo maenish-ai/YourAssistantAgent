@@ -16,6 +16,7 @@ import threading
 import time
 from typing import Callable
 
+from ..agent.calculator import calculate, requested_expression
 from ..agent.orchestrator import SmartAgentController
 from ..ai.engine import ChatEngine
 from ..ai.profiles import QWEN
@@ -2166,11 +2167,10 @@ class RemoteAssistant:
                 if self.session_id == request_session_id and self._reply_generation == reply_generation:
                     self._reply(reply, persist=False)
             return
-        if parts[0].casefold() in {'/calc', '/احسب'}:
-            from ..agent.calculator import calculate
-
+        expression = requested_expression(text)
+        if expression is not None:
             try:
-                result = calculate(parts[1] if len(parts) == 2 else '')
+                result = calculate(expression)
             except ValueError:
                 self._reply('أرسل عملية حسابية، مثل /calc (٢ + ٣) × ٤. القسمة على صفر غير صالحة.')
             else:

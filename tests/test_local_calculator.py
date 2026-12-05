@@ -1,6 +1,6 @@
 import pytest
 
-from yaa_lite.agent.calculator import calculate
+from yaa_lite.agent.calculator import calculate, requested_expression
 
 
 @pytest.mark.parametrize(('expression', 'result'), [
@@ -18,3 +18,14 @@ def test_local_decimal_arithmetic(expression, result):
 def test_unsupported_arithmetic_does_not_run(expression):
     with pytest.raises(ValueError):
         calculate(expression)
+
+
+@pytest.mark.parametrize("text", [
+    "احسب لي تكلفة شراء جهازين",
+    "كم يساوي ٣٠ دولار بالدينار؟",
+    "قديش بيطلع الملف 2026-12-05.zip؟",
+    "2026-12-05",
+    "كم يساوي ١٩٨٤؟",
+])
+def test_non_arithmetic_message_keeps_existing_routing(text):
+    assert requested_expression(text) is None

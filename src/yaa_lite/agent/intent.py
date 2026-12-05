@@ -24,6 +24,26 @@ def is_discussion_request(text):
         r'(?:what\s+do\s+you\s+think|what\s+would\s+you\s+suggest|should\s+we))\b', value))
 
 
+def local_language_command(text: str) -> tuple[str, str] | None:
+    """Recognize a literal source after a delimiter and preserve it verbatim."""
+    request, separator, source = text.partition(':')
+    if not separator or not source.strip():
+        return None
+    value = normalized_command(request)
+    if re.fullmatch(r'(?:لخص(?:\s*لي)?(?:\s+(?:النص|هالنص|هذا النص))?|summarize(?: this text)?)', value):
+        return '/local_summary', source
+    match = re.fullmatch(
+        r'(?:ترجم(?:\s*لي)?\s+(?:النص\s+)?(?:الى\s+)?(?:ال|لل)(عربي(?:ة)?|انجليزي(?:ة)?)'
+        r'|translate\s+to\s+(arabic|english))',
+        value,
+    )
+    if match:
+        language = match[1] or match[2]
+        target = 'ar' if language.startswith('عربي') or language == 'arabic' else 'en'
+        return '/local_translate', target + ':' + source
+    return None
+
+
 def cancel_preview_request(text):
     """Recognize an explicit request to cancel a preview, never a condition."""
     value = normalized_command(text)

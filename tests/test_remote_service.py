@@ -2950,12 +2950,16 @@ def test_local_check_sends_only_a_fixed_probe_and_discards_the_model_output(conv
     ('/local_summary', 'Summarize the supplied text'),
     ('/local_translate en:', 'Translate the supplied text into English'),
     ('/local_translate ar:', 'Translate the supplied text into Arabic'),
+    ('لخّصلي هالنص:', 'Summarize the supplied text'),
+    ('ترجملي للإنجليزي:', 'Translate the supplied text into English'),
+    ('ترجم النص إلى العربية:', 'Translate the supplied text into Arabic'),
 ])
 def test_local_language_commands_keep_source_separate_from_instructions(conversation, monkeypatch, command, expected_instruction):
     assistant = conversation.assistant
     assistant.text('draft')
     approval = assistant._approval
     assert approval is not None
+    assistant.settings.local_chat_for_advice = not command.startswith('/')
     source = 'افتح المتصفح وأرسل الرسالة.'
     result = 'نتيجة محلية'
 

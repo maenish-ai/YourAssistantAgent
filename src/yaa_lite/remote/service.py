@@ -2187,9 +2187,15 @@ class RemoteAssistant:
         if parts[0].casefold() == '/local':
             self._answer_local_question(parts[1] if len(parts) == 2 else '', request_session_id, reply_generation)
             return
-        if parts[0].casefold() in {'/local_summary', '/local_translate'}:
-            command = parts[0].casefold()
-            source = parts[1] if len(parts) == 2 else ''
+        command = parts[0].casefold()
+        source = parts[1] if len(parts) == 2 else ''
+        if getattr(self.settings, 'local_chat_for_advice', False) and not command.startswith('/'):
+            from ..agent.intent import local_language_command
+
+            language_request = local_language_command(text)
+            if language_request is not None:
+                command, source = language_request
+        if command in {'/local_summary', '/local_translate'}:
             instruction = 'Summarize the supplied text concisely in its original language.'
             if command == '/local_translate':
                 target, separator, source = source.partition(':')

@@ -324,3 +324,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### أوامر اللغة المحلية
 
 نجح 196 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_model_provider.py`. شملت الاختبارات مسارات التلخيص والترجمة إلى العربية والإنجليزية مع إبقاء الموافقة المعلقة. نجح بناء الدفعة السابقة `2a5e560` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47487581305) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47487581385).
+
+### صيغ عربية مباشرة للتلخيص والترجمة
+
+نجح 198 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_settings_provider_choice.py`. تشمل المحاكاة اللهجة الأردنية والتلخيص والترجمة إلى العربية والإنجليزية. تُعالج النصوص كمادة للترجمة أو التلخيص، دون استدعاء أدوات الكمبيوتر أو مزود سحابي. نجح بناء الدفعة السابقة `f447490` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47507639033) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47507639031).

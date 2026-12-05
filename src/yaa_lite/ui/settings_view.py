@@ -455,6 +455,12 @@ class SettingsView(ttk.Frame):
         self._row_check(b,2,self.t("تفعيل مساعد الكمبيوتر بالعربي", "Enable the computer AI assistant"),"remote_ai_enabled",self.settings.remote_ai_enabled)
         ttk.Label(b,text=self.t("مساعد الكمبيوتر يرسل أسماء وعناصر النافذة المرئية إلى Groq لفهم الأوامر. لا يرسل صور الشاشة أو محتوى الملفات. يطلب موافقة على المهمة قبل تنفيذ خطواتها.",
                                "Computer AI sends visible window labels/elements to Groq. It does not send screenshots or file contents. Approve the task before its steps execute."),wraplength=650).grid(row=3,column=0,columnspan=2,sticky="w",pady=8)
+        audio = self._section(self.t("ميكروفون الهاتف", "Phone microphone"), self.t(
+            "أدخل اسم مخرج تشغيل الكابل الصوتي كما يظهر في Windows. اختر مدخل الكابل المقابل داخل ChatGPT أو البرنامج الذي تستخدمه.",
+            "Enter the virtual cable playback endpoint name as shown in Windows. Select the matching cable input in ChatGPT or your target app."
+        ))
+        self._row_entry(audio, 1, self.t("اسم مخرج الكابل الصوتي", "Virtual cable playback endpoint"), "remote_live_audio_output", self.settings.remote_live_audio_output)
+        self._row_check(audio, 2, self.t("السماح بمعاينة المايك عبر الوسيط المشفّر", "Allow microphone preview over the encrypted relay"), "remote_relay_audio_preview", self.settings.remote_relay_audio_preview)
         f=self._section(self.t("مجلد الملفات المتاح للهاتف", "Phone file area"),self.t("الافتراضي هو مجلد المستخدم. اختر مجلداً أو قرصاً آخر إذا أردت إتاحته للهاتف. رفع ملف بنفس اسم ملف موجود يُرفض.",
                                                                                   "Defaults to your home folder. Choose another folder or drive to expose it to the phone. Uploads never overwrite existing files."))
         self._row_check(f,0,self.t("إتاحة كل الأقراص المحلية للهاتف", "Expose all local drives to the phone"),"remote_files_all_drives",self.settings.remote_files_all_drives)
@@ -699,6 +705,10 @@ class SettingsView(ttk.Frame):
                 updated.remote_desktop_enabled=bool(self._value('remote_desktop_enabled',False))
                 updated.remote_ai_enabled=bool(self._value('remote_ai_enabled',False)) and updated.remote_desktop_enabled
                 updated.remote_files_all_drives=bool(self._value('remote_files_all_drives',False))
+                updated.remote_live_audio_output = str(self._value('remote_live_audio_output', self.settings.remote_live_audio_output)).strip()
+                updated.remote_relay_audio_preview = bool(self._value('remote_relay_audio_preview', self.settings.remote_relay_audio_preview))
+                if len(updated.remote_live_audio_output) > 256:
+                    raise ValueError(self.t("اسم مخرج الصوت طويل جدًا.", "The audio endpoint name is too long."))
                 folder=str(self._value('remote_files_root','')).strip()
                 if folder and not Path(folder).expanduser().is_dir():raise ValueError(self.t('مجلد الملفات غير موجود.','File folder does not exist.'))
                 updated.remote_files_root=str(Path(folder).expanduser().resolve()) if folder else ''

@@ -107,6 +107,8 @@ class Settings:
     remote_ai_enabled: bool = False
     remote_files_root: str = ""
     remote_files_all_drives: bool = False
+    remote_live_audio_output: str = ""
+    remote_relay_audio_preview: bool = False
     remote_keep_awake: bool = False
     remote_home_port: int = 8443
     remote_home_public_url: str = ""
@@ -192,6 +194,8 @@ class Settings:
         obj.remote_enabled = obj.remote_enabled is True
         obj.remote_desktop_enabled = obj.remote_desktop_enabled is True
         obj.remote_files_all_drives = obj.remote_files_all_drives is True
+        obj.remote_live_audio_output = str(obj.remote_live_audio_output or "").strip()[:256]
+        obj.remote_relay_audio_preview = obj.remote_relay_audio_preview is True
         obj.remote_keep_awake = obj.remote_keep_awake is True
         obj.remote_ai_enabled = obj.remote_ai_enabled is True and obj.remote_desktop_enabled
         try:

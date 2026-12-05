@@ -2900,6 +2900,7 @@ def build_remote_worker(settings, security, db, runtime, facebook, activity=None
     assistant = RemoteAssistant(db, settings, runtime, facebook,
                                 lambda text, **kwargs: holder['server'].publish(text, **kwargs),
                                 root, activity=activity)
+    audio_output = getattr(settings, 'remote_live_audio_output', '')
     try:
         home=getattr(settings,'remote_connection_mode','direct')=='home'
         options={}
@@ -2910,7 +2911,7 @@ def build_remote_worker(settings, security, db, runtime, facebook, activity=None
             if public:endpoint(public)
             options={'bind':bind_address(),'tls_context':context}
         server = MobileServer(token, assistant, inbox, port=int(settings.remote_home_port if home else settings.remote_port), activity=activity,
-                              keep_awake=getattr(settings,'remote_keep_awake',False),**options)
+                              keep_awake=getattr(settings,'remote_keep_awake',False),live_audio_output=audio_output,**options)
     except Exception:
         assistant.close()
         raise
@@ -2922,7 +2923,11 @@ def build_remote_worker(settings, security, db, runtime, facebook, activity=None
         from .relay_bridge import RelayWorker
         from .settings import load_relay_enrollment
         try:
-            return RelayWorker(server,settings.remote_relay_url,load_relay_enrollment(security),token,root/'relay')
+            relay_output = None
+            if audio_output:
+                relay_output = audio_output if getattr(settings, 'remote_relay_audio_preview', False) else ''
+            return RelayWorker(server, settings.remote_relay_url, load_relay_enrollment(security), token,
+                               root/'relay', audio_output=relay_output)
         except Exception:
             assistant.close()
             raise

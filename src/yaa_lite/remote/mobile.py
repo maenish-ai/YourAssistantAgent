@@ -38,7 +38,7 @@ class MobileServerError(RuntimeError):
 
 
 class MobileServer:
-    def __init__(self, token: str, handler, inbox: Path, port: int = 8766, activity=None, keep_awake=False, bind='127.0.0.1', tls_context=None):
+    def __init__(self, token: str, handler, inbox: Path, port: int = 8766, activity=None, keep_awake=False, bind='127.0.0.1', tls_context=None, *, live_audio_output=''):
         if not isinstance(token, str) or not _TOKEN.fullmatch(token):
             raise MobileServerError('Invalid Android pairing token')
         if not 0 <= int(port) <= 65535:
@@ -51,7 +51,7 @@ class MobileServer:
             raise MobileServerError('Non-loopback connections require HTTPS')
         self.bind,self.tls_context=bind,tls_context
         self._live_audio_output = (
-            os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '').strip()
+            (live_audio_output or os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '')).strip()
             if tls_context is not None and sys.platform == 'win32' else ''
         )
         self._live_audio_cancel = None

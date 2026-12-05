@@ -296,3 +296,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### فحص مخرج الصوت عبر الوسيط المشفّر
 
 نجح 46 اختبارًا محليًا وتُخطّي 5 في `test_relay.py` و`test_home_hosting.py` و`test_windows_audio_route.py`. وفّرت محاكاة WASAPI فحص فتح المخرج وإغلاقه دون تشغيل صوت أو حجز جلسة تسجيل، وفحص رفض الطلب عند تعطيل التحكم أو غياب المخرج. نجح أيضًا `gradlew --offline :app:testDebugUnitTest`. لا تشمل هذه النتائج اختبار شبكة خارجية على أجهزة فعلية.
+
+### حفظ مخرج المايك من إعدادات ويندوز
+
+نجح 63 اختبارًا محليًا وتُخطّي 5 في `test_home_hosting.py` و`test_remote_settings.py` و`test_relay.py` و`test_windows_audio_route.py`. يغطي الاختبار توصيل الإعداد المحفوظ إلى الاستضافة المباشرة والوسيط، وأولوية الاسم المحفوظ، وتعطيل معاينة الوسيط عند عدم منح الإذن، وعدم إتاحة المايك عبر اتصال HTTP المحلي. لم تُستخدم أجهزة فعلية.

@@ -54,6 +54,30 @@ def test_application_factory_hosts_https_without_relay_configuration(security,tm
     finally:session.close();worker.stop()
 
 
+@pytest.mark.parametrize(('mode', 'relay_preview', 'expected'), [
+    ('home', False, 'Saved cable'),
+    ('direct', False, ''),
+    ('relay', True, 'Saved cable'),
+    ('relay', False, ''),
+])
+def test_saved_audio_output_respects_connection_mode(security, tmp_path, monkeypatch, mode, relay_preview, expected):
+    from yaa_lite.config import Settings
+    from yaa_lite.remote import mobile, service
+    from yaa_lite.remote.settings import save_remote_token
+
+    save_remote_token(security, secrets.token_urlsafe(32))
+    handler = SimpleNamespace(close=lambda: None)
+    monkeypatch.setattr(service, 'RemoteAssistant', lambda *args, **kwargs: handler)
+    monkeypatch.setattr(service, 'data_dir', lambda: tmp_path)
+    monkeypatch.setattr(mobile, 'sys', SimpleNamespace(platform='win32'))
+    monkeypatch.setenv('YAA_LIVE_AUDIO_OUTPUT', 'Legacy cable')
+    settings = Settings(remote_enabled=True, remote_connection_mode=mode, remote_home_port=0,
+                        remote_live_audio_output='Saved cable', remote_relay_audio_preview=relay_preview)
+    worker = service.build_remote_worker(settings, security, None, None, None)
+    output = worker.audio_output if mode == 'relay' else getattr(worker, 'server', worker)._live_audio_output
+    assert output == expected
+
+
 def test_live_personal_https_auth_and_stalled_handshake_do_not_block_other_clients(security,tmp_path):
     received=[];context,_=tls_context(security);token=secrets.token_urlsafe(32)
     handler=SimpleNamespace(capabilities=lambda:{'desktop':False,'files':True},text=received.append,close=lambda:None)

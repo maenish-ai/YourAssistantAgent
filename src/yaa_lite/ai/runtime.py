@@ -1266,7 +1266,7 @@ class LocalAIRuntime:
 
         return self._run_with_retry(run, status=status)
 
-    def chat_local(self, profile: AgentProfile, text: str, *, timeout: int = 20) -> str:
+    def chat_local(self, profile: AgentProfile, text: str, *, timeout: int = 20, system_prompt: str | None = None) -> str:
         """Reply using only an explicitly configured localhost model."""
         model = self.local_chat_model or os.environ.get("YAA_LOCAL_CHAT_MODEL", "").strip()
         if not model:
@@ -1279,7 +1279,7 @@ class LocalAIRuntime:
                 self._provider_cooldowns.pop(True, None)
         return self._chat_completion(
             profile, [{"role": "user", "content": text[:3000]}], 512, timeout,
-            status=None, safe_mode=0, local_provider=provider,
+            status=None, safe_mode=0, system_prompt=system_prompt, local_provider=provider,
         )
 
     def native_turn(

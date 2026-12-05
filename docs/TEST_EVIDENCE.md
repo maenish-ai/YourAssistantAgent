@@ -320,3 +320,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### مهلة إعادة المحاولة للنموذج المحلي
 
 نجح 215 اختبارًا في `test_completion_provider_routing.py` و`test_model_tool_contract.py` و`test_local_model_provider.py` و`test_remote_service.py`. تتحقق المحاكاة من منع الطلبات المحلية قبل انقضاء مهلة الخادم، واستئناف وصولها بعدها، واستمرار المسار المعتاد بشكل مستقل. استُخدمت ساعة وردود محاكية دون طلبات مدفوعة.
+
+### أوامر اللغة المحلية
+
+نجح 196 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_model_provider.py`. شملت الاختبارات مسارات التلخيص والترجمة إلى العربية والإنجليزية مع إبقاء الموافقة المعلقة. نجح بناء الدفعة السابقة `2a5e560` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47487581305) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47487581385).

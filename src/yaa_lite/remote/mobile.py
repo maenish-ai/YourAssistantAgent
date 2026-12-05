@@ -344,6 +344,8 @@ class MobileServer:
                 if not self._authorized():
                     return
                 parsed = urlsplit(self.path)
+                if parsed.path == '/v1/desktop/live-audio' and not parsed.query:
+                    return self._live_audio(probe=True)
                 if parsed.path == '/v1/capabilities':
                     capabilities = companion.handler.capabilities()
                     if companion._live_audio_output and capabilities.get('desktop'):
@@ -438,18 +440,19 @@ class MobileServer:
                     return None
                 return length
 
-            def _live_audio(self):
-                from ..voice.live_output import PCM_FRAME_BYTES, PCM_MAX_BYTES, play_pcm
+            def _live_audio(self, *, probe=False):
+                from ..voice.live_output import PCM_FRAME_BYTES, PCM_MAX_BYTES, check_output_route, play_pcm
 
                 if not companion._live_audio_output:
-                    return self._send(404, {'error': 'not_found'})
-                if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type') != 'application/octet-stream':
-                    return self._send(415, {'error': 'unsupported_media_type'})
-                length = self._length(PCM_MAX_BYTES)
-                if length is None:
-                    return
-                if length % PCM_FRAME_BYTES:
-                    return self._send(400, {'error': 'invalid_pcm_length'})
+                    return self._send(503 if probe else 404, {'error': 'live_audio_output_unavailable'})
+                if not probe:
+                    if self.headers.get('Transfer-Encoding') or self.headers.get('Content-Type') != 'application/octet-stream':
+                        return self._send(415, {'error': 'unsupported_media_type'})
+                    length = self._length(PCM_MAX_BYTES)
+                    if length is None:
+                        return
+                    if length % PCM_FRAME_BYTES:
+                        return self._send(400, {'error': 'invalid_pcm_length'})
                 try:
                     companion.handler.check_desktop()
                 except Exception:
@@ -463,6 +466,11 @@ class MobileServer:
                 try:
                     import sounddevice
 
+                    if probe:
+                        check_output_route(sounddevice, companion._live_audio_output)
+                        if cancelled.is_set() or not companion.audio_playback_allowed():
+                            return self._send(409, {'error': 'live_audio_interrupted'})
+                        return self._send(200, {'ready': True})
                     self.connection.settimeout(1.5)
                     played = play_pcm(sounddevice, companion._live_audio_output, self.rfile.read1, length,
                                       lambda: cancelled.is_set() or not companion.audio_playback_allowed())

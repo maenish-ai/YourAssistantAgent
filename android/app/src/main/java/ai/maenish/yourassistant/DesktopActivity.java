@@ -160,7 +160,7 @@ public final class DesktopActivity extends Activity {
         liveAudioWorkerPending = true;
         liveAudioButton.setText(relayAudioPreview ? "إيقاف معاينة الصوت" : "إيقاف بث الميكروفون");
         status.setText(relayAudioPreview ? "جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…"
-                : "جاري بث الميكروفون إلى مخرج الصوت المحدد على Windows…");
+                : "جاري فحص مخرج الصوت على Windows…");
         new Thread(() -> {
             String message;
             try {
@@ -172,7 +172,12 @@ public final class DesktopActivity extends Activity {
                     }));
                     message = "اكتملت معاينة الصوت. تحقق من مدخل الصوت في برنامج Windows.";
                 } else {
-                    client.liveAudio(LiveMicrophone.BYTES, capture);
+                    client.liveAudio(LiveMicrophone.BYTES, output -> {
+                        main.post(() -> {
+                            if (liveAudioConnection == client) status.setText("جاري بث الميكروفون إلى Windows…");
+                        });
+                        capture.write(output);
+                    });
                     message = "أكد Windows تشغيل المقطع على المخرج المحدد. تأكد أن البرنامج يستخدم مدخل الكابل الصوتي.";
                 }
             } catch (Exception e) {

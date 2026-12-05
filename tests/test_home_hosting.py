@@ -176,7 +176,6 @@ def test_refresh_qr_uses_new_lan_address_without_restarting_host(home_view, monk
 
 
 def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(security, tmp_path, monkeypatch):
-    from contextlib import contextmanager
     from http.client import HTTPSConnection
     import ssl
     import sys
@@ -195,6 +194,7 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
     server._live_audio_output = 'Virtual cable'
     written = []
     aborted = []
+    route_checked = []
     revoke_on_write = False
 
     def write(block):
@@ -203,10 +203,19 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
         if revoke_on_write:
             enabled = False
 
-    @contextmanager
     def output_stream(**options):
         assert options == {'device': 0, 'samplerate': 48000, 'channels': 2, 'dtype': 'int16'}
-        yield SimpleNamespace(write=write, abort=lambda: aborted.append(True))
+        return OutputStream()
+
+    class OutputStream:
+        def __enter__(self):
+            return SimpleNamespace(write=write, abort=lambda: aborted.append(True))
+
+        def __exit__(self, *_):
+            pass
+
+        def close(self):
+            route_checked.append(True)
 
     audio = SimpleNamespace(
         query_devices=lambda: [{'name': 'Virtual cable', 'max_output_channels': 2}],
@@ -221,6 +230,18 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
     path = f'{base}/v1/desktop/live-audio'
     try:
         assert requests.get(f'{base}/v1/capabilities', headers=headers, **options).json()['live_audio_preview']
+        assert requests.get(path, **options).status_code == 401
+        assert route_checked == []
+        enabled = False
+        assert requests.get(path, headers=headers, **options).status_code == 403
+        enabled = True
+        endpoint = server._live_audio_output
+        server._live_audio_output = 'Unavailable cable'
+        assert requests.get(path, headers=headers, **options).status_code == 503
+        server._live_audio_output = endpoint
+        assert requests.get(path, headers=headers, **options).json() == {'ready': True}
+        assert route_checked == [True]
+        assert written == []
         assert requests.post(path, data=b'\x01\x02', **options).status_code == 401
         assert requests.post(path, data=b'\x01', headers=headers, **options).status_code == 400
         # An oversized declaration is rejected before the server reads the body.

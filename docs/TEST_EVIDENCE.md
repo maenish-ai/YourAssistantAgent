@@ -288,3 +288,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 نجح 94 اختبار Android باستخدام `gradlew --offline :app:testDebugUnitTest` مع JDK 17 وAndroid SDK محليين وبيئة Python لحزم الصوت. نجح 15 اختبارًا وتُخطّي 5 في `test_home_hosting.py` و`test_windows_audio_route.py`. يرفض الهاتف تأكيد اكتمال البث إذا كان رد ويندوز ناقصًا أو غير صالح. لم يُختبر مدخل صوت ChatGPT على أجهزة فعلية.
 
 نجح بناء التعديل السابق `0cb8824` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47479748809) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47479748811).
+
+### فحص مخرج الصوت قبل بدء بث الميكروفون
+
+نجحت 46 حالة وتُخطّي 5 في `test_home_hosting.py` و`test_windows_audio_route.py` و`test_relay.py`. يشمل الفحص طلب HTTPS الموثّق، ورفض الفحص عند تعطيل التحكم أو غياب المخرج، وفتح المخرج وإغلاقه دون إرسال صوت. نجح أيضًا `gradlew --offline :app:testDebugUnitTest` مع بيئة Android المحلية. اختبار نقل الملفات عبر الوسيط نجح محليًا بعد أن انتهت مهلته في بناء ويندوز السابق `47482090512`.

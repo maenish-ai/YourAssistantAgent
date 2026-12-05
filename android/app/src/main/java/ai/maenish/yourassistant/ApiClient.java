@@ -140,6 +140,16 @@ final class ApiClient {
     void liveAudio(int length, LiveAudioWriter writer) throws Exception {
         if (home == null || closed) throw new ApiException("يتطلب بث الميكروفون اقتران HTTPS المباشر.");
         ensureHomeOrigin();
+        try {
+            JSONObject route = requestAt(selectedOrigin, "GET", "/v1/desktop/live-audio", null, null, null, null);
+            if (!route.optBoolean("ready", false)) throw new ApiException(liveAudioFailureMessage(503), 503);
+        } catch (ApiException e) {
+            // Older companions only support POST on this route.
+            if (e.status != 404) {
+                if (e.status > 0) throw new ApiException(liveAudioFailureMessage(e.status), e.status);
+                throw e;
+            }
+        }
         HttpsURLConnection connection = (HttpsURLConnection) new URL(selectedOrigin + "/v1/desktop/live-audio").openConnection();
         active.set(connection);
         try {

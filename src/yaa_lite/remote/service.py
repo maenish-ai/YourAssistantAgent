@@ -2812,6 +2812,8 @@ class RemoteAssistant:
                 result = bridge.execute('insert_chatgpt_draft', timeout=10, text=data.get('text'))
                 if result.get('ok'):
                     return {'state': 'verified'}
+                if result.get('error') == 'draft_expired':
+                    return {'state': 'failed', 'message': 'انتهت مهلة الطلب قبل الكتابة. أكّد الحقل ثم أعد إرسال المسودة.'}
                 if result.get('error') == 'editor_not_focused':
                     return {'state': 'failed', 'message': 'انقر خانة رسالة ChatGPT على الكمبيوتر ثم أكّدها من جديد.'}
                 return {'state': 'unknown'}

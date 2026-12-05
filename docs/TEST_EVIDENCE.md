@@ -276,3 +276,9 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 نجح 170 اختبارًا في `test_local_calculator.py` و`test_remote_service.py`. تشمل الحالات «احسب لي» و«كم يساوي» و«قديش بيطلع» مع عملية رقمية، وتتحقق من تجاوز النموذج وبقاء موافقة سابقة معلّقة. الطلبات التي تحتوي على أسعار أو أسماء ملفات تصل إلى مسار المحادثة المعتاد. نُفذت الاختبارات دون طلبات API مدفوعة أو أجهزة فعلية.
 
 اكتملت فحوص التعديل السابق `630de48` بنجاح على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47414679635) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47414679623).
+
+### كتابة مسودة ChatGPT من الهاتف
+
+نجح 191 اختبارًا محليًا في `test_browser_extension_worker.py` و`test_remote_service.py` و`test_remote_computer.py`، وفحص `node --check browser_extension/background.js`. تحاكي الاختبارات الخانة القابلة للتحرير وخانة النص العادية، والتحقق من التركيز قبل إدخال النص، ورفض الطلب المنتهي قبل الإدخال. لم تُجرَ تجربة على موقع ChatGPT الحي أو هاتف ولابتوب فعليين.
+
+نجح بناء تعديل الحساب السابق `563f2a4` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47476103913) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47476103862).

@@ -940,6 +940,19 @@ def test_companion_advertises_desktop_text_separately_from_chat_dictation(conver
     assert capabilities['dictation'] is True
 
 
+def test_expired_chatgpt_draft_reports_definitive_failure(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    monkeypatch.setattr(assistant.desktop, 'check_text_window', lambda _: None)
+    monkeypatch.setattr(assistant.facebook, 'browser_bridge', SimpleNamespace(
+        connected=True,
+        execute=lambda *args, **kwargs: {'ok': False, 'error': 'draft_expired'},
+    ), raising=False)
+    result = assistant.desktop_text({'chatgpt': True, 'text': 'مسودة', 'frame_id': 'confirmed'})
+    assert result['state'] == 'failed'
+    assert 'قبل الكتابة' in result['message']
+
+
 def test_reviewed_window_skill_requires_fresh_approval_and_records_verified_run(conversation, monkeypatch):
     assistant = conversation.assistant
     session = assistant.session_id

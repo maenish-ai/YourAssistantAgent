@@ -336,3 +336,9 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### النسب المئوية وإعادة الصياغة
 
 نجح 222 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_calculator.py` و`test_settings_provider_choice.py`. غطّت الاختبارات علامة النسبة العربية والإنجليزية، والنسب العشرية، وإعادة صياغة نص يحمل صيغة أمر مع بقاء الموافقة المعلّقة وعدم استدعاء أدوات أو مزود سحابي.
+
+### استرجاع قائمة المهام والذاكرة العرضية
+
+نجح 212 اختبارًا في `test_remote_service.py` و`test_workflow_graph.py`. تحققت المحاكاة بعد إعادة فتح قاعدة البيانات من ترتيب الإجراءات غير المحسومة، وعرض أحدث سجل متابعة دون تكرار السجل الأصلي، وتصفية التجارب، ومنع وصول الجلسة الخاصة أو المختلفة للبيانات. لم تُستخدم أجهزة فعلية.
+
+نجح أيضًا `gradlew --offline :app:testDebugUnitTest` باستخدام JDK 17 وAndroid SDK المحليين، وشمل تجميع واجهة أندرويد المحدّثة.

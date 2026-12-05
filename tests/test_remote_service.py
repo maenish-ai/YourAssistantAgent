@@ -1962,6 +1962,12 @@ def test_episode_view_is_bounded_session_scoped_and_not_copied_to_chat(conversat
     assert f'#{second} —' in conversation.events[-1]['text']
     assert f'متابعة #{first}' in conversation.events[-1]['text']
     assert 'سجل تجارب الكمبيوتر' not in repr(db.recent_messages('hammer', session_id=session))
+    assistant.text('/episodes completed 1')
+    assert f'#{second} —' in conversation.events[-1]['text']
+    assert f'#{first} —' not in conversation.events[-1]['text']
+    assistant.text('/episodes review')
+    assert f'#{first} —' in conversation.events[-1]['text']
+    assert f'#{second} —' not in conversation.events[-1]['text']
     assistant.text('/episodes 999')
     assert '1 إلى 20' in conversation.events[-1]['text']
     db.update_session(session, memory_enabled=False)
@@ -3008,3 +3014,37 @@ def test_route_report_is_read_only_and_scoped_to_the_current_chat(conversation, 
     assistant.text('/new')
     assistant.text('/route')
     assert 'لم يُسجّل مسار للمحادثة الحالية' in conversation.events[-1]['text']
+
+
+def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(conversation, monkeypatch):
+    assistant, db = conversation.assistant, conversation.db
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    session = assistant.session_id
+    uncertain = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(uncertain, 1, 'type_text', 'pending')
+    parent = db.start_desktop_run(session, inventory=('list_windows',))
+    db.finish_desktop_run(parent, 'stopped')
+    child = db.start_desktop_run(session, inventory=('list_windows',), source_run_id=parent)
+    db.checkpoint_desktop_step(child, 1, 'list_windows', 'pending')
+    done = db.start_desktop_run(session)
+    db.finish_desktop_run(done, 'done')
+    other = db.create_session('hammer', title='Private task details')
+    db.start_desktop_run(other)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Queue called a model'))
+
+    reopened = ChatDB(db.path)
+    assert reopened.desktop_recovery_queue(session, limit=1)[0]['id'] == uncertain
+    runs = reopened.desktop_recovery_queue(session)
+    assert [run['id'] for run in runs] == [uncertain, child]
+    assert [run['uncertain_step'] for run in runs] == [1, None]
+    assistant.text('/task_queue')
+    report = conversation.events[-1]['text']
+    assert report.index(f'/task_status {uncertain}') < report.index(f'/task_status {child}')
+    assert f'متابعة للمهمة #{parent}' in report
+    assert f'/task_status {parent}' not in report and f'/task_status {done}' not in report
+    assert assistant._approval is approval
+    assert report not in repr(db.recent_messages('hammer', session_id=session))
+    reopened.update_session(session, is_private=True)
+    assert reopened.desktop_recovery_queue(session) == []

@@ -307,17 +307,18 @@ class RemoteAssistant:
     def _memory_command(self, text):
         """Owner notes and explicit evidence views never authorize actions."""
         if text.split(maxsplit=1)[0].casefold() == '/episodes':
-            parts = text.split()
-            if len(parts) > 2 or (len(parts) == 2 and not re.fullmatch(r'(?:[1-9]|1[0-9]|20)', parts[1])):
-                self._reply('أرسل /episodes أو /episodes ثم عددًا من 1 إلى 20.', persist=False)
+            query = re.fullmatch(r'/episodes(?:\s+(completed|review))?(?:\s+([1-9]|1[0-9]|20))?', text, re.I)
+            if not query:
+                self._reply('أرسل /episodes [completed أو review] [عدد من 1 إلى 20].', persist=False)
                 return True
-            limit = int(parts[1]) if len(parts) == 2 else 10
+            outcome = (query[1] or 'all').lower()
+            limit = int(query[2] or 10)
             with self._lock:
                 session_id = self.session_id
                 if not self._skills_enabled(session_id):
                     self._reply('عرض الذاكرة العرضية غير متاح؛ تحقق من إعدادات التعلم والخصوصية.', persist=False)
                     return True
-                rows = self.db.recent_desktop_episodes(session_id, limit=limit)
+                rows = self.db.recent_desktop_episodes(session_id, limit=limit, outcome=outcome)
                 if not self._skills_enabled(session_id):
                     return True
                 states = {'running': 'لم تسجل نتيجة نهائية', 'done': 'انتهت الخطوات',
@@ -2137,6 +2138,29 @@ class RemoteAssistant:
             # durable chat database and model input.
             self.publish('نص مرصود من الصورة:\n' + (text or 'لم أجد نصًا قابلاً للقراءة.'))
 
+    def _show_recovery_queue(self, session_id: int, limit: int) -> None:
+        with self._lock:
+            if self._closed or self.session_id != session_id:
+                return
+            runs = self.db.desktop_recovery_queue(session_id, limit=limit)
+            if not runs:
+                self._reply('لا توجد مهام تحتاج مراجعة في هذه المحادثة.', persist=False)
+                return
+            states = {'running': 'النتيجة النهائية غير مسجّلة', 'stopped': 'توقفت',
+                      'failed': 'تعذرت', 'unverified': 'النتيجة تحتاج إلى تحقق'}
+            kinds = {'inventory': 'حصر', 'read_graph': 'قراءة مترابطة', 'mixed_workflow': 'خطة مختلطة',
+                     'file_action_graph': 'خطة ملفات', 'general': 'مهمة كمبيوتر'}
+            lines = ['مهام تحتاج مراجعة في هذه المحادثة:']
+            for run in runs:
+                label = kinds.get(run['kind'], 'مهمة كمبيوتر')
+                line = f"#{run['id']} — {label} — {states[run['state']]}"
+                if run['source_run_id'] is not None:
+                    line += f" — متابعة للمهمة #{run['source_run_id']}"
+                if run['uncertain_step'] is not None:
+                    line += f" — تحقّق من أثر الخطوة {run['uncertain_step']} أولًا"
+                lines.append(f"{line} | /task_status {run['id']}")
+            self._reply('\n'.join(lines), persist=False)
+
     def _show_chat_route(self, session_id: int) -> None:
         with self._lock:
             if self._closed or self.session_id != session_id:
@@ -2193,6 +2217,14 @@ class RemoteAssistant:
             self._reply('الرسالة طويلة. أرسل طلباً لا يتجاوز 5000 حرف.')
             return
         parts = text.split(maxsplit=1)
+        if parts[0].casefold() == '/task_queue':
+            if len(parts) == 1:
+                self._show_recovery_queue(request_session_id, 10)
+            elif re.fullmatch(r'[1-9]|1[0-9]|20', parts[1]):
+                self._show_recovery_queue(request_session_id, int(parts[1]))
+            else:
+                self._reply('أرسل /task_queue أو /task_queue ثم عددًا من 1 إلى 20.', persist=False)
+            return
         if text.casefold() == '/route':
             self._show_chat_route(request_session_id)
             return
@@ -2859,7 +2891,7 @@ class RemoteAssistant:
         enabled = bool(getattr(self.settings,'remote_desktop_enabled',False)) and not self._closed
         windows_desktop = enabled and os.name == 'nt'
         return {'desktop': windows_desktop, 'desktop_text': windows_desktop, 'files': enabled,
-                'dictation':not self._closed,'task_status':not self._closed,'window_control':windows_desktop,
+                'dictation':not self._closed,'task_status':not self._closed,'task_queue':not self._closed,'window_control':windows_desktop,
                 'computer_ai': enabled and bool(getattr(self.settings,'remote_ai_enabled',False)),
                 'transfer_limit': 256*1024*1024, 'primary_monitor_only': True,
                 'all_drives': bool(getattr(self.settings,'remote_files_all_drives',False)),

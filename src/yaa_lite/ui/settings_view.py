@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from collections import Counter
+from queue import Empty, SimpleQueue
+from threading import Thread
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
@@ -477,18 +479,28 @@ class SettingsView(ttk.Frame):
         outputs.grid(row=1, column=1, sticky="ew", pady=6)
         self._row_check(box, 2, self.t("السماح بمعاينة المايك عبر الوسيط المشفّر", "Allow microphone preview over the encrypted relay"),
                         "remote_relay_audio_preview", self.settings.remote_relay_audio_preview)
+        ttk.Label(box, text=self.t("مدخل الكابل للفحص", "Cable input for testing")).grid(row=4, column=0, sticky="w")
+        inputs = ttk.Combobox(box, state="readonly")
+        inputs.grid(row=4, column=1, sticky="ew", pady=6)
         feedback = ttk.Label(box, wraplength=520, style="Muted.TLabel")
-        feedback.grid(row=4, column=0, columnspan=2, sticky="w")
+        feedback.grid(row=6, column=0, columnspan=2, sticky="w")
 
         def refresh_outputs():
             from ..voice.live_output import wasapi_devices
 
             try:
                 import sounddevice
-                names = [device["name"] for _, device in wasapi_devices(sounddevice, "output")]
+                names = {
+                    direction: Counter(device["name"] for _, device in wasapi_devices(sounddevice, direction))
+                    for direction in ("output", "input")
+                }
             except Exception:
-                names = []
-            outputs.configure(values=[name for name, count in Counter(names).items() if count == 1])
+                names = {"output": {}, "input": {}}
+            outputs.configure(values=[name for name, count in names["output"].items() if count == 1])
+            input_names = [name for name, count in names["input"].items() if count == 1]
+            if inputs.get() not in input_names:
+                inputs.set("")
+            inputs.configure(values=input_names)
             feedback.configure(text="" if outputs["values"] else self.t(
                 "لا توجد مخارج WASAPI متاحة بأسماء مميزة. تأكد من تثبيت الكابل الصوتي.",
                 "No uniquely named WASAPI outputs are available. Check that the audio cable is installed."
@@ -510,8 +522,54 @@ class SettingsView(ttk.Frame):
                 feedback.configure(text=self.t("ويندوز يقدر يفتح المخرج. احفظ الإعدادات ثم جرّب المايك من الهاتف.",
                                                "Windows could open the output. Save settings, then try the microphone from your phone."))
 
-        ttk.Button(box, text=self.t("عرض المخارج", "List outputs"), command=refresh_outputs).grid(row=3, column=0, sticky="w", pady=6)
-        ttk.Button(box, text=self.t("فحص المخرج", "Test output"), command=check_output).grid(row=3, column=1, sticky="w", pady=6)
+        def check_cable():
+            from ..voice.audio_route_check import verify_capture_route
+            from ..voice.live_output import PCM_RATE
+
+            output_name, input_name = endpoint.get().strip(), inputs.get()
+            if not output_name or not input_name:
+                feedback.configure(text=self.t("اختر مخرج الكابل ومدخله أولًا.", "Choose the cable output and input first."))
+                return
+            results = SimpleQueue()
+            cable_test.configure(state="disabled")
+            output_test.configure(state="disabled")
+            feedback.configure(text=self.t("جاري فحص الكابل بإشارتين قصيرتين…", "Testing the cable with two short tones…"))
+
+            def verify():
+                try:
+                    import sounddevice
+                    verify_capture_route(sounddevice, output_name, input_name, samplerate=PCM_RATE)
+                except Exception:
+                    results.put(False)
+                else:
+                    results.put(True)
+
+            def show_result():
+                if not box.winfo_exists():
+                    return
+                try:
+                    verified = results.get_nowait()
+                except Empty:
+                    self.after(100, show_result)
+                    return
+                cable_test.configure(state="normal")
+                output_test.configure(state="normal")
+                feedback.configure(text=self.t(
+                    "وصلت الإشارتان لمدخل الكابل. اختر هذا المدخل داخل البرنامج المستهدف.",
+                    "Both tones reached the cable input. Select this input in the target application."
+                ) if verified else self.t(
+                    "ما قدرنا نتأكد من وصول الإشارتين. تأكد أن المدخل والمخرج لنفس الكابل.",
+                    "Could not verify both tones. Check that the selected input and output use the same cable."
+                ))
+
+            Thread(target=verify, daemon=True, name="yaa-audio-route-check").start()
+            self.after(100, show_result)
+
+        ttk.Button(box, text=self.t("عرض أجهزة الصوت", "List audio devices"), command=refresh_outputs).grid(row=3, column=0, sticky="w", pady=6)
+        output_test = ttk.Button(box, text=self.t("فحص المخرج", "Test output"), command=check_output)
+        output_test.grid(row=3, column=1, sticky="w", pady=6)
+        cable_test = ttk.Button(box, text=self.t("فحص وصول الصوت عبر الكابل", "Verify cable audio"), command=check_cable)
+        cable_test.grid(row=5, column=0, columnspan=2, sticky="w", pady=6)
 
     def _refresh_remote_status(self):
         label=getattr(self,"_remote_status_label",None)

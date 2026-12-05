@@ -304,3 +304,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### اختيار الكابل وفحصه من واجهة ويندوز
 
 نجحت 78 حالة في الاختبارات الموجّهة، ونجح 1417 اختبارًا وتُخطّي واحد في المجموعة الكاملة `pytest -q --import-mode=importlib` مع Xvfb وملف مستخدم مؤقت. اختبر Tk اختيار مخرج WASAPI فريد وفتح المخرج وإغلاقه وحفظ اختيار المستخدم. استخدم الاختبار جهاز صوت محاكى. نجح بناء الدفعة السابقة `87ecbf3` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47483648535) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47483648609).
+
+### فحص وصول الصوت بين طرفي الكابل
+
+نجح 1417 اختبارًا محليًا وتُخطّي واحد في `pytest -q --import-mode=importlib` مع Xvfb. غطّت الاختبارات تمرير مدخل ومخرج صريحين من واجهة الإعدادات، والتحقق من نمط الإشارتين بالترتيب وفشل التحقق عند غياب الإشارة. أجهزة WASAPI في الفحص محاكاة، وأمر التشخيص القديم ما زال متاحًا.

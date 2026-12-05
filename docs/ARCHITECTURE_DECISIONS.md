@@ -43,7 +43,7 @@ Use the virtual cable's playback endpoint for the second command. In Windows or 
 
 ### Run the direct HTTPS microphone preview
 
-On Windows, open **Settings → Desktop → Phone microphone**. Use **List outputs** to choose the virtual cable's playback endpoint. **Test output** checks that the endpoint opens with the format used for phone audio. Save the settings before opening the Android desktop screen. Existing PowerShell installations can still use `YAA_LIVE_AUDIO_OUTPUT` when the saved endpoint is blank.
+On Windows, open **Settings → Desktop → Phone microphone**. Use **List audio devices** to choose the virtual cable's playback endpoint. **Test output** checks that the endpoint opens with the format used for phone audio. Select the matching capture endpoint and use **Verify cable audio** to send two generated tones and check that they reach that input at 48 kHz. Captured test samples stay in memory and are discarded. Save the settings before opening the Android desktop screen. Existing PowerShell installations can still use `YAA_LIVE_AUDIO_OUTPUT` when the saved endpoint is blank.
 
 Enable Windows desktop access and pair Android with the direct HTTPS QR. In the browser, choose the matching cable capture endpoint. Open the Android desktop and tap the ten-second microphone preview. Android requests microphone permission if needed and waits for another tap before streaming. Tap stop or leave the desktop screen to close the capture. Do not select the laptop speakers as the playback endpoint.
 

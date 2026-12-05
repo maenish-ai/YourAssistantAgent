@@ -122,14 +122,18 @@ def home_view(security,monkeypatch):
 
 def test_desktop_audio_settings_list_check_and_save_selected_output(home_view, monkeypatch):
     import sys
+    import time
+    from yaa_lite.voice import audio_route_check
     from tkinter import ttk
 
     view, root, saved = home_view
     closed = []
+    checked = []
     devices = [
-        {'name': 'Virtual cable', 'max_output_channels': 2},
-        {'name': 'Duplicate', 'max_output_channels': 2},
-        {'name': 'Duplicate', 'max_output_channels': 2},
+        {'name': 'Virtual cable', 'max_output_channels': 2, 'max_input_channels': 0},
+        {'name': 'Duplicate', 'max_output_channels': 2, 'max_input_channels': 0},
+        {'name': 'Duplicate', 'max_output_channels': 2, 'max_input_channels': 0},
+        {'name': 'Cable input', 'max_output_channels': 0, 'max_input_channels': 1},
     ]
 
     def stream(**options):
@@ -138,20 +142,33 @@ def test_desktop_audio_settings_list_check_and_save_selected_output(home_view, m
 
     monkeypatch.setitem(sys.modules, 'sounddevice', SimpleNamespace(
         query_devices=lambda: devices,
-        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0, 1, 2]}],
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0, 1, 2, 3]}],
         RawOutputStream=stream,
     ))
+    monkeypatch.setattr(audio_route_check, 'verify_capture_route',
+                        lambda audio, out, inp, *, samplerate: checked.append((out, inp, samplerate)))
     view.show_category('desktop')
     root.update()
     section = next(widget for widget in view.content.winfo_children() if widget.cget('text') == 'Phone microphone')
     controls = section.winfo_children()
-    next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'List outputs').invoke()
+    next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'List audio devices').invoke()
     combo = next(widget for widget in controls if isinstance(widget, ttk.Combobox))
     assert tuple(combo['values']) == ('Virtual cable',)
     assert combo.get() == ''
     combo.current(0)
     next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'Test output').invoke()
     assert closed == [True]
+    inputs = [widget for widget in controls if isinstance(widget, ttk.Combobox)][1]
+    assert tuple(inputs['values']) == ('Cable input',)
+    inputs.current(0)
+    verify = next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'Verify cable audio')
+    verify.invoke()
+    deadline = time.monotonic() + 3
+    while str(verify.cget('state')) == 'disabled' and time.monotonic() < deadline:
+        root.update()
+        time.sleep(0.02)
+    assert str(verify.cget('state')) == 'normal'
+    assert checked == [('Virtual cable', 'Cable input', 48000)]
     view.vars['remote_relay_audio_preview'].set(True)
     view.save()
     assert saved[-1].remote_live_audio_output == 'Virtual cable'

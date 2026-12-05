@@ -389,11 +389,21 @@ def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeyp
     import sys
 
     captured = []
+    checked = []
 
-    @contextmanager
+    class OutputStream:
+        def __enter__(self):
+            return SimpleNamespace(write=captured.append, abort=lambda: None)
+
+        def __exit__(self, *_):
+            pass
+
+        def close(self):
+            checked.append(True)
+
     def output_stream(**settings):
         assert settings == {'device': 0, 'samplerate': 48000, 'channels': 1, 'dtype': 'int16'}
-        yield SimpleNamespace(write=captured.append, abort=lambda: None)
+        return OutputStream()
 
     fake = SimpleNamespace(
         query_devices=lambda: [{'name': 'explicit output', 'max_output_channels': 1}],
@@ -405,7 +415,18 @@ def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeyp
     relay.bridge._audio_output = 'explicit output'
     capability, _ = relay.rpc('http', http_args('GET', '/v1/capabilities'))
     from yaa_lite.remote.relay_protocol import unb64
-    assert json.loads(unb64(capability['body']))['live_audio_preview'] is True
+    capabilities = json.loads(unb64(capability['body']))
+    assert capabilities['live_audio_preview'] is True
+    assert capabilities['relay_audio_probe'] is True
+    relay.handler.enabled = False
+    assert relay.rpc('audio_probe', {})[0]['error'] == 'relay_audio_desktop_disabled'
+    relay.handler.enabled = True
+    relay.bridge._audio_output = 'unavailable output'
+    assert relay.rpc('audio_probe', {})[0]['error'] == 'relay_audio_output_unavailable'
+    relay.bridge._audio_output = 'explicit output'
+    assert relay.rpc('audio_probe', {})[0]['ready'] is True
+    assert checked == [True] and not captured
+    assert relay.bridge._audio_stream is None
     start, _ = relay.rpc('audio_begin', {'length': 4})
     stream = {'stream': start['stream']}
     assert not relay.rpc('audio_finish', stream)[0]['ok']
@@ -498,3 +519,38 @@ def test_legacy_plaintext_relay_replay_database_is_migrated_and_removed(tmp_path
     result = keys.open('response', bridge.handle(request))
     assert 'already_processed' in result['error']
     bridge.stop()
+
+
+def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+
+    def busy_chat(_):
+        entered.set()
+        release.wait(10)
+        finished.set()
+
+    monkeypatch.setattr(relay.handler, 'text', busy_chat)
+    relay.handler.recovery_queue_snapshot = lambda: {'text': 'مهام تحتاج مراجعة'}
+    relay.handler.recovery_task_snapshot = lambda ident: {'id': '42', 'steps': []} if ident == 42 else None
+    try:
+        submitted, _ = relay.rpc('http', http_args('POST', '/v1/messages', {'text': 'wait'}))
+        assert submitted['status'] == 202
+        assert entered.wait(3)
+        result, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task-queue'))
+        from yaa_lite.remote.relay_protocol import unb64
+        assert result['status'] == 200
+        assert json.loads(unb64(result['body'])) == {'text': 'مهام تحتاج مراجعة'}
+        invalid, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task-queue?session=123'))
+        assert invalid['status'] == 400
+        task, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42'))
+        assert task['status'] == 200
+        assert json.loads(unb64(task['body'])) == {'id': '42', 'steps': []}
+        missing, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=43'))
+        assert missing['status'] == 404
+        invalid_task, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42&session=1'))
+        assert invalid_task['status'] == 400
+        assert not finished.is_set()
+    finally:
+        release.set()

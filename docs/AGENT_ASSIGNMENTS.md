@@ -151,3 +151,35 @@ PR #5 remains Draft and unmerged. Development stays on `codex/cognitive-developm
 | Central supervisor | Supplied ZIP tree exactly matches commit `115f4f1`; Anthropic compatibility fix and regression tests added locally | Publish one coherent reviewed commit, inspect exact-head CI, then resume Factory F0 | Sequential workstream coordination; no independent workers claimed |
 
 `main` remains unchanged. PR #5 remains Draft pending corrected exact-head CI and review. V3.0 is not 100% accepted.
+
+## 2026-12-04 — Factory F0–F2 local batch (sequential supervision)
+
+| Workstream | Local result | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing merged provider/Anthropic compatibility baseline retained | Live provider and real Arabic embedding evaluation | No live credentials or model-quality acceptance claimed |
+| Autonomous Software Factory | F0 contract, F1 inert Windows source-ZIP generator and F2 lock/cache/SBOM foundation implemented locally | Publish coherent PR, exact-head CI, then F2.1 trusted catalog and F3 isolation | No dependency install or generated-code execution |
+| Platforms, Cloud and Infrastructure | Existing hosted Windows/Android baseline retained | Re-run Windows/security and Android CI on this candidate SHA | No physical-device acceptance claimed |
+| Central supervisor | 124 focused tests passed; startup/compile/extension syntax passed | Publish development-branch candidate and inspect exact-head CI | Sequential work only; no independent agent process claimed |
+
+
+## 2026-12-04 — current supervised assignments
+
+| Workstream | Current state | Next bounded gate | Acceptance boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider and Anthropic compatibility baseline retained; exact baseline CI green | Real provider interoperability and measured Arabic/multilingual embedding relevance | No live credentials or real-model quality acceptance claimed |
+| Autonomous Software Factory | F0–F2 on development baseline; F2.1 Ed25519 catalog verifier staged for review | Exact-head CI, then authoritative catalog publisher/trust-root lifecycle; F3 OS isolation after independent review | No dependency acquisition, installation, build worker or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows/security and Android CI passed on baseline `eb51cd3` | Re-run both workflows on the integrated F2.1 exact head; physical device/network/audio checks remain | Baseline CI is not physical-device acceptance or production signing |
+| Central supervisor | Sequential coordination and evidence review | Integrate only after exact-head CI; maintain checkpoint, roadmap, acceptance and test evidence | No independent agents are claimed as running |
+
+The temporary staging branch is `codex/f2.1-trusted-catalog-staging`. The intended integration target remains `codex/cognitive-development`; `main` stays unchanged.
+
+
+F2.1 acceptance now includes a caller-supplied non-empty SPDX LicensePolicy allowlist. No implicit license approval is permitted; the gate blocks missing or disallowed policy. Current policy-hardened staging candidate is awaiting fresh exact-head CI; the earlier green candidate is not reusable evidence.
+
+
+## F2.1 integration checkpoint — 2026-12-04
+
+The signed-catalog verifier and caller-supplied SPDX LicensePolicy are now merged into `codex/cognitive-development` at `01468df`; exact-head Windows/security and Android CI passed. The next factory workstream is the authoritative publisher and durable trust-root lifecycle. F3 remains a hard prerequisite before execution. No production publisher, signing key, or independent agent run is claimed.
+
+
+Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `boolean.py==5.0` integration against SPDX List 3.26, exception-aware allowlisting, unknown-ID rejection, pip-audit and exact-head Windows/Android CI. Do not reuse the earlier `01468df` CI result for this new code/dependency head.

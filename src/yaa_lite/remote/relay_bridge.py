@@ -35,7 +35,7 @@ def _retry_delay(failures, *, jitter=None):
 
 
 class RelayBridge:
-    def __init__(self,url,enrollment,token,server,root,*,local_test=False):
+    def __init__(self,url,enrollment,token,server,root,*,local_test=False,audio_output=None):
         self.url=origin(url,local_test=local_test)
         if not isinstance(enrollment,str) or not 32<=len(enrollment)<=256:raise ValueError('Set a valid relay enrollment key')
         self.enrollment=enrollment;self.token=token;self.keys=RelayKeys(token);self.server=server
@@ -47,8 +47,10 @@ class RelayBridge:
         self.cache=OrderedDict();self.transfers={}
         self._audio_lock = threading.Lock()
         self._audio_stream = None
-        self._audio_output = (os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '').strip()
-                              if sys.platform == 'win32' and os.environ.get('YAA_RELAY_AUDIO_PREVIEW') == '1' else '')
+        if audio_output is None:
+            audio_output = (os.environ.get('YAA_LIVE_AUDIO_OUTPUT', '')
+                            if os.environ.get('YAA_RELAY_AUDIO_PREVIEW') == '1' else '')
+        self._audio_output = audio_output.strip() if sys.platform == 'win32' else ''
         legacy_database=self.root/'relay-replay.sqlite3'
         self.database=self.root/f'relay-replay-{self.keys.channel}.sqlite3'
         self._replay_store=get_encrypted_store_with_key(
@@ -214,6 +216,7 @@ class RelayBridge:
         from ..voice.relay_pcm import MAX_CHUNK_BYTES, RelayPCMPlayback
 
         fields = {
+            'audio_probe': set(),
             'audio_begin': {'length'},
             'audio_append': {'stream', 'offset', 'body'},
             'audio_finish': {'stream'},
@@ -235,10 +238,21 @@ class RelayBridge:
             if current and current['state'] == 'receiving' and time.monotonic() >= current['expires']:
                 current['consumer'].cancel()
                 current['state'] = 'stopped'
-            if op == 'audio_begin':
+            if op in {'audio_probe', 'audio_begin'}:
                 if current and (current['state'] in {'receiving', 'queued', 'playing'}
                                 or (current['worker'] and current['worker'].is_alive())):
                     raise ValueError('relay_audio_busy')
+                if op == 'audio_probe':
+                    from ..voice.live_output import check_output_route
+
+                    try:
+                        import sounddevice
+                        check_output_route(sounddevice, self._audio_output)
+                    except Exception:
+                        raise ValueError('relay_audio_output_unavailable') from None
+                    if not self.server.audio_playback_allowed():
+                        raise ValueError('relay_audio_desktop_disabled')
+                    return {'ready': True}
                 import sounddevice
 
                 consumer = RelayPCMPlayback(sounddevice, self._audio_output, args['length'])
@@ -273,7 +287,7 @@ class RelayBridge:
     def _dispatch(self,identifier,value):
         op=value.get('op');args=value.get('args')
         if not isinstance(args,dict):raise ValueError('invalid_arguments')
-        if op in {'audio_begin', 'audio_append', 'audio_status', 'audio_finish', 'audio_stop'}:
+        if op in {'audio_probe', 'audio_begin', 'audio_append', 'audio_status', 'audio_finish', 'audio_stop'}:
             return self._audio_preview(op, args)
         if op=='http':
             body=unb64(args.get('body',''))
@@ -286,6 +300,7 @@ class RelayBridge:
                 capabilities = json.loads(unb64(result['body']))
                 if capabilities.get('desktop'):
                     capabilities['live_audio_preview'] = True
+                    capabilities['relay_audio_probe'] = True
                     result['body'] = b64(json.dumps(capabilities, separators=(',', ':')).encode())
             return result
         self._cleanup()
@@ -365,12 +380,13 @@ class RelayBridge:
 
 
 class RelayWorker:
-    def __init__(self,server,url,enrollment,token,root):
+    def __init__(self,server,url,enrollment,token,root,*,audio_output=None):
         self.server=server;self.args=(url,enrollment,token,server,root);self.bridge=None
+        self.audio_output = audio_output
     def start(self):
         if self.bridge and self.bridge.thread and self.bridge.thread.is_alive():return
         self.server.start()
-        try:self.bridge=RelayBridge(*self.args);self.bridge.start()
+        try:self.bridge=RelayBridge(*self.args, audio_output=self.audio_output);self.bridge.start()
         except Exception:self.server.stop();raise
     def stop(self):
         if self.bridge:self.bridge.stop()

@@ -1,3 +1,5 @@
+from email.utils import formatdate
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -412,3 +414,183 @@ def test_runtime_can_switch_from_groq_to_anthropic(monkeypatch, tmp_path):
     assert engine.provider_id == "anthropic"
     assert engine._provider.name == "Anthropic Claude"
     assert engine._provider.api_key == "synthetic-anthropic-key"
+
+
+@pytest.mark.parametrize("http_date", [False, True])
+def test_groq_does_not_retry_before_long_provider_cooldown(monkeypatch, http_date):
+    header = formatdate(time.time() + 120, usegmt=True) if http_date else "60"
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    requests_made = []
+
+    def post(url, **options):
+        requests_made.append(url)
+        return SimpleNamespace(ok=False, status_code=429, headers={"Retry-After": header})
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    monkeypatch.setattr(runtime.time, "sleep", lambda delay: pytest.fail("Long cooldown was slept or shortened"))
+    engine = runtime.LocalAIRuntime(retry_count=2)
+    engine._write_log = lambda _message: None
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.chat(QWEN, [], 128, 12)
+
+    assert exc.value.code == "rate_limit"
+    assert exc.value.retry_after >= 60
+    assert requests_made == [runtime.GROQ_API_URL]
+
+
+@pytest.mark.parametrize("cooldown", [3, 60])
+def test_provider_cooldown_blocks_later_requests_until_expiration(monkeypatch, cooldown):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    now = [100.0]
+    monkeypatch.setattr(runtime.time, "monotonic", lambda: now[0])
+    sent = []
+
+    def post(url, **options):
+        sent.append(url)
+        if len(sent) == 1:
+            return SimpleNamespace(ok=False, status_code=429, headers={"Retry-After": str(cooldown)})
+        return SimpleNamespace(ok=True, json=lambda: {"choices": [{"message": {"content": "ready"}}]})
+
+    monkeypatch.setattr(runtime.requests, "post", post)
+    engine = runtime.LocalAIRuntime(retry_count=0)
+    for instant in (100, 100 + cooldown - 1):
+        now[0] = instant
+        with pytest.raises(runtime.LocalAIError) as exc:
+            engine.chat(QWEN, [], 128, 12)
+        assert exc.value.code == "rate_limit"
+    from yaa_lite import fast_stream_v250 as stream
+
+    monkeypatch.setattr(stream, "_APPLIED", False)
+    monkeypatch.setattr(runtime.LocalAIRuntime, "native_turn", runtime.LocalAIRuntime.native_turn)
+    stream.apply_stream_v250()
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.native_turn(QWEN, [], None, 128, 12, status=lambda _: None)
+    assert exc.value.code == "rate_limit"
+    assert sent == [runtime.GROQ_API_URL]
+
+    now[0] = 100 + cooldown
+    assert engine.chat(QWEN, [], 128, 12) == "ready"
+    assert len(sent) == 2
+
+
+def test_ui_progress_callback_uses_selected_non_groq_provider(monkeypatch):
+    from yaa_lite import fast_stream_v250 as stream
+
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: None)
+    engine = runtime.LocalAIRuntime(retry_count=0)
+    sent = []
+
+    def post(payload, timeout, status, write_log):
+        sent.append(payload["model"])
+        return {"choices": [{"message": {"content": "selected provider reply"}}]}
+
+    engine._provider = SimpleNamespace(name="Selected provider", model="selected", is_local=False, post=post)
+    monkeypatch.setattr(stream.requests, "post", lambda *a, **kw: pytest.fail("Groq was contacted"))
+    monkeypatch.setattr(stream, "_APPLIED", False)
+    monkeypatch.setattr(runtime.LocalAIRuntime, "native_turn", runtime.LocalAIRuntime.native_turn)
+    stream.apply_stream_v250()
+
+    result = engine.native_turn(QWEN, [], None, 128, 12, status=lambda _: None)
+    assert result["content"] == "selected provider reply"
+    assert sent == ["selected"]
+
+
+@pytest.mark.parametrize("settings_source", ["environment", "saved", "reconfigured"])
+def test_explicit_local_chat_uses_only_configured_loopback_and_keeps_provider(monkeypatch, settings_source):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setenv("YAA_LOCAL_CHAT_MODEL", "local-chat")
+    monkeypatch.setenv("YAA_LOCAL_PORT", "8081")
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    monkeypatch.setattr(runtime.requests, "post", lambda *a, **kw: pytest.fail("Cloud request attempted"))
+    local_settings = {}
+    if settings_source != "environment":
+        monkeypatch.setenv("YAA_LOCAL_CHAT_MODEL", "ignored-model")
+        monkeypatch.setenv("YAA_LOCAL_PORT", "9999")
+        local_settings = {"local_chat_model": "local-chat", "local_chat_port": "8081"}
+    engine = runtime.LocalAIRuntime(**(local_settings if settings_source == "saved" else {}))
+    if settings_source == "reconfigured":
+        engine.reconfigure(engine.context_tokens, engine.threads, **local_settings)
+    configured = engine._provider
+    observed = []
+
+    class Session:
+        trust_env = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, **options):
+            observed.append((url, options))
+            assert self.trust_env is False
+            return SimpleNamespace(status_code=200, json=lambda: {
+                "choices": [{"message": {"content": "جواب محلي"}}],
+            })
+
+    monkeypatch.setattr(runtime.requests, "Session", Session)
+    assert engine.chat_local(QWEN, "سؤال خاص") == "جواب محلي"
+    assert engine._provider is configured
+    [(url, options)] = observed
+    assert url == "http://127.0.0.1:8081/v1/chat/completions"
+    assert options["allow_redirects"] is False
+    assert "headers" not in options
+    assert options["json"]["model"] == "local-chat"
+    assert "tools" not in options["json"]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_provider_change_during_native_request_does_not_send_to_either_provider(monkeypatch, streaming):
+    from yaa_lite import fast_stream_v250 as stream
+
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    monkeypatch.setattr(runtime.requests, "post", lambda *a, **kw: pytest.fail("Provider was contacted"))
+    engine = runtime.LocalAIRuntime()
+    if streaming:
+        monkeypatch.setattr(stream, "_APPLIED", False)
+        monkeypatch.setattr(runtime.LocalAIRuntime, "native_turn", runtime.LocalAIRuntime.native_turn)
+        stream.apply_stream_v250()
+
+    def select_local(_):
+        engine.reconfigure(engine.context_tokens, engine.threads, provider_id="local", provider_model="local-chat")
+
+    with pytest.raises(runtime.LocalAIError) as exc:
+        engine.native_turn(QWEN, [], None, 128, 12, status=select_local)
+    assert exc.value.code == "provider_changed"
+
+
+def test_local_chat_cooldown_does_not_block_selected_cloud_provider(monkeypatch):
+    monkeypatch.delenv("YAA_LOCAL_MODEL", raising=False)
+    monkeypatch.setattr(runtime, "get_groq_api_key", lambda required: "test-key")
+    clock = [100.0]
+    monkeypatch.setattr(runtime.time, "monotonic", lambda: clock[0])
+    local_calls = []
+
+    def local_post(provider, payload, timeout, status, log):
+        local_calls.append(provider.port)
+        if len(local_calls) == 1:
+            raise runtime.LocalAIError("Busy", code="local_unavailable", retryable=True, retry_after=30)
+        return {"choices": [{"message": {"content": "local reply"}}]}
+
+    monkeypatch.setattr(runtime._LoopbackProvider, "post", local_post)
+    monkeypatch.setattr(runtime.requests, "post", lambda *args, **kwargs: SimpleNamespace(
+        ok=True, json=lambda: {"choices": [{"message": {"content": "cloud reply"}}]},
+    ))
+    engine = runtime.LocalAIRuntime(local_chat_model="local-model", local_chat_port="8081")
+
+    with pytest.raises(runtime.LocalAIError):
+        engine.chat_local(QWEN, "First question")
+    clock[0] = 105.0
+    with pytest.raises(runtime.LocalAIError) as blocked:
+        engine.chat_local(QWEN, "Second question")
+    assert blocked.value.retry_after == 25.0
+    assert local_calls == ["8081"]
+    assert engine.chat(QWEN, [], 128, 12) == "cloud reply"
+    clock[0] = 130.0
+    assert engine.chat_local(QWEN, "Third question") == "local reply"
+    assert local_calls == ["8081", "8081"]

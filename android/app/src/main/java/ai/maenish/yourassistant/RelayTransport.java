@@ -91,6 +91,9 @@ final class RelayTransport {
                         reason.contains("already_processed")?"سبق أن وصل الطلب. راجع المحادثة أو الشاشة قبل تكراره.":
                         reason.contains("destination_exists")?"يوجد ملف بنفس الاسم أو المجلد غير صالح. اختر اسماً آخر.":
                         reason.contains("integrity")?"تعذر التحقق من اكتمال الملف. أعد النقل.":
+                        reason.equals("relay_audio_output_unavailable")?"تعذر فتح مخرج الصوت على Windows. افحص الكابل الصوتي.":
+                        reason.equals("relay_audio_desktop_disabled")?"فعّل التحكم بالكمبيوتر من إعدادات المساعد على Windows.":
+                        reason.equals("relay_audio_busy")?"توجد معاينة صوت قيد التنفيذ. انتظر انتهاءها.":
                         reason.contains("too_many")?"انتظر انتهاء نقل الملفات السابق ثم أعد المحاولة.":
                         "تعذر إكمال الطلب على الكمبيوتر. راجع المحادثة قبل تكراره.";
                     throw new ApiClient.ApiException(message);
@@ -122,6 +125,17 @@ final class RelayTransport {
         catch(ApiClient.ApiException e){throw e;}catch(Exception e){throw new ApiClient.ApiException("تعذر تجهيز الطلب.");}
     }
     void audioPreview(ApiClient.LiveAudioWriter writer, BooleanSupplier stopped, Runnable submitting) throws Exception {
+        if (stopped.getAsBoolean() || closed) return;
+        JSONObject capabilities = http("GET", "/v1/capabilities", null);
+        if (!capabilities.optBoolean("live_audio_preview")) {
+            throw new ApiClient.ApiException("معاينة الصوت غير مفعّلة على الكمبيوتر.");
+        }
+        if (capabilities.optBoolean("relay_audio_probe")) {
+            if (stopped.getAsBoolean() || closed) return;
+            if (!rpc("audio_probe", new JSONObject(), 15_000_000_000L).optBoolean("ready")) {
+                throw new ApiClient.ApiException("لم يؤكد Windows جاهزية مخرج الصوت.");
+            }
+        }
         RelayAudioPreview.run(writer,
                 (op, args) -> rpc(op, args, "audio_status".equals(op) ? 4_000_000_000L : 15_000_000_000L),
                 (op, args) -> {

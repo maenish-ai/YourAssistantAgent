@@ -142,9 +142,10 @@ public final class DesktopActivity extends Activity {
         if (request != LIVE_AUDIO_PERMISSION) return;
         boolean requested = liveAudioPermissionPending;
         liveAudioPermissionPending = false;
-        if (requested && resumed && grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            status.setText("تم منح الإذن. اضغط زر الميكروفون للبدء.");
-        }
+        if (!requested || !resumed) return;
+        boolean granted = grants.length > 0 && grants[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        status.setText(granted ? "تم منح الإذن. اضغط زر الميكروفون للبدء."
+                : "لم يُمنح إذن الميكروفون. فعّله من إعدادات أذونات التطبيق على الهاتف.");
     }
 
     private void startLiveAudio() {
@@ -158,21 +159,30 @@ public final class DesktopActivity extends Activity {
         liveAudioConnection = client;
         liveAudioWorkerPending = true;
         liveAudioButton.setText(relayAudioPreview ? "إيقاف معاينة الصوت" : "إيقاف بث الميكروفون");
-        status.setText(relayAudioPreview ? "جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…"
-                : "جاري بث الميكروفون إلى مخرج الصوت المحدد على Windows…");
+        status.setText("جاري فحص مخرج الصوت على Windows…");
         new Thread(() -> {
             String message;
             try {
                 ApiClient.LiveAudioWriter capture = output ->
                         LiveMicrophone.capture(this, output, () -> liveAudioConnection != client);
                 if (relayAudioPreview) {
-                    client.relayAudioPreview(capture, () -> liveAudioConnection != client, () -> main.post(() -> {
+                    client.relayAudioPreview(output -> {
+                        main.post(() -> {
+                            if (liveAudioConnection == client) status.setText("جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…");
+                        });
+                        capture.write(output);
+                    }, () -> liveAudioConnection != client, () -> main.post(() -> {
                         if (liveAudioConnection == client) status.setText("جاري إرسال المقطع المشفّر للمعاينة على Windows…");
                     }));
                     message = "اكتملت معاينة الصوت. تحقق من مدخل الصوت في برنامج Windows.";
                 } else {
-                    client.liveAudio(LiveMicrophone.BYTES, capture);
-                    message = "انتهى بث الميكروفون. تحقق من مدخل الصوت في برنامج Windows.";
+                    client.liveAudio(LiveMicrophone.BYTES, output -> {
+                        main.post(() -> {
+                            if (liveAudioConnection == client) status.setText("جاري بث الميكروفون إلى Windows…");
+                        });
+                        capture.write(output);
+                    });
+                    message = "أكد Windows تشغيل المقطع على المخرج المحدد. تأكد أن البرنامج يستخدم مدخل الكابل الصوتي.";
                 }
             } catch (Exception e) {
                 message = e instanceof ApiClient.ApiException ? e.getMessage()

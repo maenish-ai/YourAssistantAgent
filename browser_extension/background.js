@@ -211,17 +211,19 @@ async function execute(command) {
     if (new URL(tab.url).origin !== "https://chatgpt.com") return {ok:false, error:"editor_not_focused"};
     const text = String(x.text || "");
     if (!text || text.length > 4000) return {ok:false, error:"invalid_draft"};
-    return await inTab(tab.id, (text) => {
-      const editor = document.querySelector('#prompt-textarea[contenteditable="true"]');
+    return await inTab(tab.id, (text, expiresAt) => {
+      if (expiresAt && Date.now() / 1000 >= expiresAt) return {ok:false, error:"draft_expired"};
+      const editor = document.querySelector('#prompt-textarea[contenteditable="true"], textarea#prompt-textarea');
       if (location.origin !== "https://chatgpt.com" || !document.hasFocus() || !editor
           || (document.activeElement !== editor && !editor.contains(document.activeElement))) {
         return {ok:false, error:"editor_not_focused"};
       }
-      const before = editor.innerText.replace(/\r\n/g, "\n");
+      const readEditor = () => (editor.tagName === "TEXTAREA" ? editor.value : editor.innerText).replace(/\r\n/g, "\n");
+      const before = readEditor();
       const inserted = document.execCommand("insertText", false, text);
-      const after = editor.innerText.replace(/\r\n/g, "\n");
+      const after = readEditor();
       return {ok:inserted && after !== before && after.includes(text.replace(/\r\n/g, "\n"))};
-    }, [text]) || {ok:false};
+    }, [text, command.expires_at || 0]) || {ok:false};
   }
   if (a === "facebook_page_results") return facebookPageResults(x.name, command.expires_at);
   if (a === "open_facebook_page_result") return openFacebookPageResult(x);

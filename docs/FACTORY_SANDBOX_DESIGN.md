@@ -171,3 +171,18 @@ After a local checkout matching the current development head is available:
 5. Review the full diff and record evidence before the next coherent publication batch.
 
 **Current decision:** F0 is a proposed next task, not an implemented feature. The software factory remains **OPEN / NOT ACCEPTED**.
+
+## F0–F2 implementation checkpoint — 2026-12-04
+
+The following inert software-factory slices are included in the current development candidate:
+
+- **F0:** closed schema-versioned manifest, exact source/dependency pins and hashes, fixed target/runtime/build/resource/network profiles, portable-path and credential-name checks, bounded inputs, explicit state transitions and a narrow backend protocol. The default backend remains unavailable and fails closed unless a future backend proves reviewed VM/hardened-container isolation, offline networking and enforced resource limits.
+- **F1:** one built-in, versioned python_cli Windows template. Generation verifies the exact template digest and manifest path/hash/size set, then emits a deterministic in-memory source ZIP with provenance. No files are written and no generated source is executed.
+- **F2:** deterministic manifest-bound dependency lock, bounded in-memory SHA-256 cache verification and SPDX 2.3 output. Without a verified signed catalog, registry/license/advisory metadata remains NOASSERTION and non-empty dependency sets are blocked. With a verified catalog, release additionally requires exact lock digest matching, a caller-supplied non-empty SPDX LicensePolicy allowlist and clear, fresh advisory status.
+
+No network access, dependency download/extraction/installation, subprocess, project build, generated-code execution or artifact delivery is enabled. F2.1 now has a signed-catalog verifier core and explicit SPDX license allowlist enforcement, but authoritative feed/publisher integration and production trust-root lifecycle remain open; F3 OS-isolated worker security review remains mandatory before execution. This candidate is local until exact-head CI passes.
+
+
+## F2.1 verifier core — development acceptance
+
+The Ed25519 signed-catalog verifier, caller-supplied SPDX LicensePolicy, exact lock hash matching, fail-closed release gate and SPDX metadata enrichment are integrated at `01468df` and passed exact-head Windows/security and Android CI. This is not an authoritative catalog service. Publisher ingestion, independent source reconciliation, production key custody, durable anti-rollback storage, audited rotation/revocation and emergency revocation remain open. F3 OS-isolated execution remains mandatory before dependency or generated-code execution.

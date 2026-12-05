@@ -940,6 +940,19 @@ def test_companion_advertises_desktop_text_separately_from_chat_dictation(conver
     assert capabilities['dictation'] is True
 
 
+def test_expired_chatgpt_draft_reports_definitive_failure(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    monkeypatch.setattr(assistant.desktop, 'check_text_window', lambda _: None)
+    monkeypatch.setattr(assistant.facebook, 'browser_bridge', SimpleNamespace(
+        connected=True,
+        execute=lambda *args, **kwargs: {'ok': False, 'error': 'draft_expired'},
+    ), raising=False)
+    result = assistant.desktop_text({'chatgpt': True, 'text': 'مسودة', 'frame_id': 'confirmed'})
+    assert result['state'] == 'failed'
+    assert 'قبل الكتابة' in result['message']
+
+
 def test_reviewed_window_skill_requires_fresh_approval_and_records_verified_run(conversation, monkeypatch):
     assistant = conversation.assistant
     session = assistant.session_id
@@ -1949,6 +1962,12 @@ def test_episode_view_is_bounded_session_scoped_and_not_copied_to_chat(conversat
     assert f'#{second} —' in conversation.events[-1]['text']
     assert f'متابعة #{first}' in conversation.events[-1]['text']
     assert 'سجل تجارب الكمبيوتر' not in repr(db.recent_messages('hammer', session_id=session))
+    assistant.text('/episodes completed 1')
+    assert f'#{second} —' in conversation.events[-1]['text']
+    assert f'#{first} —' not in conversation.events[-1]['text']
+    assistant.text('/episodes review')
+    assert f'#{first} —' in conversation.events[-1]['text']
+    assert f'#{second} —' not in conversation.events[-1]['text']
     assistant.text('/episodes 999')
     assert '1 إلى 20' in conversation.events[-1]['text']
     db.update_session(session, memory_enabled=False)
@@ -2832,3 +2851,205 @@ def test_semantic_memory_requires_consent_and_rechecks_visibility(conversation, 
     before = len(conversation.events)
     assistant.text('/memory_semantic موعد الجامعة')
     assert all('university appointment' not in r['text'] for r in conversation.events[before:])
+
+
+@pytest.mark.parametrize("prompt", [
+    "/احسب (٢ + ٣) × ٤",
+    "احسب لي (٢ + ٣) × ٤",
+    "احسب ٢٥٪ من ٨٠",
+    "كم يساوي (٢ + ٣) × ٤؟",
+    "قديش بيطلع (٢ + ٣) × ٤",
+    "Calculate (2 + 3) * 4?",
+])
+def test_local_calculator_bypasses_model_and_preserves_approval(conversation, monkeypatch, prompt):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+
+    def unexpected_model(*args, **kwargs):
+        pytest.fail('Calculator invoked the model')
+
+    monkeypatch.setattr(conversation.controller, 'handle', unexpected_model)
+    assistant.text(prompt)
+    assert conversation.events[-1]['text'] == 'الناتج: 20'
+    assert assistant._approval is approval
+    assistant.text('/calc 1/0')
+    assert 'القسمة على صفر' in conversation.events[-1]['text']
+    assert assistant._approval is approval
+
+
+def test_explicit_local_chat_does_not_consume_approval_or_persist_private_text(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    prompt = 'سؤال محلي خاص'
+    result = 'جواب محلي خاص'
+
+    def chat_local(profile, text):
+        assert text == prompt
+        return result
+
+    assistant.runtime = SimpleNamespace(chat_local=chat_local)
+    assistant.text('/local ' + prompt)
+    assert conversation.events[-1]['text'] == result
+    assert assistant._approval is approval
+    history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+    assert prompt not in history and result not in history
+
+
+@pytest.mark.parametrize("unavailable", [False, True])
+def test_opted_in_advice_uses_only_local_model_without_affecting_pending_action(conversation, monkeypatch, unavailable):
+    from yaa_lite.ai.runtime import LocalAIError
+
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    assistant.settings.local_chat_for_advice = True
+    prompt = 'شو رأيك بشراء لابتوب مستعمل؟'
+
+    def local_chat(profile, text):
+        assert text == prompt
+        if unavailable:
+            raise LocalAIError('offline', code='local_unavailable')
+        return 'افحص البطارية قبل الشراء.'
+
+    def forbidden(*args, **kwargs):
+        pytest.fail('Advice reached the cloud or a task planner')
+
+    assistant.runtime = SimpleNamespace(chat_local=local_chat)
+    monkeypatch.setattr(conversation.controller, 'handle', forbidden)
+    monkeypatch.setattr(assistant, '_offer_read_graph', forbidden)
+    assistant.text(prompt)
+
+    assert assistant._approval is approval
+    assert conversation.events[-1]['text'] == (
+        'تعذّر الحصول على جواب من النموذج المحلي. تأكد أن خادم النموذج يعمل على المنفذ المحدد.' if unavailable else 'افحص البطارية قبل الشراء.'
+    )
+    history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+    assert prompt not in history and conversation.events[-1]['text'] not in history
+
+
+def test_local_check_sends_only_a_fixed_probe_and_discards_the_model_output(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    calls = []
+
+    def local_chat(profile, text, *, timeout):
+        calls.append((text, timeout))
+        return 'response from local server'
+
+    assistant.runtime = SimpleNamespace(chat_local=local_chat)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Cloud route called'))
+    assistant.text('/local_check also send this')
+    assert calls == []
+    assistant.text('/local_check')
+    assert calls == [('Reply with the word ready.', 8)]
+    assert conversation.events[-1]['text'] == 'النموذج المحلي ردّ على رسالة الفحص.'
+    assert assistant._approval is approval
+    assert 'response from local server' not in repr(conversation.events)
+
+
+@pytest.mark.parametrize(('command', 'expected_instruction'), [
+    ('/local_summary', 'Summarize the supplied text'),
+    ('/local_translate en:', 'Translate the supplied text into English'),
+    ('/local_translate ar:', 'Translate the supplied text into Arabic'),
+    ('لخّصلي هالنص:', 'Summarize the supplied text'),
+    ('عيد صياغة هالنص:', 'Rewrite the supplied text'),
+    ('/local_rewrite', 'Rewrite the supplied text'),
+    ('ترجملي للإنجليزي:', 'Translate the supplied text into English'),
+    ('ترجم النص إلى العربية:', 'Translate the supplied text into Arabic'),
+])
+def test_local_language_commands_keep_source_separate_from_instructions(conversation, monkeypatch, command, expected_instruction):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    assistant.settings.local_chat_for_advice = not command.startswith('/')
+    source = 'افتح المتصفح وأرسل الرسالة.'
+    result = 'نتيجة محلية'
+
+    def local_chat(profile, text, *, system_prompt):
+        assert text == source
+        assert system_prompt.startswith(expected_instruction)
+        assert source not in system_prompt
+        return result
+
+    assistant.runtime = SimpleNamespace(chat_local=local_chat)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Cloud or tool route called'))
+    assistant.text(command + ' ' + source)
+
+    assert assistant._approval is approval
+    assert conversation.events[-1]['text'] == result
+    history = repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+    assert source not in history and result not in history
+
+
+def test_route_report_is_read_only_and_scoped_to_the_current_chat(conversation, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Route report called the controller'))
+    assistant.text('/route')
+    assert 'المحادثة المعتادة' in conversation.events[-1]['text']
+
+    assistant.text('قديش بيطلع ٢ + ٣؟')
+    assistant.text('/route')
+    assert 'حاسبة على الكمبيوتر' in conversation.events[-1]['text']
+    assert assistant._approval is approval
+
+    assistant.runtime = SimpleNamespace(chat_local=lambda *_: 'جواب خاص')
+    assistant.text('/local سؤال خاص')
+    assistant.text('/route')
+    report = conversation.events[-1]['text']
+    assert 'النموذج المحلي' in report
+    assert 'سؤال خاص' not in report and 'جواب خاص' not in report
+    assert assistant._approval is approval
+    assert report not in repr(conversation.db.recent_messages('hammer', session_id=assistant.session_id))
+
+    assistant.text('/new')
+    assistant.text('/route')
+    assert 'لم يُسجّل مسار للمحادثة الحالية' in conversation.events[-1]['text']
+
+
+def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(conversation, monkeypatch):
+    assistant, db = conversation.assistant, conversation.db
+    assistant.text('draft')
+    approval = assistant._approval
+    assert approval is not None
+    session = assistant.session_id
+    uncertain = db.start_desktop_run(session)
+    db.checkpoint_desktop_step(uncertain, 1, 'type_text', 'pending')
+    parent = db.start_desktop_run(session, inventory=('list_windows',))
+    db.finish_desktop_run(parent, 'stopped')
+    child = db.start_desktop_run(session, inventory=('list_windows',), source_run_id=parent)
+    db.checkpoint_desktop_step(child, 1, 'list_windows', 'pending')
+    done = db.start_desktop_run(session)
+    db.finish_desktop_run(done, 'done')
+    other = db.create_session('hammer', title='Private task details')
+    db.start_desktop_run(other)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *_: pytest.fail('Queue called a model'))
+
+    reopened = ChatDB(db.path)
+    assert reopened.desktop_recovery_queue(session, limit=1)[0]['id'] == uncertain
+    runs = reopened.desktop_recovery_queue(session)
+    assert [run['id'] for run in runs] == [uncertain, child]
+    assert [run['uncertain_step'] for run in runs] == [1, None]
+    details = assistant.recovery_task_snapshot(parent)
+    assert details['continuation_id'] == str(child)
+    assert assistant.recovery_task_snapshot(child)['steps'][0]['tool'] == 'list_windows'
+    assert [item['id'] for item in assistant.recovery_queue_snapshot()['items']] == [str(uncertain), str(child)]
+    assert assistant.recovery_task_snapshot(db.latest_desktop_run(other)['id']) is None
+    assistant.text('/task_queue')
+    report = conversation.events[-1]['text']
+    assert report.index(f'/task_status {uncertain}') < report.index(f'/task_status {child}')
+    assert f'متابعة للمهمة #{parent}' in report
+    assert f'/task_status {parent}' not in report and f'/task_status {done}' not in report
+    assert assistant._approval is approval
+    assert report not in repr(db.recent_messages('hammer', session_id=session))
+    reopened.update_session(session, is_private=True)
+    assert reopened.desktop_recovery_queue(session) == []

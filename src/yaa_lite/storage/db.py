@@ -15,6 +15,12 @@ from ..security.manager import SecurityError, SecurityManager
 from .encrypted_sqlite import get_encrypted_store, is_encrypted_database, release_encrypted_store
 
 
+_DESKTOP_READ_ONLY_TOOLS = (
+    "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
+    "list_windows", "list_browser_tabs", "list_applications",
+)
+
+
 @contextmanager
 def _closing_sqlite_connection(connection: sqlite3.Connection):
     """Preserve sqlite transaction semantics and always release OS file handles."""
@@ -1384,10 +1390,7 @@ class ChatDB:
 
         nodes = validate_graph(nodes)
         graph_json = encode_graph(nodes)
-        read_only = (
-            "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
-            "list_windows", "list_browser_tabs", "list_applications",
-        )
+        read_only = _DESKTOP_READ_ONLY_TOOLS
         placeholders = ",".join("?" for _ in read_only)
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -1868,10 +1871,7 @@ class ChatDB:
         if outcome not in {"completed", "not_done"} or type(step) is not int or step < 1:
             return False
         state = "returned" if outcome == "completed" else "rejected"
-        read_only = (
-            "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
-            "list_windows", "list_browser_tabs", "list_applications",
-        )
+        read_only = _DESKTOP_READ_ONLY_TOOLS
         placeholders = ",".join("?" for _ in read_only)
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -1892,10 +1892,7 @@ class ChatDB:
         Read-only observations do not block later work. A pending/unknown mutation
         does, because replaying it may duplicate an external or filesystem action.
         """
-        read_only = (
-            "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
-            "list_windows", "list_browser_tabs", "list_applications",
-        )
+        read_only = _DESKTOP_READ_ONLY_TOOLS
         placeholders = ",".join("?" for _ in read_only)
         with self._lock, self._connect() as con:
             row = con.execute(
@@ -1909,10 +1906,14 @@ class ChatDB:
             ).fetchone()
             return dict(row) if row is not None else None
 
-    def recent_desktop_episodes(self, session_id: int, *, limit: int = 10) -> list[dict]:
+    def recent_desktop_episodes(self, session_id: int, *, limit: int = 10, outcome: str = "all") -> list[dict]:
         """A bounded, consent-gated view of existing task evidence, not task content."""
         if type(limit) is not int or not 1 <= limit <= 20:
             raise ValueError("Episode limit must be between 1 and 20")
+        filters = {"all": "", "completed": "AND r.state='done' ",
+                   "review": "AND r.state IN ('stopped','failed','unverified') "}
+        if outcome not in filters:
+            raise ValueError("Unknown episode outcome filter")
         with self._lock, self._connect() as con:
             rows = con.execute(
                 "SELECT r.id,r.kind,r.state,r.started_at,r.finished_at,r.source_run_id,"
@@ -1920,7 +1921,27 @@ class ChatDB:
                 "(SELECT count(*) FROM desktop_run_steps s WHERE s.run_id=r.id AND s.state='returned') AS returned_count "
                 "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.session_id=? AND sessions.is_private=0 AND sessions.memory_enabled=1 "
-                "ORDER BY r.id DESC LIMIT ?", (session_id, limit),
+                + filters[outcome] + "ORDER BY r.id DESC LIMIT ?", (session_id, limit),
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def desktop_recovery_queue(self, session_id: int, *, limit: int = 10) -> list[dict]:
+        """List recent unfinished runs without decrypting or loading task contents."""
+        if type(limit) is not int or not 1 <= limit <= 20:
+            raise ValueError("Recovery queue limit must be between 1 and 20")
+        placeholders = ",".join("?" for _ in _DESKTOP_READ_ONLY_TOOLS)
+        with self._lock, self._connect() as con:
+            rows = con.execute(
+                "SELECT r.id,r.kind,r.state,r.source_run_id,"
+                "(SELECT min(step) FROM desktop_run_steps s WHERE s.run_id=r.id "
+                f"AND s.state IN ('pending','unknown') AND s.tool NOT IN ({placeholders})) AS uncertain_step "
+                "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
+                "WHERE r.session_id=? AND sessions.is_private=0 "
+                "AND r.state IN ('running','failed','stopped','unverified') "
+                "AND NOT EXISTS (SELECT 1 FROM desktop_runs child "
+                "WHERE child.source_run_id=r.id AND child.session_id=r.session_id) "
+                "ORDER BY (uncertain_step IS NULL), r.id DESC LIMIT ?",
+                (*_DESKTOP_READ_ONLY_TOOLS, session_id, limit),
             ).fetchall()
             return [dict(row) for row in rows]
 

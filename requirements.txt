@@ -1,4 +1,6 @@
 cryptography>=50,<51
+license-expression==30.4.4
+boolean.py==5.0
 platformdirs>=4.3,<5
 requests>=2.32,<3
 playwright>=1.49,<2

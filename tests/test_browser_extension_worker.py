@@ -251,6 +251,24 @@ assert.equal(editor.innerText, 'قبل نص عربي');
 ctx.document.activeElement = {};
 assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'مرفوض'}})).error, 'editor_not_focused');
 assert.equal(calls, 1);
+const textarea = {tagName: 'TEXTAREA', value: 'قبل ', contains: () => false};
+ctx.document.activeElement = textarea;
+ctx.document.querySelector = selector => {
+  assert.ok(selector.includes('textarea#prompt-textarea'));
+  return textarea;
+};
+ctx.document.execCommand = (command, unused, text) => {
+  assert.equal(command, 'insertText');
+  calls++;
+  textarea.value += text;
+  return true;
+};
+assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'نص آخر'}})).ok, true);
+assert.equal(textarea.value, 'قبل نص آخر');
+assert.equal((await ctx.execute({
+  action:'insert_chatgpt_draft', arguments:{text:'متأخر'}, expires_at: Date.now() / 1000 - 1,
+})).error, 'draft_expired');
+assert.equal(calls, 2);
 """)
 
 

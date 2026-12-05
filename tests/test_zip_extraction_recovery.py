@@ -52,3 +52,35 @@ def test_conflicting_destination_created_during_publish_is_preserved(archive, mo
     assert destination.is_dir()
     assert not list(destination.iterdir())
     assert not list(files.root.glob('.yaa-extract-*'))
+
+
+@pytest.mark.parametrize('paths', [
+    ('café/first.txt', 'cafe\u0301/second.txt'),
+    ('café.txt', 'cafe\u0301.txt'),
+    ('docs//', 'docs/readme.txt'),
+])
+def test_zip_rejects_nonportable_path_aliases_before_staging(tmp_path, paths):
+    source = tmp_path / 'bundle.zip'
+    with zipfile.ZipFile(source, 'w') as output:
+        for name in paths:
+            output.writestr(name, '')
+    with pytest.raises(FileError):
+        RemoteFiles(tmp_path).extract_zip(source.name, '', 'result')
+    assert list(tmp_path.iterdir()) == [source]
+
+
+def test_zip_can_be_opened_edited_and_repacked_without_changing_original(archive):
+    from yaa_lite.factory.source_archive import build_source_archive
+
+    files, source = archive
+    original = source.read_bytes()
+    files.extract_zip(source.name, '', 'result')
+    edited = files.root / 'result' / 'docs' / 'notes.txt'
+    edited.write_text('النص المعدّل', encoding='utf-8')
+    repacked = build_source_archive({'docs/notes.txt': edited.read_bytes()})
+    updated = files.root / 'updated.zip'
+    updated.write_bytes(repacked.data)
+    files.extract_zip(updated.name, '', 'updated')
+
+    assert (files.root / 'updated' / 'docs' / 'notes.txt').read_bytes() == edited.read_bytes()
+    assert source.read_bytes() == original

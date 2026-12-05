@@ -159,15 +159,19 @@ public final class DesktopActivity extends Activity {
         liveAudioConnection = client;
         liveAudioWorkerPending = true;
         liveAudioButton.setText(relayAudioPreview ? "إيقاف معاينة الصوت" : "إيقاف بث الميكروفون");
-        status.setText(relayAudioPreview ? "جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…"
-                : "جاري فحص مخرج الصوت على Windows…");
+        status.setText("جاري فحص مخرج الصوت على Windows…");
         new Thread(() -> {
             String message;
             try {
                 ApiClient.LiveAudioWriter capture = output ->
                         LiveMicrophone.capture(this, output, () -> liveAudioConnection != client);
                 if (relayAudioPreview) {
-                    client.relayAudioPreview(capture, () -> liveAudioConnection != client, () -> main.post(() -> {
+                    client.relayAudioPreview(output -> {
+                        main.post(() -> {
+                            if (liveAudioConnection == client) status.setText("جاري تسجيل مقطع لمدة 10 ثوانٍ للمعاينة…");
+                        });
+                        capture.write(output);
+                    }, () -> liveAudioConnection != client, () -> main.post(() -> {
                         if (liveAudioConnection == client) status.setText("جاري إرسال المقطع المشفّر للمعاينة على Windows…");
                     }));
                     message = "اكتملت معاينة الصوت. تحقق من مدخل الصوت في برنامج Windows.";

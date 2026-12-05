@@ -292,3 +292,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### فحص مخرج الصوت قبل بدء بث الميكروفون
 
 نجحت 46 حالة وتُخطّي 5 في `test_home_hosting.py` و`test_windows_audio_route.py` و`test_relay.py`. يشمل الفحص طلب HTTPS الموثّق، ورفض الفحص عند تعطيل التحكم أو غياب المخرج، وفتح المخرج وإغلاقه دون إرسال صوت. نجح أيضًا `gradlew --offline :app:testDebugUnitTest` مع بيئة Android المحلية. اختبار نقل الملفات عبر الوسيط نجح محليًا بعد أن انتهت مهلته في بناء ويندوز السابق `47482090512`.
+
+### فحص مخرج الصوت عبر الوسيط المشفّر
+
+نجح 46 اختبارًا محليًا وتُخطّي 5 في `test_relay.py` و`test_home_hosting.py` و`test_windows_audio_route.py`. وفّرت محاكاة WASAPI فحص فتح المخرج وإغلاقه دون تشغيل صوت أو حجز جلسة تسجيل، وفحص رفض الطلب عند تعطيل التحكم أو غياب المخرج. نجح أيضًا `gradlew --offline :app:testDebugUnitTest`. لا تشمل هذه النتائج اختبار شبكة خارجية على أجهزة فعلية.

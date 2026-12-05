@@ -214,6 +214,7 @@ class RelayBridge:
         from ..voice.relay_pcm import MAX_CHUNK_BYTES, RelayPCMPlayback
 
         fields = {
+            'audio_probe': set(),
             'audio_begin': {'length'},
             'audio_append': {'stream', 'offset', 'body'},
             'audio_finish': {'stream'},
@@ -235,10 +236,21 @@ class RelayBridge:
             if current and current['state'] == 'receiving' and time.monotonic() >= current['expires']:
                 current['consumer'].cancel()
                 current['state'] = 'stopped'
-            if op == 'audio_begin':
+            if op in {'audio_probe', 'audio_begin'}:
                 if current and (current['state'] in {'receiving', 'queued', 'playing'}
                                 or (current['worker'] and current['worker'].is_alive())):
                     raise ValueError('relay_audio_busy')
+                if op == 'audio_probe':
+                    from ..voice.live_output import check_output_route
+
+                    try:
+                        import sounddevice
+                        check_output_route(sounddevice, self._audio_output)
+                    except Exception:
+                        raise ValueError('relay_audio_output_unavailable') from None
+                    if not self.server.audio_playback_allowed():
+                        raise ValueError('relay_audio_desktop_disabled')
+                    return {'ready': True}
                 import sounddevice
 
                 consumer = RelayPCMPlayback(sounddevice, self._audio_output, args['length'])
@@ -273,7 +285,7 @@ class RelayBridge:
     def _dispatch(self,identifier,value):
         op=value.get('op');args=value.get('args')
         if not isinstance(args,dict):raise ValueError('invalid_arguments')
-        if op in {'audio_begin', 'audio_append', 'audio_status', 'audio_finish', 'audio_stop'}:
+        if op in {'audio_probe', 'audio_begin', 'audio_append', 'audio_status', 'audio_finish', 'audio_stop'}:
             return self._audio_preview(op, args)
         if op=='http':
             body=unb64(args.get('body',''))
@@ -286,6 +298,7 @@ class RelayBridge:
                 capabilities = json.loads(unb64(result['body']))
                 if capabilities.get('desktop'):
                     capabilities['live_audio_preview'] = True
+                    capabilities['relay_audio_probe'] = True
                     result['body'] = b64(json.dumps(capabilities, separators=(',', ':')).encode())
             return result
         self._cleanup()

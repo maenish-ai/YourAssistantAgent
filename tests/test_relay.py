@@ -389,11 +389,21 @@ def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeyp
     import sys
 
     captured = []
+    checked = []
 
-    @contextmanager
+    class OutputStream:
+        def __enter__(self):
+            return SimpleNamespace(write=captured.append, abort=lambda: None)
+
+        def __exit__(self, *_):
+            pass
+
+        def close(self):
+            checked.append(True)
+
     def output_stream(**settings):
         assert settings == {'device': 0, 'samplerate': 48000, 'channels': 1, 'dtype': 'int16'}
-        yield SimpleNamespace(write=captured.append, abort=lambda: None)
+        return OutputStream()
 
     fake = SimpleNamespace(
         query_devices=lambda: [{'name': 'explicit output', 'max_output_channels': 1}],
@@ -405,7 +415,18 @@ def test_encrypted_audio_preview_plays_once_after_complete_upload(relay, monkeyp
     relay.bridge._audio_output = 'explicit output'
     capability, _ = relay.rpc('http', http_args('GET', '/v1/capabilities'))
     from yaa_lite.remote.relay_protocol import unb64
-    assert json.loads(unb64(capability['body']))['live_audio_preview'] is True
+    capabilities = json.loads(unb64(capability['body']))
+    assert capabilities['live_audio_preview'] is True
+    assert capabilities['relay_audio_probe'] is True
+    relay.handler.enabled = False
+    assert relay.rpc('audio_probe', {})[0]['error'] == 'relay_audio_desktop_disabled'
+    relay.handler.enabled = True
+    relay.bridge._audio_output = 'unavailable output'
+    assert relay.rpc('audio_probe', {})[0]['error'] == 'relay_audio_output_unavailable'
+    relay.bridge._audio_output = 'explicit output'
+    assert relay.rpc('audio_probe', {})[0]['ready'] is True
+    assert checked == [True] and not captured
+    assert relay.bridge._audio_stream is None
     start, _ = relay.rpc('audio_begin', {'length': 4})
     stream = {'stream': start['stream']}
     assert not relay.rpc('audio_finish', stream)[0]['ok']

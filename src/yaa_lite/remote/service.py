@@ -2176,13 +2176,17 @@ class RemoteAssistant:
         with self._lock:
             if self._closed:
                 return None
-            run = self.db.get_desktop_run(self.session_id, run_id)
+            run = self.db.desktop_run_checkpoint(self.session_id, run_id)
             if not run:
                 return None
             return {
                 'id': str(run['id']),
                 'state': run['state'],
-                'steps': run['steps'][-8:],
+                'steps': run['steps'],
+                'step_count': run['step_count'],
+                'returned_count': run['returned_count'],
+                'uncertain_step': run['uncertain_step'],
+                'source_run_id': str(run['source_run_id']) if run['source_run_id'] is not None else None,
                 'continuation_id': str(run['continuation_id']) if run['continuation_id'] is not None else None,
             }
 

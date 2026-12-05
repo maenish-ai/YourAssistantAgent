@@ -933,6 +933,19 @@ public final class MainActivity extends Activity {
         }
         StringBuilder report = new StringBuilder("حالة المهمة: ")
                 .append(taskStepLabel(snapshot.optString("state"))).append("\n\n");
+        int stepCount = snapshot.optInt("step_count", -1);
+        if (stepCount >= 0) {
+            report.append("ردود الأدوات: ").append(snapshot.optInt("returned_count")).append('/').append(stepCount).append('\n');
+        }
+        int uncertainStep = snapshot.optInt("uncertain_step", 0);
+        if (uncertainStep > 0) {
+            report.append("تحقّق أولًا من أثر الخطوة ").append(uncertainStep).append(".\n");
+        }
+        String source = snapshot.optString("source_run_id", "");
+        if (source.matches("[1-9][0-9]{0,17}")) {
+            report.append("متابعة للمهمة #").append(source).append("\n");
+        }
+        if (stepCount > 8) report.append("آخر 8 خطوات مسجّلة:\n");
         int headerLength = report.length();
         JSONArray steps = snapshot.optJSONArray("steps");
         if (steps != null) {

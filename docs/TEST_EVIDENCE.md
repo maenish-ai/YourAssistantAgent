@@ -350,3 +350,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### فتح سجل المهمة من قائمة أندرويد
 
 نجح 209 اختبارات وتُخطّي 6 في `test_remote_service.py` و`test_relay.py` و`test_home_hosting.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. تغطي الاختبارات فتح سجل المتابعة، ورفض السجلات خارج المحادثة، وقراءة التفاصيل عبر الوسيط أثناء انشغال عامل الأوامر. نجح بناء الدفعة السابقة `db90b4a` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47546836189) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47546836192).
+
+### لقطة متسقة لتفاصيل المهمة
+
+نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. يغطي الاختبار إعادة فتح سجل مهمة من 12 خطوة على قاعدة عادية وقاعدة مشفّرة، وإبراز الخطوة الثانية غير المحسومة رغم خروجها من قائمة آخر ثماني خطوات، ومنع القراءة عبر محادثة أخرى أو خاصة.

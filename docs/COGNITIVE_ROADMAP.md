@@ -370,3 +370,43 @@ Implementation order:
 6. **F5/F6 — delivery and UX:** verified artifacts/provenance, safe export and physical Windows/Android acceptance.
 
 The next bounded implementation task is F0 after restoring an exact local checkout. These are design gates, not completed capabilities.
+
+## Software Factory continuation — 2026-12-04 — F0–F2 local checkpoint
+
+F0 manifest/backend contracts, F1 deterministic Windows Python CLI source-ZIP generation and F2 dependency lock/cache/SBOM foundation are implemented locally. Unknown registry/license/advisory metadata remains blocked. No package or generated project is executed. Next: F2.1 trusted signed catalog and authoritative provenance, then F3 independently reviewed OS isolation; F4–F6 remain open. Exact-head CI is pending publication.
+
+
+## Software Factory F2.1 progress — 2026-12-04
+
+The offline signed-catalog verification core is now implemented on the isolated review branch. It verifies Ed25519 signatures over canonical JSON, caller-provided trust roots and revocation state, mandatory anti-rollback sequence floors, catalog expiry, advisory freshness, PyPI source URLs, exact lock identities and SHA-256 values. The dependency release gate and SPDX 2.3 output can consume verified metadata; affected or unknown advisory status remains blocking and visible.
+
+This does **not** complete F2.1 end-to-end. The authoritative PyPI/license/advisory publisher, live ingestion/refresh, production key custody, persistent sequence storage, audited rotation and emergency revocation are still open. A valid signature proves only that the configured key signed the catalog.
+
+Next order:
+1. Verify the integrated candidate on exact-head Windows/security and Android CI; merge it into the development branch only after green evidence.
+2. Build and independently validate the authoritative catalog publisher and durable trust-root lifecycle.
+3. Proceed to F3 only with an independently reviewed OS-isolated worker; no project or dependency execution before that gate.
+4. Keep F4 orchestration, F5 verified artifact delivery and F6 platform UX separate and unaccepted until their own evidence is recorded.
+
+The baseline `eb51cd3` CI passed, but those results do not transfer to the F2.1 staging commits. `main` remains unchanged.
+
+
+### F2.1 policy hardening
+
+Dependency release now requires an explicit caller-owned SPDX LicensePolicy allowlist. A syntactically valid or signed license expression is not automatically approved. Missing policy and any non-allowlisted identifier block release. The 20 standalone verifier/policy tests pass locally; the new integrated candidate needs fresh exact-head Windows/security and Android CI. The prior green CI head predates this change.
+
+
+## F2.1 development integration — 2026-12-04
+
+The signed-catalog verifier and explicit SPDX LicensePolicy gate are integrated into `codex/cognitive-development` at `01468df`. Exact-head Windows/security and Android CI passed. This verifies the offline verifier/policy core only; it does not complete F2.1's production operations.
+
+Next bounded work:
+1. Design and independently validate an authoritative PyPI/license/advisory catalog publisher and live ingestion/refresh.
+2. Implement protected production trust-root custody, durable per-catalog sequence storage, audited key rotation and emergency revocation distribution.
+3. Keep F3 OS-isolated build/test worker review mandatory before any package installation or generated-code execution.
+4. Continue F4 orchestration, F5 verified artifact delivery and F6 platform UX only behind their own acceptance gates.
+
+
+### SPDX metadata correctness gate
+
+Before implementing the live publisher, strict SPDX identifier validation is required. The candidate now uses pinned `license-expression==30.4.4` / `boolean.py==5.0`, SPDX List 3.26, canonical alias normalization and exception-aware allowlisting. Custom LicenseRef/DocumentRef remains unsupported in catalog v1. Exact-head CI and pip-audit are pending.

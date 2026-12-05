@@ -6,7 +6,7 @@ from yaa_lite.ai.runtime import LocalAIRuntime, _parse_json_object
 def test_runtime_retries_twice_with_progressively_safer_modes(monkeypatch):
     runtime = LocalAIRuntime(context_tokens=2048, threads=2, retry_count=2, prewarm=False)
     calls=[]; stops=[]
-    def fake_chat(profile,messages,max_tokens,timeout,status,safe_mode,temperature=0.25,system_prompt=None):
+    def fake_chat(profile,messages,max_tokens,timeout,status,safe_mode,temperature=0.25,system_prompt=None, *, provider=None):
         calls.append(int(safe_mode))
         if int(safe_mode) < 2:
             raise requests.ConnectionError("connection dropped")

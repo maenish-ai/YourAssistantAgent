@@ -616,3 +616,126 @@ Do not merge PR #5 until the Anthropic request body is compatible with the pinne
 | Remaining V3.0 gates | Real embedding relevance, Gemini continuation, project generation, OS-isolated backend, physical-device/external service tests, independent security review, OS storage review and production signing | OPEN / BLOCKED |
 
 Do not merge or claim production readiness until the corrected exact-head CI is green and the remaining external gates are explicitly accepted.
+
+## Software Factory F0–F2 — local implementation status — 2026-12-04
+
+| Gate | Evidence | Status |
+| --- | --- | --- |
+| F0 contract | Closed manifest, fixed profiles/policies, bounds, portable path checks, state model and unavailable default backend | IMPLEMENTED LOCALLY; CI pending |
+| F1 generation | Pinned python_cli Windows template; deterministic in-memory source ZIP; exact source/template hashes | IMPLEMENTED LOCALLY; CI pending |
+| F2 dependencies | Manifest-bound lock, in-memory SHA-256 cache verification and SPDX 2.3 baseline | IMPLEMENTED LOCALLY; unknown metadata blocks dependencies |
+| F2.1 trusted catalog | No signed production catalog publisher or authoritative source integration in this candidate | OPEN |
+| F3 sandbox | No independently reviewed OS-isolated build/test worker | OPEN / BLOCKING before execution |
+| F4 orchestration | Approval, cancellation, limits, run ledger and uncertain-state recovery | OPEN |
+| F5 artifact delivery | Verified EXE/APK provenance and safe delivery | OPEN |
+| F6 platform UX | Factory review/approval/progress UI and physical-device acceptance | OPEN |
+
+The focused local factory/provider/settings suite passed 124 tests. Exact-head Windows/security and Android CI are pending; the factory is not production-ready or 100% accepted.
+
+
+## Development-branch baseline and F2.1 staging — 2026-12-04
+
+| Gate | Exact evidence | Status |
+| --- | --- | --- |
+| PR #6 head Windows tests/build | [Run 47283035432](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035432), source `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`: **1,346 passed, 3 skipped, 0 failed**; packaged EXE, installer and artifact upload passed | VERIFIED IN HOSTED CI |
+| PR #6 head security | Same Windows/security workflow: pip-audit found no known vulnerabilities; Bandit reported no issues at configured high-severity/high-confidence threshold; compileall and actionlint passed | VERIFIED IN HOSTED CI |
+| PR #6 head Android | [Run 47283035411](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035411): Gradle tests, lint, Debug and unsigned Release builds, and API 35 emulator MainActivity startup passed | VERIFIED IN HOSTED CI |
+| F2.1 signed catalog verifier | Ed25519 verifier, strict catalog parsing, PyPI-only source policy, sequence/expiry/advisory freshness checks, exact lock hash matching, explicit SPDX license allowlist enforcement and fail-closed gate/SBOM integration staged on `codex/f2.1-trusted-catalog-staging` | IMPLEMENTED; VERIFIED ON 01468df, STRICT SPDX PARSER UPDATE PENDING CI |
+| F2.1 standalone verifier tests | 20 focused tests passed locally on Python 3.13.5; integrated suite passed on development head 01468df; compileall passed | VERIFIED LOCALLY; PINNED-ENV CI PENDING |
+| Authoritative catalog publisher/feed | No live PyPI/license/advisory ingestion or publisher signing service exists yet | OPEN / NOT ACCEPTED |
+| Production trust-root lifecycle | Persistent anti-rollback storage, protected key custody, audited rotation and emergency revocation distribution remain external responsibilities | OPEN / BLOCKING |
+| F3 sandbox | No independently reviewed OS-isolated build/test worker | OPEN / BLOCKING BEFORE EXECUTION |
+| F4–F6 | Orchestration, verified artifact delivery and physical-platform UX remain incomplete | OPEN |
+
+The exact-head green baseline above belongs to `eb51cd3`, not the newer F2.1 staging candidate. Do not transfer those test results to the staging branch. Keep PR #6 Draft and keep `main` unchanged until the owner explicitly authorizes a release after the remaining acceptance gates.
+
+
+### F2.1 pre-policy hosted candidate evidence
+
+The earlier staging head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e` passed Windows **1,368 passed / 3 skipped / 0 failed**, security checks, and Android Debug/API 35 emulator smoke. Artifact evidence is in `TEST_EVIDENCE.md`. That SHA predates the explicit SPDX LicensePolicy requirement. The current staging head is a different candidate and remains **CI PENDING**; do not reuse the earlier green status as acceptance for it.
+
+
+### F2.1 development-branch acceptance boundary
+
+The Ed25519 verifier, explicit SPDX LicensePolicy gate, exact lock digest matching and SPDX metadata integration are implemented and passed exact-head hosted CI on `01468df`. This accepts the verifier/policy core only. The authoritative publisher, live source reconciliation, production trust-root custody, durable anti-rollback persistence, audited rotation/revocation and F3 OS isolation remain OPEN and BLOCKING for package execution.
+
+
+### Strict SPDX identifier validation follow-up
+
+The catalog parser now uses the pinned SPDX-aware `license-expression` library, validates identifiers against SPDX License List 3.26 and canonicalizes aliases. Custom LicenseRef/DocumentRef is deliberately rejected in schema v1. This is a code/dependency change after `01468df`; the earlier CI result is not evidence for this new head. Exact-head Windows/security and Android CI must pass before this follow-up is accepted.
+
+### إعداد النموذج المحلي من ويندوز
+
+الإعدادات المحفوظة للأمر `/local` مطبقة ومختبرة على `39f0789`. نجح بناء ويندوز وأندرويد لهذا التعديل. يبقى الاقتران على أجهزة فعلية واختبار الكتابة والصوت عبر شبكة خارجية مفتوحًا. راجع `TEST_EVIDENCE.md` لنتائج البناء.
+
+### تبديل مزوّد الذكاء أثناء تجهيز الطلب
+
+يرتبط تجهيز الطلب بالمزوّد المحدد عند بدايته. إذا اكتُشف تغييره عند فحص الجاهزية قبل الإرسال، يطلب التطبيق إعادة الإرسال. اختُبر المساران العادي والمتدفّق بتغيير الإعداد فعليًا مع اعتراض طلبات HTTP. الطلبات التي بدأت بالفعل قد تكمل لدى مزوّدها الأصلي.
+
+### طلبات حساب بصياغة عربية وأردنية
+
+عبارات الحساب الرقمية المباشرة مدعومة محليًا من مدخل محادثة الهاتف، ونجحت اختبارات التكامل دون استدعاء نموذج. فهم الطلبات المركبة وتحويل الصوت إلى نص يحتاجان فحوصًا مستقلة.
+
+### إدخال مسودة ChatGPT من الهاتف
+
+تدعم إضافة المتصفح 2.0.5 نوعين من خانة ChatGPT، وتتحقق من التركيز والمهلة قبل إجراء الكتابة. نجحت اختبارات المحاكاة وخدمة الهاتف. يبقى القبول على المتصفح الحي والأجهزة الفعلية مفتوحًا، وكذلك التحقق من الصوت المباشر.
+
+### نتيجة بث ميكروفون Android إلى ويندوز
+
+يحصل المستخدم على تأكيد تشغيل المقطع المباشر عند تطابق عدد البايتات في إيصال ويندوز، وتظهر رسالة بحسب خطأ الاتصال أو إعداد الصوت. اختبار وصول الصوت إلى تطبيق بعينه، مثل ChatGPT، ما زال يتطلب قبولًا على أجهزة فعلية.
+
+### التحقق من مخرج الصوت قبل تسجيل الميكروفون
+
+في الاتصال المباشر عبر HTTPS، يفحص الهاتف قدرة ويندوز على فتح مخرج WASAPI المحدد قبل بدء التسجيل. النسخ الأقدم من ويندوز تظل تدعم المسار المباشر الأصلي. قبول سماع الصوت داخل ChatGPT أو عبر شبكة خارجية يتطلب تجربة فعلية.
+
+### جاهزية معاينة الصوت عبر الوسيط
+
+تُفحص جاهزية مخرج الصوت قبل فتح مايك أندرويد عندما يدعم ويندوز الفحص. الإصدارات الأقدم تظل تستخدم مسار المعاينة الأصلي. المعاينة عبر الوسيط مقطع محدود، ويبقى التحقق من وصوله إلى مدخل تطبيق فعلي من شبكة ثانية مفتوحًا.
+
+### ضبط مخرج صوت الهاتف في ويندوز
+
+من «التحكم بالكمبيوتر من الهاتف»، يُحفظ اسم مخرج الكابل الصوتي ويُفعّل إذن المعاينة عبر الوسيط إذا اختاره المستخدم. عند ترك الاسم فارغًا تبقى إعدادات البيئة السابقة قابلة للاستخدام. اختبار الإعداد في واجهة جهاز فعلي وسماع المقطع في التطبيق المستهدف ما زالا مفتوحين.
+
+### اختيار وفحص الكابل من شاشة واحدة
+
+يمكن عرض مخارج WASAPI الفريدة واختيار الكابل وفحص فتحه ثم حفظه من شاشة «ميكروفون الهاتف». نجح اختبار الواجهة بشاشة افتراضية وجهاز صوت محاكى. توصيل الكابل إلى المتصفح والقبول عبر شبكة خارجية باقيان مفتوحين.
+
+### فحص مدخل ومخرج الكابل من الإعدادات
+
+فحص «وصول الصوت عبر الكابل» يولّد إشارتين ويبحث عنهما عبر المدخل المختار بتردد أخذ عينات 48 كيلوهرتز. لا يحفظ عينات الصوت. الاختبار الآلي يغطي الواجهة والكشف بمحاكاة، وتجربة الكابل والمتصفح والهاتف على أجهزة فعلية ما زالت مطلوبة.
+
+### توجيه أسئلة الرأي إلى النموذج المحلي
+
+إعداد اختياري يوجّه أسئلة الرأي والنصيحة من الهاتف إلى النموذج المحلي دون أمر خاص. يغطي المسار الأسئلة التي يتعرّف عليها التطبيق كطلب نقاش ويحتاج ضبط نموذج محلي فعّال. تقييم تكلفة وجودة عدة نماذج واختيار الأفضل للمهام العامة ما زالا مفتوحين.
+
+### فحص مسار النموذج المحلي
+
+الأمر `/local_check` من الهاتف يختبر استجابة النموذج المحلي قبل الاعتماد عليه لأسئلة الرأي. تغطي الاختبارات رسالة الفحص الثابتة، ورفض النص الإضافي، والحفاظ على المعاينة المعلقة. تقييم جودة الإجابات ما زال منفصلًا.
+
+### احترام مهلة النموذج المحلي
+
+يحترم المسار المحلي مهلة `Retry-After` عند انشغال الخادم. تبقى المحادثة على مسارها المحلي ويظهر تنبيه بالانتظار، بينما يعمل المزوّد المعتاد باستقلال. لا تشمل النتيجة تقييم جودة النموذج المحلي على جهاز فعلي.
+
+### التلخيص والترجمة المحليان من الهاتف
+
+يدعم النموذج المحلي النص الذي يرسله المستخدم عبر `/local_summary` و`/local_translate ar:` أو `/local_translate en:`. تختبر المحاكاة فصل تعليمات المهمة عن النص، وتجاوز أدوات الكمبيوتر والمزوّد السحابي وعدم حفظ النتيجة. تعتمد جودة الترجمة والتلخيص على النموذج المختار.
+
+### التلخيص والترجمة بصياغة محادثة
+
+عند تفعيل التوجيه المحلي في الإعدادات، يعالج الهاتف صيغًا مثل «لخّصلي هالنص: …» و«ترجملي للإنجليزي: …» عبر النموذج المحلي. يتطلب المسار نصًا محددًا بعد النقطتين، وتبقى الطلبات العامة وأوامر الملفات في مساراتها المعتادة.
+
+### عرض مسار المحادثة من الهاتف
+
+الأمر `/route` يعرض آخر مسار مسجّل في المحادثة الحالية وحالة التوجيه المحلي. يميّز بين الحاسبة، والنموذج المحلي، وفحصه، والمحادثة المعتادة. لا يقيس استخدام الرموز أو الكلفة ولا يحفظ محتوى الطلب.
+
+### الحساب التجاري وإعادة صياغة النص محليًا
+
+تحسب الحاسبة النسبة من قيمة رقمية مباشرة، مثل «احسب ١٥٪ من ٢٠٠». يتيح `/local_rewrite` إعادة الصياغة، ويقبل «عيد صياغة هالنص:» عند تفعيل التوجيه المحلي. عملية الحساب لا تحتاج نموذجًا، أما جودة إعادة الصياغة فتعتمد على النموذج المحلي الذي يختاره المستخدم.
+
+### مراجعة المهام واسترجاع سجل النتائج
+
+يعرض `/task_queue` المهام غير المكتملة في المحادثة الحالية، ويقدّم الحالات ذات إجراء غير محسوم، ويربط سجل المتابعة بمصدره. تتيح قائمة «مراجعة المهام» على أندرويد فتح القائمة أو عرض آخر مهمة عند توفر دعم ويندوز. يصفي `/episodes completed` و`/episodes review` الذاكرة العرضية حسب النتيجة مع استمرار شروط التعلم والخصوصية. القوائم للقراءة، وتظل متابعة كل خطة خاضعة لمعاينتها وموافقتها.
+
+### مراجعة المهام أثناء انشغال طابور التنفيذ
+
+أندرويد يطلب لقطة من قائمة المهام عبر اتصال مقترن، ويعرضها في نافذة مستقلة. القراءة تستخدم المحادثة الحالية وتعمل خارج طابور الأوامر. تحتفظ النسخ الأقدم بمسار المراجعة من المحادثة. أي استئناف أو تسوية لنتيجة غير مؤكدة يتطلب الإجراء المقصود ومراجعته.

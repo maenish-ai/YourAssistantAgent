@@ -43,12 +43,7 @@ Use the virtual cable's playback endpoint for the second command. In Windows or 
 
 ### Run the direct HTTPS microphone preview
 
-After verifying the virtual cable, launch the Windows companion from PowerShell with an explicit WASAPI playback endpoint.
-
-```powershell
-$env:YAA_LIVE_AUDIO_OUTPUT = "exact cable playback name"
-python launcher.py
-```
+On Windows, open **Settings → Desktop → Phone microphone**. Use **List audio devices** to choose the virtual cable's playback endpoint. **Test output** checks that the endpoint opens with the format used for phone audio. Select the matching capture endpoint and use **Verify cable audio** to send two generated tones and check that they reach that input at 48 kHz. Captured test samples stay in memory and are discarded. Save the settings before opening the Android desktop screen. Existing PowerShell installations can still use `YAA_LIVE_AUDIO_OUTPUT` when the saved endpoint is blank.
 
 Enable Windows desktop access and pair Android with the direct HTTPS QR. In the browser, choose the matching cable capture endpoint. Open the Android desktop and tap the ten-second microphone preview. Android requests microphone permission if needed and waits for another tap before streaming. Tap stop or leave the desktop screen to close the capture. Do not select the laptop speakers as the playback endpoint.
 
@@ -103,7 +98,7 @@ This command applies to the two distinct inventory steps with no stored argument
 
 ### معاينة الميكروفون عبر الوسيط
 
-المسار اختياري. من جلسة PowerShell على Windows، اضبط `YAA_RELAY_AUDIO_PREVIEW=1` و`YAA_LIVE_AUDIO_OUTPUT` على الاسم المطابق لمخرج الكابل الافتراضي ثم شغّل البرنامج من الجلسة نفسها. اختر مدخل الكابل المقابل داخل المتصفح. يظهر زر المعاينة في Android بعد أن يعلن الكمبيوتر المقترن دعمها.
+من إعدادات ويندوز افتح «التحكم بالكمبيوتر من الهاتف» ثم «ميكروفون الهاتف». اعرض المخارج، واختر مخرج تشغيل الكابل، وافحصه ثم فعّل خيار المعاينة عبر الوسيط المشفّر واحفظ. داخل المتصفح اختر مدخل الكابل المقابل. يظهر زر المعاينة في Android بعد أن يعلن الكمبيوتر المقترن دعمها.
 
 الهاتف يسجل حتى 10 ثوانٍ ويبعث مقاطع مشفّرة على قناة الإقران القائمة. الكمبيوتر يجمع الصوت في الذاكرة، ويتحقق من تسلسل المقاطع، ثم يبدأ التشغيل على المخرج المحدد بعد وصول المقطع كاملًا. يمكن الإيقاف، وتسقط المعاينة غير المكتملة عند انتهاء المدة أو انقطاع الوسيط. الوسيط الحالي يمرر المغلفات المشفّرة كما هي. هذا المسار اختبار لتشغيل المقطع بعد نقله. البث اللحظي يحتاج مسارًا بمهلة وتأخير مناسبين.
 

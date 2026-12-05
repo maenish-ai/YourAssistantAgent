@@ -1,16 +1,11 @@
 from contextlib import contextmanager
-from pathlib import Path
-import importlib.util
 from types import SimpleNamespace
 
 import pytest
 
 
-_spec = importlib.util.spec_from_file_location(
-    "check_windows_audio_route", Path(__file__).resolve().parents[1] / "tools" / "check_windows_audio_route.py"
-)
-route = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(route)
+from yaa_lite.voice import audio_route_check as route
+from yaa_lite.voice.live_output import wasapi_devices
 
 
 @pytest.fixture
@@ -43,7 +38,7 @@ def audio():
 
 
 def test_tone_uses_only_explicit_wasapi_output(audio):
-    assert [device["name"] for _, device in route.wasapi_devices(audio, "output")] == ["Cable", "Speakers"]
+    assert [device["name"] for _, device in wasapi_devices(audio, "output")] == ["Cable", "Speakers"]
     route.play_test_tone(audio, "Cable")
     config, samples = audio.calls
     assert config == {"device": 1, "samplerate": 48000, "channels": 2, "dtype": "int16"}

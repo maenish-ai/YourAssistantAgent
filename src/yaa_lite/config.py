@@ -50,6 +50,9 @@ class Settings:
     ai_provider: str = "groq"
     ai_model: str = ""
     ai_base_url: str = ""
+    local_chat_model: str = ""
+    local_chat_port: str = ""
+    local_chat_for_advice: bool = False
     reply_language: str = "message"
     arabic_dialect: str = "jordanian"
     assistant_name: str = "Assistant"
@@ -105,6 +108,8 @@ class Settings:
     remote_ai_enabled: bool = False
     remote_files_root: str = ""
     remote_files_all_drives: bool = False
+    remote_live_audio_output: str = ""
+    remote_relay_audio_preview: bool = False
     remote_keep_awake: bool = False
     remote_home_port: int = 8443
     remote_home_public_url: str = ""
@@ -178,6 +183,9 @@ class Settings:
             obj.ai_provider = "groq"
         obj.ai_model = str(obj.ai_model or "").strip()[:160]
         obj.ai_base_url = str(obj.ai_base_url or "").strip()[:512]
+        obj.local_chat_model = str(obj.local_chat_model or "").strip()[:160]
+        obj.local_chat_port = str(obj.local_chat_port or "").strip()
+        obj.local_chat_for_advice = obj.local_chat_for_advice is True
         obj.hammer_idle_minutes = max(0, min(int(obj.hammer_idle_minutes), 60))
         # This release intentionally never reads responses aloud.
         obj.voice_reply_mode = "text"
@@ -188,6 +196,8 @@ class Settings:
         obj.remote_enabled = obj.remote_enabled is True
         obj.remote_desktop_enabled = obj.remote_desktop_enabled is True
         obj.remote_files_all_drives = obj.remote_files_all_drives is True
+        obj.remote_live_audio_output = str(obj.remote_live_audio_output or "").strip()[:256]
+        obj.remote_relay_audio_preview = obj.remote_relay_audio_preview is True
         obj.remote_keep_awake = obj.remote_keep_awake is True
         obj.remote_ai_enabled = obj.remote_ai_enabled is True and obj.remote_desktop_enabled
         try:

@@ -40,7 +40,8 @@ def test_application_factory_hosts_https_without_relay_configuration(security,tm
     from yaa_lite.remote.home import HomeWorker
     from yaa_lite.remote.settings import save_remote_token
     token=secrets.token_urlsafe(32);save_remote_token(security,token)
-    handler=SimpleNamespace(capabilities=lambda:{'desktop':False},close=lambda:None)
+    handler=SimpleNamespace(capabilities=lambda:{'desktop':False},close=lambda:None,
+                            recovery_queue_report=lambda: 'snapshot')
     monkeypatch.setattr(service,'RemoteAssistant',lambda *a,**k:handler)
     monkeypatch.setattr(service,'data_dir',lambda:tmp_path)
     settings=Settings(remote_enabled=True,remote_connection_mode='home',remote_home_port=0)
@@ -51,7 +52,36 @@ def test_application_factory_hosts_https_without_relay_configuration(security,tm
         response=session.get('https://127.0.0.1:'+str(worker.server.port)+'/v1/capabilities',
             headers={'Authorization':'Bearer '+token},verify=str(security.root/CERT_FILE),timeout=3)
         assert response.status_code==200 and response.json()=={'desktop':False}
+        queue_url = 'https://127.0.0.1:' + str(worker.server.port) + '/v1/desktop/task-queue'
+        tls_options = {'verify': str(security.root / CERT_FILE), 'timeout': 3}
+        assert session.get(queue_url, **tls_options).status_code == 401
+        queue = session.get(queue_url, headers={'Authorization': 'Bearer ' + token}, **tls_options)
+        assert queue.status_code == 200 and queue.json() == {'text': 'snapshot'}
     finally:session.close();worker.stop()
+
+
+@pytest.mark.parametrize(('mode', 'relay_preview', 'expected'), [
+    ('home', False, 'Saved cable'),
+    ('direct', False, ''),
+    ('relay', True, 'Saved cable'),
+    ('relay', False, ''),
+])
+def test_saved_audio_output_respects_connection_mode(security, tmp_path, monkeypatch, mode, relay_preview, expected):
+    from yaa_lite.config import Settings
+    from yaa_lite.remote import mobile, service
+    from yaa_lite.remote.settings import save_remote_token
+
+    save_remote_token(security, secrets.token_urlsafe(32))
+    handler = SimpleNamespace(close=lambda: None)
+    monkeypatch.setattr(service, 'RemoteAssistant', lambda *args, **kwargs: handler)
+    monkeypatch.setattr(service, 'data_dir', lambda: tmp_path)
+    monkeypatch.setattr(mobile, 'sys', SimpleNamespace(platform='win32'))
+    monkeypatch.setenv('YAA_LIVE_AUDIO_OUTPUT', 'Legacy cable')
+    settings = Settings(remote_enabled=True, remote_connection_mode=mode, remote_home_port=0,
+                        remote_live_audio_output='Saved cable', remote_relay_audio_preview=relay_preview)
+    worker = service.build_remote_worker(settings, security, None, None, None)
+    output = worker.audio_output if mode == 'relay' else getattr(worker, 'server', worker)._live_audio_output
+    assert output == expected
 
 
 def test_live_personal_https_auth_and_stalled_handshake_do_not_block_other_clients(security,tmp_path):
@@ -94,6 +124,61 @@ def home_view(security,monkeypatch):
     view.pack(fill='both',expand=True);view.show_category('pairing');root.update()
     try:yield view,root,calls
     finally:view.destroy();root.destroy()
+
+
+def test_desktop_audio_settings_list_check_and_save_selected_output(home_view, monkeypatch):
+    import sys
+    import time
+    from yaa_lite.voice import audio_route_check
+    from tkinter import ttk
+
+    view, root, saved = home_view
+    closed = []
+    checked = []
+    devices = [
+        {'name': 'Virtual cable', 'max_output_channels': 2, 'max_input_channels': 0},
+        {'name': 'Duplicate', 'max_output_channels': 2, 'max_input_channels': 0},
+        {'name': 'Duplicate', 'max_output_channels': 2, 'max_input_channels': 0},
+        {'name': 'Cable input', 'max_output_channels': 0, 'max_input_channels': 1},
+    ]
+
+    def stream(**options):
+        assert options == {'device': 0, 'samplerate': 48000, 'channels': 2, 'dtype': 'int16'}
+        return SimpleNamespace(close=lambda: closed.append(True))
+
+    monkeypatch.setitem(sys.modules, 'sounddevice', SimpleNamespace(
+        query_devices=lambda: devices,
+        query_hostapis=lambda: [{'name': 'Windows WASAPI', 'devices': [0, 1, 2, 3]}],
+        RawOutputStream=stream,
+    ))
+    monkeypatch.setattr(audio_route_check, 'verify_capture_route',
+                        lambda audio, out, inp, *, samplerate: checked.append((out, inp, samplerate)))
+    view.show_category('desktop')
+    root.update()
+    section = next(widget for widget in view.content.winfo_children() if widget.cget('text') == 'Phone microphone')
+    controls = section.winfo_children()
+    next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'List audio devices').invoke()
+    combo = next(widget for widget in controls if isinstance(widget, ttk.Combobox))
+    assert tuple(combo['values']) == ('Virtual cable',)
+    assert combo.get() == ''
+    combo.current(0)
+    next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'Test output').invoke()
+    assert closed == [True]
+    inputs = [widget for widget in controls if isinstance(widget, ttk.Combobox)][1]
+    assert tuple(inputs['values']) == ('Cable input',)
+    inputs.current(0)
+    verify = next(widget for widget in controls if isinstance(widget, ttk.Button) and widget.cget('text') == 'Verify cable audio')
+    verify.invoke()
+    deadline = time.monotonic() + 3
+    while str(verify.cget('state')) == 'disabled' and time.monotonic() < deadline:
+        root.update()
+        time.sleep(0.02)
+    assert str(verify.cget('state')) == 'normal'
+    assert checked == [('Virtual cable', 'Cable input', 48000)]
+    view.vars['remote_relay_audio_preview'].set(True)
+    view.save()
+    assert saved[-1].remote_live_audio_output == 'Virtual cable'
+    assert saved[-1].remote_relay_audio_preview is True
 
 
 def test_home_pairing_needs_no_relay_or_external_account_and_shows_real_qr(home_view):
@@ -176,7 +261,6 @@ def test_refresh_qr_uses_new_lan_address_without_restarting_host(home_view, monk
 
 
 def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(security, tmp_path, monkeypatch):
-    from contextlib import contextmanager
     from http.client import HTTPSConnection
     import ssl
     import sys
@@ -195,6 +279,7 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
     server._live_audio_output = 'Virtual cable'
     written = []
     aborted = []
+    route_checked = []
     revoke_on_write = False
 
     def write(block):
@@ -203,10 +288,19 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
         if revoke_on_write:
             enabled = False
 
-    @contextmanager
     def output_stream(**options):
         assert options == {'device': 0, 'samplerate': 48000, 'channels': 2, 'dtype': 'int16'}
-        yield SimpleNamespace(write=write, abort=lambda: aborted.append(True))
+        return OutputStream()
+
+    class OutputStream:
+        def __enter__(self):
+            return SimpleNamespace(write=write, abort=lambda: aborted.append(True))
+
+        def __exit__(self, *_):
+            pass
+
+        def close(self):
+            route_checked.append(True)
 
     audio = SimpleNamespace(
         query_devices=lambda: [{'name': 'Virtual cable', 'max_output_channels': 2}],
@@ -221,6 +315,18 @@ def test_live_audio_preview_uses_authenticated_tls_and_explicit_playback(securit
     path = f'{base}/v1/desktop/live-audio'
     try:
         assert requests.get(f'{base}/v1/capabilities', headers=headers, **options).json()['live_audio_preview']
+        assert requests.get(path, **options).status_code == 401
+        assert route_checked == []
+        enabled = False
+        assert requests.get(path, headers=headers, **options).status_code == 403
+        enabled = True
+        endpoint = server._live_audio_output
+        server._live_audio_output = 'Unavailable cable'
+        assert requests.get(path, headers=headers, **options).status_code == 503
+        server._live_audio_output = endpoint
+        assert requests.get(path, headers=headers, **options).json() == {'ready': True}
+        assert route_checked == [True]
+        assert written == []
         assert requests.post(path, data=b'\x01\x02', **options).status_code == 401
         assert requests.post(path, data=b'\x01', headers=headers, **options).status_code == 400
         # An oversized declaration is rejected before the server reads the body.

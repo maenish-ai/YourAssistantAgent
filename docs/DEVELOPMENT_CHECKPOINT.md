@@ -233,3 +233,75 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 - Before this fix, exact-head hosted CI for source `115f4f1` passed: Windows **1,290 passed, 3 skipped**; dependency/static security checks passed (pip-audit no known vulnerabilities, Bandit no issues, compileall/actionlint); Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup passed. Artifacts: Windows `15770076758`, SHA-256 `1b044323b5bc123f9902dae7b85bf683a294170422761ceb757b0401c33f0b61`; Android Debug `15769356603`, SHA-256 `af4d0d26666fa0a775af49f2990b4c6d29155587c67f3a3d416602f312afa605`; Android unsigned Release `15769196835`, SHA-256 `4e9c1c2f4aaef05ffd71889487ce7078de53a81ebd47c8c162038e2d8e67e621`.
 - The fix is local and not yet published in this checkpoint. Exact-head Windows/security and Android CI must run on the new commit before merge. Live Anthropic interoperability remains unverified without an authorized live API test.
 - `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; do not merge until the corrected exact-head workflows pass and the remaining acceptance gates are addressed. V3.0 remains PARTIAL / NOT 100% ACCEPTED.
+
+## Software Factory F0–F2 candidate — 2026-12-04 — base 8fcbeae
+
+- Base commit: 8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd. main and codex/cognitive-development were synchronized at this commit before this candidate. The update is prepared for the development branch only; no direct main write is intended.
+- F0 adds the strict project manifest, fixed profile/policy registries, bounded source/dependency metadata, path/credential validation, build state model and unavailable-by-default backend protocol.
+- F1 adds a deterministic Windows python_cli 1.0.0 source-ZIP generator with exact template/source hashes and no filesystem, network, subprocess or execution path.
+- F2 adds a canonical manifest-bound dependency lock, in-memory SHA-256 cache verification and SPDX 2.3 SBOM. Unverified registry/license/advisory fields remain unknown and block non-empty dependency sets.
+- Focused factory/provider/settings verification: **124 passed**. Startup self-test, Python compilation and browser-extension syntax checks passed locally. The full suite and local Android Gradle build are not claimed; local Bandit/pip-audit are unavailable.
+- No dependency is downloaded, extracted or installed; no generated code or package is executed. F2.1 authoritative catalog ingestion and F3 OS isolation remain open. Exact-head Windows/security and Android CI are required before acceptance.
+
+
+## 2026-12-04 — verified baseline and F2.1 continuation
+
+### Source of truth
+- Repository: `maenish-ai/YourAssistantAgent`.
+- Protected integration branch: `codex/cognitive-development`, baseline head `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`.
+- `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; no direct write or merge to main is authorized by this checkpoint.
+- PR #6 remains Draft, base `main`, head `codex/cognitive-development`. Keep it Draft while product and external acceptance gates remain open.
+- A temporary review branch `codex/f2.1-trusted-catalog-staging` contains the F2.1 implementation candidate. It is not yet merged into `codex/cognitive-development`.
+
+### Exact baseline evidence
+- Windows CI on `eb51cd3`: 1,346 passed, 3 skipped, 0 failed; packaged EXE and Inno Setup succeeded.
+- Security checks on the same SHA: pip-audit no known vulnerabilities, Bandit no configured high-severity/high-confidence findings, compileall and actionlint passed.
+- Android CI on the same SHA: Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator MainActivity startup passed.
+- Artifact IDs and archive digests are recorded in `TEST_EVIDENCE.md`. Authenticode was skipped and Android Release remains unsigned.
+
+### F2.1 implementation candidate
+- Added an offline Ed25519 verifier for a strict signed catalog, with explicit caller-managed trust keys/revocations, mandatory anti-rollback floor, 30-day maximum catalog validity, seven-day advisory freshness, canonical PyPI source URLs, exact version/digest matching and bounded SPDX-expression syntax.
+- Connected verified catalog data to the dependency release gate and SPDX SBOM output. Missing/mismatched/affected/unknown metadata remains fail-closed.
+- Local focused verifier and explicit SPDX license-policy tests: 20 passed; module compileall passed. Four integrated regression tests were added but await the exact staging-head CI.
+- This is a verifier core, **not** a live authoritative publisher. No production key custody, persistent sequence store, ingestion pipeline, independent source reconciliation or emergency revocation service exists yet.
+
+### Remaining gates and next action
+1. Run exact-head Windows/security and Android CI on the complete F2.1 staging candidate.
+2. Fix any regression and repeat CI on the corrected exact SHA.
+3. Only after green exact-head evidence, merge the staging PR into `codex/cognitive-development` using a normal non-force update; keep `main` untouched.
+4. Implement authoritative catalog ingestion and durable trust-root lifecycle as separate gates.
+5. Keep F3 OS isolation, F4 orchestration, F5 delivery, F6 UX, live model/embedding evaluation, physical-device tests, independent security review and production signing open until evidence exists.
+
+No production readiness or 100% completion is claimed.
+
+
+## 2026-12-04 — F2.1 license-policy hardening
+
+The release gate now requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. A missing policy blocks dependency release; any identifier outside the allowlist blocks; no implicit default license approval exists. SPDX SBOM output may still record signed declared-license metadata and advisory findings without hiding them.
+
+The prior staging candidate `c4da6e5` passed 1,368 Windows tests (3 skipped), security checks and Android Debug/API 35 smoke, but that run predates this LicensePolicy change. The current staging head must pass a fresh exact-head CI run before integration into `codex/cognitive-development`.
+
+
+## 2026-12-04 — F2.1 integrated and exact-head verified
+
+- PR #7 was squash-merged into `codex/cognitive-development`; exact code head: `01468df836b7bcd37d2f5086487a5df823d3e85b`.
+- Windows/security run `47291797495`: 1,370 passed, 3 skipped, 0 failed; EXE startup and Inno Setup succeeded; pip-audit, Bandit, compileall and actionlint passed.
+- Android run `47291795302`: Gradle unit tests, lint, Debug and Release builds passed; MainActivity startup passed on API 35 emulator.
+- Windows Setup artifact `15821011343`; Android Debug `15819074600`; Android unsigned Release `15819159346`. Exact sizes/digests are recorded in `TEST_EVIDENCE.md`.
+- Authenticode signing and Android release signing were skipped. The Android Release APK is unsigned.
+- `main` remains `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd`; after tested code commit `01468df`, subsequent branch commits only update documentation and do not alter runtime code. PR #6 remains Draft and unmerged.
+- F2.1 verifier/policy core is integrated and CI-verified. Production catalog publisher/live feed, source reconciliation, production key custody, durable anti-rollback, audited rotation/revocation and F3 OS isolation remain open. No dependency execution is enabled and no 100% completion claim is made.
+
+
+## 2026-12-04 — strict SPDX parser hardening candidate
+
+The grammar-only parser was replaced with pinned `license-expression==30.4.4` and `boolean.py==5.0`. Catalog expressions are validated against SPDX License List 3.26 in strict mode; aliases are canonicalized and WITH exceptions are included in policy evaluation. Custom LicenseRef/DocumentRef expressions are intentionally rejected in schema v1. The earlier `01468df` CI does not cover this dependency/code change. Run exact-head Windows/security and Android CI before accepting it.
+
+## 2026-12-05 — دفعة التطوير الجاهزة لتجربة صاحب المشروع
+
+الالتزام البرمجي المختبَر هو `881d54ef488f15979e1f1d781d679c00381c306a` على `codex/cognitive-development`، في [طلب الدمج #6](https://github.com/maenish-ai/YourAssistantAgent/pull/6). تضم الدفعة اختيار وفحص الكابل من ويندوز، وفحص الجاهزية قبل التسجيل، والتحقق من إيصال الصوت، وإدخال مسودة ChatGPT، والحساب والرد المحليين، وتحسينات الأرشيف والكتالوج.
+
+- [مثبت ويندوز 6.0.0](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47484786953/artifacts/15917808359). نجح 1416 اختبارًا وتُخطّي اثنان، ونجحت فحوص الاعتماديات والأمان والبناء. SHA-256 للمثبت: `07f4ac24173012d61e831c6b27a05a2c833e49576730d521989a4aa5ab1bc4ff`.
+- [أندرويد 1.8.10 التجريبي](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47484787009/artifacts/15917657963). نجح البناء والاختبارات وفحص بدء التطبيق في محاكي API 35. SHA-256 لملف APK: `70a078aaaf702c0d6259b7cf0ac908db561d00d983df18c83df05b18453448c0`.
+
+طابقت حزم التنزيل بصمات GitHub، وطابقت بصمة المثبت ملف التحقق المرفق. هذه نسخة تطوير، وتجربة النص والصوت على الأجهزة الفعلية لصاحب المشروع. لم يُعتمد القبول الكامل لخطة التطوير، بما فيه اختيار النموذج آليًا حسب الكلفة وعزل تشغيل الأكواد المولّدة ومراجعته. يبقى طلب الدمج في حالة مسودة إلى أن تنطبق شروط قبول الدفعة.

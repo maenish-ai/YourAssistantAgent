@@ -52,3 +52,48 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - Implementation: removed temperature forwarding in `_AnthropicProvider.post()` and added direct adapter regression coverage for all three fields plus assertions on both normal native tool-loop requests.
 - Validation: 27 provider/settings regression tests, startup self-test, synthetic lexical probe 12/12, Python compilation and diff whitespace checks passed locally. Full local suite timed out and remains unclaimed.
 - Required next gate: corrected exact-head Windows/security and Android hosted CI, followed by live Anthropic interoperability only with authorized credentials. PR #5 stays Draft until CI is green and review is complete.
+
+## Decision — 2026-12-04 — F0/F1/F2 inert factory boundary
+
+- Start with a closed manifest and a fixed reviewed template, not arbitrary model-supplied scripts or templates.
+- F1 produces only an inert deterministic source ZIP. It does not write to host paths, install dependencies, launch subprocesses or execute generated code.
+- F2 locks exact dependency versions and SHA-256 values, verifies cached bytes in memory, and emits SPDX 2.3. Until signed authoritative registry/license/advisory metadata exists, unknown metadata remains NOASSERTION and the release gate blocks non-empty dependency sets.
+- The default backend remains unavailable. A subprocess or working-directory restriction is not an accepted sandbox; F3 independent OS-isolation review is mandatory before builds/tests.
+- This candidate requires exact-head Windows/security and Android CI before acceptance. No production readiness is inferred from focused local tests.
+
+
+## Decision — 2026-12-04 — development-branch-only publication and F2.1 trust boundary
+
+- The current owner instruction is to continue on `codex/cognitive-development`, publish only coherent batches after exact-head tests, and keep `main` stable. This supersedes older wording that treated main as the routine integration destination.
+- Do not write directly to `main` or merge PR #6 into main while the owner is asking to preserve it. Main remains at `8fcbeaeec2a9ccb939ed4f4011f8f8d5c775f2bd` at this checkpoint.
+- F2.1 uses Ed25519 signatures over canonical JSON. Public trust keys and revoked key IDs are caller-supplied; the module embeds no production keys. The caller must persist and supply a per-catalog anti-rollback sequence floor.
+- Only pypi.org is supported in this initial schema. No live publisher or authoritative feed is included. Signature verification alone does not validate source-data completeness or publisher correctness.
+- Dependency release remains blocked for absent, mismatched, affected or unknown catalog metadata. SPDX output preserves advisory findings.
+- F3 OS-isolated execution remains mandatory before any package installation, build, test or generated-code execution. F2.1 does not relax that boundary.
+- The F2.1 staging branch is temporary review infrastructure; merge it into `codex/cognitive-development` only after exact-head Windows/security and Android CI passes. No force-push.
+
+
+## Decision — 2026-12-04 — explicit dependency license policy
+
+- A valid signature and syntactically valid SPDX expression do not themselves approve a dependency license.
+- The dependency release gate requires a caller-supplied immutable LicensePolicy with a non-empty SPDX identifier allowlist. If the policy is omitted, malformed, or any identifier in a package expression is not allow-listed, the dependency gate blocks.
+- The SPDX SBOM may still record verified declared-license metadata and advisory findings; SBOM generation must not hide a disallowed or affected package.
+- No implicit global license allowlist is embedded. Policy ownership and review remain explicit; source-publisher correctness and authoritative feed ingestion remain separate open gates.
+
+
+## Decision — 2026-12-04 — F2.1 core integrated into development only
+
+- PR #7 was squash-merged into `codex/cognitive-development` as `01468df` after the staging candidate passed exact-head Windows/security and Android CI.
+- The merged development head then passed Windows/security (1,370 passed, 3 skipped) and Android Debug/unsigned Release build plus API 35 emulator startup.
+- PR #6 remains Draft. No merge to `main` is authorized; `main` remains at `8fcbeae`.
+- F2.1 verifier/policy core is accepted as an engineering increment, not as a production catalog service. Authoritative publisher/feed, protected keys, persistent sequence floor, audited key rotation/revocation and F3 OS isolation remain open.
+- Windows Authenticode and Android release signing were skipped. Artifacts are unsigned where indicated; do not describe them as production-signed.
+
+
+## Decision — 2026-12-04 — strict SPDX identifiers for catalog v1
+
+- A hand-written grammar-only SPDX parser is insufficient because it accepts syntactically shaped but unknown identifiers.
+- Pin `license-expression==30.4.4` and `boolean.py==5.0`; parse in strict validation mode against SPDX License List 3.26, canonicalize aliases, and include WITH exception symbols in the policy allowlist check.
+- Catalog v1 rejects custom LicenseRef/DocumentRef identifiers until the associated license text can be bound and independently reviewed.
+- PyPI currently reports no provenance attestation for these parser distributions. Pinning and pip-audit reduce but do not eliminate this supply-chain risk; record the caveat and do not claim provenance.
+- This change postdates tested code commit `01468df`; exact-head Windows/security and Android CI must pass before integration is considered verified.

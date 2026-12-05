@@ -13,6 +13,7 @@ from ..ai.runtime import LocalAIError
 
 MESSAGES = {
     'local_configuration': 'منفذ النموذج المحلي غير صالح. راجع إعدادات الخادم المحلي على الكمبيوتر.',
+    'provider_changed': 'تغيّر مزوّد الذكاء الاصطناعي أثناء تجهيز الطلب. أعد إرسال الطلب لاستخدام المزوّد الحالي.',
     'local_unavailable': 'تعذر الوصول إلى النموذج المحلي. تحقق من تشغيل الخادم المحلي واسم النموذج.',
     'local_response': 'النموذج المحلي لم يرجع استجابة صالحة لهذا الطلب.',
     'groq_missing_key': 'مفتاح Groq غير مضبوط على الكمبيوتر. أضفه من إعدادات GroqCloud في نسخة Windows.',
@@ -38,7 +39,7 @@ def failure_report(exc: Exception) -> dict:
 
     if isinstance(exc, LocalAIError):
         kind = str(getattr(exc, 'code', 'invalid_response'))
-        code = kind if kind.startswith('local_') else 'groq_' + kind
+        code = kind if kind in MESSAGES else 'groq_' + kind
         if code not in MESSAGES:
             code = 'groq_invalid_response'
     elif isinstance(exc, CheckpointDetected):

@@ -7,6 +7,8 @@ import re
 import sys
 import threading
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Callable, Protocol
 from urllib.parse import urlsplit, urlunsplit
@@ -18,6 +20,7 @@ from .profiles import AgentProfile
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL = "openai/gpt-oss-120b"
+_MAX_AUTOMATIC_RETRY_WAIT = 10.0
 
 
 class LocalAIError(RuntimeError):
@@ -38,23 +41,33 @@ class LocalAIError(RuntimeError):
     ):
         super().__init__(message)
         self.code = code
-        self.retryable = retryable is True
         self.retry_after = (
-            min(10.0, max(0.0, float(retry_after)))
+            max(0.0, float(retry_after))
             if type(retry_after) in {int, float} and math.isfinite(retry_after)
             else None
+        )
+        self.transient = retryable is True
+        self.retryable = self.transient and (
+            self.retry_after is None or self.retry_after <= _MAX_AUTOMATIC_RETRY_WAIT
         )
 
 
 def _retry_after_seconds(response) -> float | None:
-    """Read a bounded numeric Retry-After value without trusting response text."""
+    """Read Retry-After without shortening the provider's requested delay."""
+    header = response.headers.get("Retry-After") if hasattr(response, "headers") else None
+    if not isinstance(header, str):
+        return None
     try:
-        value = float(response.headers.get("Retry-After"))
-    except (AttributeError, TypeError, ValueError):
-        return None
-    if not math.isfinite(value):
-        return None
-    return min(10.0, max(0.0, value))
+        value = float(header)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(header)
+            if retry_at.tzinfo is None:
+                return None
+            value = (retry_at - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return None
+    return max(0.0, value) if math.isfinite(value) else None
 
 
 def _groq_http_error(response) -> LocalAIError:
@@ -602,13 +615,17 @@ class _GroqProvider:
     def __init__(self, security=None):
         self.security = security
 
-    def post(self, payload, timeout, status, write_log):
+    def api_key(self):
         key = None
         if self.security is not None and getattr(self.security, "unlocked", False):
             key = self.security.load_secret("ai-provider-groq")
         key = key or get_groq_api_key(required=False)
         if not key:
             raise LocalAIError("GroqCloud API key is missing. Add it in Settings > AI.", code="missing_key")
+        return key
+
+    def post(self, payload, timeout, status, write_log):
+        key = self.api_key()
         if status:
             status("GroqCloud is thinking…")
         r = requests.post(
@@ -949,6 +966,8 @@ class LocalAIRuntime:
         provider_id: str = "groq",
         provider_model: str = "",
         provider_base_url: str = "",
+        local_chat_model: str = "",
+        local_chat_port: str = "",
     ):
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else "balanced"
         # Legacy settings are retained so old settings/tests remain compatible.
@@ -961,6 +980,8 @@ class LocalAIRuntime:
         self.provider_id = provider_id if provider_id in {"groq", "openai_compatible", "anthropic", "local"} else "groq"
         self.provider_model = provider_model.strip()
         self.provider_base_url = provider_base_url.strip()
+        self.local_chat_model = local_chat_model.strip()
+        self.local_chat_port = local_chat_port.strip()
         self._provider: _CompletionProvider = self._build_provider()
         # A selected local/custom model is not an active profile until its
         # first successful probe or completion. Preserve the legacy UI contract.
@@ -970,6 +991,8 @@ class LocalAIRuntime:
                            and self.security.load_secret("ai-provider-groq"))
             self._profile_key = self._provider.model if (has_key or get_groq_api_key(required=False)) else None
         self._lock = threading.RLock()
+        self._provider_cooldowns = {}
+        self._local_chat_provider: _LoopbackProvider | None = None
         self._safe_mode = 0
         self._port = None
         self._proc = None
@@ -1019,6 +1042,9 @@ class LocalAIRuntime:
         provider_model: str | None = None,
         provider_base_url: str | None = None,
         refresh_provider: bool = False,
+        *,
+        local_chat_model: str | None = None,
+        local_chat_port: str | None = None,
     ) -> None:
         self.performance_mode = performance_mode if performance_mode in {"eco", "balanced", "performance"} else self.performance_mode
         changed = False
@@ -1028,6 +1054,10 @@ class LocalAIRuntime:
         if provider_model is not None and provider_model != self.provider_model:
             self.provider_model = provider_model.strip()
             changed = True
+        if local_chat_model is not None:
+            self.local_chat_model = local_chat_model.strip()
+        if local_chat_port is not None:
+            self.local_chat_port = local_chat_port.strip()
         if provider_base_url is not None and provider_base_url != self.provider_base_url:
             self.provider_base_url = provider_base_url.strip()
             changed = True
@@ -1097,14 +1127,44 @@ class LocalAIRuntime:
             out["name"] = str(message["name"])
         return out
 
-    def _post(self, payload: dict, timeout: int, status=None) -> dict:
-        provider = self._provider
-        data = provider.post(payload, timeout, status, self._write_log)
-        if provider.is_local and data["choices"][0].get("finish_reason") == "length":
-            return data
-        self.last_used_monotonic = time.monotonic()
+    def _check_provider_ready(self, provider, *, local_only=False):
         with self._lock:
-            self._profile_key = provider.model
+            selected = self._local_chat_provider if local_only else self._provider
+            if provider is not selected:
+                raise LocalAIError("The AI provider changed. Please resend the request.", code="provider_changed")
+            cooldown = self._provider_cooldowns.get(local_only)
+            if cooldown is not None and cooldown[0] is provider:
+                remaining = cooldown[1] - time.monotonic()
+                if remaining > 0:
+                    raise LocalAIError(cooldown[2], code=cooldown[3], retry_after=remaining)
+                self._provider_cooldowns.pop(local_only, None)
+
+    def _record_provider_cooldown(self, provider, error, *, local_only=False):
+        if not error.transient or not error.retry_after:
+            return
+        with self._lock:
+            selected = self._local_chat_provider if local_only else self._provider
+            if selected is provider:
+                until = time.monotonic() + error.retry_after
+                previous = self._provider_cooldowns.get(local_only)
+                if previous is None or previous[0] is not provider or until > previous[1]:
+                    self._provider_cooldowns[local_only] = (provider, until, str(error), error.code)
+
+    def _post(self, payload: dict, timeout: int, status=None, *, provider=None, local_only=False) -> dict:
+        if provider is None:
+            provider = self._provider
+        self._check_provider_ready(provider, local_only=local_only)
+        try:
+            data = provider.post(payload, timeout, status, self._write_log)
+        except LocalAIError as exc:
+            self._record_provider_cooldown(provider, exc, local_only=local_only)
+            raise
+        if local_only or (provider.is_local and data["choices"][0].get("finish_reason") == "length"):
+            return data
+        with self._lock:
+            if self._provider is provider:
+                self.last_used_monotonic = time.monotonic()
+                self._profile_key = provider.model
         return data
 
     def _run_with_retry(self, fn, status=None):
@@ -1153,10 +1213,14 @@ class LocalAIRuntime:
         safe_mode: int | bool,
         temperature: float = 0.25,
         system_prompt: str | None = None,
+        *,
+        provider=None,
+        local_provider: _LoopbackProvider | None = None,
     ) -> str:
         system = system_prompt if system_prompt is not None else profile.system_prompt
+        provider = local_provider or provider or self._provider
         payload = {
-            "model": self._provider.model,
+            "model": provider.model,
             "messages": [{"role": "system", "content": system}] + [
                 {"role": str(m.get("role") or "user"), "content": str(m.get("content") or "")}
                 for m in messages
@@ -1165,16 +1229,16 @@ class LocalAIRuntime:
             "max_completion_tokens": max(64, min(int(max_tokens), 4096)),
             "stream": False,
         }
-        data = self._post(payload, timeout=timeout, status=status)
+        data = self._post(payload, timeout=timeout, status=status, provider=provider, local_only=local_provider is not None)
         choice = (data.get("choices") or [{}])[0] if isinstance(data, dict) else {}
         message = choice.get("message") if isinstance(choice, dict) else None
         text = str(message.get("content") or "") if isinstance(message, dict) else ""
         text = _strip_reasoning(text)
         if not text:
-            if self.using_local_model:
+            if provider.is_local:
                 raise LocalAIError("The local model returned no usable text.", code="local_response")
-            raise RuntimeError(f"{self._provider.name} returned an empty completion.")
-        self._write_log(f"{self._provider.name} reply received: chars={len(text)}")
+            raise RuntimeError(f"{provider.name} returned an empty completion.")
+        self._write_log(f"{provider.name} reply received: chars={len(text)}")
         return text
 
     def chat(
@@ -1185,6 +1249,7 @@ class LocalAIRuntime:
         timeout: int,
         status: Callable[[str], None] | None = None,
     ) -> str:
+        provider = self._provider
         compact = _compact_messages(messages, total_chars=18000, per_message=5000, max_messages=20)
 
         def run(safe_mode: int):
@@ -1196,9 +1261,26 @@ class LocalAIRuntime:
                 status=status,
                 safe_mode=safe_mode,
                 temperature=0.25,
+                provider=provider,
             )
 
         return self._run_with_retry(run, status=status)
+
+    def chat_local(self, profile: AgentProfile, text: str, *, timeout: int = 20, system_prompt: str | None = None) -> str:
+        """Reply using only an explicitly configured localhost model."""
+        model = self.local_chat_model or os.environ.get("YAA_LOCAL_CHAT_MODEL", "").strip()
+        if not model:
+            raise LocalAIError("Configure YAA_LOCAL_CHAT_MODEL for local-only chat.", code="local_configuration")
+        port = self.local_chat_port or os.environ.get("YAA_LOCAL_PORT", "8080").strip()
+        with self._lock:
+            provider = self._local_chat_provider
+            if provider is None or (provider.model, provider.port) != (model, port):
+                provider = self._local_chat_provider = _LoopbackProvider(model, port)
+                self._provider_cooldowns.pop(True, None)
+        return self._chat_completion(
+            profile, [{"role": "user", "content": text[:3000]}], 512, timeout,
+            status=None, safe_mode=0, system_prompt=system_prompt, local_provider=provider,
+        )
 
     def native_turn(
         self,
@@ -1209,11 +1291,12 @@ class LocalAIRuntime:
         timeout: int,
         status: Callable[[str], None] | None = None,
     ) -> dict:
+        provider = self._provider
         compact = _compact_native_messages(messages)
 
         def run(safe_mode: int):
             payload: dict = {
-                "model": self._provider.model,
+                "model": provider.model,
                 "messages": [{"role": "system", "content": profile.system_prompt}]
                 + [self._api_message(m) for m in compact],
                 "temperature": 0.15,
@@ -1228,37 +1311,37 @@ class LocalAIRuntime:
                 payload["tool_choice"] = "auto"
                 payload["parallel_tool_calls"] = False
             if status:
-                status(f"{self._provider.name} is handling the request…")
+                status(f"{provider.name} is handling the request…")
 
             for output_attempt in range(2):
-                data = self._post(payload, timeout=timeout, status=None)
+                data = self._post(payload, timeout=timeout, status=None, provider=provider)
                 choices = data.get("choices") if isinstance(data, dict) else None
                 choice = choices[0] if isinstance(choices, list) and choices else {}
                 if not isinstance(choice, dict) or choice.get("finish_reason") != "length":
                     break
                 if output_attempt or payload["max_completion_tokens"] >= 4096:
-                    raise LocalAIError(f"{self._provider.name} reached the response length limit.",
-                                       code="local_response" if self.using_local_model else "output_limit")
+                    raise LocalAIError(f"{provider.name} reached the response length limit.",
+                                       code="local_response" if provider.is_local else "output_limit")
                 payload["max_completion_tokens"] = 4096
-                self._write_log(f"{self._provider.name} output limit reached; retrying before tool execution.")
+                self._write_log(f"{provider.name} output limit reached; retrying before tool execution.")
                 if status:
-                    status(f"{self._provider.name} is completing the tool request…")
+                    status(f"{provider.name} is completing the tool request…")
             message = choice.get("message") if isinstance(choice, dict) else None
             if not isinstance(message, dict):
-                raise LocalAIError(f"{self._provider.name} returned an invalid chat message.", code="invalid_response")
+                raise LocalAIError(f"{provider.name} returned an invalid chat message.", code="invalid_response")
 
             content = _strip_reasoning(str(message.get("content") or "")).strip()
             normalized_calls = _normalize_tool_calls(message.get("tool_calls") or [])
-            tool_error = "local_response" if self.using_local_model else "tool_call"
+            tool_error = "local_response" if provider.is_local else "tool_call"
             if normalized_calls and choice.get("finish_reason") != "tool_calls":
                 raise LocalAIError("The model did not finish its tool proposal.", code=tool_error)
             _validate_tool_contract(normalized_calls, tools, code=tool_error)
 
             if not content and not normalized_calls:
-                raise LocalAIError(f"{self._provider.name} returned neither text nor a tool call.",
-                                   code="local_response" if self.using_local_model else "invalid_response")
+                raise LocalAIError(f"{provider.name} returned neither text nor a tool call.",
+                                   code="local_response" if provider.is_local else "invalid_response")
             self._write_log(
-                f"{self._provider.name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
+                f"{provider.name} turn: content_chars={len(content)}; tools={[c['name'] for c in normalized_calls]}"
             )
             return {"content": content, "tool_calls": normalized_calls}
 

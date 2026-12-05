@@ -175,3 +175,174 @@ The existing provider tests mock HTTP and do not assert that removed parameters 
 - Before this fix, exact-head hosted CI for source `115f4f1` passed: Windows **1,290 passed, 3 skipped**; dependency/static security checks passed (pip-audit no known vulnerabilities, Bandit no issues, compileall/actionlint); Android unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup passed. Artifacts: Windows `15770076758`, SHA-256 `1b044323b5bc123f9902dae7b85bf683a294170422761ceb757b0401c33f0b61`; Android Debug `15769356603`, SHA-256 `af4d0d26666fa0a775af49f2990b4c6d29155587c67f3a3d416602f312afa605`; Android unsigned Release `15769196835`, SHA-256 `4e9c1c2f4aaef05ffd71889487ce7078de53a81ebd47c8c162038e2d8e67e621`.
 - The fix is local and not yet published in this checkpoint. Exact-head Windows/security and Android CI must run on the new commit before merge. Live Anthropic interoperability remains unverified without an authorized live API test.
 - `main` remains `0bbcd6798cc9ebed33aff43eca5e25d8d9ed5358`; do not merge until the corrected exact-head workflows pass and the remaining acceptance gates are addressed. V3.0 remains PARTIAL / NOT 100% ACCEPTED.
+
+## Software Factory F0–F2 local candidate — 2026-12-04 — base 8fcbeae
+
+| Check | Scope | Result |
+| --- | --- | --- |
+| Factory + provider/settings regression group | F0 contract/hardening, source archive, F1 generator, F2 dependency lock/cache/SBOM, provider and settings tests | **124 passed** in 20.42 s |
+| Application startup | python launcher.py --self-test | Passed |
+| Python compilation | compileall and factory py_compile | Passed |
+| Browser extension syntax | Node syntax checks for background.js and options.js | Passed |
+| Full Python suite | Not completed in this candidate | INCOMPLETE / NOT CLAIMED |
+| Bandit / pip-audit | Not installed in local environment | NOT RUN LOCALLY |
+| Android Gradle / exact-head CI | Candidate must be published first | PENDING |
+
+The default build backend is unavailable. No network/dependency acquisition, package extraction/installation, generated-code execution, physical-device acceptance, independent sandbox review or production signing is claimed.
+
+
+## Exact PR #6 head CI — 2026-12-04 — `eb51cd3ec5a7b571431426cca354fbaa565d8f4b`
+
+- Windows [workflow 47283035432](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035432): **1,346 passed, 3 skipped, 0 failed** in 247.35 seconds. App startup self-test, UI/extension syntax, lexical-memory probe, packaged EXE startup, Inno Setup, SHA-256 and artifact upload succeeded.
+- Windows dependency/static-security job: pip-audit reported no known vulnerabilities; Bandit reported no issues at the configured `-lll -iii` threshold; Python compileall and actionlint passed.
+- Windows Setup artifact `15815889369`: 55,205,223 bytes; GitHub artifact archive digest `sha256:3d8c3d8989ad67499385cacc050a01ab000594631aeaf0c562b60698e96ace5`. Authenticode signing was skipped.
+- Android [workflow 47283035411](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47283035411): Gradle unit tests, lint, Debug and unsigned Release builds, plus API 35 emulator startup/MainActivity smoke test succeeded.
+- Android Debug artifact `15815484770`: 128,868,983 bytes; GitHub artifact archive digest `sha256:038486c63d6bb07b8125a94cd88de14210c4d156a02e501f210fda08515c5626`.
+- Android unsigned Release artifact `15816741167`: 127,341,462 bytes; GitHub artifact archive digest `sha256:4b429c968abd440bb2816dde7abde7b57e908c114122838ac2e17fa6f2b0e499`.
+- These are exact-head hosted CI results for `eb51cd3`. They are not evidence for later commits, physical-device certification, production signing, live provider interoperability or overall V3.0 acceptance.
+
+## F2.1 signed catalog verifier — local focused evidence and pending integration
+
+- Added an offline Ed25519 signed-catalog verifier with strict duplicate-key JSON parsing, canonical-payload signature verification, explicit caller-supplied trust keys, revoked-key rejection, required anti-rollback sequence floor, bounded expiry, fresh advisory metadata, canonical PyPI source URLs, exact versions/SHA-256, SPDX-expression syntax checks and PEP 503 package-name normalization.
+- Added fail-closed integration to the dependency release gate and optional signed metadata enrichment for SPDX 2.3 output. Affected/unknown advisory findings remain visible and block release.
+- Focused standalone verifier and license-policy suite: **20 passed** on Python 3.13.5 in an isolated local harness; module compileall passed. Local cryptography runtime was 46.0.4, not the repository's pinned CI environment. Bandit is not installed in this local harness.
+- Four integration regression tests were added for the real manifest/lock/gate/SBOM path. They have **not yet run** locally; the staging candidate must pass exact-head Windows/security and Android CI before it is merged into the development branch.
+- No production catalog publisher, authoritative live metadata feed, protected signing key, durable sequence store, or key-rotation/revocation service is included. A signature authenticates the configured publisher only; it does not establish that publisher data is complete or correct.
+- Staging work is isolated on `codex/f2.1-trusted-catalog-staging`; `codex/cognitive-development` and `main` are not changed by this staging work.
+
+
+## F2.1 pre-policy integration candidate — exact head `c4da6e5eb27da41a2051cb0eb688c414a6ddbd1e`
+
+- Windows [run 47289218512](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218512): **1,368 passed, 3 skipped, 0 failed** in 268.49 seconds. EXE startup, installer build and artifact upload succeeded.
+- Security job in the same run: pip-audit reported no known vulnerabilities; Bandit reported no issues at `-lll -iii`; compileall and actionlint passed.
+- Windows Setup artifact `15819943490`: 55,197,412 bytes; archive digest `sha256:756229b5130660fa20b52b23d758d27e017e6e608c888728dac8ecbe4296b61c`. Authenticode signing was skipped.
+- Android [run 47289218586](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47289218586): Gradle build/tests/lint succeeded and MainActivity started on API 35 emulator.
+- Android Debug artifact `15819016526`: 128,868,990 bytes; archive digest `sha256:b92dcdc717573d308a0fd665cfc17b71a14b2c91dfc30dd4cd0d3a6908991592`. Release APK was not built on this temporary staging head.
+- **Important:** these hosted results belong to `c4da6e5`, before the subsequent explicit LicensePolicy hardening. They are not evidence for the current staging head. The current candidate has 20 focused standalone tests passing locally; its four integrated regression tests and full Windows/security/Android workflows must pass again on its exact SHA before merge.
+
+
+## Integrated F2.1 development-branch head — 2026-12-04 — `01468df836b7bcd37d2f5086487a5df823d3e85b`
+
+- PR #7 was squash-merged into `codex/cognitive-development`; this is the exact tested development-branch head. PR #6 remains Draft.
+- Windows [run 47291797495](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47291797495): **1,370 passed, 3 skipped, 0 failed** in 247.81 seconds. App-folder build, packaged EXE startup, Inno Setup installer and artifact upload succeeded.
+- Windows security job in the same run: pip-audit reported no known vulnerabilities; Bandit reported no findings at `-lll -iii`; Python compileall and actionlint passed.
+- Windows Setup artifact `15821011343`: 55,200,541 bytes; GitHub artifact archive digest `sha256:bb7867e99454cfab05a90231e1c5885036b02553ffd02ae7f1074912eaadcafc`. Both optional Authenticode signing steps were skipped.
+- Android [run 47291795302](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47291795302): Gradle unit tests, lint, Debug and Release APK builds succeeded; MainActivity started successfully on the API 35 emulator.
+- Android Debug artifact `15819074600`: 128,868,986 bytes; archive digest `sha256:4ae9e9c156e0cc90e1ca69d2d38b749ccc96bdf810d29021674490276fafd6a3`.
+- Android unsigned Release artifact `15819159346`: 127,341,462 bytes; archive digest `sha256:20f3403f00d739fb0e92952000235e6757c3be40c91d32bdb43997473383ee8e`. Android signing-key restore and signed-release upload were skipped; the Release APK is unsigned.
+- The exact tested head is `01468df`. Later documentation-only commits do not change this code evidence. No physical-device certification, production signing, authoritative live catalog feed or overall V3.0 acceptance is claimed.
+
+
+## Strict SPDX parser follow-up — current candidate pending CI
+
+- Replaced the grammar-only SPDX parser with pinned `license-expression==30.4.4` and `boolean.py==5.0`.
+- Strict parsing validates SPDX identifiers against the bundled SPDX License List 3.26, canonicalizes aliases and includes WITH exception identifiers in the allowlist check.
+- Unknown identifiers, malformed expressions and custom LicenseRef/DocumentRef expressions are rejected by catalog schema v1.
+- PyPI reports no provenance attestation for these two parser distributions. Exact versions are pinned; the next pip-audit run is required. This is recorded as a supply-chain caveat, not as verified provenance.
+- The prior green results for `01468df` predate this dependency/parser change and must not be reused. The new exact-head Windows/security and Android CI is pending.
+
+## احترام مهلة إعادة المحاولة للمزوّد
+
+نجح 29 اختبارًا موجّهًا باستخدام `pytest -q tests/test_completion_provider_routing.py tests/test_local_model_provider.py tests/test_runtime.py tests/test_groq_cloud_v230.py` بملف مستخدم مؤقت. شملت الاختبارات مهلة رقمية وتاريخ HTTP، وتحقق الاختبار من إرسال طلب واحد فقط إذا تجاوزت مهلة المزوّد حد الانتظار التلقائي. لا طلبات API مدفوعة في هذا الفحص. البناء المستضاف والقبول على الأجهزة يعتمدان على فحوص منفصلة.
+
+## الحساب المحلي من محادثة الهاتف
+
+نجح 16 اختبارًا موجّهًا عبر `pytest -q tests/test_local_calculator.py tests/test_remote_service.py -k 'calculator or arithmetic'`. تغطي الاختبارات الأرقام العربية والفارسية، الحساب العشري، الطلبات غير الصالحة والحفاظ على الموافقة المعلقة. يتحقق اختبار التكامل من تجاوز مسار النموذج. يدعم الأمر العمليات الأربع والأقواس بدقة عشرية تصل إلى 34 رقمًا معنويًا.
+
+## فترة تهدئة المزوّد واختيار مزوّد المحادثة
+
+تستخدم الردود المتدفقة لـGroq بيانات الاعتماد نفسها التي يستخدمها مشغّل Groq. الطلبات ذات إشعار تقدّم تحترم المزوّد المختار أيضًا. إذا طلب المزوّد مهلة أطول من حد المحاولة التلقائية، يحتفظ المشغّل بها في الذاكرة ويمنع الطلبات اللاحقة خلال المهلة. اختبارات المحاكاة تغطي انتقال التهدئة بين المسارين العادي والمتدفق، واستئناف الطلب عند انقضائها، وتمنع الاتصال بـGroq عند اختيار مزوّد آخر.
+
+### حفظ المهلات القصيرة
+
+تُحفظ مهلة `Retry-After` الإيجابية للأخطاء المؤقتة داخل المشغّل حتى عند تعطيل إعادة المحاولة التلقائية. نجح 75 اختبارًا موجّهًا في `test_completion_provider_routing` و`test_model_tool_contract` و`test_groq_failure_diagnostics` و`test_local_model_provider`. اختُبرت مهلة 3 ثوانٍ و60 ثانية بساعة محاكاة، دون اتصال مدفوع.
+
+## سؤال محلي صريح من الهاتف
+
+`/local السؤال` يستخدم خادم إكمال محليًا على Windows عبر `127.0.0.1`. أدخل اسم النموذج والمنفذ في إعدادات الذكاء الاصطناعي، ضمن قسم «المحادثة المحلية». إذا تركت الحقول فارغة، يستخدم التطبيق متغيري البيئة `YAA_LOCAL_CHAT_MODEL` و`YAA_LOCAL_PORT` عند توفرهما. المنفذ الافتراضي هو 8080. لا يُستدعى أي مزوّد آخر لهذه العملية، ولا تُرسل بيانات المحادثة السابقة أو مخطط الأدوات. لا يُضاف السؤال ولا الرد إلى سجل SQLite بواسطة خدمة الهاتف، ويظل الرد مرئيًا في أحداث المحادثة. لا يتغيّر اختيار المزوّد المعتاد.
+
+نجح 192 اختبارًا عبر `pytest -q --import-mode=importlib tests/test_completion_provider_routing.py tests/test_remote_service.py tests/test_local_model_provider.py tests/test_local_calculator.py` مع ملف مستخدم مؤقت. يشمل الاختبار طلب loopback محاكى، وبقاء الموافقة المعلّقة، ومسارات المزودين الحالية. لم تُختبر جودة نموذج محلي فعلي أو هاتف Windows/Android في هذه الدفعة.
+
+### إعداد المحادثة المحلية من ويندوز
+
+تغطي اختبارات التعديل `39f0789` الحقول المحفوظة، وتطبيقها أثناء تشغيل التطبيق، والرجوع إلى متغيرات البيئة. نجح 1389 اختبارًا محليًا وتُخطّي 12. نجح بناء مثبت ويندوز وفحوص الأمان في [Windows CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47379314783)، وبناء التطبيق في [Android CI](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47379314876). لم تُستخدم أجهزة فعلية في هذا الفحص.
+
+### حماية توجيه الطلب عند تبديل المزوّد
+
+نجح 1391 اختبارًا محليًا وتُخطّي 12 باستخدام `pytest -q --import-mode=importlib` مع ملف مستخدم مؤقت. شمل الفحص حالتي تبديل المزوّد قبل الإرسال، مع الرد العادي والمتدفّق. يستدعي الاختبار إعادة ضبط المزود إلى نموذج محلي من إشعار التقدّم ويتحقق من إيقاف الطلب. لم تُستخدم أجهزة فعلية أو خدمات مدفوعة في هذا الفحص.
+
+### الحساب المحلي بصياغة طبيعية
+
+نجح 170 اختبارًا في `test_local_calculator.py` و`test_remote_service.py`. تشمل الحالات «احسب لي» و«كم يساوي» و«قديش بيطلع» مع عملية رقمية، وتتحقق من تجاوز النموذج وبقاء موافقة سابقة معلّقة. الطلبات التي تحتوي على أسعار أو أسماء ملفات تصل إلى مسار المحادثة المعتاد. نُفذت الاختبارات دون طلبات API مدفوعة أو أجهزة فعلية.
+
+اكتملت فحوص التعديل السابق `630de48` بنجاح على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47414679635) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47414679623).
+
+### كتابة مسودة ChatGPT من الهاتف
+
+نجح 191 اختبارًا محليًا في `test_browser_extension_worker.py` و`test_remote_service.py` و`test_remote_computer.py`، وفحص `node --check browser_extension/background.js`. تحاكي الاختبارات الخانة القابلة للتحرير وخانة النص العادية، والتحقق من التركيز قبل إدخال النص، ورفض الطلب المنتهي قبل الإدخال. لم تُجرَ تجربة على موقع ChatGPT الحي أو هاتف ولابتوب فعليين.
+
+نجح بناء تعديل الحساب السابق `563f2a4` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47476103913) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47476103862).
+
+### نتيجة بث الميكروفون المباشر
+
+نجح 94 اختبار Android باستخدام `gradlew --offline :app:testDebugUnitTest` مع JDK 17 وAndroid SDK محليين وبيئة Python لحزم الصوت. نجح 15 اختبارًا وتُخطّي 5 في `test_home_hosting.py` و`test_windows_audio_route.py`. يرفض الهاتف تأكيد اكتمال البث إذا كان رد ويندوز ناقصًا أو غير صالح. لم يُختبر مدخل صوت ChatGPT على أجهزة فعلية.
+
+نجح بناء التعديل السابق `0cb8824` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47479748809) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47479748811).
+
+### فحص مخرج الصوت قبل بدء بث الميكروفون
+
+نجحت 46 حالة وتُخطّي 5 في `test_home_hosting.py` و`test_windows_audio_route.py` و`test_relay.py`. يشمل الفحص طلب HTTPS الموثّق، ورفض الفحص عند تعطيل التحكم أو غياب المخرج، وفتح المخرج وإغلاقه دون إرسال صوت. نجح أيضًا `gradlew --offline :app:testDebugUnitTest` مع بيئة Android المحلية. اختبار نقل الملفات عبر الوسيط نجح محليًا بعد أن انتهت مهلته في بناء ويندوز السابق `47482090512`.
+
+### فحص مخرج الصوت عبر الوسيط المشفّر
+
+نجح 46 اختبارًا محليًا وتُخطّي 5 في `test_relay.py` و`test_home_hosting.py` و`test_windows_audio_route.py`. وفّرت محاكاة WASAPI فحص فتح المخرج وإغلاقه دون تشغيل صوت أو حجز جلسة تسجيل، وفحص رفض الطلب عند تعطيل التحكم أو غياب المخرج. نجح أيضًا `gradlew --offline :app:testDebugUnitTest`. لا تشمل هذه النتائج اختبار شبكة خارجية على أجهزة فعلية.
+
+### حفظ مخرج المايك من إعدادات ويندوز
+
+نجح 63 اختبارًا محليًا وتُخطّي 5 في `test_home_hosting.py` و`test_remote_settings.py` و`test_relay.py` و`test_windows_audio_route.py`. يغطي الاختبار توصيل الإعداد المحفوظ إلى الاستضافة المباشرة والوسيط، وأولوية الاسم المحفوظ، وتعطيل معاينة الوسيط عند عدم منح الإذن، وعدم إتاحة المايك عبر اتصال HTTP المحلي. لم تُستخدم أجهزة فعلية.
+
+### اختيار الكابل وفحصه من واجهة ويندوز
+
+نجحت 78 حالة في الاختبارات الموجّهة، ونجح 1417 اختبارًا وتُخطّي واحد في المجموعة الكاملة `pytest -q --import-mode=importlib` مع Xvfb وملف مستخدم مؤقت. اختبر Tk اختيار مخرج WASAPI فريد وفتح المخرج وإغلاقه وحفظ اختيار المستخدم. استخدم الاختبار جهاز صوت محاكى. نجح بناء الدفعة السابقة `87ecbf3` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47483648535) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47483648609).
+
+### فحص وصول الصوت بين طرفي الكابل
+
+نجح 1417 اختبارًا محليًا وتُخطّي واحد في `pytest -q --import-mode=importlib` مع Xvfb. غطّت الاختبارات تمرير مدخل ومخرج صريحين من واجهة الإعدادات، والتحقق من نمط الإشارتين بالترتيب وفشل التحقق عند غياب الإشارة. أجهزة WASAPI في الفحص محاكاة، وأمر التشخيص القديم ما زال متاحًا.
+
+### اختيار النموذج المحلي لأسئلة الرأي
+
+نجح 190 اختبارًا محليًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_settings_provider_choice.py`. تحقّق الاختبار من إجابة سؤال رأي محليًا، ومن عدم الاتصال بالمزوّد المعتاد أو بدء مهمة إذا تعطل النموذج المحلي، ومن الحفاظ على الموافقة المعلقة وعدم كتابة المحادثة في السجل. لم تُستخدم خدمات مدفوعة أو أجهزة فعلية.
+
+### فحص النموذج المحلي من محادثة الهاتف
+
+نجح 192 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_model_provider.py`. يرسل `/local_check` جملة اختبار ثابتة إلى النموذج المحلي فقط ويعرض حالة الرد، من دون إظهار محتوى الرد أو تمرير المحادثة أو محاولة الاتصال بمزوّد سحابي. الاختبارات آلية دون أجهزة فعلية أو خدمات مدفوعة.
+
+### مهلة إعادة المحاولة للنموذج المحلي
+
+نجح 215 اختبارًا في `test_completion_provider_routing.py` و`test_model_tool_contract.py` و`test_local_model_provider.py` و`test_remote_service.py`. تتحقق المحاكاة من منع الطلبات المحلية قبل انقضاء مهلة الخادم، واستئناف وصولها بعدها، واستمرار المسار المعتاد بشكل مستقل. استُخدمت ساعة وردود محاكية دون طلبات مدفوعة.
+
+### أوامر اللغة المحلية
+
+نجح 196 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_model_provider.py`. شملت الاختبارات مسارات التلخيص والترجمة إلى العربية والإنجليزية مع إبقاء الموافقة المعلقة. نجح بناء الدفعة السابقة `2a5e560` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47487581305) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47487581385).
+
+### صيغ عربية مباشرة للتلخيص والترجمة
+
+نجح 198 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_settings_provider_choice.py`. تشمل المحاكاة اللهجة الأردنية والتلخيص والترجمة إلى العربية والإنجليزية. تُعالج النصوص كمادة للترجمة أو التلخيص، دون استدعاء أدوات الكمبيوتر أو مزود سحابي. نجح بناء الدفعة السابقة `f447490` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47507639033) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47507639031).
+
+### شفافية مسار المحادثة
+
+نجح 198 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py`. يتحقق اختبار التكامل من أن `/route` لا يستدعي النموذج ولا يغير الموافقة المعلقة ولا يعرض مسار محادثة أخرى. نجح بناء `292282e` السابق على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47521994872) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47521994755).
+
+### النسب المئوية وإعادة الصياغة
+
+نجح 222 اختبارًا في `test_remote_service.py` و`test_completion_provider_routing.py` و`test_local_calculator.py` و`test_settings_provider_choice.py`. غطّت الاختبارات علامة النسبة العربية والإنجليزية، والنسب العشرية، وإعادة صياغة نص يحمل صيغة أمر مع بقاء الموافقة المعلّقة وعدم استدعاء أدوات أو مزود سحابي.
+
+### استرجاع قائمة المهام والذاكرة العرضية
+
+نجح 212 اختبارًا في `test_remote_service.py` و`test_workflow_graph.py`. تحققت المحاكاة بعد إعادة فتح قاعدة البيانات من ترتيب الإجراءات غير المحسومة، وعرض أحدث سجل متابعة دون تكرار السجل الأصلي، وتصفية التجارب، ومنع وصول الجلسة الخاصة أو المختلفة للبيانات. لم تُستخدم أجهزة فعلية.
+
+نجح أيضًا `gradlew --offline :app:testDebugUnitTest` باستخدام JDK 17 وAndroid SDK المحليين، وشمل تجميع واجهة أندرويد المحدّثة.
+
+### قراءة سجل المهام خارج الطابور
+
+نجح 1436 اختبارًا وتُخطّي واحد في `pytest -q --import-mode=importlib` مع Xvfb وملف مستخدم مؤقت، ونجح `gradlew --offline :app:testDebugUnitTest`. يختبر التكامل وصول القائمة عبر الوسيط بينما عامل المحادثة محجوب، ورفض تحديد جلسة من الرابط، والتحقق من مفتاح الاقتران على HTTPS. نجح بناء الدفعة السابقة `7e23564` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47538498284) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47538498272).

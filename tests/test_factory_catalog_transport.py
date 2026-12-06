@@ -112,7 +112,9 @@ def test_osv_querybatch_posts_only_to_fixed_endpoint_and_bounds_batch():
     method, url, options = session.calls[0]
     assert method == "POST"
     assert url == "https://api.osv.dev/v1/querybatch"
-    assert options["json"]["queries"][0]["package"]["ecosystem"] == "PyPI"
+    assert b'"ecosystem":"PyPI"' in options["data"]
+    assert options["headers"]["Content-Type"] == "application/json"
+    assert result.request_sha256 == sha256(options["data"]).hexdigest()
     assert result.body == b'{"results":[{}]}'
     with pytest.raises(CatalogTransportError):
         transport.fetch_osv_querybatch([])

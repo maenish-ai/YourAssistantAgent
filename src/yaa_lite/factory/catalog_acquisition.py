@@ -30,6 +30,8 @@ class CatalogSourceFetch:
     etag: str | None
     last_modified: str | None
     response_sha256: str
+    request_sha256: str | None = None
+    request_packages: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,13 @@ class FetchedOSVAliases:
     source_fetches: tuple[CatalogSourceFetch, ...]
 
 
-def _fetch_record(source: str, url: str, response: CatalogHTTPResponse) -> CatalogSourceFetch:
+def _fetch_record(
+    source: str,
+    url: str,
+    response: CatalogHTTPResponse,
+    *,
+    request_packages: Sequence[tuple[str, str]] = (),
+) -> CatalogSourceFetch:
     if not isinstance(response, CatalogHTTPResponse):
         raise CatalogSourceError("Catalog transport returned an invalid response record.")
     if not isinstance(response.body, bytes) or sha256(response.body).hexdigest() != response.response_sha256:
@@ -61,6 +69,17 @@ def _fetch_record(source: str, url: str, response: CatalogHTTPResponse) -> Catal
         datetime.strptime(response.fetched_at, "%Y-%m-%dT%H:%M:%SZ")
     except ValueError as exc:
         raise CatalogSourceError("Catalog transport retrieval timestamp is invalid.") from exc
+    if response.request_sha256 is not None and (
+        not isinstance(response.request_sha256, str)
+        or len(response.request_sha256) != 64
+        or any(character not in "0123456789abcdef" for character in response.request_sha256)
+    ):
+        raise CatalogSourceError("Catalog transport request digest is invalid.")
+    if source == "osv-querybatch":
+        if response.request_sha256 is None or not request_packages:
+            raise CatalogSourceError("OSV querybatch provenance must include its canonical request digest and package scope.")
+    elif response.request_sha256 is not None or request_packages:
+        raise CatalogSourceError("Unexpected request-body provenance for a metadata GET request.")
     return CatalogSourceFetch(
         source=source,
         url=url,
@@ -69,6 +88,8 @@ def _fetch_record(source: str, url: str, response: CatalogHTTPResponse) -> Catal
         etag=response.etag,
         last_modified=response.last_modified,
         response_sha256=response.response_sha256,
+        request_sha256=response.request_sha256,
+        request_packages=tuple(sorted(set(request_packages))),
     )
 
 
@@ -110,7 +131,13 @@ def fetch_osv_advisory_evidence(
 
     def fetch_batch(queries: list[dict]) -> bytes:
         response = transport.fetch_osv_querybatch(queries)
-        records.append(_fetch_record("osv-querybatch", endpoint, response))
+        scope = []
+        for query in queries:
+            package = query.get("package") if isinstance(query, dict) else None
+            if not isinstance(package, dict) or not isinstance(package.get("name"), str) or not isinstance(query.get("version"), str):
+                raise CatalogSourceError("OSV querybatch provenance scope is invalid.")
+            scope.append((package["name"], query["version"]))
+        records.append(_fetch_record("osv-querybatch", endpoint, response, request_packages=scope))
         return response.body
 
     advisories = collect_osv_advisories(packages, fetch_batch)

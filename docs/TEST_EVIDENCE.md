@@ -584,3 +584,21 @@ This documentation-only head completed all Windows/security and Android hosted w
 - F2.1 includes bounded PyPI artifact/Core Metadata parsing, redirect-safe PyPI/OSV transport, retrieval provenance, OSV alias resolution and cross-source reconciliation with focused tests.
 - These are hosted Windows/Android emulator results. No physical-device or independent security review is implied. Setup and Android Release artifacts are unsigned; artifacts expire 2027-01-05.
 - Package archives are not downloaded, dependencies are not installed, and generated/package code is not executed. F2.1 publisher v2, independently anchored anti-rollback/equivocation and F3 OS isolation remain open.
+
+
+## 2026-12-06 — artifact-specific catalog v2 development batch (hosted CI pending)
+
+The exact local checkout was restored from the checksum-verified bootstrap bundle at base `daac5381a8de0d8ef052148a5423d714d7619dbd` on `codex/cognitive-development`. The catalog-v2 source/test changes and bootstrap ShellCheck correction are included in one coherent development-branch candidate; hosted CI for the resulting source head must be checked before acceptance.
+
+- Factory suite: `PYTHONPATH=src python -m pytest -q tests/test_factory*` — **201 passed**, 1 third-party pytest deprecation warning.
+- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot tests — **136 passed**, 1 third-party pytest deprecation warning.
+- `python -m compileall -q src relay_server`: passed.
+- `python launcher.py --self-test`: passed (exit 0).
+- Browser extension `node --check` for `background.js` and `options.js`: passed.
+- Bootstrap wheelhouse SHA-256 manifest verification: passed; the wheelhouse was installed offline for local test execution.
+- `git diff --check`: passed.
+- Exact-base Windows/security workflow `47685515625` failed at `actionlint`/ShellCheck with `SC2035` on `sha256sum *.whl` in `.github/workflows/bootstrap-development-checkout.yml`; the command is corrected to `sha256sum -- ./*.whl` in this batch. Local `actionlint` could not be run because the Go module download was unavailable in this network-restricted runtime; hosted exact-head validation is required.
+- Exact-base Android workflow `47685515663` passed, but it predates this batch and is not evidence for the new source.
+- Full Linux suite: incomplete/not claimed. The focused factory and ZIP/file/backup selections above are complete and separately counted.
+
+The v2 implementation remains metadata-only. Production signing-key custody, trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchoring, independent security review and F3 OS isolation remain open. Package downloads, dependency installation and generated-code execution remain disabled.

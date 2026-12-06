@@ -50,7 +50,7 @@ class FakeTransport(CatalogHTTPTransport):
         return self.osv_details[identifier]
 
 
-def _response(body, *, second=0):
+def _response(body, *, second=0, request_sha256=None):
     return CatalogHTTPResponse(
         body=body,
         fetched_at=f"2026-12-06T16:0{second}:00Z",
@@ -58,6 +58,7 @@ def _response(body, *, second=0):
         etag=f'"etag-{second}"',
         last_modified=None,
         response_sha256=sha256(body).hexdigest(),
+        request_sha256=request_sha256,
     )
 
 
@@ -135,7 +136,7 @@ def test_pypi_acquisition_rejects_malformed_retrieval_timestamp():
 def test_osv_acquisition_preserves_each_paginated_response_timestamp_and_digest():
     first = json.dumps({"results": [{"vulns": [{"id": "CVE-2026-12345"}], "next_page_token": "page-2"}]}).encode()
     second = json.dumps({"results": [{"vulns": [{"id": "CVE-2026-12345"}]}]}).encode()
-    transport = FakeTransport(osv_pages=[_response(first), _response(second, second=1)])
+    transport = FakeTransport(osv_pages=[_response(first, request_sha256="f" * 64), _response(second, second=1, request_sha256="e" * 64)])
 
     fetched = fetch_osv_advisory_evidence(transport, [("requests", "2.32.3")])
 
@@ -144,6 +145,8 @@ def test_osv_acquisition_preserves_each_paginated_response_timestamp_and_digest(
     assert [item.response_sha256 for item in fetched.source_fetches] == [sha256(first).hexdigest(), sha256(second).hexdigest()]
     assert fetched.source_fetches[0].source == "osv-querybatch"
     assert fetched.source_fetches[1].fetched_at == "2026-12-06T16:01:00Z"
+    assert fetched.source_fetches[0].request_sha256 == "f" * 64
+    assert fetched.source_fetches[0].request_packages == (("requests", "2.32.3"),)
     assert transport.osv_calls[1][0]["page_token"] == "page-2"
 
 

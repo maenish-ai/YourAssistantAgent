@@ -16,6 +16,12 @@ from typing import Mapping
 
 from .contract import ProjectManifest, validate_manifest
 from .generator import manifest_digest
+from .catalog_v2 import (
+    CatalogV2Error,
+    VerifiedCatalogV2,
+    catalog_v2_metadata_for_lock,
+    evaluate_dependency_catalog_v2,
+)
 from .trusted_catalog import (
     LicensePolicy,
     TrustedCatalogError,
@@ -282,7 +288,7 @@ def create_spdx_sbom(
     lock: DependencyLock,
     *,
     created_at: str,
-    catalog: VerifiedCatalog | None = None,
+    catalog: VerifiedCatalog | VerifiedCatalogV2 | None = None,
 ) -> bytes:
     """Create an SPDX 2.3 SBOM, optionally enriching it from a verified catalog.
 
@@ -292,7 +298,12 @@ def create_spdx_sbom(
     """
     _validate_lock_object(lock)
     catalog_metadata = {}
-    if catalog is not None:
+    if isinstance(catalog, VerifiedCatalogV2):
+        try:
+            catalog_metadata = catalog_v2_metadata_for_lock(lock, catalog)
+        except CatalogV2Error as exc:
+            raise DependencyLockError("Signed catalog v2 metadata does not match the dependency lock.") from exc
+    elif catalog is not None:
         try:
             catalog_metadata = catalog_metadata_for_lock(lock, catalog)
         except TrustedCatalogError as exc:
@@ -308,18 +319,35 @@ def create_spdx_sbom(
     for index, item in enumerate(lock.dependencies, start=1):
         spdx_id = f"SPDXRef-Package-{index}"
         metadata = catalog_metadata.get((normalize_package_name(item.name), item.version))
+        if isinstance(catalog, VerifiedCatalogV2) and metadata is not None:
+            release, artifact = metadata
+            download_location = artifact.url
+            declared_license = artifact.license_expression
+        else:
+            release, artifact = None, None
+            download_location = metadata.source_url if metadata else "NOASSERTION"
+            declared_license = metadata.license_expression if metadata else "NOASSERTION"
         package = {
             "name": item.name,
             "SPDXID": spdx_id,
             "versionInfo": item.version,
-            "downloadLocation": metadata.source_url if metadata else "NOASSERTION",
+            "downloadLocation": download_location,
             "filesAnalyzed": False,
             "licenseConcluded": "NOASSERTION",
-            "licenseDeclared": metadata.license_expression if metadata else "NOASSERTION",
+            "licenseDeclared": declared_license,
             "copyrightText": "NOASSERTION",
             "checksums": [{"algorithm": "SHA256", "checksumValue": item.sha256}],
         }
-        if metadata is not None:
+        if release is not None and artifact is not None:
+            advisory_ids = ", ".join(sorted(set(release.pypi_advisory_ids) | set(release.osv_advisory_ids))) or "none"
+            package["sourceInfo"] = (
+                f"Signed catalog v2 {catalog.catalog_id} sequence {catalog.sequence}; "
+                f"registry pypi.org; artifact {artifact.filename}; "
+                f"Core Metadata SHA-256 {artifact.core_metadata_sha256}; "
+                f"advisory status {release.advisory_status}; "
+                f"checked at {release.advisory_checked_at}; advisory IDs: {advisory_ids}"
+            )
+        elif metadata is not None:
             advisory_ids = ", ".join(metadata.advisory_ids) if metadata.advisory_ids else "none"
             package["sourceInfo"] = (
                 f"Signed catalog {catalog.catalog_id} sequence {catalog.sequence}; "
@@ -351,11 +379,17 @@ def create_spdx_sbom(
 def evaluate_dependency_release_gate(
     lock: DependencyLock,
     *,
-    catalog: VerifiedCatalog | None = None,
+    catalog: VerifiedCatalog | VerifiedCatalogV2 | None = None,
     license_policy: LicensePolicy | None = None,
 ) -> DependencyGateResult:
     """Fail closed without signed, current source/license/advisory evidence."""
     _validate_lock_object(lock)
+    if isinstance(catalog, VerifiedCatalogV2):
+        try:
+            result = evaluate_dependency_catalog_v2(lock, catalog, license_policy=license_policy)
+        except CatalogV2Error as exc:
+            return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
+        return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)
     if catalog is not None:
         try:
             result = evaluate_dependency_catalog(lock, catalog, license_policy=license_policy)

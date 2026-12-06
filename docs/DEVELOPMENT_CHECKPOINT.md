@@ -435,3 +435,11 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
 - `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
 - Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+## 2026-12-06 — F2.1 artifact-specific catalog v2 candidate
+
+- Source base: `daac5381a8de0d8ef052148a5423d714d7619dbd` on `codex/cognitive-development`.
+- Schema-v2 artifact-specific verifier and dependency-gate/SBOM integration implemented; v1 compatibility retained.
+- Local verification: 201 factory tests and 136 ZIP/file/backup regression tests passed; compileall, launcher self-test, browser-extension syntax, wheelhouse checksum and `git diff --check` passed.
+- Corrected bootstrap workflow ShellCheck `SC2035` issue from exact-base Windows/security workflow `47685515625`. New exact-head Windows/security and Android runs are required before treating the batch as hosted-CI verified.
+- Production trust publisher/key custody, trust-bundle lifecycle, independent anti-rollback/equivocation anchor, F3 OS isolation and independent review remain open. Keep package acquisition and execution disabled.

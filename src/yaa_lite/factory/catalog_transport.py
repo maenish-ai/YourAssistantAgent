@@ -47,6 +47,7 @@ class CatalogHTTPResponse:
     etag: str | None
     last_modified: str | None
     response_sha256: str
+    request_sha256: str | None = None
 
 
 def _server_date(value: object) -> str | None:
@@ -139,7 +140,7 @@ class CatalogHTTPTransport:
             raise CatalogTransportError("OSV querybatch contains an invalid query.")
         payload = {"queries": [dict(q) for q in queries]}
         try:
-            encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+            encoded = json.dumps(payload, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
         except (TypeError, ValueError, RecursionError) as exc:
             raise CatalogTransportError("OSV querybatch is not valid JSON data.") from exc
         if len(encoded) > MAX_OSV_REQUEST_BYTES:
@@ -176,12 +177,24 @@ class CatalogHTTPTransport:
             allowed = bool(_ADVISORY_ID.fullmatch(identifier)) and parsed.path == f"/v1/vulns/{identifier}"
         if not allowed:
             raise CatalogTransportError("Catalog request is outside the source allowlist.")
+        request_body = None
+        request_digest = None
+        headers = {"Accept": accept}
+        if json_body is not None:
+            try:
+                request_body = json.dumps(
+                    json_body, sort_keys=True, ensure_ascii=True, separators=(",", ":")
+                ).encode("utf-8")
+            except (TypeError, ValueError, RecursionError, UnicodeEncodeError) as exc:
+                raise CatalogTransportError("Catalog request body is not valid canonical JSON data.") from exc
+            request_digest = sha256(request_body).hexdigest()
+            headers["Content-Type"] = "application/json"
         try:
             response = self._session.request(
                 method,
                 url,
-                json=json_body,
-                headers={"Accept": accept},
+                data=request_body,
+                headers=headers,
                 timeout=(_CONNECT_TIMEOUT_SECONDS, _READ_TIMEOUT_SECONDS),
                 allow_redirects=False,
                 stream=True,
@@ -224,6 +237,7 @@ class CatalogHTTPTransport:
                 etag=_safe_header(headers.get("ETag")),
                 last_modified=_safe_header(headers.get("Last-Modified")),
                 response_sha256=sha256(body).hexdigest(),
+                request_sha256=request_digest,
             )
         finally:
             response.close()

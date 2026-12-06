@@ -1040,3 +1040,11 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
 - `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
 - Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+## 2026-12-06 — F2.1 artifact-specific signed catalog v2 development batch
+
+- Restored the exact development checkout at base `daac5381a8de0d8ef052148a5423d714d7619dbd` from the verified bootstrap bundle and pinned Python wheelhouse.
+- Added the artifact-aware catalog v2 model/verifier and wired it into dependency release-gate and SPDX SBOM paths without removing v1 compatibility. OSV request digests are bound to exact normalized package/version scopes; advisory status is recomputed from complete PyPI/OSV/alias evidence.
+- Local evidence: 201 factory tests passed; 136 ZIP/file/backup regression tests passed; compileall, launcher self-test, browser-extension syntax, wheelhouse checksums and diff whitespace checks passed.
+- Corrected the bootstrap workflow ShellCheck `SC2035` failure by using `sha256sum -- ./*.whl`. Exact-head Windows/security and Android CI for this batch remain pending.
+- Production publisher/key custody, trust-bundle lifecycle, independent anti-rollback/equivocation anchor and F3 OS isolation remain open; dependency acquisition and execution stay disabled.

@@ -93,10 +93,38 @@ from .catalog_aliases import (
     resolve_osv_advisory_aliases,
     reconcile_osv_alias_evidence,
 )
+from .catalog_v2 import (
+    CatalogV2Artifact,
+    CatalogV2Error,
+    CatalogV2GateResult,
+    CatalogV2OSVDetail,
+    CatalogV2Package,
+    CatalogV2SourceEvidence,
+    VerifiedCatalogV2,
+    build_catalog_v2_payload,
+    catalog_v2_metadata_for_lock,
+    catalog_v2_package_from_acquisition,
+    evaluate_dependency_catalog_v2,
+    sign_catalog_v2,
+    verify_signed_catalog_v2,
+)
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "BUILD_PROFILES",
+    "CatalogV2Artifact",
+    "CatalogV2Error",
+    "CatalogV2GateResult",
+    "CatalogV2OSVDetail",
+    "CatalogV2Package",
+    "CatalogV2SourceEvidence",
+    "VerifiedCatalogV2",
+    "build_catalog_v2_payload",
+    "catalog_v2_metadata_for_lock",
+    "catalog_v2_package_from_acquisition",
+    "evaluate_dependency_catalog_v2",
+    "sign_catalog_v2",
+    "verify_signed_catalog_v2",
     "reconcile_osv_alias_evidence",
     "resolve_osv_advisory_aliases",
     "parse_osv_vulnerability_detail",

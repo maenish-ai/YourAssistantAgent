@@ -177,3 +177,19 @@ This is a design/acceptance finding from source review, not an implementation cl
 - Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
 - `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
 - Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+
+## 2026-12-06 — artifact-specific signed catalog v2 development batch
+
+The schema-v2 implementation is checkpointed as a development-branch candidate based on `daac5381a8de0d8ef052148a5423d714d7619dbd`; exact-head hosted CI is pending.
+
+- Added `src/yaa_lite/factory/catalog_v2.py` with a distinct schema/envelope version 2. A package release is represented separately from its wheel/sdist artifacts, retaining filename, type, compatibility fields, yanked state, exact file URL, SHA-256, Core Metadata version, sidecar SHA-256 and artifact-specific SPDX License-Expression.
+- Each release binds the PyPI release JSON digest, every artifact sidecar digest, PyPI advisory IDs, OSV query results, OSV vulnerability-detail aliases and source retrieval evidence. The verifier recomputes `clear`/`affected`/`unknown` from completeness and alias evidence instead of trusting a publisher-provided status.
+- OSV query provenance records the canonical request-body SHA-256 and exact normalized package/version scope. The verifier binds each release's OSV response hashes to requests that included that release.
+- Added acquisition-to-v2-record composition, canonical payload building, injected-Ed25519-key signing, strict offline signature/schema verification, exact lock artifact matching, yanked-artifact rejection, explicit SPDX allowlist enforcement and exact-artifact SPDX SBOM enrichment.
+- Integrated v2 into the existing dependency release-gate and SBOM paths while retaining v1 compatibility. The signing function accepts a caller-supplied private-key object; it does not provision, persist or retrieve production signing keys.
+- Local factory suite: 201 passed. ZIP/file/backup regression selection: 136 passed. Compileall, launcher self-test, browser-extension syntax checks, wheelhouse checksum verification and `git diff --check` passed. Exact-head Windows/security and Android CI for this batch are still required.
+
+### Remaining production gates
+
+This batch does **not** provide production key custody, signed trust-bundle lifecycle, durable sequence/digest ledger transactions, or an independent monotonic anti-rollback/equivocation anchor. The local encrypted profile database/secret is rollbackable through profile restore and is not an independent anchor. Keep dependency acquisition and execution blocked until those trust operations and F3 OS isolation are independently reviewed and accepted.

@@ -1048,3 +1048,10 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - Local evidence: 201 factory tests passed; 136 ZIP/file/backup regression tests passed; compileall, launcher self-test, browser-extension syntax, wheelhouse checksums and diff whitespace checks passed.
 - Corrected the bootstrap workflow ShellCheck `SC2035` failure by using `sha256sum -- ./*.whl`. Exact-head Windows/security and Android CI for this batch remain pending.
 - Production publisher/key custody, trust-bundle lifecycle, independent anti-rollback/equivocation anchor and F3 OS isolation remain open; dependency acquisition and execution stay disabled.
+
+## 2026-12-06 — F2.1 catalog v2 exact-head CI confirmation
+
+- Source SHA `53a33916bb98872a33a1b15e429470f7af0a1984` passed exact-head Windows/security CI: 1511 passed, 3 skipped; packaged startup self-test, `pip-audit --strict`, Bandit and `actionlint` succeeded.
+- Exact-head Android CI passed Gradle build and API 35 emulator startup (`MainActivity` started successfully).
+- Bootstrap checkout and pinned wheelhouse artifacts were produced with recorded SHA-256 digests; Windows setup and Android debug/unsigned artifacts were produced with recorded digests.
+- Next work is the trust-bundle lifecycle and independent monotonic anchor; the v2 release gate must require an anchor-accepted receipt. Production acquisition/execution remains disabled.

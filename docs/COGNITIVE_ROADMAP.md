@@ -430,3 +430,7 @@ The next implementation task remains the F2.1 artifact-aware catalog and authori
 ## 2026-12-06 — F2.1 artifact-specific catalog v2 development checkpoint
 
 The artifact-specific schema-v2 verifier and its dependency-gate/SBOM integration are implemented on the development candidate and pass the focused local factory and ZIP/file/backup regression selections (201 + 136 tests). The new schema binds per-artifact hashes/Core Metadata, PyPI/OSV source provenance, exact OSV request scope and alias evidence. Exact-head hosted CI is pending. The production publisher, key custody/trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchor and F3 OS isolation/review remain mandatory; no dependency installation or generated-code execution is enabled.
+
+## 2026-12-06 — F2.1 catalog v2 hosted CI confirmation
+
+The artifact-specific schema-v2 implementation passed exact-head Windows/security CI (1511 passed, 3 skipped) and Android Gradle/emulator startup CI. The next dependency-security milestone is the signed trust-bundle lifecycle, protected signer-key rotation/revocation and durable ledger coordinated with an independent monotonic anchor; the dependency release gate must reject catalogs lacking an anchor-accepted receipt. Production package acquisition/execution remains disabled until F2.1 trust operations and F3 OS isolation/review are complete.

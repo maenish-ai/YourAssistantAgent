@@ -586,19 +586,26 @@ This documentation-only head completed all Windows/security and Android hosted w
 - Package archives are not downloaded, dependencies are not installed, and generated/package code is not executed. F2.1 publisher v2, independently anchored anti-rollback/equivocation and F3 OS isolation remain open.
 
 
-## 2026-12-06 — artifact-specific catalog v2 development batch (hosted CI pending)
+## 2026-12-06 — artifact-specific catalog v2 candidate (exact-head CI passed)
 
-The exact local checkout was restored from the checksum-verified bootstrap bundle at base `daac5381a8de0d8ef052148a5423d714d7619dbd` on `codex/cognitive-development`. The catalog-v2 source/test changes and bootstrap ShellCheck correction are included in one coherent development-branch candidate; hosted CI for the resulting source head must be checked before acceptance.
+Tested source SHA: `53a33916bb98872a33a1b15e429470f7af0a1984` on `codex/cognitive-development` (PR #8, Draft).
 
-- Factory suite: `PYTHONPATH=src python -m pytest -q tests/test_factory*` — **201 passed**, 1 third-party pytest deprecation warning.
-- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot tests — **136 passed**, 1 third-party pytest deprecation warning.
+### Local exact-checkout validation
+- `PYTHONPATH=src python -m pytest -vv -o faulthandler_timeout=10 tests/test_factory*` — **201 passed** in 31.12s, 1 third-party pytest deprecation warning.
+- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot selection — **136 passed** in 22.76s, 1 third-party pytest deprecation warning.
 - `python -m compileall -q src relay_server`: passed.
-- `python launcher.py --self-test`: passed (exit 0).
+- `python launcher.py --self-test`: passed.
 - Browser extension `node --check` for `background.js` and `options.js`: passed.
-- Bootstrap wheelhouse SHA-256 manifest verification: passed; the wheelhouse was installed offline for local test execution.
-- `git diff --check`: passed.
-- Exact-base Windows/security workflow `47685515625` failed at `actionlint`/ShellCheck with `SC2035` on `sha256sum *.whl` in `.github/workflows/bootstrap-development-checkout.yml`; the command is corrected to `sha256sum -- ./*.whl` in this batch. Local `actionlint` could not be run because the Go module download was unavailable in this network-restricted runtime; hosted exact-head validation is required.
-- Exact-base Android workflow `47685515663` passed, but it predates this batch and is not evidence for the new source.
-- Full Linux suite: incomplete/not claimed. The focused factory and ZIP/file/backup selections above are complete and separately counted.
+- Bootstrap wheelhouse SHA-256 manifest verification and `git diff --check`: passed.
 
-The v2 implementation remains metadata-only. Production signing-key custody, trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchoring, independent security review and F3 OS isolation remain open. Package downloads, dependency installation and generated-code execution remain disabled.
+### Exact-head hosted verification
+- Windows/security workflow [47691435639](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47691435639): **success**. Windows suite: **1511 passed, 3 skipped** in 317.20s. Packaged startup self-test passed. `pip-audit --strict`, Bandit (`-lll -iii`), `compileall` and `actionlint` passed. The earlier ShellCheck `SC2035` issue in the bootstrap checksum command was fixed in this commit.
+- Android workflow [47691435610](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47691435610): **success**. Gradle build succeeded; API 35 emulator booted and `MainActivity` started. This is not a physical-device test.
+- Exact checkout bootstrap [47691430813](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47691430813): **success**. Checkout bundle artifact digest: `sha256:db667fc9a7008cce175c23fdd6f8a183859d8fa4a9b042ebe3dd307dc7e5f9e7`; pinned wheelhouse artifact digest: `sha256:bbaf33722a02e83c0d71428fab11afd31b4265810b5e7934aff44af267b69787`.
+
+### Build artifact SHA-256
+- Windows Setup v6.0.0: `sha256:ce51b54ef5971c8b92f34fbdeb60cc08aa8c87158343d5c8d84a620dfd5b8d9c`.
+- Android Debug v1.8.10: `sha256:3809e8348c295f5b7a87e1af24b6a4480b027d3958784c4b5459c604c8c46678`.
+- Android Unsigned v1.8.10: `sha256:4940ed1e47d450eb14e7477fb2abea2efec58817a84ed600ded6517c6afeec86`.
+
+The full Linux suite is not claimed. Physical Windows/Android device testing, live provider/network/browser/audio validation, production publisher/key custody, signed trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchor, F3 OS isolation and independent security review remain open. Dependency acquisition, installation and generated-code execution remain disabled.

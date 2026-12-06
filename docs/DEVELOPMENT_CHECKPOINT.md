@@ -443,3 +443,11 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Local verification: 201 factory tests and 136 ZIP/file/backup regression tests passed; compileall, launcher self-test, browser-extension syntax, wheelhouse checksum and `git diff --check` passed.
 - Corrected bootstrap workflow ShellCheck `SC2035` issue from exact-base Windows/security workflow `47685515625`. New exact-head Windows/security and Android runs are required before treating the batch as hosted-CI verified.
 - Production trust publisher/key custody, trust-bundle lifecycle, independent anti-rollback/equivocation anchor, F3 OS isolation and independent review remain open. Keep package acquisition and execution disabled.
+
+## 2026-12-06 — F2.1 exact-head CI verified
+
+- Tested source SHA: `53a33916bb98872a33a1b15e429470f7af0a1984`.
+- Windows/security: PASS, 1511 passed / 3 skipped; `pip-audit`, Bandit, `actionlint` and packaged startup self-test passed.
+- Android: PASS, Gradle build and API 35 emulator startup smoke test passed; physical device testing remains open.
+- Local focused regression: 201 factory tests + 136 ZIP/file/backup tests passed.
+- Next: trust-bundle lifecycle and independent monotonic anti-rollback/equivocation anchor; require anchored acceptance in the v2 release gate. Keep acquisition and execution disabled pending F3 OS isolation and independent review.

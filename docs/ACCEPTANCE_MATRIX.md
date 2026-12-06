@@ -784,3 +784,10 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 - Implemented a schema-v2 artifact-specific verifier that binds PyPI release JSON, each artifact's SHA-256 and Core Metadata sidecar, OSV query request/response provenance, OSV alias detail, SPDX expression and exact dependency-lock artifact selection.
 - v2 is integrated into the existing release-gate/SBOM APIs while v1 compatibility remains. Local tests: **201 factory tests** and **136 ZIP/file/backup regression tests** passed; compileall, launcher self-test, browser-extension syntax and diff checks passed.
 - Status remains **PARTIAL / NOT PRODUCTION ACCEPTED**. Hosted exact-head Windows/security and Android CI are pending; production publisher, protected signing-key custody, trust-bundle rotation/revocation, independent monotonic anti-rollback/equivocation anchor and F3 OS isolation/review remain open. Package acquisition and execution remain disabled.
+
+## 2026-12-06 — F2.1 catalog v2 hosted verification update
+
+- Artifact-specific schema-v2 verifier and release-gate/SBOM integration: **implemented; local focused tests passed** (201 factory + 136 ZIP/file/backup).
+- Exact-head Windows/security CI: **PASS** (1511 passed, 3 skipped; `pip-audit`, Bandit, `actionlint`, packaged startup self-test passed).
+- Exact-head Android CI: **PASS** (Gradle build and API 35 emulator startup smoke test passed; physical-device validation remains open).
+- Production acceptance remains **PARTIAL / BLOCKED** pending signed trust-bundle lifecycle, protected key custody, independent monotonic anti-rollback/equivocation anchor, anchor-accepted release-gate receipt, F3 OS isolation and independent security review. Dependency acquisition and execution remain disabled.

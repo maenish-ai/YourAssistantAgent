@@ -355,3 +355,10 @@ The owner has instructed that every major development milestone and independentl
 ### 2026-12-06 — clarify milestone publication exception
 
 Clarified that the standing authorization in Section 9 applies to routine milestone code publication to GitHub and reviewed PR merges into \`main\`, while public product announcements/releases, deployments, purchases and other sensitive external actions still require separate approval. Before this clarification, PR head \`265f02f\` had Windows/security run \`47619305686\` and Android run \`47619305715\` in progress; the previous head \`b85f8ae\` had both corresponding workflows complete successfully. Documentation only.
+
+
+## 2026-12-06 — F2.1 strict SPDX CI reconciliation and next gate
+
+The prior note that the pinned `license-expression==30.4.4` / `boolean.py==5.0` parser was awaiting CI is superseded for the code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: exact PR-head hosted CI on `ee8eb7e65d5cccebe06d6a2896c873aae528df40` passed Windows/security (1,437 passed, 2 skipped, 0 failed; `pip-audit --strict`, Bandit, compileall and actionlint passed) and Android (Gradle tests/lint/builds plus API 35 emulator startup). The latest subsequent branch updates are documentation-only and require fresh exact-head CI.
+
+The next F2.1 task is not another verifier-only change. First implement the artifact-aware PyPI catalog schema and publisher, using per-file SHA-256 and verified PEP 658/714 Core Metadata; license expression is distribution-specific. Then add authoritative advisory ingestion, durable per-catalog sequence plus payload-digest anti-rollback/equivocation state, protected trust-root/online signer separation, audited rotation and emergency revocation. Keep package installation and generated-code execution disabled. F3 OS isolation remains the next independent mandatory gate. No local Windows/Android command or physical-device test was run in this session.

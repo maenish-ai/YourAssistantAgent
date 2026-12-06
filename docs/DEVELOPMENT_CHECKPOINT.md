@@ -478,3 +478,11 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Trust-bundle sequence and canonical full-envelope digest now use the same encrypted-ledger/independent-CAS protocol as catalog v2. Catalog release authorization requires current bundle and catalog receipts plus current root pin and signer policy.
 - Local evidence: 217 factory tests and 353 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, Node syntax checks and diff checks passed.
 - Next: publish the batch and verify exact-head Windows/security and Android CI. Production publisher, production key custody, real independent monotonic anchor and F3 OS isolation remain blockers.
+
+## 2026-12-06 — trust-bundle batch CI green; catalog publisher preparation local
+
+- Trust-bundle commit `3a8f46ecc46f62ec3a19d731d114607b5854c2ee` is on `codex/cognitive-development`; exact-head Windows/security and Android CI passed. PR #8 remains Draft; `main` unchanged.
+- Windows/security: 1,528 passed, 2 skipped, 0 failed. Android: Gradle tests/lint/build and API 35 emulator startup passed.
+- A separate local worktree branch `catalog-publisher-work` adds `prepare_catalog_v2_release`, which consumes typed PyPI/OSV acquisitions, enforces exact OSV coverage, builds/signs/verifies/anchors a catalog release and returns signed bytes plus provenance/receipt metadata. It performs no remote upload or package execution.
+- Local publisher candidate evidence: 220 factory tests and 356 combined regressions passed; compileall, launcher self-test, Node checks and diff check passed. Exact-head hosted CI is pending publication.
+- Remaining blockers: operational publication/refresh, production key custody/distribution, real independent monotonic anchor, independent security review and F3 OS isolation.

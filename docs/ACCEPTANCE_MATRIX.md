@@ -813,3 +813,12 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 - Trust-bundle sequence plus canonical envelope digest is accepted under a namespaced identity through the same encrypted-ledger/independent-CAS protocol as catalog v2. Release authorization now requires current anchor receipts for both the bundle and catalog, current root pin/revocation policy, active signer scope/validity and exact artifact hash/license policy.
 - Deterministic local regression selection: **353 passed**; factory-only selection: **217 passed**. These results are from an uncommitted local worktree based on `8b8a94b`; hosted CI for this candidate is pending publication and must be checked on its exact new head.
 - F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: authoritative publisher/refresh, production root custody, operational key distribution, genuine independent monotonic-anchor adapter and independent security review are not complete. F3 OS isolation remains a separate mandatory gate. No dependency acquisition, installation or generated-code execution is enabled.
+
+## 2026-12-06 — exact-head trust-bundle CI and publisher-preparation candidate
+
+- Trust-bundle commit `3a8f46ecc46f62ec3a19d731d114607b5854c2ee` is published to `codex/cognitive-development` (PR #8 remains Draft; `main` unchanged).
+- Exact-head Windows/security CI [47699219185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185) passed **1,528 tests, 2 skipped, 0 failed**; security/dependency checks and Windows build/installer completed successfully.
+- Exact-head Android CI [47699219251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251) passed Gradle tests/lint/build and API 35 emulator startup.
+- A separate local publisher-preparation candidate now consumes typed PyPI/OSV evidence, validates exact package/advisory coverage, signs and verifies the catalog against the current anchored trust bundle, and accepts the catalog anchor. It is based on `3a8f46` and remains uncommitted/unhosted.
+- Local publisher candidate: **220 factory tests passed; 356 combined factory/ZIP/file/backup tests passed**; compileall, launcher self-test, Node syntax checks and diff check passed.
+- F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: actual remote publication/refresh, production root custody, operational signer distribution, genuine independent monotonic-anchor adapter and independent security review remain outstanding. F3 OS isolation is separate and mandatory.

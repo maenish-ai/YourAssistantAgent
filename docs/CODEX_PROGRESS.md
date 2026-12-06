@@ -1078,3 +1078,11 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Generalized sequence/digest CAS acceptance so catalog v2 and `trust-bundle:<bundle_id>` share the encrypted local ledger plus independent anchor protocol. Catalog verification/acceptance and the dependency release gate recheck current trust-bundle and catalog anchor states and the current root pin.
 - Local tests: **217 factory tests passed** and **353 combined factory/ZIP/file-action/file-move/general-file/backup tests passed**. Compileall, launcher self-test, both browser-extension Node syntax checks and `git diff --check` passed.
 - Next: publish this coherent code/test/docs batch to `codex/cognitive-development`, then require exact-head Windows/security and Android CI. F2.1 publisher, production root custody, real independent anchor and F3 OS isolation remain open; no package acquisition or execution.
+
+## 2026-12-06 — exact-head trust-bundle CI green; publisher preparation in local worktree
+
+- Trust-bundle batch is published as `3a8f46ecc46f62ec3a19d731d114607b5854c2ee` on `codex/cognitive-development`; PR #8 remains Draft and `main` is unchanged.
+- Exact-head Windows/security CI [47699219185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185): **1,528 passed, 2 skipped, 0 failed**. Exact-head Android CI [47699219251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251): Gradle tests/lint/build and API 35 emulator startup passed.
+- A new local branch `catalog-publisher-work` based on `3a8f46e` adds `prepare_catalog_v2_release`: typed PyPI/OSV evidence coverage checks, artifact-level catalog assembly, injected signer, current trust-bundle/root verification and independent-anchor acceptance. It only prepares signed bytes; it does not upload, install or execute packages.
+- Local publisher candidate: **220 factory tests and 356 combined regression tests passed**; compileall, launcher self-test, Node syntax checks and diff check passed. This publisher candidate has not yet been pushed or run through hosted CI.
+- Next: review/publish publisher-preparation batch and require exact-head Windows/security plus Android CI. Operational publication, production root custody, genuine independent anchor and F3 OS isolation remain open.

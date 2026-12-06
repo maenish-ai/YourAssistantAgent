@@ -256,3 +256,9 @@ The local F2.1 candidate now adds a strict offline-root-signed trust-bundle life
 Local deterministic tests cover root signature and pin changes, root rotation/revocation, signer scope/validity, signer emergency revocation, sequence rollback/equivocation, anchor-first crash recovery, stale bundle/catalog receipts and exact artifact digest mismatch. Test keys are ephemeral. No production root or signer key is embedded, and `sign_trust_bundle` accepts only an injected private-key object.
 
 Still OPEN/BLOCKING: authoritative PyPI/OSV/license publisher and refresh operations, production offline-root custody, operational signer distribution, a real independently operated or hardware-backed monotonic-anchor adapter, independent security review and F3 OS isolation. Do not enable dependency acquisition, installation or generated-code execution.
+
+## Catalog release-preparation pipeline — 2026-12-06 local candidate
+
+A follow-on local candidate adds `catalog_publisher.py` and `prepare_catalog_v2_release`. It consumes completed typed PyPI release, OSV querybatch and OSV alias acquisitions; rejects duplicate package identities and OSV coverage gaps; builds artifact-level v2 records; signs with a caller-injected signer key; verifies against the current anchor-accepted trust bundle and root pin; and accepts the catalog sequence/digest through the independent anchor. The returned `PreparedCatalogV2Release` carries the signed bytes, catalog/payload/source-evidence digests, artifact/source counts and anchored receipt.
+
+This is deliberately a **release-preparation pipeline**, not a remote publishing service. It does not fetch network data itself, upload catalog bytes, persist private keys, download package distributions, install dependencies or execute package code. The upstream acquisition layer remains separately bounded; authoritative hosted publication, refresh scheduling and operational key custody remain open.

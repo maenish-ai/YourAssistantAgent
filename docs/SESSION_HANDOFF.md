@@ -486,3 +486,22 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 2. Verify Windows/security and Android CI on the exact new commit. Do not transfer the `8b8a94b` green results to the new source SHA.
 3. If CI is green, continue authoritative PyPI/OSV/license publisher and operational key distribution; independently validate a genuine monotonic-anchor adapter. Current public Windows TBS/Android KeyMint evidence does not establish a ready-made portable app-level counter adapter.
 4. Keep dependency acquisition, installation and generated-code execution disabled until F2.1 production operations and the separate F3 OS-isolation/security-review gate are accepted. Keep `main` unchanged and PR #8 Draft.
+
+## 2026-12-06 — exact-head trust-bundle CI green; publisher-preparation candidate
+
+### Published trust-bundle batch
+- Commit `3a8f46ecc46f62ec3a19d731d114607b5854c2ee` is now on `codex/cognitive-development`; PR #8 remains Draft. `main` remains unchanged at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Windows/security exact-head run [47699219185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185) passed **1,528 tests, 2 skipped, 0 failed**. Windows Setup artifact [16007804724](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185/artifacts/16007804724).
+- Android exact-head run [47699219251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251) passed Gradle tests/lint/build and API 35 emulator startup. Debug APK [16008257052](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251/artifacts/16008257052); unsigned Release APK [16007848009](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251/artifacts/16007848009).
+- Bootstrap run [47699213698](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699213698) supplied the pinned checkout bundle and wheelhouse; both checksums verified. A clean clone matched the exact commit and passed the 353-test bounded regression selection plus compileall, launcher self-test and Node syntax checks.
+
+### Next local F2.1 batch
+- A separate worktree branch `catalog-publisher-work` is based on exact commit `3a8f46e`. It adds `catalog_publisher.py` and `prepare_catalog_v2_release`: typed PyPI/OSV acquisition inputs, duplicate and exact OSV-coverage checks, artifact-level catalog assembly, caller-injected signer, current trust-bundle/root-pin verification and independent-anchor acceptance.
+- This is release preparation only. It returns signed catalog bytes and provenance/anchor metadata; it does not upload to a remote publisher, persist keys, download distributions, install dependencies or execute package code.
+- Local candidate evidence: **220 factory tests passed; 356 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, Node syntax checks and diff check passed. This batch is not yet pushed or hosted-tested.
+
+### Exact next actions
+1. Review publisher edge cases and tests, then publish the complete source/test/docs batch to `codex/cognitive-development` with an expected-head guard.
+2. Verify Windows/security and Android CI on the exact new publisher commit. Do not transfer the green `3a8f46e` checks to that new SHA.
+3. Continue actual remote publication/refresh and operational key custody; independently validate a genuine monotonic-anchor adapter. Keep root keys injected/out of band.
+4. Keep dependency acquisition, installation and generated-code execution disabled until F2.1 operational publication/key/anchor requirements and the separate F3 OS-isolation/security-review gate are accepted. Keep `main` unchanged and PR #8 Draft.

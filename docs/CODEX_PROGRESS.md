@@ -963,3 +963,13 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - F2.1 design review found catalog v1's one-hash/one-license-per-package-version model insufficient for PyPI releases with multiple distribution files and per-distribution Core Metadata. The required artifact-aware schema, verified metadata sidecar, advisory reconciliation, durable anti-rollback/equivocation and key lifecycle requirements are recorded in `docs/FACTORY_TRUSTED_CATALOG.md`.
 - This session had GitHub repository/CI access but no exact local checkout; changes in this batch are documentation-only. No application/test source changed and no local tests were run.
 - Next: restore the exact live checkout, implement the artifact-aware publisher and durable trust lifecycle with deterministic fixtures, then proceed to the independently reviewed F3 OS-isolation gate. Keep PR #8 Draft pending physical-device acceptance.
+
+
+## 2026-12-06 — exact-head CI reconciliation after documentation batch
+
+- Live `codex/cognitive-development` source head before this checkpoint: `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Exact-head Windows/security run `47624651731`: **1,435 passed, 4 skipped, 0 failed**. pip-audit reported no known vulnerabilities; Bandit, compileall and actionlint passed. Windows EXE startup, installer and SHA-256 artifact generation passed.
+- Exact-head Android run `47624651743`: Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup passed. Artifact IDs/digests are recorded in `docs/TEST_EVIDENCE.md`.
+- PR #8 remains open/Draft, no reviews or blocking threads, physical-device acceptance open. The complete available diff has been statically reviewed; no obvious blocker was found. This is not an independent security review.
+- No application or test source changed in this documentation-only batch; no local tests were run.
+- F2.1 production trust lifecycle and F3 isolation remain open. Next: restore an exact local checkout and implement the artifact-aware publisher plus durable anti-rollback/equivocation tests.

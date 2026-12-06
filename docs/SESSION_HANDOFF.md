@@ -148,3 +148,37 @@ The publisher design must use PyPI's per-file release metadata and, when availab
 No exact local checkout or local Windows/Android execution environment is exposed in this session. Therefore this batch is limited to GitHub repository/CI review and documentation; no executable source or test files were changed. Restore an exact checkout matching the then-live development head before implementation.
 
 Next: implement the artifact-aware catalog schema/publisher and durable trust lifecycle with deterministic source fixtures, persistent anti-rollback/equivocation tests, protected trust-bundle rotation/revocation tests and independent review. Keep dependency acquisition and generated-code execution disabled. Then proceed to F3 OS isolation as a separate mandatory security gate. Re-fetch the live branch head on resume; this handoff does not attempt to predict its own future commit SHA.
+
+
+## 2026-12-06 — live reconciliation after exact-head CI on `4c0bc9fe`
+
+This is the newest handoff entry and supersedes older pending/in-progress workflow statements above.
+
+### Live GitHub state
+
+- Development branch `codex/cognitive-development`: source head before this handoff commit `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`.
+- `main` and PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) remains open and Draft; head is `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`, base is `main`. GitHub reports mergeable, but no review submissions or review threads are present. Keep Draft and do not merge: owner physical-device acceptance remains open.
+- PR #8's source changes remain the long-task recovery API, bounded SQLite checkpoint snapshot/pagination, Android review history/resume-preview UI and focused regression tests. Static review of the complete available diff found no obvious blocker; this is not an independent security review.
+- The latest code-bearing source is still `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` is documentation-only relative to it.
+
+### Exact-head hosted CI for `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`
+
+- [Windows workflow 47624651731](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731): **1,435 passed, 4 skipped, 0 failed**. Application startup, the full Python suite, lexical-memory probe, cloud-only payload check, app-folder packaging, packaged EXE startup, Inno Setup installer and SHA-256 generation succeeded.
+- Its dependency/static-security job passed: `pip-audit` reported no known vulnerabilities, Bandit reported no issues at configured thresholds, `compileall` and `actionlint` passed. The Windows artifact is not Authenticode-signed.
+- Windows Setup artifact [15977286638](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731/artifacts/15977286638): 55,232,608 bytes; GitHub digest `sha256:2bcda83322ebde0125a12afd20da2e91a145e9fd4c10f5157c114d5dd452206f`.
+- [Android workflow 47624651743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743): `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` and API 35 emulator installation/startup of `MainActivity` succeeded.
+- Android Debug artifact [15977032991](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15977032991): 128,870,877 bytes; digest `sha256:42f6d69cd72c90421b8e10fd4e16c149a7f4528c6f67b40da579264eedb5594a`.
+- Android unsigned Release artifact [15976958577](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15976958577): 127,338,762 bytes; digest `sha256:7d0988e1eb8b075ab411e5b12fd95358c0c1505ab40b2d5f145c91e3590f8cb6`.
+- Android release signing was not configured; the Release APK is unsigned. Emulator startup is not physical-device acceptance. Artifacts expire 2027-01-05.
+
+### F2.1 and implementation boundary
+
+- Strict SPDX parser/policy code is included in the code-bearing source and is covered by the exact-head run above because this head changes documentation only.
+- F2.1 production acceptance remains OPEN: artifact-aware PyPI distribution schema, verified per-file Core Metadata, authoritative publisher/source reconciliation, durable sequence-plus-payload-digest anti-rollback/equivocation state, protected trust-root custody, audited key rotation and emergency revocation are not implemented/accepted.
+- F3 OS isolation remains a separate mandatory gate. Dependency installation and generated-code execution remain disabled.
+- This ChatGPT session has authorized GitHub repository/CI access but no exact local checkout. Root `AGENTS.md` and the canonical prompt require repository/CI review and documentation-only work until an exact checkout is restored. No executable source was edited and no local test was run in this session.
+
+### Next action
+
+Restore an exact local checkout at `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` on `codex/cognitive-development`, first inspecting `git status` and preserving any owner changes. Then implement the artifact-aware F2.1 catalog/publisher with deterministic source fixtures and durable anti-rollback/equivocation tests; keep package acquisition/execution disabled. Continue to F3 only after F2.1 operational review. Re-fetch the live branch head because this handoff update advances it.

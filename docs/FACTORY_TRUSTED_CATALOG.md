@@ -124,3 +124,10 @@ Trust operations must be separated from application code:
 - Deterministic fixtures use ephemeral keys and fake source responses. No test may use production private keys or execute packages. Independent review must cover publisher source integrity, trust-root custody, anti-rollback storage, revocation delivery and operational recovery.
 
 F2.1 remains **OPEN / NOT PRODUCTION ACCEPTED** until the publisher, durable trust lifecycle and independent review pass. F3 remains a separate mandatory OS-isolation gate before dependency installation or generated-code execution.
+
+
+## 2026-12-06 — strict SPDX parser exact-head CI reconciliation
+
+The previous “pending exact-head CI” note above is superseded for the current code-bearing source: exact-head hosted CI completed on documentation-only development head `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`, whose runtime/test source is unchanged from `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Windows/security workflow `47624651731` passed 1,435 tests (4 skipped, 0 failed), pip-audit, Bandit, compileall and actionlint; Android workflow `47624651743` passed unit tests, lint, Debug/Release builds and API 35 emulator startup.
+
+This verifies the strict SPDX parser and fail-closed license policy in hosted CI. It does **not** close F2.1 production operations: artifact-aware PyPI records, verified distribution-specific metadata, authoritative source reconciliation, durable anti-rollback/equivocation state, protected signing keys, rotation/revocation and independent review remain open.

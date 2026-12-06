@@ -762,3 +762,12 @@ The catalog parser now uses the pinned SPDX-aware `license-expression` library, 
 The older entries above that mark the pinned strict SPDX parser update as awaiting CI are superseded for the current code-bearing source. Exact PR-head hosted CI on documentation-only head `ee8eb7e65d5cccebe06d6a2896c873aae528df40` exercised the unchanged code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: Windows/security run `47619391505` passed with 1,437 tests passed, 2 skipped and 0 failed; Android run `47619391466` passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. This verifies the strict SPDX parser/policy code in hosted CI; it does not accept the production catalog lifecycle.
 
 F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: artifact-level PyPI distribution records, live source ingestion/reconciliation, publisher signing, protected production trust-root custody, durable sequence-plus-payload-digest state, audited rotation and emergency revocation remain unimplemented/unaccepted. The artifact-specific metadata and fail-closed publisher requirements are in `docs/FACTORY_TRUSTED_CATALOG.md`. F3 OS isolation remains a separate mandatory gate. The later documentation-only branch head must still pass its own exact-head CI before being described as green.
+
+
+## 2026-12-06 — exact-head acceptance evidence for `4c0bc9fe`
+
+- PR #8 remains open/Draft and mergeable against `main`, but has no submitted reviews or review threads. The owner physical-device acceptance for the recovery UI remains open; do not merge.
+- Exact-head Windows/security workflow `47624651731` passed on `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`: 1,435 passed, 4 skipped, 0 failed; security/static checks and Windows packaging passed.
+- Exact-head Android workflow `47624651743` passed Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup. Artifacts and digests are in `docs/TEST_EVIDENCE.md`.
+- The head is documentation-only relative to code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; no local or physical-device test is claimed.
+- F2.1 strict SPDX verifier/policy core is hosted-CI verified. Production publisher, artifact-specific metadata, durable anti-rollback/equivocation state, protected key custody, rotation/revocation and independent review remain OPEN/BLOCKING. F3 OS isolation remains mandatory before dependency installation or generated-code execution.

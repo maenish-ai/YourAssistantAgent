@@ -362,3 +362,12 @@ Clarified that the standing authorization in Section 9 applies to routine milest
 The prior note that the pinned `license-expression==30.4.4` / `boolean.py==5.0` parser was awaiting CI is superseded for the code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: exact PR-head hosted CI on `ee8eb7e65d5cccebe06d6a2896c873aae528df40` passed Windows/security (1,437 passed, 2 skipped, 0 failed; `pip-audit --strict`, Bandit, compileall and actionlint passed) and Android (Gradle tests/lint/builds plus API 35 emulator startup). The latest subsequent branch updates are documentation-only and require fresh exact-head CI.
 
 The next F2.1 task is not another verifier-only change. First implement the artifact-aware PyPI catalog schema and publisher, using per-file SHA-256 and verified PEP 658/714 Core Metadata; license expression is distribution-specific. Then add authoritative advisory ingestion, durable per-catalog sequence plus payload-digest anti-rollback/equivocation state, protected trust-root/online signer separation, audited rotation and emergency revocation. Keep package installation and generated-code execution disabled. F3 OS isolation remains the next independent mandatory gate. No local Windows/Android command or physical-device test was run in this session.
+
+
+## 2026-12-06 — exact-head CI and F2.1 execution boundary
+
+The documentation-only development head `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` passed exact-head hosted CI: Windows/security workflow `47624651731` passed **1,435 tests, 4 skipped, 0 failed**, including pip-audit (no known vulnerabilities), Bandit (no configured-threshold findings), compileall, actionlint, app startup, packaging, EXE startup and Inno Setup. Android workflow `47624651743` passed Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup. Artifact hashes and sizes are in `TEST_EVIDENCE.md`.
+
+This head changes documentation only; the latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. PR #8 remains Draft pending physical-device acceptance. F2.1 production publisher/trust lifecycle and F3 OS isolation remain open; generated-code and dependency execution remain disabled.
+
+No exact local checkout is exposed in this session. Per root `AGENTS.md`, further executable-code changes wait until a checkout matching the live development head is restored. Next: implement artifact-aware F2.1 catalog/publisher and persistent trust state with deterministic tests, then independent F3 isolation review.

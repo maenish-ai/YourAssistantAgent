@@ -439,3 +439,30 @@ The following runs completed successfully on the exact PR/development head shown
 - Emulator startup is not physical Android acceptance. No physical-device, live-provider, production-signing or independent security-review claim is made.
 - The current PR #8 code diff was reviewed; no obvious blocking issue was found by static review. PR #8 remains Draft pending its documented acceptance, including owner physical-device checks.
 - The latest code-bearing source is `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; the exact head above is documentation-only relative to that source.
+
+
+## 2026-12-06 — exact-head hosted CI for `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`
+
+Development branch: `codex/cognitive-development`. This was a documentation-only head; the last code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Windows and security
+
+- [Workflow 47624651731](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731): **1,435 passed, 4 skipped, 0 failed**.
+- Source startup self-test, text-only UI/extension syntax, Python suite, bilingual lexical-memory acceptance probe and cloud-only runtime payload check passed.
+- Windows app-folder build, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Security job: `pip-audit` reported no known vulnerabilities; Bandit reported no issues at configured thresholds; `compileall` and `actionlint` passed.
+- Windows Setup artifact [15977286638](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731/artifacts/15977286638): 55,232,608 bytes; digest `sha256:2bcda83322ebde0125a12afd20da2e91a145e9fd4c10f5157c114d5dd452206f`.
+
+### Android
+
+- [Workflow 47624651743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743): Gradle `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` and `:app:assembleRelease` passed.
+- API 35 emulator installed and launched `ai.maenish.yourassistant/.MainActivity`.
+- Android Debug artifact [15977032991](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15977032991): 128,870,877 bytes; digest `sha256:42f6d69cd72c90421b8e10fd4e16c149a7f4528c6f67b40da579264eedb5594a`.
+- Android unsigned Release artifact [15976958577](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15976958577): 127,338,762 bytes; digest `sha256:7d0988e1eb8b075ab411e5b12fd95358c0c1505ab40b2d5f145c91e3590f8cb6`.
+
+### Evidence limits
+
+- Both workflows completed successfully on the exact SHA `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`; no evidence was transferred from a different head.
+- The Windows artifact is unsigned; the Android Release artifact is unsigned because no release key was configured.
+- API 35 emulator startup does not equal physical-device acceptance. No local Windows/Android execution, live-provider acceptance or independent security review is claimed.
+- GitHub Actions artifacts expire 2027-01-05.

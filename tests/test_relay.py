@@ -533,7 +533,7 @@ def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monke
 
     monkeypatch.setattr(relay.handler, 'text', busy_chat)
     relay.handler.recovery_queue_snapshot = lambda: {'text': 'مهام تحتاج مراجعة'}
-    relay.handler.recovery_task_snapshot = lambda ident: {'id': '42', 'steps': []} if ident == 42 else None
+    relay.handler.recovery_task_snapshot = lambda ident, *, before: {'id': '42', 'steps': [], 'before': before} if ident == 42 else None
     try:
         submitted, _ = relay.rpc('http', http_args('POST', '/v1/messages', {'text': 'wait'}))
         assert submitted['status'] == 202
@@ -546,7 +546,9 @@ def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monke
         assert invalid['status'] == 400
         task, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42'))
         assert task['status'] == 200
-        assert json.loads(unb64(task['body'])) == {'id': '42', 'steps': []}
+        assert json.loads(unb64(task['body'])) == {'id': '42', 'steps': [], 'before': None}
+        older, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42&before=5'))
+        assert older['status'] == 200 and json.loads(unb64(older['body']))['before'] == 5
         missing, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=43'))
         assert missing['status'] == 404
         invalid_task, _ = relay.rpc('http', http_args('GET', '/v1/desktop/task?id=42&session=1'))

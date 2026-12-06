@@ -2172,11 +2172,11 @@ class RemoteAssistant:
                 lines.append(f"{line} | /task_status {run['id']}")
             return {'text': '\n'.join(lines), 'items': items}
 
-    def recovery_task_snapshot(self, run_id: int) -> dict | None:
+    def recovery_task_snapshot(self, run_id: int, *, before: int | None = None) -> dict | None:
         with self._lock:
             if self._closed:
                 return None
-            run = self.db.desktop_run_checkpoint(self.session_id, run_id)
+            run = self.db.desktop_run_checkpoint(self.session_id, run_id, before=before)
             if not run:
                 return None
             return {
@@ -2184,6 +2184,7 @@ class RemoteAssistant:
                 'state': run['state'],
                 'steps': run['steps'],
                 'step_count': run['step_count'],
+                'before': str(run['before']) if run['before'] is not None else None,
                 'returned_count': run['returned_count'],
                 'uncertain_step': run['uncertain_step'],
                 'source_run_id': str(run['source_run_id']) if run['source_run_id'] is not None else None,

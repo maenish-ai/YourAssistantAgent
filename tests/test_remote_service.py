@@ -3080,6 +3080,11 @@ def test_recovery_checkpoint_keeps_earliest_uncertain_write_outside_recent_steps
         assert checkpoint['step_count'] == 12
         assert checkpoint['returned_count'] == 10
         assert [step['step'] for step in checkpoint['steps']] == list(range(5, 13))
+        assert checkpoint['before'] == 5
+        older = reopened.desktop_run_checkpoint(session, run, before=checkpoint['before'])
+        assert [step['step'] for step in older['steps']] == list(range(1, 5))
+        assert older['before'] is None
+        assert older['uncertain_step'] == checkpoint['uncertain_step']
         other = reopened.create_session('hammer')
         assert reopened.desktop_run_checkpoint(other, run) is None
         reopened.update_session(session, is_private=True)

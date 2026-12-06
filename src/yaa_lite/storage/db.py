@@ -1945,7 +1945,7 @@ class ChatDB:
             ).fetchall()
             return [dict(row) for row in rows]
 
-    def desktop_run_checkpoint(self, session_id: int, run_id: int) -> dict | None:
+    def desktop_run_checkpoint(self, session_id: int, run_id: int, *, before: int | None = None) -> dict | None:
         """Read bounded recovery metadata without loading plan inputs or outputs."""
         placeholders = ",".join("?" for _ in _DESKTOP_READ_ONLY_TOOLS)
         with self._lock, self._connect() as con:
@@ -1967,10 +1967,15 @@ class ChatDB:
                 (*_DESKTOP_READ_ONLY_TOOLS, run_id),
             ).fetchone()
             recent = con.execute(
-                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step DESC LIMIT 8",
-                (run_id,),
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? "
+                "AND (? IS NULL OR step<?) ORDER BY step DESC LIMIT 9",
+                (run_id, before, before),
             ).fetchall()
-            return {**dict(run), **dict(counts), 'steps': [dict(step) for step in reversed(recent)]}
+            return {
+                **dict(run), **dict(counts),
+                'steps': [dict(step) for step in reversed(recent[:8])],
+                'before': recent[7]['step'] if len(recent) > 8 else None,
+            }
 
     def latest_desktop_run(self, session_id: int) -> dict | None:
         return self.get_desktop_run(session_id)

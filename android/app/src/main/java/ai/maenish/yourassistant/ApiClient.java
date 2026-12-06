@@ -125,9 +125,13 @@ final class ApiClient {
         return request("GET", "/v1/desktop/task-queue", null, null, null);
     }
 
-    JSONObject desktopTask(String id) throws ApiException {
+    JSONObject desktopTask(String id, String before) throws ApiException {
         if (!id.matches("[1-9][0-9]{0,17}")) throw new ApiException("رقم المهمة غير صالح.");
-        return request("GET", "/v1/desktop/task?id=" + id, null, null, null);
+        if (before != null && !before.matches("[1-9][0-9]{0,17}")) {
+            throw new ApiException("رقم الخطوة غير صالح.");
+        }
+        String query = before == null ? id : id + "&before=" + before;
+        return request("GET", "/v1/desktop/task?id=" + query, null, null, null);
     }
 
     JSONObject desktopTextStatus(String id) throws ApiException {

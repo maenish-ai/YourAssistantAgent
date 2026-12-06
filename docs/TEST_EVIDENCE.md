@@ -354,3 +354,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### لقطة متسقة لتفاصيل المهمة
 
 نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. يغطي الاختبار إعادة فتح سجل مهمة من 12 خطوة على قاعدة عادية وقاعدة مشفّرة، وإبراز الخطوة الثانية غير المحسومة رغم خروجها من قائمة آخر ثماني خطوات، ومنع القراءة عبر محادثة أخرى أو خاصة.
+
+### التنقل في سجل المهام الطويل
+
+نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. تتحقق الاختبارات من الصفحات دون تكرار على قاعدة عادية ومشفّرة، ومن تمرير طلب الصفحات عبر الوسيط. نجح بناء الدفعة السابقة `6ff825c` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47568224986) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47568225094).

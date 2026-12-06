@@ -325,3 +325,8 @@ The compact current state is now maintained in [`docs/SESSION_HANDOFF.md`](SESSI
 ### Documentation-only continuity commit — 2026-12-06
 
 The current branch head is now documentation-only commit `d4f0c201c39fae69e8f9a6474dd30573b998af3f`; the last code-bearing commit and the source tested by the completed evidence above is `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. PR #8 now points to `d4f0c20`. New exact-head PR workflows `47617814127` (Windows/security) and `47617814120` (Android) were in progress when this note was written. No application source or test code changed in the continuity commit.
+
+
+### Cross-chat handoff SHA clarification
+
+The continuity commits `d4f0c20` and `a9bae8839e8c2646365a298a62e83c23df6a7f6a` update documentation only. The last verified code-bearing commit remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Because each handoff update itself advances the branch, always resolve the current branch/PR head live rather than hardcoding the handoff commit SHA. Recheck exact-head PR CI after the latest documentation-only update.

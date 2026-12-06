@@ -387,3 +387,8 @@ These results are for the exact SHA above and are hosted CI evidence. Release ar
 ### Documentation-only continuity commit — `d4f0c20`
 
 Commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f) changes documentation only; the runtime/test source remains the code-bearing parent `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. The completed run IDs and artifact digests above therefore describe the code-bearing parent. Fresh PR workflows for the documentation-only head were `47617814127` (Windows/security) and `47617814120` (Android), both in progress at the time of this note; check their final status separately.
+
+
+### Continuity documentation commits
+
+The commits `d4f0c201c39fae69e8f9a6474dd30573b998af3f` and `a9bae8839e8c2646365a298a62e83c23df6a7f6a` changed documentation only. The runtime/test source remains at code-bearing commit `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. The completed test evidence above applies to that code-bearing source. Re-query Windows/security and Android PR workflows for the live branch head after the most recent docs-only commit; do not infer green status from the parent commit.

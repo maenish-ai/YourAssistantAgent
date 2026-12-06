@@ -9,15 +9,15 @@
 
 ## 1. Verified repository state
 
-- Current development branch head (documentation-only continuity commit): [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f). The latest code-bearing/tested parent remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+- Last verified code-bearing/tested commit: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.com/maenish-ai/YourAssistantAgent/commit/95e1080d1387f3a1f2307649b1a73788d6ffaff5). Subsequent continuity commits are documentation-only. Always query the live branch head; do not treat a SHA recorded in this handoff as the current head.
 - `main` / PR #8 base: [`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`](https://github.com/maenish-ai/YourAssistantAgent/commit/f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131).
-- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) is **open and Draft**, base `main`, head `codex/cognitive-development`, head SHA `d4f0c20` (documentation-only commit; code-bearing parent `95e1080`). Its current scope is recovery details for long desktop tasks. The PR description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) is **open and Draft**, base `main`, head `codex/cognitive-development`, head `codex/cognitive-development` (verify its exact live SHA at session start; recent commits only updated documentation after code-bearing parent `95e1080`). Its current scope is recovery details for long desktop tasks. The PR description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
 - PR #6 was merged. Verify current PR state again at every new session.
 - Do not force-push, rewrite history or push directly to `main`. Follow the reviewed-PR publication policy in `AGENTS.md`.
 
 ## 2. Exact-head hosted CI evidence
 
-The following completed runs were retrieved for the latest code-bearing commit `95e1080`; the subsequent `d4f0c20` commit changes documentation only and does not change runtime source:
+The following completed runs were retrieved for the latest code-bearing commit `95e1080`; subsequent continuity commits change documentation only and do not change runtime source. Recheck exact-head CI for the live PR head on every resume:
 
 ### Windows and security
 
@@ -53,7 +53,7 @@ The repository already contains observed-UI desktop control, window/application 
 
 ## 4. Next actions — resume here
 
-1. Re-fetch the current branch head, PR #8, all relevant workflow runs and artifact metadata. At handoff preparation, documentation-only head `d4f0c20` had new PR CI runs `47617814127` (Windows/security) and `47617814120` (Android) in progress; verify their final conclusions before relying on them.
+1. Re-fetch the current branch head, PR #8, all relevant workflow runs and artifact metadata. Continuity documentation updates have triggered fresh PR CI runs. Query the live PR head and its Windows/security and Android workflow conclusions now; never rely on the earlier green parent runs as proof that a newer head has completed CI.
 2. Review the complete PR #8 diff against its stated recovery goal. Keep it Draft until its documented acceptance criteria, including owner physical-device checks where required, are satisfied.
 3. Reconcile stale entries in `DEVELOPMENT_CHECKPOINT.md`, `CODEX_PROGRESS.md`, `TEST_EVIDENCE.md`, `ACCEPTANCE_MATRIX.md` and `COGNITIVE_ROADMAP.md` without deleting historical evidence.
 4. Continue the highest-priority remaining Software Factory work: finish F2.1 operational trust lifecycle, then design, implement and independently review F3 OS isolation.
@@ -80,6 +80,9 @@ If Codex has already loaded the repository's `AGENTS.md`, this short message is 
 
 ## 7. Documentation continuity commit
 
-- Commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f) adds only documentation: root `AGENTS.md`, this handoff, the reusable prompt, the development checkpoint, test evidence and Codex progress.
-- No application source or test code changed in this commit.
-- PR #8 now points to this documentation-only head. The successful Windows/Android evidence above remains tied to code-bearing parent `95e1080`; verify the new documentation-only PR CI runs before marking the current head green.
+- Initial continuity commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f) added root `AGENTS.md`, this handoff and the reusable prompt; follow-up documentation corrections were committed in [`a9bae8839e8c2646365a298a62e83c23df6a7f6a`](https://github.com/maenish-ai/YourAssistantAgent/commit/a9bae8839e8c2646365a298a62e83c23df6a7f6a).
+- These continuity commits change documentation only; no application source or test code changed.
+- The current PR head may move as this handoff is updated. Always fetch the live head and its CI; the successful Windows/Android evidence above remains tied to code-bearing parent `95e1080`.
+
+
+**Live-head reminder:** this handoff is intentionally not self-referential. The commit that updates this file becomes the new branch head, so the exact current branch SHA must always be fetched from GitHub when a new session starts. The last verified runtime/code SHA remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; continuity updates after it are documentation-only unless a later source diff proves otherwise.

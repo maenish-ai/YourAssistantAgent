@@ -924,3 +924,8 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 ### Branch-head correction after continuity documentation commit
 
 The current branch/PR head is documentation-only commit `d4f0c201c39fae69e8f9a6474dd30573b998af3f`; the latest code-bearing commit tested by the completed runs remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Fresh PR CI runs for the documentation-only head: Windows/security `47617814127`, Android `47617814120` (verify final results). No application code changed in the continuity commit.
+
+
+### Cross-chat continuity SHA clarification
+
+Continuity documentation commits `d4f0c20` and `a9bae88` do not change runtime code. The last verified code-bearing commit remains `95e1080`; fetch the actual branch/PR head at every session start because updating the handoff itself creates a new documentation commit. Verify fresh exact-head PR CI before treating the current head as green.

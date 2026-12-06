@@ -952,7 +952,7 @@ Added the owner's standing publication instruction to the canonical master promp
 
 ### 2026-12-06 — publication permission boundary clarified
 
-Clarified in the canonical prompt that the owner's standing instruction authorizes routine milestone PR publication and merge into \`main\` after all gates pass, but does not authorize product releases, deployments or other sensitive external actions. Updated the handoff with the exact pre-update CI state. Documentation only.
+Clarified in the canonical prompt that the owner's standing instruction authorizes routine milestone PR publication and merge into `main` after all gates pass, but does not authorize product releases, deployments or other sensitive external actions. Updated the handoff with the exact pre-update CI state. Documentation only.
 
 
 ## 2026-12-06 — PR #8 exact-head review and F2.1 publisher design finding
@@ -1089,15 +1089,23 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 
 ## 2026-12-07 — bounded PyPI/OSV refresh orchestration
 
-- ChatGPT/repository-supervised local batch added \`acquire_and_prepare_catalog_v2_release\` on exact source base \`64aacf8\`. It orchestrates normalized package validation, PyPI release and artifact Core Metadata acquisition, OSV querybatch pagination, OSV vulnerability-detail alias resolution and the existing signed-catalog/trust-bundle/anchor acceptance path.
+- ChatGPT/repository-supervised local batch added `acquire_and_prepare_catalog_v2_release` on exact source base `64aacf8`. It orchestrates normalized package validation, PyPI release and artifact Core Metadata acquisition, OSV querybatch pagination, OSV vulnerability-detail alias resolution and the existing signed-catalog/trust-bundle/anchor acceptance path.
 - Duplicate normalized package/version identities are rejected before source fetches. No distribution archive, dependency installation, package execution, generated-code execution, remote catalog upload or production key persistence is enabled.
 - Added end-to-end fake-transport tests for source-to-anchor acceptance and alias-aware affected advisory status.
 - Local evidence: 123 focused catalog/trust/source tests passed; 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, Node syntax and diff checks passed.
-- Next: publish this coherent batch to \`codex/cognitive-development\` with an expected-head guard; require exact-head Windows/security and Android CI. Continue production publisher/key custody and genuine independent-anchor feasibility separately; F3 OS isolation remains mandatory.
+- Next: publish this coherent batch to `codex/cognitive-development` with an expected-head guard; require exact-head Windows/security and Android CI. Continue production publisher/key custody and genuine independent-anchor feasibility separately; F3 OS isolation remains mandatory.
 
 ## 2026-12-07 — source-refresh orchestration exact-head CI and package export correction
 
-- \`2b05ff2\` adds bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed **1,533 tests, 3 skipped, 0 failed**; Android Gradle tests/lint/build and API 35 emulator startup passed. Windows and Android artifacts were produced; production signing was skipped.
+- `2b05ff2` adds bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed **1,533 tests, 3 skipped, 0 failed**; Android Gradle tests/lint/build and API 35 emulator startup passed. Windows and Android artifacts were produced; production signing was skipped.
 - Exact-head local checkout and pinned wheelhouse were restored and verified. Baseline source-refresh batch passed 123 focused and 359 combined factory/ZIP/file/backup regressions.
-- Follow-up review found the new orchestration function was not re-exported by the public \`yaa_lite.factory\` package. Added that export and a regression; strengthened duplicate rejection test to assert no transport calls. Local follow-up: **124 focused and 360 combined regressions passed**, plus compileall, launcher self-test, Node syntax and diff checks.
+- Follow-up review found the new orchestration function was not re-exported by the public `yaa_lite.factory` package. Added that export and a regression; strengthened duplicate rejection test to assert no transport calls. Local follow-up: **124 focused and 360 combined regressions passed**, plus compileall, launcher self-test, Node syntax and diff checks.
 - Next: publish the small public-export correction to the development branch with expected-head protection and require exact-head Windows/security + Android CI. Remote catalog publishing, production key custody, genuine independent anchor and F3 OS isolation remain open.
+
+## 2026-12-07 — public refresh API correction exact-head CI green
+
+- Commit \`a26b51d\` exports \`acquire_and_prepare_catalog_v2_release\` from the public \`yaa_lite.factory\` package and adds package-level export/no-fetch-before-duplicate-rejection regressions.
+- Exact-head Windows/security CI: **1,534 passed, 3 skipped, 0 failed**; \`pip-audit --strict\` found no known vulnerabilities; Bandit found no issues; actionlint, startup and installer checks passed.
+- Exact-head Android CI passed Gradle tests/lint/build and API 35 emulator startup. Windows Setup and Android Debug/unsigned Release artifacts were produced; signing was skipped.
+- Exact local checkout and pinned wheelhouse verified; 124 focused and 360 combined regressions passed, with compileall, launcher self-test, Node syntax and diff checks.
+- Remaining: operational remote publisher/refresh, production key custody, genuine independent monotonic anchor, independent review and F3 OS isolation. Keep generated/package execution disabled.

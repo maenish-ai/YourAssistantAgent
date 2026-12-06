@@ -354,7 +354,7 @@ The owner has instructed that every major development milestone and independentl
 
 ### 2026-12-06 — clarify milestone publication exception
 
-Clarified that the standing authorization in Section 9 applies to routine milestone code publication to GitHub and reviewed PR merges into \`main\`, while public product announcements/releases, deployments, purchases and other sensitive external actions still require separate approval. Before this clarification, PR head \`265f02f\` had Windows/security run \`47619305686\` and Android run \`47619305715\` in progress; the previous head \`b85f8ae\` had both corresponding workflows complete successfully. Documentation only.
+Clarified that the standing authorization in Section 9 applies to routine milestone code publication to GitHub and reviewed PR merges into `main`, while public product announcements/releases, deployments, purchases and other sensitive external actions still require separate approval. Before this clarification, PR head `265f02f` had Windows/security run `47619305686` and Android run `47619305715` in progress; the previous head `b85f8ae` had both corresponding workflows complete successfully. Documentation only.
 
 
 ## 2026-12-06 — F2.1 strict SPDX CI reconciliation and next gate
@@ -489,15 +489,23 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 
 ## 2026-12-07 — live F2.1 refresh-orchestration checkpoint
 
-- Live baseline before this batch: branch \`codex/cognitive-development\`, code head \`64aacf8\`; documentation-only handoff head \`3df6b63\`; PR #8 Draft; \`main\` unchanged at \`f238b2d\`.
-- The signed artifact-aware catalog v2, trust-bundle lifecycle and publisher preparation are now in the development branch. A new local follow-up adds bounded \`acquire_and_prepare_catalog_v2_release\` orchestration across PyPI, OSV querybatch pagination and OSV vulnerability-detail aliases.
+- Live baseline before this batch: branch `codex/cognitive-development`, code head `64aacf8`; documentation-only handoff head `3df6b63`; PR #8 Draft; `main` unchanged at `f238b2d`.
+- The signed artifact-aware catalog v2, trust-bundle lifecycle and publisher preparation are now in the development branch. A new local follow-up adds bounded `acquire_and_prepare_catalog_v2_release` orchestration across PyPI, OSV querybatch pagination and OSV vulnerability-detail aliases.
 - Local verification: 123 focused catalog/trust/source tests; 359 combined factory/ZIP/file/backup regressions; compileall, launcher self-test, browser-extension syntax and diff checks passed. Pinned wheelhouse checksums and exact checkout bundle checksum verified.
 - Still open: remote publisher/refresh operations, production root and signer custody/distribution, genuine independent monotonic anti-rollback anchor, independent security review and F3 OS isolation. Physical Windows/Android device checks and production signing remain open.
-- This checkpoint is local until the new coherent batch is committed to the live development branch and exact-head Windows/security and Android CI pass. Keep \`main\` unchanged and PR #8 Draft.
+- This checkpoint is local until the new coherent batch is committed to the live development branch and exact-head Windows/security and Android CI pass. Keep `main` unchanged and PR #8 Draft.
 
 ## 2026-12-07 — exact-head source-refresh CI green; public export follow-up
 
-- Development head \`2b05ff2\` now has bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed 1,533 tests (3 skipped, 0 failed); Android tests/lint/build and API 35 emulator startup passed. Windows Setup, Android Debug and unsigned Release artifacts were produced, all unsigned.
+- Development head `2b05ff2` now has bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed 1,533 tests (3 skipped, 0 failed); Android tests/lint/build and API 35 emulator startup passed. Windows Setup, Android Debug and unsigned Release artifacts were produced, all unsigned.
 - Local exact-checkout validation restored the pinned bundle and wheelhouse and passed 123 focused and 359 combined regressions.
-- A small local follow-up fixes the public API surface by exporting \`acquire_and_prepare_catalog_v2_release\` from \`yaa_lite.factory\`, with a regression, and asserts duplicate package rejection happens before transport activity. Local results on the exact \`2b05ff2\` checkout plus patch: 124 focused and 360 combined tests passed; compileall, launcher self-test, Node syntax and diff checks passed.
-- The follow-up is not yet published or hosted-tested. Production remote publication, key custody, genuine independent monotonic anchor, F3 isolation/security review and physical-device acceptance remain open. Keep \`main\` unchanged and PR #8 Draft.
+- A small local follow-up fixes the public API surface by exporting `acquire_and_prepare_catalog_v2_release` from `yaa_lite.factory`, with a regression, and asserts duplicate package rejection happens before transport activity. Local results on the exact `2b05ff2` checkout plus patch: 124 focused and 360 combined tests passed; compileall, launcher self-test, Node syntax and diff checks passed.
+- The follow-up is not yet published or hosted-tested. Production remote publication, key custody, genuine independent monotonic anchor, F3 isolation/security review and physical-device acceptance remain open. Keep `main` unchanged and PR #8 Draft.
+
+## 2026-12-07 — exact-head public API correction accepted
+
+- Code-bearing head \`a26b51d\` exports the catalog refresh orchestration function from the public factory package. Public import and duplicate-no-fetch regressions are included.
+- Exact-head Windows/security CI passed 1,534 tests, 3 skipped, 0 failed. \`pip-audit --strict\`, Bandit and actionlint passed; Windows setup/installer built successfully, but Authenticode signing was skipped.
+- Exact-head Android tests/lint/build and API 35 emulator startup passed. Debug and unsigned Release artifacts were produced; this is not physical-device acceptance.
+- Exact local checkout and wheelhouse verified; 124 focused and 360 combined tests passed with static/startup checks.
+- Remaining gates: remote publication/refresh operations, production root/signer custody, genuine independent anchor, independent security review and F3 isolation. PR #8 stays Draft; \`main\` unchanged.

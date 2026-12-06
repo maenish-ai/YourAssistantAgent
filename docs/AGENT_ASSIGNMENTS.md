@@ -190,13 +190,21 @@ Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `
 | --- | --- | --- | --- |
 | Intelligence and Cognitive Architecture | Existing provider/memory foundation retained; no new live-provider quality claim in this batch | Real provider and Arabic/multilingual quality evaluation | No live credentials or measured quality acceptance claimed |
 | Autonomous Software Factory | F0–F2.1 inert foundations, artifact-aware catalog v2, trust bundle, publisher preparation; bounded PyPI/OSV refresh orchestration added locally | Publish source-refresh batch, exact-head CI, then operational publisher/key/anchor design and F3 | No package downloads, installation or generated-code execution |
-| Platforms, Cloud and Infrastructure | Existing Windows/Android hosted CI remains green on code head \`64aacf8\` | Re-run exact-head CI for the new source SHA; physical device/network/audio checks remain | Hosted emulator/CI is not physical-device acceptance |
+| Platforms, Cloud and Infrastructure | Existing Windows/Android hosted CI remains green on code head `64aacf8` | Re-run exact-head CI for the new source SHA; physical device/network/audio checks remain | Hosted emulator/CI is not physical-device acceptance |
 | Central supervisor | Sequential review; no independent agent process claimed | Maintain exact SHA, evidence, PR and handoff; continue next unblocked gate | No fabricated parallel-agent or Codex local-execution claims |
 
 ## 2026-12-07 — exact-head CI and API export review update
 
 | Workstream | Verified state | Next gate | Boundary |
 | --- | --- | --- | --- |
-| Autonomous Software Factory | \`2b05ff2\` source-refresh orchestration passed exact-head Windows (1,533 passed, 3 skipped) and Android CI; public package export correction is locally tested (124 focused / 360 combined) | Publish export correction and rerun exact-head platform CI; continue production publisher/key/anchor design and F3 | No remote catalog upload, package install or generated-code execution |
+| Autonomous Software Factory | `2b05ff2` source-refresh orchestration passed exact-head Windows (1,533 passed, 3 skipped) and Android CI; public package export correction is locally tested (124 focused / 360 combined) | Publish export correction and rerun exact-head platform CI; continue production publisher/key/anchor design and F3 | No remote catalog upload, package install or generated-code execution |
 | Platforms, Cloud and Infrastructure | Windows installer and Android Debug/unsigned Release artifacts built; API 35 emulator launched MainActivity | Physical Windows/Android/network/audio acceptance remains | CI artifacts are unsigned; emulator is not physical-device acceptance |
 | Central supervisor | Sequential repository review; no independent agent or Codex execution claimed | Keep evidence and PR handoff current; continue next unblocked gate | No claims beyond recorded tests/CI |
+
+## 2026-12-07 — exact-head CI acceptance update
+
+| Workstream | Verified state | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Autonomous Software Factory | \`a26b51d\` public refresh API export; exact-head Windows 1,534 passed / 3 skipped and Android CI passed | Remote publisher/refresh, root/signer custody, genuine independent anchor and F3 security review | No package installation or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows installer and Android Debug/unsigned Release built; Android API 35 emulator launched MainActivity | Physical Windows/Android and live provider/network/browser/audio acceptance | CI artifacts unsigned; emulator is not physical-device acceptance |
+| Central supervisor | Exact-head local checkout and wheelhouse verified; 124 focused / 360 combined tests passed | Maintain current handoff and continue remaining acceptance gates | No independent agent/Codex execution claimed |

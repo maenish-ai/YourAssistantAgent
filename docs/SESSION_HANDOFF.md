@@ -539,23 +539,23 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 ## 2026-12-07 — live state reconciliation and bounded source-refresh orchestration
 
 ### Authoritative live repository state before this batch
-- Development branch: \`codex/cognitive-development\`; code-bearing head \`64aacf8e17f423291e06a8e5f193130bb7b0a697\`; documentation-only checkpoint \`3df6b63dd693a8c52dee6afdf03202fb421074e0\`.
-- PR #8 remains open and Draft against \`main\`; no review submissions or inline review comments. \`main\` remains \`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131\`. No direct-main changes, merge or production release.
-- The earlier \`catalog_publisher.py\` preparation path is now committed and exact-head hosted-tested at \`64aacf8\`. Do not repeat older handoff instructions that describe trust bundle/publisher preparation as unpublished.
+- Development branch: `codex/cognitive-development`; code-bearing head `64aacf8e17f423291e06a8e5f193130bb7b0a697`; documentation-only checkpoint `3df6b63dd693a8c52dee6afdf03202fb421074e0`.
+- PR #8 remains open and Draft against `main`; no review submissions or inline review comments. `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`. No direct-main changes, merge or production release.
+- The earlier `catalog_publisher.py` preparation path is now committed and exact-head hosted-tested at `64aacf8`. Do not repeat older handoff instructions that describe trust bundle/publisher preparation as unpublished.
 
 ### Restored exact local checkout and baseline verification
-- Restored the exact Git bundle for \`64aacf8\` into an isolated local checkout; verified embedded Git bundle SHA-256 \`45f21cd5b285585af03809cdbbc4d2a2dd171e4827112e410e3f48d2b5dd9b78\` and confirmed a clean worktree at the expected SHA.
-- Verified every file in the pinned Python 3.13 wheelhouse against \`SHA256SUMS.txt\`; installed dependencies offline and editable project in a fresh virtual environment. \`pip check\` passed.
+- Restored the exact Git bundle for `64aacf8` into an isolated local checkout; verified embedded Git bundle SHA-256 `45f21cd5b285585af03809cdbbc4d2a2dd171e4827112e410e3f48d2b5dd9b78` and confirmed a clean worktree at the expected SHA.
+- Verified every file in the pinned Python 3.13 wheelhouse against `SHA256SUMS.txt`; installed dependencies offline and editable project in a fresh virtual environment. `pip check` passed.
 - Re-ran publisher/trust/catalog-focused tests: **120 passed**.
 - Re-ran combined factory + ZIP/file-action/file-move/general-file/backup regression selection: **356 passed**.
-- Re-ran \`compileall\` on \`src/yaa_lite\`, \`launcher.py --self-test\`, browser-extension Node syntax checks and \`git diff --check\`: passed.
+- Re-ran `compileall` on `src/yaa_lite`, `launcher.py --self-test`, browser-extension Node syntax checks and `git diff --check`: passed.
 
 ### New bounded source-refresh orchestration candidate
-- Added \`acquire_and_prepare_catalog_v2_release\` in \`src/yaa_lite/factory/catalog_publisher.py\`. It validates a bounded normalized package/version set, rejects duplicate normalized identities before network activity, retrieves PyPI release JSON and each artifact Core Metadata sidecar through the existing allowlisted transport, collects paginated OSV querybatch evidence, resolves every returned OSV vulnerability ID through OSV detail/alias endpoints, then delegates to the existing signer/trust-bundle/anchor acceptance pipeline.
+- Added `acquire_and_prepare_catalog_v2_release` in `src/yaa_lite/factory/catalog_publisher.py`. It validates a bounded normalized package/version set, rejects duplicate normalized identities before network activity, retrieves PyPI release JSON and each artifact Core Metadata sidecar through the existing allowlisted transport, collects paginated OSV querybatch evidence, resolves every returned OSV vulnerability ID through OSV detail/alias endpoints, then delegates to the existing signer/trust-bundle/anchor acceptance pipeline.
 - This is metadata-only source refresh and local release preparation. It does not upload a catalog to a remote service, persist private keys, download distributions, install dependencies, or execute generated/package code.
 - Added orchestration regressions for normalized duplicate rejection before fetch, successful source-to-anchor path, and OSV detail/alias retrieval with affected advisory status.
-- Local candidate results: **123 focused catalog/trust/source tests passed**; **359 combined factory + ZIP/file-action/file-move/general-file/backup tests passed**. \`compileall\`, launcher self-test, browser-extension Node checks and \`git diff --check\` passed.
-- The source-refresh candidate is local to the restored \`64aacf8\` checkout at the time of this note; publish it as one coherent commit on the current live branch using an expected-head guard, then require Windows/security and Android CI on that exact new SHA. Do not transfer the green \`64aacf8\` results to the new code.
+- Local candidate results: **123 focused catalog/trust/source tests passed**; **359 combined factory + ZIP/file-action/file-move/general-file/backup tests passed**. `compileall`, launcher self-test, browser-extension Node checks and `git diff --check` passed.
+- The source-refresh candidate is local to the restored `64aacf8` checkout at the time of this note; publish it as one coherent commit on the current live branch using an expected-head guard, then require Windows/security and Android CI on that exact new SHA. Do not transfer the green `64aacf8` results to the new code.
 
 ### Remaining F2.1/F3 gates
 - Actual remote catalog publication, scheduled/operational refresh, independent source reconciliation and production service operations remain open.
@@ -565,28 +565,28 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 - Physical Windows/Android device acceptance, live-provider/network/browser/audio validation and production signing remain open.
 
 ### Exact next action
-1. Publish the tested source-refresh orchestration + tests + this evidence update to \`codex/cognitive-development\` as a child of the live branch head, using expected-SHA protection.
+1. Publish the tested source-refresh orchestration + tests + this evidence update to `codex/cognitive-development` as a child of the live branch head, using expected-SHA protection.
 2. Verify exact-head Windows/security and Android workflows and artifact checksums; repair any failures on a new commit and rerun exact-head CI.
 3. Continue the separate production operations/anchor feasibility design; do not invent a TPM/KeyMint or independent-witness implementation. Then progress to F3 OS-isolation design and independent acceptance.
-4. Keep PR #8 Draft and \`main\` unchanged until the complete F0–F6 product and all acceptance gates are satisfied.
+4. Keep PR #8 Draft and `main` unchanged until the complete F0–F6 product and all acceptance gates are satisfied.
 
 ## 2026-12-07 — exact-head refresh orchestration CI green; public API export follow-up
 
 ### Published source-refresh batch — exact-head evidence
-- Development branch and PR #8 head: \`2b05ff26205b695bf1725547789163aee2588612\`; PR #8 remains open and Draft against \`main\`. \`main\` remains \`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131\`.
+- Development branch and PR #8 head: `2b05ff26205b695bf1725547789163aee2588612`; PR #8 remains open and Draft against `main`. `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
 - Windows/security workflow [47706836983](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836983) completed successfully. Windows full test suite: **1,533 passed, 3 skipped, 0 failed**. Dependency/static security, startup checks, packaging, packaged EXE startup, installer build and SHA-256 generation passed. Authenticode signing was skipped.
-- Windows Setup artifact [16011817293](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836983/artifacts/16011817293), SHA-256 \`6d5d7671e225d6be68f4b5953ad2f479c4f3ff9f40f287117fa93eba20610d54\`.
-- Android workflow [47706836980](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980) completed successfully: Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup with \`MainActivity\` succeeded. This is not physical-device acceptance or production signing.
-- Android Debug artifact [16011401811](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980/artifacts/16011401811), SHA-256 \`df3faab7efaaf3867761b991de2a3f899922d91ca67674cbbc4a4fa5353f8855\`.
-- Android unsigned Release artifact [16012055251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980/artifacts/16012055251), SHA-256 \`3802a01b440eacad0d8afbda0c8ba40cf488f348ad6900552e62cb6e694f2aae\`.
-- Exact-head local checkout was restored from the bootstrap bundle for \`2b05ff2\`; bundle and pinned wheelhouse checksums verified. Fresh Python 3.13 environment, offline dependency install and \`pip check\` passed. Local tests: **123 focused catalog/trust/source passed; 359 combined factory/ZIP/file/backup regressions passed**; compileall, launcher self-test, Node syntax and diff checks passed.
+- Windows Setup artifact [16011817293](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836983/artifacts/16011817293), SHA-256 `6d5d7671e225d6be68f4b5953ad2f479c4f3ff9f40f287117fa93eba20610d54`.
+- Android workflow [47706836980](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980) completed successfully: Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup with `MainActivity` succeeded. This is not physical-device acceptance or production signing.
+- Android Debug artifact [16011401811](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980/artifacts/16011401811), SHA-256 `df3faab7efaaf3867761b991de2a3f899922d91ca67674cbbc4a4fa5353f8855`.
+- Android unsigned Release artifact [16012055251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980/artifacts/16012055251), SHA-256 `3802a01b440eacad0d8afbda0c8ba40cf488f348ad6900552e62cb6e694f2aae`.
+- Exact-head local checkout was restored from the bootstrap bundle for `2b05ff2`; bundle and pinned wheelhouse checksums verified. Fresh Python 3.13 environment, offline dependency install and `pip check` passed. Local tests: **123 focused catalog/trust/source passed; 359 combined factory/ZIP/file/backup regressions passed**; compileall, launcher self-test, Node syntax and diff checks passed.
 
 ### Public API export review correction — local follow-up
-- Review found the new \`acquire_and_prepare_catalog_v2_release\` entry point was importable from \`catalog_publisher.py\` but had not yet been re-exported from the public \`yaa_lite.factory\` package.
-- Added the public import and \`__all__\` entry in \`src/yaa_lite/factory/__init__.py\`, plus a regression proving the package-level API resolves to the implementation.
+- Review found the new `acquire_and_prepare_catalog_v2_release` entry point was importable from `catalog_publisher.py` but had not yet been re-exported from the public `yaa_lite.factory` package.
+- Added the public import and `__all__` entry in `src/yaa_lite/factory/__init__.py`, plus a regression proving the package-level API resolves to the implementation.
 - Strengthened the duplicate-normalized-identity test with transport call recording and an explicit assertion that no source fetch occurs before rejecting duplicates.
-- Local follow-up verification on the exact \`2b05ff2\` checkout: **124 focused catalog/trust/source tests passed; 360 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node checks and diff check passed.
-- This public-export follow-up is local and not yet published or hosted-tested. Publish it as a child of the live branch head with an expected-SHA guard, then rerun exact-head Windows/security and Android CI. Do not transfer the green \`2b05ff2\` CI results to that follow-up SHA.
+- Local follow-up verification on the exact `2b05ff2` checkout: **124 focused catalog/trust/source tests passed; 360 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node checks and diff check passed.
+- This public-export follow-up is local and not yet published or hosted-tested. Publish it as a child of the live branch head with an expected-SHA guard, then rerun exact-head Windows/security and Android CI. Do not transfer the green `2b05ff2` CI results to that follow-up SHA.
 
 ### Remaining F2.1/F3 gates
 - Actual remote catalog publication and operational source refresh/reconciliation remain open. The new orchestration retrieves metadata and prepares/anchors signed bytes; it does not upload them to a remote publisher.
@@ -596,6 +596,34 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 - Physical Windows/Android device acceptance, live provider/network/browser/audio validation and production signing remain open.
 
 ### Exact next action
-1. Publish the tested public API export and strengthened regression as a small child commit on \`codex/cognitive-development\`, preserving PR #8 Draft and \`main\` unchanged.
+1. Publish the tested public API export and strengthened regression as a small child commit on `codex/cognitive-development`, preserving PR #8 Draft and `main` unchanged.
 2. Require exact-head Windows/security and Android CI on that new SHA; verify logs and artifact digests.
 3. Continue production publisher/key custody and genuine independent-anchor feasibility as separate gates, then proceed to F3 OS isolation and independent review.
+
+## 2026-12-07 — public catalog-refresh API exact-head CI accepted
+
+### Current verified state
+- Code-bearing development head: \`a26b51d3b1773a6f041b3ee8a17bba34021c9b05\`; public catalog-refresh API export correction is now committed. PR #8 remains open and Draft against \`main\`; \`main\` remains \`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131\`.
+- Exact-head Windows/security workflow [47707883396](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396) passed: **1,534 tests passed, 3 skipped, 0 failed**. \`pip-audit --strict\` reported no known vulnerabilities; Bandit reported no issues; actionlint, source startup, packaged EXE startup, Windows build and installer succeeded. Authenticode signing was skipped.
+- Windows Setup artifact [16012272114](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396/artifacts/16012272114), SHA-256 \`c8fa0fa7f8a4d38eab2a288963643fe1baf997f3bf27b1063212bdd2496cca7b\`.
+- Exact-head Android workflow [47707883061](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061) passed Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup with \`MainActivity\`.
+- Android Debug artifact [16011487624](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16011487624), SHA-256 \`05858475138d40f95f4b87dbcfed25ee33f0c598e7093c3fcdc564dd4f03dc38\`.
+- Android unsigned Release artifact [16012056393](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16012056393), SHA-256 \`4132fc2ba124a129a407a03a1f57dddb6ec7c2376d39d53d2ee109794b6bd90f\`.
+- Exact checkout bundle and pinned wheelhouse were restored for \`a26b51d\`; both checksum sets verified. Fresh Python 3.13 offline install and \`pip check\` passed. Exact-head local regression selection: **124 focused catalog/trust/source tests and 360 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, both browser-extension Node syntax checks and diff check passed.
+
+### Public API correction
+- \`acquire_and_prepare_catalog_v2_release\` is exported from \`yaa_lite.factory\` and included in package \`__all__\`.
+- Regression verifies the public package import resolves to the implementation.
+- Duplicate normalized package/version identities are rejected before any source transport call.
+- The exact-head hosted CI above includes this public API correction.
+
+### Remaining gates — not complete
+- Actual remote catalog publication and operational refresh/reconciliation service.
+- Production offline-root custody, online signer custody/distribution, audited rotation/revocation and emergency recovery.
+- A genuine production independent monotonic anti-rollback/equivocation anchor. The current injected interface and fake anchors are not a production adapter.
+- F3 OS-isolated build/test execution and independent security review.
+- Physical Windows/Android device acceptance, live provider/network/browser/audio validation and authorized production signing.
+- Keep package installation and generated-code execution disabled until F2.1 production trust operations and F3 are independently accepted.
+
+### Next action
+Continue the separate production publisher/refresh service and anchor-feasibility design. Do not invent a hardware or witness adapter; prove the operational trust boundary and obtain independent review. Then progress to F3 OS isolation. Keep PR #8 Draft and \`main\` unchanged.

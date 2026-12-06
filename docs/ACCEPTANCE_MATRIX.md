@@ -755,3 +755,10 @@ The catalog parser now uses the pinned SPDX-aware `license-expression` library, 
 ### طلب معاينة الاستئناف من تفاصيل المهمة
 
 يظهر زر طلب المعاينة لمرشحي الاستئناف من أنواع الحصر والقراءة المترابطة وخطط الملفات والخطط المختلطة. يُخفى عن السجلات النشطة، ذات متابعة، أو ذات نتيجة كتابة غير محسومة. طلب المعاينة يمر عبر التحقق المعتاد في ويندوز، وبعدها تحتاج أي متابعة موافقة المستخدم.
+
+
+## 2026-12-06 — F2.1 strict SPDX acceptance evidence reconciliation
+
+The older entries above that mark the pinned strict SPDX parser update as awaiting CI are superseded for the current code-bearing source. Exact PR-head hosted CI on documentation-only head `ee8eb7e65d5cccebe06d6a2896c873aae528df40` exercised the unchanged code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: Windows/security run `47619391505` passed with 1,437 tests passed, 2 skipped and 0 failed; Android run `47619391466` passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. This verifies the strict SPDX parser/policy code in hosted CI; it does not accept the production catalog lifecycle.
+
+F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: artifact-level PyPI distribution records, live source ingestion/reconciliation, publisher signing, protected production trust-root custody, durable sequence-plus-payload-digest state, audited rotation and emergency revocation remain unimplemented/unaccepted. The artifact-specific metadata and fail-closed publisher requirements are in `docs/FACTORY_TRUSTED_CATALOG.md`. F3 OS isolation remains a separate mandatory gate. The later documentation-only branch head must still pass its own exact-head CI before being described as green.

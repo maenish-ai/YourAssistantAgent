@@ -2,7 +2,7 @@
 
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
-**Integration target:** `main` through reviewed pull requests; never push directly to `main`; merge/release only after the applicable acceptance gates and owner approval  
+**Integration target:** `main` through reviewed pull requests; never push directly to `main`. The owner has granted standing authorization to merge each ready major milestone PR after its acceptance criteria, exact-head CI, required reviews and branch-protection checks pass. Production releases/deployments still require separate approval.  
 **Status:** Active development; not yet accepted as production-ready
 
 ## 1. Product objective
@@ -91,7 +91,7 @@ Each checkpoint records current phase, completed/incomplete capabilities, source
 9. Verify CI on the exact PR/merge SHA.
 10. Record the checkpoint and continue.
 
-Batch interval: minimum 15 minutes, normal/default 20 minutes, maximum 30 minutes. Do not publish unfinished/unverified code just to meet the interval. Emergency publication is limited to critical security, data-integrity or release-blocking fixes and still requires appropriate validation. No force-push, no secret publication, no duplicate/empty commits, no unnecessary CI runs and no unverified release.
+Batch interval: minimum 15 minutes, normal/default 20 minutes, maximum 30 minutes; however, do not delay a completed independently useful milestone merely to meet the cadence. Each ready major milestone is committed on `codex/cognitive-development`, published through a reviewed PR to `main`, tested on the exact PR head, and merged promptly once all acceptance criteria, required reviews and branch-protection checks pass under the owner's standing authorization. After merge, verify `main` build/smoke checks and record the merge SHA and artifacts. Do not merge pending/failed/cancelled checks or bypass required reviews. Never push directly to `main`. This standing authorization does not authorize production releases, signing, deployment, purchases, destructive actions or external submissions. No force-push, secret publication, duplicate/empty commits, unnecessary CI runs or unverified releases.
 
 ## 9. Testing and final acceptance
 

@@ -258,7 +258,8 @@ For each coherent code change:
 10. Review the complete diff for security, compatibility, scope and secrets.
 11. Verify artifacts and checksums.
 12. Update acceptance, progress, test evidence and handoff records.
-13. Automatically choose the next unblocked task.
+13. For every independently accepted major milestone, publish a PR to `main`, verify exact-head CI and required reviews, merge under the owner's standing authorization, then verify post-merge `main` CI/build/smoke checks.
+14. Automatically choose the next unblocked task.
 
 Always distinguish:
 - Unit tests.
@@ -275,18 +276,34 @@ Always distinguish:
 
 Never claim a test ran unless logs or an execution result prove it. Never transfer green evidence from an older SHA to a newer code-bearing SHA. Never hide failures, lower thresholds, skip required checks or change tests merely to obtain green CI.
 
-## 9. Git, branches, publication and release
+## 9. Git, branches, milestone publication and release
 
-- Development branch: codex/cognitive-development.
-- Integration target: main through reviewed pull requests.
+- Development branch: \`codex/cognitive-development\`.
+- Integration target: \`main\`, through reviewed pull requests only.
 - Keep the repository public unless the owner explicitly changes that instruction.
-- Never force-push, rewrite shared history, reset over owner work, bypass review or push directly to main.
+- Never push directly to \`main\`, force-push, rewrite shared history, reset over owner work, bypass branch protection, or overwrite another contributor's work.
 - Preserve uncommitted changes in any local checkout; inspect status before editing.
 - If the local checkout is missing or stale, do repository/CI review and documentation work only until an exact matching checkout is restored. Do not edit executable code against a stale archive or claim local tests.
-- Publish coherent, reviewed, tested batches, normally around every 20 minutes (allowed window 15–30 minutes) when work is ready. This is a checkpoint target, not a timer that justifies premature publication.
-- Keep PRs Draft until their acceptance criteria are met. Do not auto-merge or release.
+- Publish coherent, reviewed, tested batches promptly. A normal planning/checkpoint cadence is around every 20 minutes (15–30 minutes), but this is not a reason to hold back a completed, independently useful milestone.
+- **Standing owner authorization for milestone integration:** the owner has instructed that every major development milestone, and every independently complete feature or fix that is genuinely ready, must be published to GitHub and integrated into \`main\` as soon as its acceptance criteria are satisfied. Treat this as continuing authorization to create/update the milestone PR and merge it after all conditions below pass; do not ask for another confirmation for each ordinary milestone.
+- For each ready milestone:
+  1. Finish the coherent scope on \`codex/cognitive-development\`; do not mix unrelated work.
+  2. Review the complete diff, update the relevant tests/docs/acceptance evidence, and commit the work to the development branch.
+  3. Open or update a PR targeting \`main\`. Keep it Draft while implementation or validation is incomplete; mark it ready for review only when the milestone is actually ready.
+  4. Run and verify all applicable tests and all required GitHub Actions on the **exact current PR head SHA**. Include relevant Windows/Python, Android, security/static-analysis, packaging and integration checks for the affected scope.
+  5. Resolve failures and blocking review comments. Confirm the PR is mergeable, its base is current, required reviews/checks and branch-protection rules are satisfied, and no unrelated or unverified changes are included.
+  6. Once those conditions pass, merge the PR into \`main\` promptly using the repository's permitted merge method, without asking the owner for another routine milestone approval.
+  7. Verify the resulting \`main\` merge commit, the updated main branch, post-merge CI/smoke checks and any build artifacts. Record the PR number, source/head SHA, merge SHA, workflow IDs, results and artifact links in the persistent handoff/evidence.
+  8. Resume the next highest-priority unblocked milestone automatically.
+- If any required check fails, is cancelled, is still pending, or is tied to a different SHA, do not merge. Fix the cause, rerun the necessary checks on the new exact head and re-evaluate.
+- Keep \`main\` as the latest accepted, buildable and runnable integration line. After each merge, confirm the application still builds and the relevant smoke tests pass; do not integrate a milestone that knowingly leaves \`main\` broken.
+- If the platform's branch protection requires an independent human review or other permission that is not available, do not bypass it. Leave the PR ready and report the specific blocker while continuing independent work.
+- This standing authorization covers normal code integration by reviewed PR into \`main\` only. It does **not** authorize production deployment, public release creation, production signing, paid infrastructure, billing, purchases, external submissions, destructive data actions or publication of secrets. Those still require their own explicit approval where applicable.
+- Keep PRs Draft until their acceptance criteria are met. Do not merge unfinished work. Do not create a release merely because a milestone PR was merged.
 - No empty/unrelated commits, duplicate runs, secrets, unverified artifacts or production releases without explicit approval.
-- Verify the exact PR head and merge/base relationship before describing a batch as integrated.
+- For a PR that was already open before this policy, assess its own scope and acceptance criteria independently. Do not merge an old Draft PR merely because this standing policy now exists; for example, PR #8 remains Draft until its previously documented acceptance requirements are satisfied.
+- Verify the exact PR head, merge/base relationship and resulting main SHA before describing a batch as integrated.
+- Upload build outputs to their relevant GitHub Actions workflow artifacts when applicable, with provenance and checksums. Do not call a temporary CI artifact a permanent release asset; permanent release publication still requires explicit release approval.
 
 ## 10. Persistent project records and update protocol
 
@@ -311,6 +328,8 @@ After every coherent batch:
 - Record source SHA, branch, PR, changed files, exact commands, pass/fail/skip counts, workflow IDs, artifact IDs/digests, blockers and owner approvals needed.
 - Keep historical evidence; append corrections rather than silently rewriting history.
 - Avoid hardcoding the handoff's own future commit SHA as the current branch head. Record the pre-update/source SHA and state that the live branch head must be fetched on resume.
+- After every milestone merge, record the PR URL/number, source PR-head SHA, merge commit SHA on `main`, exact workflow IDs/results, build artifact links/checksums, and post-merge smoke/build result. Update the handoff so the next session starts from the actual main/development heads.
+- Keep `main` as the latest accepted, runnable integration line; never claim a milestone was integrated until the merge and post-merge verification are confirmed.
 
 ## 11. Definition of completion
 

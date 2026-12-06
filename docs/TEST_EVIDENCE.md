@@ -402,3 +402,8 @@ This commit consolidates the master prompt, workspace bootstrap and handoff rule
 ### 2026-12-06 — master prompt cleanup and exact-head CI
 
 The canonical master-prompt consolidation and formatting cleanup are documentation-only; no application or test source changed. Pre-cleanup PR head: \`975a9ebff99e592f477267807edd8bd0a59da686\`. Its Windows/security run \`47618570758\` and Android run \`47618570727\` were in progress. The last verified code-bearing/tested source remains \`95e1080d1387f3a1f2307649b1a73788d6ffaff5\`. Verify the new exact-head workflows before describing the current PR head as green.
+
+
+## 2026-12-06 — milestone-to-main publication policy (documentation only)
+
+This change records the owner's standing instruction to integrate each independently accepted major milestone through a reviewed PR to \`main\`, without waiting for final project completion. A milestone may merge only after exact-head tests/CI, acceptance criteria, required reviews and branch-protection checks pass. Post-merge \`main\` build/smoke checks and the merge SHA must be recorded. This policy update itself changes documentation only; no application or test source was changed. The pre-update PR head was \`b85f8ae6872a2977593be6c1d6b8f46f3bca32af\`; Windows/security run \`47618696476\` and Android run \`47618696439\` were in progress. Verify the new exact-head runs after this commit.

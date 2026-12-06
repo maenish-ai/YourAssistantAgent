@@ -10,9 +10,12 @@
 ## Branch and publication policy
 - Development branch: `codex/cognitive-development`.
 - Integration/publication target: `main`, as most recently requested by the repository owner.
-- Publish verified batches to `main` through a reviewed pull request. Do not push directly to `main`; do not force-push or overwrite another contributor's work.
+- Publish every independently complete major milestone or ready standalone feature to `main` through a reviewed pull request as soon as its acceptance criteria and exact-head checks pass. The owner has granted standing authorization to merge these normal milestone PRs without asking again for each one. Do not push directly to `main`; do not force-push or overwrite another contributor's work.
+- For each milestone: commit to `codex/cognitive-development`, open/update a PR to `main`, review the diff, pass all applicable tests and required exact-PR-head CI/reviews, confirm branch protection and mergeability, then merge promptly. If any check is pending, cancelled, failed or for another SHA, do not merge; fix and rerun. After merge, verify the new `main` SHA and post-merge build/smoke checks, and record PR/merge/workflow/artifact evidence in the handoff.
+- Keep `main` as the latest accepted, buildable and runnable integration line. Keep incomplete PRs Draft. Do not merge an old Draft PR just because this standing authorization exists; each PR must satisfy its own acceptance criteria.
+- This authorization covers ordinary reviewed code merges only. It does not authorize production releases/deployments, production signing, paid services, purchases, destructive data changes or external submissions; those require separate approval. Do not bypass required independent review or branch protection.
 - Keep the repository public unless the owner explicitly changes that instruction.
-- Default publication checkpoint: every 20 minutes; minimum 15 minutes, maximum 30 minutes. Publish only coherent, reviewed, tested batches. Defer a batch that is not ready and record why.
+- Default checkpoint cadence: around every 20 minutes (15–30 minutes), but do not delay a completed, independently useful milestone just to meet the cadence. Publish only coherent, reviewed, tested batches; defer an unready batch and record why.
 - Emergency publication is permitted only for a verified critical security, data-integrity or release-blocking fix.
 
 ## Work organization

@@ -320,3 +320,36 @@ The owner explicitly asked for uninterrupted autonomous work and no repeated pro
 - Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
 - `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
 - Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+## 2026-12-06 — F2.1 bounded source transport and exact-head verification
+
+### Live GitHub state
+- Development branch / PR #8 head: `4aeef66749ef265de2184bddd6c235feadd0ca3c`.
+- `main` / PR #8 base remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open and Draft. Keep it Draft; the project is not fully accepted.
+- The latest source batch adds `src/yaa_lite/factory/catalog_transport.py`, exports its API from the factory package, and adds `tests/test_factory_catalog_transport.py`. It remains metadata-only: no distribution archives, dependency installation, package execution, or generated-code execution.
+
+### F2.1 transport implementation
+- Exact HTTPS allowlists: `pypi.org` release JSON, `files.pythonhosted.org` Core Metadata sidecars, and the fixed `api.osv.dev/v1/querybatch` endpoint.
+- Rejects redirects, userinfo, ports, query/fragment components, encoded path traversal and unapproved hosts/paths. TLS verification is explicit; environment proxy/.netrc inheritance is disabled.
+- Uses bounded connect/read timeouts, streaming reads, response size caps, strict Content-Length validation, and a 1 MiB outbound OSV request cap with at most 128 queries.
+- Captures retrieval time, parsed server Date, safe ETag/Last-Modified values and response SHA-256. Sanitizes request/stream errors and closes responses.
+- This is a transport primitive, not the complete catalog publisher. Publisher integration, source provenance envelope, OSV alias-detail reconciliation, signed artifact-specific catalog v2, protected signing-key custody, durable anti-rollback/equivocation anchor and audited rotation/revocation remain open.
+
+### Checkout recovery and test evidence
+- Added `workflow_dispatch` to `.github/workflows/bootstrap-development-checkout.yml` while preserving its push-path trigger. Bootstrap run [47672452067](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47672452067) succeeded on `a9434911744f97eea5755dcf222829caaed5f438`.
+- Downloaded exact checkout bundle artifact `15997625880` and pinned Python wheelhouse artifact `15997725641`; verified the bundle heads included the requested development branch and restored a clean local checkout at that SHA.
+- Local factory suite after the transport changes: **170 passed**, one third-party pytest deprecation warning. Python compileall, `launcher.py --self-test`, Node syntax checks for repository JavaScript files and `git diff --check` passed.
+- The full local Python suite did not complete within the available 300-second execution window; this is recorded as incomplete, not a test failure. The Windows hosted suite on the current exact head is the full-suite gate.
+- Exact-head Windows/security and Android CI for the previous clean checkout SHA `a9434911744f97eea5755dcf222829caaed5f438` both passed: [Windows 47672458481](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47672458481), [Android 47672458298](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47672458298).
+- Exact-head CI for current source head `4aeef66749ef265de2184bddd6c235feadd0ca3c` was triggered: [Windows 47673802461](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47673802461) and [Android 47673802525](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47673802525). Fetch final conclusions before treating this batch as hosted-CI verified.
+- The local full-suite timeout and current-head CI must remain distinct. Do not transfer green results from `a943491` to `4aeef667`.
+
+### Next actions
+1. Verify both current-head workflows `47673802461` and `47673802525` complete successfully on `4aeef66749ef265de2184bddd6c235feadd0ca3c`; inspect any failure and fix only on the development branch.
+2. Integrate the transport into a bounded F2.1 acquisition/publisher path that preserves per-response retrieval timestamps and digests for PyPI release JSON, every artifact Core Metadata sidecar, and each OSV page.
+3. Add OSV vulnerability-detail alias reconciliation and source disagreement/unknown tests.
+4. Implement the artifact-specific signed catalog v2 schema and release gate, then a durable sequence+payload-digest ledger with an independent monotonic anti-rollback/equivocation anchor and protected root/signer lifecycle. Keep all dependency acquisition and execution disabled until the trust path is accepted.
+5. Continue to the independent F3 OS-isolation gate. No child process, restricted folder or Job Object alone may be accepted as a sandbox.
+6. Keep `main` at `f238b2d`; one final reviewed merge only after the entire project and all required acceptance gates are complete.
+

@@ -101,10 +101,10 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 
 ## 2026-12-06 — standing milestone publication and main integration
 
-**Decision:** Publish every independently complete major development milestone (and ready standalone feature/fix) to GitHub and integrate it into \`main\` promptly through a reviewed pull request, once its acceptance criteria and exact-head tests/CI pass.
+**Decision:** Publish every independently complete major development milestone (and ready standalone feature/fix) to GitHub and integrate it into `main` promptly through a reviewed pull request, once its acceptance criteria and exact-head tests/CI pass.
 
-**Rationale:** Keep \`main\` continuously updated with the latest accepted, buildable and runnable product instead of postponing all integration until the end of the project.
+**Rationale:** Keep `main` continuously updated with the latest accepted, buildable and runnable product instead of postponing all integration until the end of the project.
 
 **Authorization:** The owner's instruction is standing authorization for routine milestone PR merges after required checks, reviews and branch-protection rules pass. Do not ask for a separate confirmation for each ordinary milestone.
 
-**Boundaries:** Never push directly to \`main\` or bypass branch protection. Do not merge pending, cancelled, failed or stale-SHA checks. Verify post-merge \`main\` build/smoke checks and record PR/head/merge SHAs, workflows and artifacts. This is not authorization for production deployment/release, signing, purchases, paid infrastructure, destructive changes or external submissions. Existing PR #8 must meet its own acceptance criteria before merge.
+**Boundaries:** Never push directly to `main` or bypass branch protection. Do not merge pending, cancelled, failed or stale-SHA checks. Verify post-merge `main` build/smoke checks and record PR/head/merge SHAs, workflows and artifacts. This is not authorization for production deployment/release, signing, purchases, paid infrastructure, destructive changes or external submissions. Existing PR #8 must meet its own acceptance criteria before merge.

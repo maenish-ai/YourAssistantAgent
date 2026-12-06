@@ -20,6 +20,7 @@ from yaa_lite.factory.catalog_anchor import (
     CatalogAnchorState,
     EncryptedCatalogSequenceLedger,
 )
+from yaa_lite.factory import acquire_and_prepare_catalog_v2_release as public_refresh_api
 from yaa_lite.factory.catalog_publisher import (
     acquire_and_prepare_catalog_v2_release,
     prepare_catalog_v2_release,
@@ -57,17 +58,22 @@ class _FakeTransport(CatalogHTTPTransport):
         self.metadata = metadata
         self.osv_page = osv_page
         self.vulnerability_details = vulnerability_details or {}
+        self.calls = []
 
     def fetch_pypi_release(self, name, version):
+        self.calls.append(("pypi-release", name, version))
         return self.release
 
     def fetch_pypi_metadata(self, url):
+        self.calls.append(("pypi-metadata", url))
         return self.metadata[url]
 
     def fetch_osv_querybatch(self, queries):
+        self.calls.append(("osv-querybatch", tuple(queries)))
         return self.osv_page
 
     def fetch_osv_vulnerability(self, identifier):
+        self.calls.append(("osv-vulnerability", identifier))
         if identifier not in self.vulnerability_details:
             raise AssertionError("Unexpected OSV vulnerability detail request")
         return self.vulnerability_details[identifier]
@@ -393,6 +399,7 @@ def test_catalog_refresh_rejects_duplicate_normalized_identities_before_fetch(tm
                 now=NOW,
             )
         assert anchor.read(CATALOG_ID) is None
+        assert transport.calls == []
     finally:
         ledger.close()
 
@@ -427,3 +434,7 @@ def test_catalog_refresh_fetches_and_reconciles_osv_alias_details(tmp_path):
         assert release.source_fetch_count == 4
     finally:
         ledger.close()
+
+
+def test_catalog_refresh_orchestration_is_exported_from_factory_package():
+    assert public_refresh_api is acquire_and_prepare_catalog_v2_release

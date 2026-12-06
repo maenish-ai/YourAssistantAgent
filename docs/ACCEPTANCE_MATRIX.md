@@ -834,3 +834,8 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 | F3 execution isolation | Not implemented/accepted | Independent OS-isolation backend and security review; all package and generated-code execution remains disabled |
 
 Local source-refresh orchestration evidence on the \`64aacf8\` exact checkout plus patch: 123 focused tests and 359 combined factory/ZIP/file/backup regressions passed. Exact-head Windows/security and Android CI must be run on the new published source SHA; these local results do not replace platform CI or physical-device acceptance.
+
+## F2.1 exact-head CI and public API export follow-up — 2026-12-07
+
+- Source-refresh orchestration commit \`2b05ff2\`: Windows/security **1,533 passed, 3 skipped, 0 failed**; Android Gradle tests/lint/build and API 35 emulator startup passed. Artifacts are unsigned; no physical-device acceptance is implied.
+- A local follow-up re-exports \`acquire_and_prepare_catalog_v2_release\` from \`yaa_lite.factory\` and adds a package-level API regression plus a no-fetch-before-duplicate-rejection assertion. Local verification: 124 focused catalog/trust/source tests and 360 combined factory/ZIP/file/backup regressions passed. This follow-up requires a new exact-head CI run after publication.

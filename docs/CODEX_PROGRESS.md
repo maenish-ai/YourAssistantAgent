@@ -1094,3 +1094,10 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Added end-to-end fake-transport tests for source-to-anchor acceptance and alias-aware affected advisory status.
 - Local evidence: 123 focused catalog/trust/source tests passed; 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, Node syntax and diff checks passed.
 - Next: publish this coherent batch to \`codex/cognitive-development\` with an expected-head guard; require exact-head Windows/security and Android CI. Continue production publisher/key custody and genuine independent-anchor feasibility separately; F3 OS isolation remains mandatory.
+
+## 2026-12-07 — source-refresh orchestration exact-head CI and package export correction
+
+- \`2b05ff2\` adds bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed **1,533 tests, 3 skipped, 0 failed**; Android Gradle tests/lint/build and API 35 emulator startup passed. Windows and Android artifacts were produced; production signing was skipped.
+- Exact-head local checkout and pinned wheelhouse were restored and verified. Baseline source-refresh batch passed 123 focused and 359 combined factory/ZIP/file/backup regressions.
+- Follow-up review found the new orchestration function was not re-exported by the public \`yaa_lite.factory\` package. Added that export and a regression; strengthened duplicate rejection test to assert no transport calls. Local follow-up: **124 focused and 360 combined regressions passed**, plus compileall, launcher self-test, Node syntax and diff checks.
+- Next: publish the small public-export correction to the development branch with expected-head protection and require exact-head Windows/security + Android CI. Remote catalog publishing, production key custody, genuine independent anchor and F3 OS isolation remain open.

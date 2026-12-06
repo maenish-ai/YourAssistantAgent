@@ -494,3 +494,10 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Local verification: 123 focused catalog/trust/source tests; 359 combined factory/ZIP/file/backup regressions; compileall, launcher self-test, browser-extension syntax and diff checks passed. Pinned wheelhouse checksums and exact checkout bundle checksum verified.
 - Still open: remote publisher/refresh operations, production root and signer custody/distribution, genuine independent monotonic anti-rollback anchor, independent security review and F3 OS isolation. Physical Windows/Android device checks and production signing remain open.
 - This checkpoint is local until the new coherent batch is committed to the live development branch and exact-head Windows/security and Android CI pass. Keep \`main\` unchanged and PR #8 Draft.
+
+## 2026-12-07 — exact-head source-refresh CI green; public export follow-up
+
+- Development head \`2b05ff2\` now has bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed 1,533 tests (3 skipped, 0 failed); Android tests/lint/build and API 35 emulator startup passed. Windows Setup, Android Debug and unsigned Release artifacts were produced, all unsigned.
+- Local exact-checkout validation restored the pinned bundle and wheelhouse and passed 123 focused and 359 combined regressions.
+- A small local follow-up fixes the public API surface by exporting \`acquire_and_prepare_catalog_v2_release\` from \`yaa_lite.factory\`, with a regression, and asserts duplicate package rejection happens before transport activity. Local results on the exact \`2b05ff2\` checkout plus patch: 124 focused and 360 combined tests passed; compileall, launcher self-test, Node syntax and diff checks passed.
+- The follow-up is not yet published or hosted-tested. Production remote publication, key custody, genuine independent monotonic anchor, F3 isolation/security review and physical-device acceptance remain open. Keep \`main\` unchanged and PR #8 Draft.

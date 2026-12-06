@@ -56,7 +56,11 @@ from .catalog_anchor import (
     accept_catalog_v2_with_anchor,
     accept_sequence_digest_with_anchor,
 )
-from .catalog_publisher import PreparedCatalogV2Release, prepare_catalog_v2_release
+from .catalog_publisher import (
+    PreparedCatalogV2Release,
+    acquire_and_prepare_catalog_v2_release,
+    prepare_catalog_v2_release,
+)
 from .trust_bundle import (
     AnchoredTrustBundle,
     CatalogSigner,
@@ -134,6 +138,7 @@ from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "PreparedCatalogV2Release",
+    "acquire_and_prepare_catalog_v2_release",
     "prepare_catalog_v2_release",
     "AnchoredCatalogV2",
     "AnchoredTrustBundle",

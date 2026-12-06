@@ -7,6 +7,8 @@ import json
 import re
 from typing import Callable, Sequence
 
+from .catalog_sources import AdvisoryReconciliation
+
 MAX_OSV_DETAIL_BYTES = 1024 * 1024
 MAX_OSV_ALIAS_IDS = 64
 MAX_OSV_DETAIL_RECORDS = 4096
@@ -115,10 +117,63 @@ def resolve_osv_advisory_aliases(
     return OSVAliasResolution(tuple(sorted(resolved)), tuple(details))
 
 
+def reconcile_osv_alias_evidence(
+    pypi_ids: Sequence[str],
+    osv_ids: Sequence[str],
+    resolution: OSVAliasResolution,
+    *,
+    pypi_complete: bool,
+    osv_complete: bool,
+) -> AdvisoryReconciliation:
+    """Compare PyPI IDs with OSV IDs after authoritative alias expansion.
+
+    The sources may name the same advisory by different aliases. At least one
+    shared identifier after expansion is required; missing detail or disjoint
+    non-empty sets remain unknown. Any shared affected advisory remains a
+    blocker even when one source reports additional IDs.
+    """
+    if not isinstance(resolution, OSVAliasResolution):
+        raise OSVAliasError("A verified OSV alias resolution is required.")
+    if type(pypi_complete) is not bool or type(osv_complete) is not bool:
+        raise OSVAliasError("Advisory source completeness flags must be boolean.")
+    if not isinstance(pypi_ids, (list, tuple, set, frozenset)):
+        raise OSVAliasError("PyPI advisory identifiers are invalid.")
+    if not isinstance(osv_ids, (list, tuple, set, frozenset)):
+        raise OSVAliasError("OSV advisory identifiers are invalid.")
+    pypi = set()
+    for identifier in pypi_ids:
+        if not isinstance(identifier, str) or not _ADVISORY_ID.fullmatch(identifier):
+            raise OSVAliasError("PyPI advisory identifier is invalid.")
+        pypi.add(identifier)
+    detail_map = {detail.identifier: detail for detail in resolution.details}
+    expanded = set()
+    missing_details = False
+    for identifier in osv_ids:
+        if not isinstance(identifier, str) or not _ADVISORY_ID.fullmatch(identifier):
+            raise OSVAliasError("OSV advisory identifier is invalid.")
+        detail = detail_map.get(identifier)
+        if detail is None:
+            missing_details = True
+            expanded.add(identifier)
+        else:
+            expanded.add(identifier)
+            expanded.update(detail.aliases)
+    union = tuple(sorted(pypi | expanded))
+    complete = pypi_complete and osv_complete and not missing_details
+    if complete and not pypi and not expanded:
+        status = "clear"
+    elif complete and pypi and expanded and pypi.intersection(expanded):
+        status = "affected"
+    else:
+        status = "unknown"
+    return AdvisoryReconciliation(status, union)
+
+
 __all__ = [
     "OSVAliasDetail",
     "OSVAliasError",
     "OSVAliasResolution",
     "parse_osv_vulnerability_detail",
     "resolve_osv_advisory_aliases",
+    "reconcile_osv_alias_evidence",
 ]

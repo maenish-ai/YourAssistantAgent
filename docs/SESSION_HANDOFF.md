@@ -111,3 +111,40 @@ The owner has explicitly instructed that every major development milestone and e
 - This authorization does not cover production release/deployment, signing, paid services, purchases, destructive actions or external submissions; separate approval remains required.
 - Existing PR #8 remains Draft until its own previously documented acceptance requirements are met; this new policy does not waive them.
 - This documentation-only batch does not change application or test source. Before this update, the PR head was `265f02fdb7e2e8dec1aef04369692705066497b0`; Windows/security workflow `47618696476` and Android workflow `47618696439` were still in progress. Verify the new exact-head CI after the commit.
+
+
+## 2026-12-06 — live reconciliation after master-prompt bootstrap
+
+This section supersedes earlier pending/in-progress CI statements above. The live state was rechecked against GitHub before this documentation checkpoint.
+
+### Exact repository and PR state
+
+- Source branch before this documentation batch: `codex/cognitive-development` at `ee8eb7e65d5cccebe06d6a2896c873aae528df40`.
+- `main` and PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) remains **open and Draft**, head `ee8eb7e65d5cccebe06d6a2896c873aae528df40`; review list and blocking review threads are empty.
+- The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; `ee8eb7e65d5cccebe06d6a2896c873aae528df40` is documentation-only relative to that code-bearing source.
+- PR #8 changes the long-task recovery API, bounded SQLite checkpoint query, Android history pagination/resume-preview UI and their regression tests. Static diff review found no obvious blocking defect. This is not an independent security review.
+- Do not merge PR #8 yet: owner physical-device acceptance remains open. Hosted emulator success does not satisfy that gate.
+
+### Exact-head hosted evidence for `ee8eb7e65d5cccebe06d6a2896c873aae528df40`
+
+- [Windows/security workflow 47619391505](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505): **1,437 passed, 2 skipped, 0 failed**. Dependency/static-security job, `pip-audit`, Bandit, `compileall`, `actionlint`, application startup checks, Windows packaging, packaged EXE startup and Inno Setup completed successfully. Authenticode signing was skipped.
+- [Android workflow 47619391466](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466): Gradle tests, lint, Debug and unsigned Release builds, and API 35 emulator startup completed successfully. Android release signing was skipped.
+- Windows Setup artifact [15975380835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505/artifacts/15975380835): 55,228,713 bytes; GitHub digest `sha256:ab6300d9c237fdb4176bfc76530a12ef91843caec78b444ceb95ef9b2dc89256`.
+- Android unsigned Release artifact [15974732189](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974732189): 127,338,762 bytes; GitHub digest `sha256:4c4ec765c33f10240e5d0ceb1433c7591f17564045aaa3af846317b28ae24133`.
+- Android Debug artifact [15974619019](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974619019): 128,870,878 bytes; GitHub digest `sha256:e867f90c101cbe6b011ff83f2f5ca60d905c67835119f96bcb8b5eb54b1c01a6`.
+- These are hosted CI and emulator artifacts, not signed production releases or physical-device acceptance. No local command or physical-device test was run in this ChatGPT session.
+
+### F2.1 operational trust lifecycle — updated finding
+
+The offline Ed25519 verifier, strict SPDX parser and fail-closed dependency policy are integrated. Exact-head Windows/security and Android CI above passed. F2.1 production acceptance remains open.
+
+A schema gap must be resolved before implementing the live publisher: catalog v1 stores one SHA-256 and one license expression per normalized package name/version, while a PyPI release can contain multiple distribution files with different hashes and distribution-specific Core Metadata. The manifest/lock pins a hash, so the publisher/catalog must map that exact hash to an exact distribution and its verified metadata. Do not infer one project-wide license from PyPI's upload-time project summary. See the operational design and acceptance requirements appended to `docs/FACTORY_TRUSTED_CATALOG.md`.
+
+The publisher design must use PyPI's per-file release metadata and, when available, the hash-verified PEP 658/714 `.metadata` sidecar for `License-Expression`; use OSV's PyPI package/version query plus PyPI release-specific vulnerability data, preserving unknown status when sources are unavailable or inconsistent. Durable trust state must persist per-catalog sequence and payload digest, reject rollback and same-sequence equivocation, and support protected root/online signing keys, audited rotation and emergency revocation.
+
+### Environment boundary and next action
+
+No exact local checkout or local Windows/Android execution environment is exposed in this session. Therefore this batch is limited to GitHub repository/CI review and documentation; no executable source or test files were changed. Restore an exact checkout matching the then-live development head before implementation.
+
+Next: implement the artifact-aware catalog schema/publisher and durable trust lifecycle with deterministic source fixtures, persistent anti-rollback/equivocation tests, protected trust-bundle rotation/revocation tests and independent review. Keep dependency acquisition and generated-code execution disabled. Then proceed to F3 OS isolation as a separate mandatory security gate. Re-fetch the live branch head on resume; this handoff does not attempt to predict its own future commit SHA.

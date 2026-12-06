@@ -31,7 +31,7 @@ def test_original_branding_is_packaged_everywhere():
 def test_windows_version_metadata_is_present():
     version_info = (ROOT / "version_info.txt").read_text(encoding="utf-8")
     installer = (ROOT / "installer" / "YourAssistantAgent.iss").read_text(encoding="utf-8")
-    version = re.search(r'^#define MyAppVersion "(\\d+\\.\\d+\\.\\d+)"', installer, re.M)
+    version = re.search(r'^#define MyAppVersion "(\d+\.\d+\.\d+)"', installer, re.M)
     assert version, "Installer version is missing"
     assert f"{version.group(1)}.0" in version_info
     spec = (ROOT / "build_app.spec").read_text(encoding="utf-8")

@@ -157,3 +157,8 @@ Keep the independent bootstrap workflow. The platform separation test must asser
 ## 2026-12-06 — conservative source reconciliation
 
 The PyPI/OSV parser foundation must never label a release clear unless both source queries completed and both returned no advisory IDs. Until OSV alias details are collected and normalized, differing non-empty ID sets remain unknown rather than being guessed as affected or clear. No package acquisition or execution is authorized by this parser alone.
+
+
+## 2026-12-06 — source evidence parser boundaries
+
+Keep the PyPI/OSV source parser non-executing and transport-injected. Do not treat parsed source data as a trusted catalog until endpoint provenance and retrieval times are captured, redirects and hosts are strictly controlled, advisory aliases are reconciled, the artifact-specific payload is signed, and an independent anti-rollback/equivocation anchor accepts it. Incomplete or conflicting advisory evidence remains unknown. No dependency acquisition or execution is authorized by the parser.

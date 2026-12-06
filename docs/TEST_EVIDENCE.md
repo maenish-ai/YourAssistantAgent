@@ -609,3 +609,28 @@ Tested source SHA: `53a33916bb98872a33a1b15e429470f7af0a1984` on `codex/cognitiv
 - Android Unsigned v1.8.10: `sha256:4940ed1e47d450eb14e7477fb2abea2efec58817a84ed600ded6517c6afeec86`.
 
 The full Linux suite is not claimed. Physical Windows/Android device testing, live provider/network/browser/audio validation, production publisher/key custody, signed trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchor, F3 OS isolation and independent security review remain open. Dependency acquisition, installation and generated-code execution remain disabled.
+
+
+## 2026-12-06 — anchored catalog acceptance foundation
+
+Source changes are in development branch commits ending at 25a6f26defeeb0ab4f0389a0537cac7112c2f3e4 (PR #8 remains Draft).
+
+### Local focused tests
+- PYTHONPATH=src python -m pytest -q tests/test_factory*.py — 206 passed.
+- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot — 136 passed.
+- python -m compileall -q src relay_server — passed.
+- python launcher.py --self-test — passed.
+- node --check browser_extension/background.js and node --check browser_extension/options.js — passed.
+- git diff --check — passed.
+- Full pytest -q tests --import-mode=importlib did not complete within the 300-second execution limit; it stopped during collection/execution progress. This is incomplete, not a test failure or full-suite pass.
+
+### Behavior covered
+- Encrypted local sequence/digest ledger, key derivation from unlocked app security, anchor CAS, exact-sequence idempotency, lower-sequence rollback rejection, same-sequence digest equivocation rejection, missing/unavailable anchor, interrupted write recovery and older encrypted profile-snapshot recovery.
+- Raw v2 and legacy v1 catalogs are blocked from dependency release; only anchor-receipted v2 can pass the release gate.
+
+### Hosted CI
+- Exact-head Windows workflow 47693766696 and Android workflow 47693766707 were in progress when this entry was prepared. Do not treat them as passed until both complete successfully on the exact tested head.
+- Prior hosted CI for source 53a33916bb98872a33a1b15e429470f7af0a1984 remains valid only for that earlier source SHA, not this new anchor implementation.
+
+### Remaining limits
+No production monotonic anchor adapter (TPM/secure hardware/independent witness), signed trust-bundle lifecycle, production signer custody/rotation/revocation, independent security review, physical device acceptance or F3 OS isolation is claimed. Dependency acquisition, installation and generated-code execution remain disabled.

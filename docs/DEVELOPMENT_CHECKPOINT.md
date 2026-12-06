@@ -391,3 +391,8 @@ The latest owner integration policy is binding: all development remains on `code
 F2.1 design review found that profile-local encrypted files/SQLite are included in authenticated app backups and can be rolled back together. Require an independent monotonic anchor outside app backups plus a local transactional sequence+payload-digest ledger; no dependency release until rollback/equivocation behavior and key lifecycle pass. See `FACTORY_TRUSTED_CATALOG.md`. F3 OS isolation remains mandatory.
 
 This is a documentation/review checkpoint only. Latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; no local code changes or local test runs are claimed because an exact checkout is unavailable in this runtime.
+
+
+
+## 2026-12-06 — Windows workflow-list test regression on live head
+Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchanged at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 Draft. Android run `47652674785` passed. Windows run `47652674670` failed one test (1,436 passed, 1 failed, 2 skipped): test `test_android_and_windows_have_separate_nonduplicated_workflows` assumes only two YAML workflow files and rejects the added bootstrap workflow. Packaging and installer were skipped. Fix the test after restoring an exact checkout; then rerun Windows and all required checks. No code/test change is claimed in this review.

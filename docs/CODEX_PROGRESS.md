@@ -919,3 +919,8 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - F0–F2.1 core implementation exists, but F2.1 production trust lifecycle remains incomplete. F3 OS-isolated execution is not accepted; generated-code/dependency execution must remain disabled until that gate passes.
 - Added mandatory cross-chat continuation instructions to root `AGENTS.md`, the current-state handoff `docs/SESSION_HANDOFF.md`, and reusable prompt `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`.
 - Next task: review PR #8's complete diff and acceptance, then resume the remaining F2.1 operational trust work and F3. Keep PR #8 Draft until its acceptance gates are met.
+
+
+### Branch-head correction after continuity documentation commit
+
+The current branch/PR head is documentation-only commit `d4f0c201c39fae69e8f9a6474dd30573b998af3f`; the latest code-bearing commit tested by the completed runs remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Fresh PR CI runs for the documentation-only head: Windows/security `47617814127`, Android `47617814120` (verify final results). No application code changed in the continuity commit.

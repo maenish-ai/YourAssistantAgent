@@ -382,3 +382,8 @@ Development source: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.
 - Android Debug artifact [15973245845](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973245845): 128,870,877 bytes; digest `sha256:c5e781da9c303857d06a07dabc8bdce23bb06f5489b011e04f2674ec3108cc65`.
 
 These results are for the exact SHA above and are hosted CI evidence. Release artifacts are unsigned. Emulator startup is not physical-device acceptance. No local test execution, live-provider acceptance, independent security review or production-readiness claim is made by this record.
+
+
+### Documentation-only continuity commit — `d4f0c20`
+
+Commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f) changes documentation only; the runtime/test source remains the code-bearing parent `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. The completed run IDs and artifact digests above therefore describe the code-bearing parent. Fresh PR workflows for the documentation-only head were `47617814127` (Windows/security) and `47617814120` (Android), both in progress at the time of this note; check their final status separately.

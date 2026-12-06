@@ -320,3 +320,8 @@ The compact current state is now maintained in [`docs/SESSION_HANDOFF.md`](SESSI
 - These are hosted CI results only. Windows and Android release artifacts are unsigned; no physical-device acceptance, live-provider acceptance, independent security review or production readiness is claimed.
 - The root `AGENTS.md` now requires automatic cross-chat resumption and checkpointing. See `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` for the reusable new-chat prompt.
 - Next: review PR #8's exact diff and acceptance; then continue F2.1 production trust operations and the F3 isolated-worker gate. Generated-code execution remains disabled until F3 passes.
+
+
+### Documentation-only continuity commit — 2026-12-06
+
+The current branch head is now documentation-only commit `d4f0c201c39fae69e8f9a6474dd30573b998af3f`; the last code-bearing commit and the source tested by the completed evidence above is `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. PR #8 now points to `d4f0c20`. New exact-head PR workflows `47617814127` (Windows/security) and `47617814120` (Android) were in progress when this note was written. No application source or test code changed in the continuity commit.

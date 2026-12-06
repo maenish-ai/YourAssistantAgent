@@ -30,6 +30,9 @@ _VERSION = re.compile(
     r"(?:\.post[0-9]+)?(?:\.dev[0-9]+)?"
     r"(?:\+[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$"
 )
+_ADVISORY_ID = re.compile(
+    r"^(?:CVE-\d{4}-\d{4,}|GHSA-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}|PYSEC-\d{4}-\d+)$"
+)
 
 
 class CatalogTransportError(ValueError):
@@ -123,6 +126,12 @@ class CatalogHTTPTransport:
             accept="application/vnd.pypi.simple.v1+json, application/octet-stream, */*",
         )
 
+    def fetch_osv_vulnerability(self, identifier: str) -> CatalogHTTPResponse:
+        if not isinstance(identifier, str) or not _ADVISORY_ID.fullmatch(identifier):
+            raise CatalogTransportError("OSV vulnerability identifier is invalid.")
+        url = f"https://api.osv.dev/v1/vulns/{identifier}"
+        return self._request("GET", url, limit=MAX_OSV_RESPONSE_BYTES, accept="application/json")
+
     def fetch_osv_querybatch(self, queries: Sequence[Mapping[str, object]]) -> CatalogHTTPResponse:
         if not isinstance(queries, (list, tuple)) or not 1 <= len(queries) <= MAX_OSV_BATCH_SIZE:
             raise CatalogTransportError("OSV querybatch must contain between 1 and 128 queries.")
@@ -161,6 +170,10 @@ class CatalogHTTPTransport:
             allowed = True
         elif method == "POST" and url == "https://api.osv.dev/v1/querybatch":
             allowed = True
+        elif method == "GET" and parsed.hostname == "api.osv.dev":
+            _validate_https_url(url, host="api.osv.dev", path_prefix="/v1/vulns/", suffix="")
+            identifier = parsed.path.removeprefix("/v1/vulns/")
+            allowed = bool(_ADVISORY_ID.fullmatch(identifier)) and parsed.path == f"/v1/vulns/{identifier}"
         if not allowed:
             raise CatalogTransportError("Catalog request is outside the source allowlist.")
         try:

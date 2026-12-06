@@ -22,6 +22,7 @@ from .catalog_v2 import (
     catalog_v2_metadata_for_lock,
     evaluate_dependency_catalog_v2,
 )
+from .catalog_anchor import AnchoredCatalogV2, CatalogAnchorError, _require_anchored
 from .trusted_catalog import (
     LicensePolicy,
     TrustedCatalogError,
@@ -288,7 +289,7 @@ def create_spdx_sbom(
     lock: DependencyLock,
     *,
     created_at: str,
-    catalog: VerifiedCatalog | VerifiedCatalogV2 | None = None,
+    catalog: VerifiedCatalog | VerifiedCatalogV2 | AnchoredCatalogV2 | None = None,
 ) -> bytes:
     """Create an SPDX 2.3 SBOM, optionally enriching it from a verified catalog.
 
@@ -298,6 +299,11 @@ def create_spdx_sbom(
     """
     _validate_lock_object(lock)
     catalog_metadata = {}
+    if isinstance(catalog, AnchoredCatalogV2):
+        try:
+            catalog = _require_anchored(catalog).catalog
+        except CatalogAnchorError as exc:
+            raise DependencyLockError("Catalog v2 has no valid independent anchor receipt.") from exc
     if isinstance(catalog, VerifiedCatalogV2):
         try:
             catalog_metadata = catalog_v2_metadata_for_lock(lock, catalog)
@@ -382,20 +388,33 @@ def evaluate_dependency_release_gate(
     catalog: VerifiedCatalog | VerifiedCatalogV2 | None = None,
     license_policy: LicensePolicy | None = None,
 ) -> DependencyGateResult:
-    """Fail closed without signed, current source/license/advisory evidence."""
+    """Authorize only v2 catalogs whose sequence/digest receipt is independently anchored.
+
+    V1 and raw v2 objects remain usable for metadata/SBOM inspection, but cannot
+    authorize dependency release through this gate.
+    """
     _validate_lock_object(lock)
     if isinstance(catalog, VerifiedCatalogV2):
+        return DependencyGateResult(
+            False,
+            ("Signed catalog v2 has no independent monotonic anchor-accepted receipt.",),
+            lock.lock_sha256,
+        )
+    if isinstance(catalog, AnchoredCatalogV2):
         try:
-            result = evaluate_dependency_catalog_v2(lock, catalog, license_policy=license_policy)
-        except CatalogV2Error as exc:
+            anchored = _require_anchored(catalog)
+            result = evaluate_dependency_catalog_v2(lock, anchored.catalog, license_policy=license_policy)
+        except (CatalogV2Error, CatalogAnchorError) as exc:
             return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
         return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)
+    if isinstance(catalog, VerifiedCatalog):
+        return DependencyGateResult(
+            False,
+            ("Legacy signed catalog v1 is metadata-compatible but cannot authorize dependency release; an anchor-accepted v2 catalog is required.",),
+            lock.lock_sha256,
+        )
     if catalog is not None:
-        try:
-            result = evaluate_dependency_catalog(lock, catalog, license_policy=license_policy)
-        except TrustedCatalogError as exc:
-            return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
-        return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)
+        return DependencyGateResult(False, ("Catalog must be verified by this module and independently anchor-accepted.",), lock.lock_sha256)
     blockers = []
     for item in lock.dependencies:
         blockers.extend((

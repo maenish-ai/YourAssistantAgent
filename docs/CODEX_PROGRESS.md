@@ -909,3 +909,13 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - تدقيق إضافي: استبدلت محلّل SPDX اليدوي بمكتبة `license-expression==30.4.4` و`boolean.py==5.0` المثبتتين، للتحقق من معرّفات SPDX الرسمية (الإصدار 3.26)، وتوحيد aliases، وفحص استثناءات WITH ضمن allowlist.
 - إصدار الكتالوج v1 يرفض حالياً LicenseRef/DocumentRef المخصصة حتى يمكن ربط نص الترخيص ومراجعته بشكل مستقل.
 - نتائج CI السابقة تخص `01468df` قبل هذا التعديل؛ يجب تشغيل Windows/security وAndroid وpip-audit على الرأس الجديد قبل اعتماد الدفعة.
+
+
+## 2026-12-06 — PR #8 recovery work and cross-session continuity
+
+- Current development head verified as `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; PR #8 remains open/Draft against `main` at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 improves recovery details for long desktop tasks. Its description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
+- Exact-head hosted CI: Windows/security 1,436 passed, 3 skipped, 0 failed; Android unit tests/lint/builds and API 35 emulator startup passed. Full artifact evidence is in `docs/TEST_EVIDENCE.md`.
+- F0–F2.1 core implementation exists, but F2.1 production trust lifecycle remains incomplete. F3 OS-isolated execution is not accepted; generated-code/dependency execution must remain disabled until that gate passes.
+- Added mandatory cross-chat continuation instructions to root `AGENTS.md`, the current-state handoff `docs/SESSION_HANDOFF.md`, and reusable prompt `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`.
+- Next task: review PR #8's complete diff and acceptance, then resume the remaining F2.1 operational trust work and F3. Keep PR #8 Draft until its acceptance gates are met.

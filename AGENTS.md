@@ -2,7 +2,7 @@
 
 ## Authoritative project state
 - Repository: `maenish-ai/YourAssistantAgent`.
-- Read `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, `docs/CODEX_PROGRESS.md`, `docs/ACCEPTANCE_MATRIX.md`, `docs/COGNITIVE_ROADMAP.md`, `docs/AGENT_ASSIGNMENTS.md`, `docs/DECISIONS_LOG.md`, and `docs/TEST_EVIDENCE.md` before resuming.
+- First read `docs/SESSION_HANDOFF.md` (latest cross-chat state) and `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` (resume protocol), then read `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, `docs/CODEX_PROGRESS.md`, `docs/ACCEPTANCE_MATRIX.md`, `docs/COGNITIVE_ROADMAP.md`, `docs/AGENT_ASSIGNMENTS.md`, `docs/DECISIONS_LOG.md`, and `docs/TEST_EVIDENCE.md` before resuming.
 - Verify the actual branch, commit, CI state and working-tree state. Repository records, not conversational memory, are authoritative.
 - Read `docs/CHATGPT_FIRST_WORKFLOW.md` before starting a development task; it defines the ChatGPT-first/Codex-minimal delegation and cost policy.
 - Preserve the existing Groq integration and all verified Windows/Android functionality.
@@ -43,3 +43,16 @@
 - Never publish secrets or private data. Never disable required security checks to obtain a green build.
 - Do not production-sign or publish a release without authorized credentials and explicit release acceptance.
 - A green CI run is not proof of physical-device acceptance, real model quality, independent security review or production readiness.
+
+
+## Mandatory cross-chat and cross-session continuity
+
+- Treat chats and Codex sessions as disposable; the repository is the persistent project memory. Never rely on conversational history as the only source of requirements, decisions, progress or next steps.
+- Codex must use this root `AGENTS.md` on every new session and immediately bootstrap from `docs/SESSION_HANDOFF.md`. Do not ask the owner to repeat the project goal, restate settled requirements, or type "continue" between ordinary development batches.
+- At session start, verify the live GitHub branch head, open PRs, exact-head workflow results and artifacts. The live repository state wins over stale SHAs or older checkpoint entries. Reconcile any mismatch in the handoff before implementation.
+- Resume from the handoff's explicit **Next action** and continue the highest-priority unblocked work. Do not restart planning or change architecture without evidence and a documented reason.
+- After every coherent batch, and before any context, session, runtime or usage limit may interrupt work, update `docs/SESSION_HANDOFF.md` with the exact branch/SHA, PR state, changed files, test evidence, blockers, approvals needed and one precise next action.
+- If a chat becomes stuck or context is compacted, save the handoff first. A new chat opened with this repository must read the same files and resume from that checkpoint without requiring the owner to reconstruct the history.
+- Do not claim an infinite or background Codex session. Work in bounded, resumable cycles; if the current session ends, the repository handoff is the recovery mechanism.
+- Only interrupt the owner for genuinely required input: unavailable credentials, a physical-device action, an ambiguous product requirement that cannot be safely inferred, or explicit approval for a sensitive/irreversible external action. Continue all independent work meanwhile.
+- Keep `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` as the short reusable new-chat prompt. It must point to the repository's source-of-truth documents rather than duplicate and drift from them.

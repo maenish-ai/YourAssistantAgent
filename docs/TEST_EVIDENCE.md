@@ -362,3 +362,23 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### ربط سجل الاسترجاع بطلب المعاينة
 
 نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجحت اختبارات Android عبر `gradlew --offline :app:testDebugUnitTest`. يغطي الفحص إظهار خيار المعاينة لسجل حصر غير مكتمل وإخفاءه للحالات النشطة وذات المتابعة والكتابة غير المحسومة. نجح بناء الدفعة السابقة `a71b265` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47613618074) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47613618084).
+
+
+## 2026-12-06 — exact-head hosted CI for `95e1080`
+
+Development source: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.com/maenish-ai/YourAssistantAgent/commit/95e1080d1387f3a1f2307649b1a73788d6ffaff5) on `codex/cognitive-development`.
+
+### Windows and security
+
+- [Workflow 47614695366](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366): **1,436 passed, 3 skipped, 0 failed**.
+- Startup/application checks, Python tests and Windows packaging succeeded.
+- `pip-audit`: no known vulnerabilities; Bandit: no findings at configured thresholds; `compileall` and `actionlint` passed.
+- Windows Setup artifact [15973131518](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366/artifacts/15973131518): 55,228,655 bytes; GitHub artifact digest `sha256:bf4478615705b34fd01855c4a52958535ec0108ec0cb3016058d809dbbd1fd78`.
+
+### Android
+
+- [Workflow 47614695333](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333): Gradle unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator installed the app and started `MainActivity`.
+- Android unsigned Release artifact [15973395198](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973395198): 127,338,762 bytes; digest `sha256:3e4d914e361bb808b71f07920e11cdc37437abbd5cf0c1c287603aba5d993de3`.
+- Android Debug artifact [15973245845](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973245845): 128,870,877 bytes; digest `sha256:c5e781da9c303857d06a07dabc8bdce23bb06f5489b011e04f2674ec3108cc65`.
+
+These results are for the exact SHA above and are hosted CI evidence. Release artifacts are unsigned. Emulator startup is not physical-device acceptance. No local test execution, live-provider acceptance, independent security review or production-readiness claim is made by this record.

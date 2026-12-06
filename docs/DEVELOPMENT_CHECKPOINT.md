@@ -305,3 +305,18 @@ The grammar-only parser was replaced with pinned `license-expression==30.4.4` an
 - [أندرويد 1.8.10 التجريبي](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47484787009/artifacts/15917657963). نجح البناء والاختبارات وفحص بدء التطبيق في محاكي API 35. SHA-256 لملف APK: `70a078aaaf702c0d6259b7cf0ac908db561d00d983df18c83df05b18453448c0`.
 
 طابقت حزم التنزيل بصمات GitHub، وطابقت بصمة المثبت ملف التحقق المرفق. هذه نسخة تطوير، وتجربة النص والصوت على الأجهزة الفعلية لصاحب المشروع. لم يُعتمد القبول الكامل لخطة التطوير، بما فيه اختيار النموذج آليًا حسب الكلفة وعزل تشغيل الأكواد المولّدة ومراجعته. يبقى طلب الدمج في حالة مسودة إلى أن تنطبق شروط قبول الدفعة.
+
+
+## 2026-12-06 — authoritative cross-chat handoff and exact-head CI
+
+The compact current state is now maintained in [`docs/SESSION_HANDOFF.md`](SESSION_HANDOFF.md). New sessions must read it immediately after root `AGENTS.md`; it supersedes older status statements when they conflict, while live GitHub state remains authoritative.
+
+- Development branch exact head: `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+- `main` / PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open and Draft, base `main`, head `codex/cognitive-development`. Physical-device acceptance remains open.
+- Exact-head Windows/security workflow [47614695366](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366): 1,436 passed, 3 skipped, 0 failed; security/static checks passed.
+- Exact-head Android workflow [47614695333](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333): unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup passed.
+- Artifact IDs, sizes and GitHub digests are recorded in `docs/SESSION_HANDOFF.md` and `docs/TEST_EVIDENCE.md`.
+- These are hosted CI results only. Windows and Android release artifacts are unsigned; no physical-device acceptance, live-provider acceptance, independent security review or production readiness is claimed.
+- The root `AGENTS.md` now requires automatic cross-chat resumption and checkpointing. See `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` for the reusable new-chat prompt.
+- Next: review PR #8's exact diff and acceptance; then continue F2.1 production trust operations and the F3 isolated-worker gate. Generated-code execution remains disabled until F3 passes.

@@ -225,7 +225,7 @@ def test_dependency_hash_and_missing_catalog_entries_fail_closed():
     mismatch = _lock(SimpleNamespace(name="requests", version="2.32.3", sha256="c" * 64))
     result = evaluate_dependency_catalog(mismatch, catalog)
     assert result.allowed is False
-    assert "digest does not match" in result.blockers[0]
+    assert "anchor-accepted v2" in result.blockers[0]
     missing = _lock(SimpleNamespace(name="urllib3", version="2.2.1", sha256="d" * 64))
     result = evaluate_dependency_catalog(missing, catalog)
     assert result.allowed is False
@@ -333,7 +333,7 @@ def _real_dependency_lock():
     return create_dependency_lock(parse_manifest(json.dumps(payload)))
 
 
-def test_existing_dependency_release_gate_accepts_only_verified_catalog_metadata():
+def test_dependency_release_gate_rejects_legacy_catalog_for_release_authorization():
     from yaa_lite.factory.dependency_lock import evaluate_dependency_release_gate
 
     lock = _real_dependency_lock()
@@ -341,8 +341,8 @@ def test_existing_dependency_release_gate_accepts_only_verified_catalog_metadata
     raw, keys = _signed()
     catalog = _verify(raw, keys)
     result = evaluate_dependency_release_gate(lock, catalog=catalog, license_policy=_license_policy())
-    assert result.allowed is True
-    assert result.blockers == ()
+    assert result.allowed is False
+    assert "anchor-accepted v2" in result.blockers[0]
     assert result.lock_sha256 == lock.lock_sha256
 
 

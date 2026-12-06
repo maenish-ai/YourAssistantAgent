@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -29,12 +30,20 @@ from yaa_lite.factory.dependency_lock import (
     create_spdx_sbom,
     evaluate_dependency_release_gate,
 )
+from yaa_lite.factory.trust_bundle import (
+    TrustBundleError,
+    accept_trust_bundle_with_anchor,
+    sign_trust_bundle,
+    verify_signed_catalog_v2_with_trust_bundle,
+    verify_signed_trust_bundle,
+)
 from yaa_lite.factory.trusted_catalog import LicensePolicy
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 STAMP = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
 EXPIRES = (NOW + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
 KEY_ID = "catalog-v2-test"
+ROOT_KEY_ID = "offline-root-test"
 FILE_HASH = "e" * 64
 META_HASH = "d" * 64
 PYPI_HASH = "a" * 64
@@ -377,39 +386,18 @@ class _FakeMonotonicAnchor:
         return True
 
 
-def test_v2_release_gate_requires_anchor_and_encrypted_ledger(tmp_path):
+def test_v2_release_gate_requires_anchor_accepted_trust_bundle(tmp_path):
     raw, keys = _sign()
     catalog = _verify(raw, keys)
     anchor = _FakeMonotonicAnchor()
-    ledger_path = tmp_path / "catalog-ledger.sqlite3"
-    ledger = EncryptedCatalogSequenceLedger(ledger_path, key=b"l" * 32)
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "catalog-ledger.sqlite3", key=b"l" * 32)
     try:
         accepted = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
-        result = evaluate_dependency_release_gate(_lock(), catalog=accepted, license_policy=_policy("MIT"))
-        assert result.allowed is True
-        assert anchor.read(catalog.catalog_id) == CatalogAnchorState(catalog.sequence, catalog.payload_sha256)
-        assert ledger.read(catalog.catalog_id) == anchor.read(catalog.catalog_id)
-        assert b"pypi-catalog-v2" not in ledger_path.read_bytes()
-        repeated = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
-        assert evaluate_dependency_release_gate(_lock(), catalog=repeated, license_policy=_policy("MIT")).allowed
-    finally:
-        ledger.close()
-
-
-def test_anchor_accepted_release_gate_rejects_artifact_digest_mismatch(tmp_path):
-    package = _package()
-    package["artifacts"][0]["sha256"] = "c" * 64
-    raw, keys = _sign(_payload(package))
-    catalog = _verify(raw, keys)
-    anchor = _FakeMonotonicAnchor()
-    ledger = EncryptedCatalogSequenceLedger(tmp_path / "catalog-ledger.sqlite3", key=b"x" * 32)
-    try:
-        anchored = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
         result = evaluate_dependency_release_gate(
-            _lock(), catalog=anchored, license_policy=_policy("MIT")
+            _lock(), catalog=accepted, license_policy=_policy("MIT"), anchor=anchor, now=NOW
         )
         assert result.allowed is False
-        assert any("no unique artifact" in blocker for blocker in result.blockers)
+        assert "anchor-accepted trust bundle" in result.blockers[0]
     finally:
         ledger.close()
 
@@ -528,3 +516,477 @@ def test_anchor_rejects_malformed_state_and_non_boolean_cas_result(tmp_path):
             accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=NonBooleanCASAnchor())
     finally:
         ledger.close()
+
+
+
+def _signed_trust_bundle(
+    catalog_key,
+    *,
+    root_key=None,
+    root_key_id=ROOT_KEY_ID,
+    bundle_sequence=1,
+    signer_key_id=KEY_ID,
+    revoked_key_ids=(),
+    catalog_ids=("pypi-catalog-v2",),
+    signer_not_before=None,
+    signer_not_after=None,
+    bundle_id="pypi-catalog-trust",
+    issued_at=STAMP,
+    expires_at=EXPIRES,
+):
+    root_key = root_key or Ed25519PrivateKey.generate()
+    catalog_public = catalog_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    signer_not_before = signer_not_before or (NOW - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    signer_not_after = signer_not_after or (NOW + timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    payload = {
+        "schema_version": 1,
+        "bundle_id": bundle_id,
+        "sequence": bundle_sequence,
+        "issued_at": issued_at,
+        "expires_at": expires_at,
+        "signers": [{
+            "key_id": signer_key_id,
+            "public_key": base64.b64encode(catalog_public).decode("ascii"),
+            "not_before": signer_not_before,
+            "not_after": signer_not_after,
+            "catalog_ids": sorted(catalog_ids),
+        }],
+        "revoked_key_ids": sorted(revoked_key_ids),
+    }
+    raw = sign_trust_bundle(payload, root_key_id, root_key, now=NOW)
+    root_public = root_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    return raw, root_key, root_public
+
+
+def _accept_trust_bundle(catalog_key, *, anchor, ledger, **kwargs):
+    raw, root_key, root_public = _signed_trust_bundle(catalog_key, **kwargs)
+    verified = verify_signed_trust_bundle(
+        raw, {kwargs.get("root_key_id", ROOT_KEY_ID): root_public},
+        minimum_sequence=0, now=NOW,
+    )
+    anchored = accept_trust_bundle_with_anchor(
+        verified, ledger=ledger, anchor=anchor,
+        root_trust_store={kwargs.get("root_key_id", ROOT_KEY_ID): root_public},
+    )
+    return anchored, root_key, root_public, raw
+
+
+def test_v2_release_gate_requires_current_anchored_trust_bundle_and_encrypted_ledger(tmp_path):
+    catalog_key = Ed25519PrivateKey.generate()
+    raw = sign_catalog_v2(_payload(), KEY_ID, catalog_key)
+    anchor = _FakeMonotonicAnchor()
+    ledger_path = tmp_path / "catalog-ledger.sqlite3"
+    ledger = EncryptedCatalogSequenceLedger(ledger_path, key=b"l" * 32)
+    try:
+        trust_bundle, _root_key, root_public, _bundle_raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger
+        )
+        root_store = {ROOT_KEY_ID: root_public}
+        trust_bound = verify_signed_catalog_v2_with_trust_bundle(
+            raw, trust_bundle, anchor=anchor, root_trust_store=root_store,
+            minimum_sequence=9, now=NOW
+        )
+        accepted = accept_catalog_v2_with_anchor(
+            trust_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        result = evaluate_dependency_release_gate(
+            _lock(), catalog=accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW
+        )
+        assert result.allowed is True
+        assert anchor.read(accepted.catalog.catalog_id) == CatalogAnchorState(
+            accepted.catalog.sequence, accepted.catalog.payload_sha256
+        )
+        assert anchor.read(trust_bundle.anchor_id) == trust_bundle.receipt
+        assert ledger.read(accepted.catalog.catalog_id) == anchor.read(accepted.catalog.catalog_id)
+        assert ledger.read(trust_bundle.anchor_id) == trust_bundle.receipt
+        assert b"pypi-catalog-v2" not in ledger_path.read_bytes()
+        repeated = accept_catalog_v2_with_anchor(
+            trust_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        assert evaluate_dependency_release_gate(
+            _lock(), catalog=repeated, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW
+        ).allowed
+    finally:
+        ledger.close()
+
+
+def test_anchor_accepted_release_gate_rejects_artifact_digest_mismatch(tmp_path):
+    package = _package()
+    package["artifacts"][0]["sha256"] = "c" * 64
+    catalog_key = Ed25519PrivateKey.generate()
+    raw = sign_catalog_v2(_payload(package), KEY_ID, catalog_key)
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "catalog-ledger.sqlite3", key=b"x" * 32)
+    try:
+        trust_bundle, _root_key, root_public, _bundle_raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger
+        )
+        root_store = {ROOT_KEY_ID: root_public}
+        trust_bound = verify_signed_catalog_v2_with_trust_bundle(
+            raw, trust_bundle, anchor=anchor, root_trust_store=root_store,
+            minimum_sequence=9, now=NOW
+        )
+        anchored = accept_catalog_v2_with_anchor(
+            trust_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        result = evaluate_dependency_release_gate(
+            _lock(), catalog=anchored, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW
+        )
+        assert result.allowed is False
+        assert any("no unique artifact" in blocker for blocker in result.blockers)
+    finally:
+        ledger.close()
+
+
+def test_signed_trust_bundle_requires_pinned_root_and_current_validity():
+    catalog_key = Ed25519PrivateKey.generate()
+    raw, _root_key, root_public = _signed_trust_bundle(catalog_key)
+    verified = verify_signed_trust_bundle(
+        raw, {ROOT_KEY_ID: root_public}, minimum_sequence=1, now=NOW
+    )
+    assert verified.bundle_id == "pypi-catalog-trust"
+    assert verified.sequence == 1
+    assert verified.signers[0].key_id == KEY_ID
+
+    with pytest.raises(TrustBundleError, match="pinned root store"):
+        verify_signed_trust_bundle(raw, {}, minimum_sequence=1, now=NOW)
+    wrong_root = Ed25519PrivateKey.generate().public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    with pytest.raises(TrustBundleError, match="signature verification failed"):
+        verify_signed_trust_bundle(raw, {ROOT_KEY_ID: wrong_root}, minimum_sequence=1, now=NOW)
+    with pytest.raises(TrustBundleError, match="revoked"):
+        verify_signed_trust_bundle(
+            raw, {ROOT_KEY_ID: root_public}, minimum_sequence=1, now=NOW,
+            revoked_root_key_ids={ROOT_KEY_ID},
+        )
+    with pytest.raises(TrustBundleError, match="older"):
+        verify_signed_trust_bundle(raw, {ROOT_KEY_ID: root_public}, minimum_sequence=2, now=NOW)
+    with pytest.raises(TrustBundleError, match="not currently valid"):
+        verify_signed_trust_bundle(
+            raw, {ROOT_KEY_ID: root_public}, minimum_sequence=1, now=NOW + timedelta(days=8)
+        )
+    with pytest.raises(TrustBundleError, match="duplicate object key"):
+        verify_signed_trust_bundle(
+            b'{"schema_version":1,"schema_version":1}',
+            {ROOT_KEY_ID: root_public}, minimum_sequence=1, now=NOW,
+        )
+    envelope = json.loads(raw)
+    envelope["root_key_id"] = "offline-root-alias"
+    aliased = json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    with pytest.raises(TrustBundleError, match="signature verification failed"):
+        verify_signed_trust_bundle(
+            aliased, {"offline-root-alias": root_public}, minimum_sequence=1, now=NOW
+        )
+
+
+def test_trust_bundle_anchor_uses_namespaced_monotonic_sequence_and_rejects_equivocation(tmp_path):
+    catalog_key = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "trust-ledger.sqlite3", key=b"t" * 32)
+    try:
+        first, root_key, first_root_public, _raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger, bundle_sequence=1
+        )
+        assert first.anchor_id == "trust-bundle:pypi-catalog-trust"
+        assert anchor.read(first.anchor_id) == first.receipt
+        assert ledger.read(first.anchor_id) == first.receipt
+
+        equivocal_raw, _same_root, same_root_public = _signed_trust_bundle(
+            catalog_key, root_key=root_key, bundle_sequence=1,
+            revoked_key_ids=("retired-catalog-key",),
+        )
+        equivocal = verify_signed_trust_bundle(
+            equivocal_raw, {ROOT_KEY_ID: same_root_public}, minimum_sequence=0, now=NOW
+        )
+        with pytest.raises(CatalogAnchorError, match="equivocation"):
+            accept_trust_bundle_with_anchor(
+                equivocal, ledger=ledger, anchor=anchor,
+                root_trust_store={ROOT_KEY_ID: same_root_public},
+            )
+
+        replacement_root = Ed25519PrivateKey.generate()
+        replacement_raw, _replacement_root, replacement_public = _signed_trust_bundle(
+            catalog_key, root_key=replacement_root, bundle_sequence=1,
+        )
+        replacement_verified = verify_signed_trust_bundle(
+            replacement_raw, {ROOT_KEY_ID: replacement_public}, minimum_sequence=0, now=NOW
+        )
+        with pytest.raises(CatalogAnchorError, match="equivocation"):
+            accept_trust_bundle_with_anchor(
+                replacement_verified, ledger=ledger, anchor=anchor,
+                root_trust_store={ROOT_KEY_ID: replacement_public},
+            )
+
+        second_raw, _same_root, second_root_public = _signed_trust_bundle(
+            catalog_key, root_key=root_key, bundle_sequence=2,
+        )
+        second = verify_signed_trust_bundle(
+            second_raw, {ROOT_KEY_ID: second_root_public}, minimum_sequence=0, now=NOW
+        )
+        accepted_second = accept_trust_bundle_with_anchor(
+            second, ledger=ledger, anchor=anchor,
+            root_trust_store={ROOT_KEY_ID: second_root_public},
+        )
+        assert accepted_second.receipt.sequence == 2
+        with pytest.raises(CatalogAnchorError, match="older"):
+            accept_trust_bundle_with_anchor(
+                first.bundle, ledger=ledger, anchor=anchor,
+                root_trust_store={ROOT_KEY_ID: first_root_public},
+            )
+    finally:
+        ledger.close()
+
+
+def test_catalog_signer_rotation_and_emergency_revocation_block_stale_receipts(tmp_path):
+    old_key = Ed25519PrivateKey.generate()
+    new_key = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "rotation-ledger.sqlite3", key=b"r" * 32)
+    try:
+        bundle_one, root_key, root_public, _raw = _accept_trust_bundle(
+            old_key, anchor=anchor, ledger=ledger, signer_key_id="catalog-v2-old"
+        )
+        root_store = {ROOT_KEY_ID: root_public}
+        old_raw = sign_catalog_v2(_payload(sequence=9), "catalog-v2-old", old_key)
+        old_bound = verify_signed_catalog_v2_with_trust_bundle(
+            old_raw, bundle_one, anchor=anchor, root_trust_store=root_store,
+            minimum_sequence=9, now=NOW
+        )
+        old_accepted = accept_catalog_v2_with_anchor(
+            old_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        assert evaluate_dependency_release_gate(
+            _lock(), catalog=old_accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW
+        ).allowed
+
+        bundle_two, _same_root, root_public_two, _raw_two = _accept_trust_bundle(
+            new_key, anchor=anchor, ledger=ledger, root_key=root_key,
+            bundle_sequence=2, signer_key_id="catalog-v2-new",
+            revoked_key_ids=("catalog-v2-old",),
+        )
+        stale = evaluate_dependency_release_gate(
+            _lock(), catalog=old_accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW
+        )
+        assert stale.allowed is False
+        assert any("trust bundle receipt is stale" in item.lower() for item in stale.blockers)
+        with pytest.raises(CatalogAnchorError, match="stale"):
+            verify_signed_catalog_v2_with_trust_bundle(
+                old_raw, bundle_one, anchor=anchor, root_trust_store=root_store,
+                minimum_sequence=9, now=NOW
+            )
+        with pytest.raises(CatalogAnchorError, match="stale"):
+            accept_catalog_v2_with_anchor(
+                old_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+            )
+        with pytest.raises(CatalogV2Error, match="revoked"):
+            verify_signed_catalog_v2_with_trust_bundle(
+                old_raw, bundle_two, anchor=anchor, root_trust_store={ROOT_KEY_ID: root_public_two},
+                minimum_sequence=9, now=NOW
+            )
+
+        new_raw = sign_catalog_v2(_payload(sequence=10), "catalog-v2-new", new_key)
+        new_bound = verify_signed_catalog_v2_with_trust_bundle(
+            new_raw, bundle_two, anchor=anchor, root_trust_store={ROOT_KEY_ID: root_public_two},
+            minimum_sequence=9, now=NOW
+        )
+        new_accepted = accept_catalog_v2_with_anchor(
+            new_bound, ledger=ledger, anchor=anchor, root_trust_store={ROOT_KEY_ID: root_public_two}
+        )
+        current = evaluate_dependency_release_gate(
+            _lock(), catalog=new_accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store={ROOT_KEY_ID: root_public_two}, now=NOW
+        )
+        assert current.allowed is True
+    finally:
+        ledger.close()
+
+
+def test_trust_bundle_signer_scope_and_validity_windows_are_enforced(tmp_path):
+    catalog_key = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "scope-ledger.sqlite3", key=b"s" * 32)
+    try:
+        future_bundle, _root_key, future_root_public, _raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger,
+            signer_not_before=(NOW + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
+        raw = sign_catalog_v2(_payload(), KEY_ID, catalog_key)
+        with pytest.raises(TrustBundleError, match="validity is outside"):
+            verify_signed_catalog_v2_with_trust_bundle(
+                raw, future_bundle, anchor=anchor, root_trust_store={ROOT_KEY_ID: future_root_public},
+                minimum_sequence=9, now=NOW
+            )
+
+        scope_bundle, _root_key, scope_root_public, _raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger, bundle_sequence=2,
+            catalog_ids=("another-catalog",),
+        )
+        with pytest.raises(TrustBundleError, match="not authorized for this catalog"):
+            verify_signed_catalog_v2_with_trust_bundle(
+                raw, scope_bundle, anchor=anchor, root_trust_store={ROOT_KEY_ID: scope_root_public},
+                minimum_sequence=9, now=NOW
+            )
+    finally:
+        ledger.close()
+
+
+def test_root_rotation_requires_an_out_of_band_root_pin_update(tmp_path):
+    catalog_key = Ed25519PrivateKey.generate()
+    old_root = Ed25519PrivateKey.generate()
+    new_root = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "root-rotation-ledger.sqlite3", key=b"o" * 32)
+    try:
+        first_raw, _old_root, old_root_public = _signed_trust_bundle(
+            catalog_key, root_key=old_root, root_key_id=ROOT_KEY_ID, bundle_sequence=1
+        )
+        first = verify_signed_trust_bundle(
+            first_raw, {ROOT_KEY_ID: old_root_public}, minimum_sequence=1, now=NOW
+        )
+        accepted_first = accept_trust_bundle_with_anchor(
+            first, ledger=ledger, anchor=anchor, root_trust_store={ROOT_KEY_ID: old_root_public}
+        )
+        assert accepted_first.receipt.sequence == 1
+
+        second_raw, _new_root, new_root_public = _signed_trust_bundle(
+            catalog_key, root_key=new_root, root_key_id="offline-root-next", bundle_sequence=2
+        )
+        with pytest.raises(TrustBundleError, match="pinned root store"):
+            verify_signed_trust_bundle(
+                second_raw, {ROOT_KEY_ID: old_root_public}, minimum_sequence=2, now=NOW
+            )
+        second = verify_signed_trust_bundle(
+            second_raw,
+            {"offline-root-next": new_root_public},
+            minimum_sequence=2,
+            now=NOW,
+            revoked_root_key_ids={ROOT_KEY_ID},
+        )
+        accepted_second = accept_trust_bundle_with_anchor(
+            second, ledger=ledger, anchor=anchor,
+            root_trust_store={"offline-root-next": new_root_public},
+            revoked_root_key_ids={ROOT_KEY_ID},
+        )
+        assert accepted_second.receipt.sequence == 2
+        assert anchor.read(accepted_second.anchor_id) == accepted_second.receipt
+    finally:
+        ledger.close()
+
+
+def test_release_gate_rechecks_current_root_pin_and_revocation(tmp_path):
+    catalog_key = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "root-pin-ledger.sqlite3", key=b"p" * 32)
+    try:
+        bundle, _root_key, root_public, _raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger
+        )
+        root_store = {ROOT_KEY_ID: root_public}
+        raw = sign_catalog_v2(_payload(), KEY_ID, catalog_key)
+        bound = verify_signed_catalog_v2_with_trust_bundle(
+            raw, bundle, anchor=anchor, root_trust_store=root_store,
+            minimum_sequence=9, now=NOW,
+        )
+        accepted = accept_catalog_v2_with_anchor(
+            bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        assert evaluate_dependency_release_gate(
+            _lock(), catalog=accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW,
+        ).allowed
+
+        revoked = evaluate_dependency_release_gate(
+            _lock(), catalog=accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, revoked_root_key_ids={ROOT_KEY_ID}, now=NOW,
+        )
+        assert revoked.allowed is False
+        assert "root signing key has been revoked" in revoked.blockers[0]
+
+        replaced_pin = {ROOT_KEY_ID: Ed25519PrivateKey.generate().public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )}
+        changed = evaluate_dependency_release_gate(
+            _lock(), catalog=accepted, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=replaced_pin, now=NOW,
+        )
+        assert changed.allowed is False
+        assert "root pin changed" in changed.blockers[0]
+    finally:
+        ledger.close()
+
+
+def test_release_gate_rejects_catalog_receipt_after_newer_catalog_is_anchored(tmp_path):
+    catalog_key = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "catalog-current-ledger.sqlite3", key=b"c" * 32)
+    try:
+        bundle, _root_key, root_public, _raw = _accept_trust_bundle(
+            catalog_key, anchor=anchor, ledger=ledger
+        )
+        root_store = {ROOT_KEY_ID: root_public}
+        first_raw = sign_catalog_v2(_payload(sequence=9), KEY_ID, catalog_key)
+        first_bound = verify_signed_catalog_v2_with_trust_bundle(
+            first_raw, bundle, anchor=anchor, root_trust_store=root_store,
+            minimum_sequence=9, now=NOW,
+        )
+        first = accept_catalog_v2_with_anchor(
+            first_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        second_raw = sign_catalog_v2(_payload(sequence=10), KEY_ID, catalog_key)
+        second_bound = verify_signed_catalog_v2_with_trust_bundle(
+            second_raw, bundle, anchor=anchor, root_trust_store=root_store,
+            minimum_sequence=9, now=NOW,
+        )
+        second = accept_catalog_v2_with_anchor(
+            second_bound, ledger=ledger, anchor=anchor, root_trust_store=root_store
+        )
+        stale = evaluate_dependency_release_gate(
+            _lock(), catalog=first, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW,
+        )
+        assert stale.allowed is False
+        assert "catalog receipt is stale" in stale.blockers[0].lower()
+        assert evaluate_dependency_release_gate(
+            _lock(), catalog=second, license_policy=_policy("MIT"), anchor=anchor,
+            root_trust_store=root_store, now=NOW,
+        ).allowed
+    finally:
+        ledger.close()
+
+
+def test_trust_bundle_anchor_first_crash_recovers_only_exact_bundle(tmp_path, monkeypatch):
+    catalog_key = Ed25519PrivateKey.generate()
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "trust-recovery-ledger.sqlite3", key=b"z" * 32)
+    try:
+        raw, _root_key, root_public = _signed_trust_bundle(catalog_key)
+        verified = verify_signed_trust_bundle(
+            raw, {ROOT_KEY_ID: root_public}, minimum_sequence=0, now=NOW
+        )
+        original_cas = ledger.compare_and_set
+        monkeypatch.setattr(ledger, "compare_and_set", lambda *_args: False)
+        with pytest.raises(CatalogAnchorError, match="retry exact catalog/object"):
+            accept_trust_bundle_with_anchor(
+                verified, ledger=ledger, anchor=anchor,
+                root_trust_store={ROOT_KEY_ID: root_public},
+            )
+        monkeypatch.setattr(ledger, "compare_and_set", original_cas)
+        recovered = accept_trust_bundle_with_anchor(
+            verified, ledger=ledger, anchor=anchor,
+            root_trust_store={ROOT_KEY_ID: root_public},
+        )
+        assert anchor.read(recovered.anchor_id) == recovered.receipt
+        assert ledger.read(recovered.anchor_id) == recovered.receipt
+    finally:
+        ledger.close()
+

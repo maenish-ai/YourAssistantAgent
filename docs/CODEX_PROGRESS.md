@@ -1069,3 +1069,12 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Exact checkout restored from the successful bootstrap bundle at baseline `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`; embedded bundle SHA-256 verified as `683fde91cadf1a1d4663639c2b545de4ba0629f7fc2fe43a9e3de096ec5fbb2c`. Test dependencies were installed offline from the matching pinned wheelhouse.
 - Local Linux regression evidence on baseline plus patch: 44 focused catalog tests, 52 ZIP/source-archive tests, and 344 combined factory/ZIP/file-action/file-move/general-file/backup tests passed. Compileall, launcher self-test, browser-extension Node syntax checks and diff checks passed.
 - No runtime/security gate was relaxed. Production trust-bundle lifecycle and a real independent monotonic anchor remain open; F3 OS isolation and independent review remain mandatory. Next: verify new exact-head hosted CI, then resume trust-bundle lifecycle/platform feasibility.
+
+## 2026-12-06 — local F2.1 signed trust-bundle lifecycle candidate
+
+- Built on the exact hosted-green baseline `8b8a94b8c65ac9573702b7e5d5a80111562cae9b` in a separate local worktree; no changes have yet been pushed for this batch.
+- Added `src/yaa_lite/factory/trust_bundle.py`: strict offline-root-signed bundle verification. Signature covers canonical schema/root-key-ID/payload; the anchored digest covers the complete signed envelope. Root public-key fingerprints are rechecked against the current out-of-band root store and revocation set.
+- Added signer validity windows and catalog scopes, signer revocation/rotation, higher-sequence emergency recovery, and out-of-band-only root rotation. No production private keys or hardware-anchor implementation are added.
+- Generalized sequence/digest CAS acceptance so catalog v2 and `trust-bundle:<bundle_id>` share the encrypted local ledger plus independent anchor protocol. Catalog verification/acceptance and the dependency release gate recheck current trust-bundle and catalog anchor states and the current root pin.
+- Local tests: **217 factory tests passed** and **353 combined factory/ZIP/file-action/file-move/general-file/backup tests passed**. Compileall, launcher self-test, both browser-extension Node syntax checks and `git diff --check` passed.
+- Next: publish this coherent code/test/docs batch to `codex/cognitive-development`, then require exact-head Windows/security and Android CI. F2.1 publisher, production root custody, real independent anchor and F3 OS isolation remain open; no package acquisition or execution.

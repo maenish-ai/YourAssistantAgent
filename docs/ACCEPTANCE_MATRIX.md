@@ -806,3 +806,10 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 - The dependency release gate continues to reject legacy v1 and raw v2 catalogs; only a module-created anchor-accepted v2 receipt can authorize a dependency release.
 - Regression coverage now explicitly distinguishes v1 metadata digest inspection from release authorization and verifies that an anchor-accepted v2 catalog still fails when its artifact SHA-256 does not uniquely match the lock.
 - This is test-contract hardening, not production trust acceptance. A production trust-bundle lifecycle, protected signer/root custody, independent monotonic anchor adapter and independent review remain OPEN/BLOCKING. F3 OS isolation remains mandatory; dependency acquisition/installation/generated-code execution stay disabled.
+
+## 2026-12-06 — signed trust-bundle candidate (local, not yet hosted-accepted)
+
+- The local candidate implements an offline-root-signed trust bundle with strict canonical envelope verification, signer key validity windows/scopes, signer revocation, root pin fingerprint revalidation and out-of-band root rotation.
+- Trust-bundle sequence plus canonical envelope digest is accepted under a namespaced identity through the same encrypted-ledger/independent-CAS protocol as catalog v2. Release authorization now requires current anchor receipts for both the bundle and catalog, current root pin/revocation policy, active signer scope/validity and exact artifact hash/license policy.
+- Deterministic local regression selection: **353 passed**; factory-only selection: **217 passed**. These results are from an uncommitted local worktree based on `8b8a94b`; hosted CI for this candidate is pending publication and must be checked on its exact new head.
+- F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: authoritative publisher/refresh, production root custody, operational key distribution, genuine independent monotonic-anchor adapter and independent security review are not complete. F3 OS isolation remains a separate mandatory gate. No dependency acquisition, installation or generated-code execution is enabled.

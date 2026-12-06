@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import re
 import sqlite3
 from pathlib import Path
-from typing import Protocol
+from typing import Mapping, Protocol
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -24,6 +24,7 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _LEDGER_AAD = b"yaa-catalog-sequence-ledger:v1"
 _LEDGER_DOMAIN = b"YAA-F2.1-catalog-sequence-ledger-v1"
 _RECEIPT_MARKER = object()
+_ANCHOR_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
 
 
 class CatalogAnchorError(RuntimeError):
@@ -150,6 +151,7 @@ class EncryptedCatalogSequenceLedger:
 class AnchoredCatalogV2:
     catalog: VerifiedCatalogV2
     receipt: CatalogAnchorState
+    trust_bundle: object | None = None
     _marker: object = field(default=None, repr=False, compare=False)
 
 
@@ -157,83 +159,133 @@ def _require_anchored(value: object) -> AnchoredCatalogV2:
     if not isinstance(value, AnchoredCatalogV2) or value._marker is not _RECEIPT_MARKER:
         raise CatalogAnchorError("Catalog v2 requires an independent anchor-accepted receipt.")
     _require_verified(value.catalog)
-    if value.receipt.sequence != value.catalog.sequence or value.receipt.payload_sha256 != value.catalog.payload_sha256:
+    if (type(value.receipt) is not CatalogAnchorState
+            or value.receipt.sequence != value.catalog.sequence
+            or value.receipt.payload_sha256 != value.catalog.payload_sha256):
         raise CatalogAnchorError("Catalog anchor receipt does not match the verified catalog.")
+    if value.trust_bundle is not None:
+        from .trust_bundle import _require_anchored_trust_bundle
+        _require_anchored_trust_bundle(value.trust_bundle)
     return value
 
 
-def accept_catalog_v2_with_anchor(
-    catalog: VerifiedCatalogV2,
-    *, ledger: EncryptedCatalogSequenceLedger,
+def accept_sequence_digest_with_anchor(
+    identity: str,
+    replacement: CatalogAnchorState,
+    *,
+    ledger: EncryptedCatalogSequenceLedger,
     anchor: MonotonicCatalogAnchor,
-) -> AnchoredCatalogV2:
-    """Accept a verified catalog only after independent monotonic CAS succeeds.
-
-    If a crash occurs after anchor advancement but before local persistence, a
-    retry with the exact anchor-matching signed catalog repairs the local ledger.
-    Any missing or conflicting state fails closed.
-    """
-    verified = _require_verified(catalog)
+) -> CatalogAnchorState:
+    """Apply the shared anchor-first sequence/digest CAS and recovery protocol."""
+    if not isinstance(identity, str) or not _ANCHOR_ID.fullmatch(identity):
+        raise CatalogAnchorError("Monotonic anchor identity is invalid.")
+    if type(replacement) is not CatalogAnchorState:
+        raise CatalogAnchorError("Replacement monotonic anchor state is invalid.")
     if not isinstance(ledger, EncryptedCatalogSequenceLedger):
         raise CatalogAnchorError("An encrypted local catalog ledger is required.")
-    if anchor is None or not callable(getattr(anchor, "read", None)) or not callable(getattr(anchor, "compare_and_set", None)):
+    if (anchor is None or not callable(getattr(anchor, "read", None))
+            or not callable(getattr(anchor, "compare_and_set", None))):
         raise CatalogAnchorError("An independent monotonic catalog anchor is required.")
-    replacement = CatalogAnchorState(verified.sequence, verified.payload_sha256)
     try:
-        anchor_state = anchor.read(verified.catalog_id)
+        anchor_state = anchor.read(identity)
     except Exception as exc:
-        raise CatalogAnchorError("The independent catalog anchor is unavailable.") from exc
-    local_state = ledger.read(verified.catalog_id)
-    if anchor_state is not None and not isinstance(anchor_state, CatalogAnchorState):
-        raise CatalogAnchorError("The independent catalog anchor returned malformed state.")
+        raise CatalogAnchorError("The independent monotonic anchor is unavailable.") from exc
+    local_state = ledger.read(identity)
+    if anchor_state is not None and type(anchor_state) is not CatalogAnchorState:
+        raise CatalogAnchorError("The independent monotonic anchor returned malformed state.")
+    if local_state is not None and type(local_state) is not CatalogAnchorState:
+        raise CatalogAnchorError("The encrypted local monotonic ledger returned malformed state.")
 
-    # Recover an interrupted anchor-first publication or a restored older
-    # profile snapshot only when the caller presents the exact signed catalog
-    # already recorded by the independent anchor. The anchor remains authority.
+    # Recover only when the caller presents the exact signed object already
+    # recorded by the independent anchor. The anchor remains authoritative.
     if anchor_state is not None and local_state != anchor_state:
         if replacement != anchor_state:
-            raise CatalogAnchorError("Local catalog ledger and independent anchor disagree; present the exact anchored catalog to recover.")
+            raise CatalogAnchorError(
+                "Local ledger and independent anchor disagree; present the exact anchored object to recover."
+            )
         if local_state is not None and local_state.sequence >= anchor_state.sequence:
-            raise CatalogAnchorError("Local catalog ledger conflicts with the independent anchor.")
-        if not ledger.compare_and_set(verified.catalog_id, local_state, anchor_state):
-            raise CatalogAnchorError("Could not reconcile the local catalog ledger with its anchor.")
-        return AnchoredCatalogV2(verified, anchor_state, _RECEIPT_MARKER)
+            raise CatalogAnchorError("Local monotonic ledger conflicts with the independent anchor.")
+        reconciled = ledger.compare_and_set(identity, local_state, anchor_state)
+        if type(reconciled) is not bool or not reconciled:
+            raise CatalogAnchorError("Could not reconcile the local ledger with its independent anchor.")
+        return anchor_state
 
     if anchor_state is None and local_state is not None:
-        raise CatalogAnchorError("Independent catalog anchor is missing; refusing a potentially rolled-back profile.")
+        raise CatalogAnchorError(
+            "Independent monotonic anchor is missing; refusing a potentially rolled-back profile."
+        )
 
     if anchor_state is None:
         try:
-            advanced = anchor.compare_and_set(verified.catalog_id, None, replacement)
+            advanced = anchor.compare_and_set(identity, None, replacement)
         except Exception as exc:
-            raise CatalogAnchorError("Independent catalog anchor update failed.") from exc
+            raise CatalogAnchorError("Independent monotonic anchor update failed.") from exc
         if type(advanced) is not bool or not advanced:
-            raise CatalogAnchorError("Concurrent catalog acceptance changed the independent anchor.")
-        if not ledger.compare_and_set(verified.catalog_id, None, replacement):
-            raise CatalogAnchorError("Anchor advanced but local ledger publication failed; retry exact catalog to recover.")
-        return AnchoredCatalogV2(verified, replacement, _RECEIPT_MARKER)
+            raise CatalogAnchorError("Concurrent acceptance changed the independent monotonic anchor.")
+        published = ledger.compare_and_set(identity, None, replacement)
+        if type(published) is not bool or not published:
+            raise CatalogAnchorError(
+                "Anchor advanced but local ledger publication failed; retry exact catalog/object to recover."
+            )
+        return replacement
 
     assert anchor_state is not None
     if replacement.sequence < anchor_state.sequence:
-        raise CatalogAnchorError("Catalog sequence is older than the independent monotonic anchor.")
+        raise CatalogAnchorError("Sequence is older than the independent monotonic anchor.")
     if replacement.sequence == anchor_state.sequence:
         if replacement.payload_sha256 != anchor_state.payload_sha256:
-            raise CatalogAnchorError("Same catalog sequence has a different digest (equivocation).")
-        return AnchoredCatalogV2(verified, anchor_state, _RECEIPT_MARKER)
+            raise CatalogAnchorError("Same sequence has a different digest (equivocation).")
+        return anchor_state
 
     try:
-        advanced = anchor.compare_and_set(verified.catalog_id, anchor_state, replacement)
+        advanced = anchor.compare_and_set(identity, anchor_state, replacement)
     except Exception as exc:
-        raise CatalogAnchorError("Independent catalog anchor update failed.") from exc
+        raise CatalogAnchorError("Independent monotonic anchor update failed.") from exc
     if type(advanced) is not bool or not advanced:
-        raise CatalogAnchorError("Concurrent catalog acceptance changed the independent anchor.")
-    if not ledger.compare_and_set(verified.catalog_id, anchor_state, replacement):
-        raise CatalogAnchorError("Anchor advanced but local ledger publication failed; retry exact catalog to recover.")
-    return AnchoredCatalogV2(verified, replacement, _RECEIPT_MARKER)
+        raise CatalogAnchorError("Concurrent acceptance changed the independent monotonic anchor.")
+    published = ledger.compare_and_set(identity, anchor_state, replacement)
+    if type(published) is not bool or not published:
+        raise CatalogAnchorError(
+            "Anchor advanced but local ledger publication failed; retry exact catalog/object to recover."
+        )
+    return replacement
+
+
+def accept_catalog_v2_with_anchor(
+    catalog: VerifiedCatalogV2 | object,
+    *,
+    ledger: EncryptedCatalogSequenceLedger,
+    anchor: MonotonicCatalogAnchor,
+    root_trust_store: Mapping[str, bytes] | None = None,
+    revoked_root_key_ids: set[str] | frozenset[str] = frozenset(),
+) -> AnchoredCatalogV2:
+    """Accept a verified catalog, preserving any anchored trust-bundle context."""
+    trust_bundle = None
+    if isinstance(catalog, VerifiedCatalogV2):
+        verified = _require_verified(catalog)
+    else:
+        from .trust_bundle import _require_current_trust_bundle, _require_trust_bound_catalog
+        trust_bound = _require_trust_bound_catalog(catalog)
+        verified = _require_verified(trust_bound.catalog)
+        trust_bundle = trust_bound.trust_bundle
+        _require_current_trust_bundle(
+            trust_bundle, anchor, root_trust_store, revoked_root_key_ids
+        )
+    replacement = CatalogAnchorState(verified.sequence, verified.payload_sha256)
+    receipt = accept_sequence_digest_with_anchor(
+        verified.catalog_id, replacement, ledger=ledger, anchor=anchor
+    )
+    return AnchoredCatalogV2(
+        catalog=verified,
+        receipt=receipt,
+        trust_bundle=trust_bundle,
+        _marker=_RECEIPT_MARKER,
+    )
 
 
 __all__ = [
     "AnchoredCatalogV2", "CatalogAnchorError", "CatalogAnchorState",
     "CatalogLedgerError", "EncryptedCatalogSequenceLedger",
     "MonotonicCatalogAnchor", "accept_catalog_v2_with_anchor",
+    "accept_sequence_digest_with_anchor",
 ]

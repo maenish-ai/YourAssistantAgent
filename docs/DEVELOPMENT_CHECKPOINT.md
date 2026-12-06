@@ -470,3 +470,11 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Corrected two stale test expectations following the anchor-accepted v2 release-gate change and added an explicit anchored-v2 artifact-hash mismatch regression.
 - Local factory/ZIP/file/backup regression selection: **344 passed**; compileall, launcher self-test, browser-extension syntax and diff checks passed.
 - New exact-head hosted CI is required after publishing this test-only batch. The production trust-bundle lifecycle, genuine independent monotonic anchor and F3 OS isolation remain open.
+
+## 2026-12-06 — local trust-bundle lifecycle implementation checkpoint
+
+- Local worktree `trust-bundle-work` is based on hosted-green source `8b8a94b8c65ac9573702b7e5d5a80111562cae9b`; changes are not yet published.
+- Implemented signed trust-bundle v1 verification with offline root pins, root fingerprint/revocation revalidation, signer scopes and validity windows, signer revocation/rotation, out-of-band root rotation, and emergency higher-sequence recovery.
+- Trust-bundle sequence and canonical full-envelope digest now use the same encrypted-ledger/independent-CAS protocol as catalog v2. Catalog release authorization requires current bundle and catalog receipts plus current root pin and signer policy.
+- Local evidence: 217 factory tests and 353 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, Node syntax checks and diff checks passed.
+- Next: publish the batch and verify exact-head Windows/security and Android CI. Production publisher, production key custody, real independent monotonic anchor and F3 OS isolation remain blockers.

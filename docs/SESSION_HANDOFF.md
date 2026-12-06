@@ -464,3 +464,25 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 3. Resume the F2.1 signed trust-bundle lifecycle and platform-feasibility work for a genuine independent monotonic anchor. Define root authorization/rotation, signer validity/revocation, emergency recovery and trust-bundle sequence/digest anchoring. Do not invent a production TPM/KeyMint adapter.
 4. Keep dependency acquisition, installation and generated-code execution disabled until F2.1 trust operations and the separate F3 OS-isolation gate have independent acceptance.
 5. Keep `main` unchanged; PR #8 remains the single Draft final-integration candidate.
+
+## 2026-12-06 — local F2.1 signed trust-bundle implementation (unpublished)
+
+### Remote baseline and hosted evidence
+- Remote branch `codex/cognitive-development` and PR #8 are at `8b8a94b8c65ac9573702b7e5d5a80111562cae9b`; PR #8 remains Draft. `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; do not merge or release.
+- Exact-head Windows/security CI [47695577865](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577865) passed **1,518 passed, 3 skipped, 0 failed** in 271.88 seconds. Dependency/static-security checks and Windows build/installer jobs passed.
+- Exact-head Android CI [47695577859](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577859) passed Gradle tests/lint/build and API 35 emulator startup. This is not physical-device acceptance.
+- Artifacts: Windows archive [16006718714](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577865/artifacts/16006718714); Android Debug [16006617529](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577859/artifacts/16006617529), unsigned Release [16007285843](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577859/artifacts/16007285843). The exact checkout bundle and pinned wheelhouse for `8b8a94b` were downloaded and verified; the clean checkout matched that SHA.
+
+### Local unpublished candidate
+- A separate local worktree `trust-bundle-work` was created from the exact `8b8a94b` checkout. Current changes are uncommitted and **not** on the remote branch yet.
+- Added `src/yaa_lite/factory/trust_bundle.py`: strict offline-root-signed bundle envelope; signature covers canonical schema/root-key-ID/payload; bundle digest covers canonical full envelope; root public-key fingerprint and revocation are rechecked against the current out-of-band root store.
+- Signer entries bind Ed25519 key ID/public key, UTC validity window and catalog scope. Higher-sequence bundles can revoke/rotate signers. Root rotation is deliberately out-of-band; a bundle cannot self-authorize a new root. Root compromise requires owner-controlled root-pin replacement.
+- Generalized sequence/digest CAS acceptance so `trust-bundle:<bundle_id>` and catalog identities share the encrypted local ledger plus injected independent anchor. Catalog verification/acceptance and release authorization require the current anchor-accepted trust bundle, current root pin, current catalog receipt and active signer policy.
+- Local verification on this worktree: **217 factory tests passed**; **353 combined factory/ZIP/file-action/file-move/general-file/backup tests passed**. Compileall, launcher self-test, Node syntax checks and `git diff --check` passed.
+- A full Linux suite attempt on base `8b8a94b` timed out at 300 seconds around 12% progress; this is neither pass nor fail. The bounded regression selection completed. No hosted CI has yet run on the unpublished trust-bundle changes.
+
+### Exact next actions
+1. Review the local diff for API/acceptance correctness, confirm no private key material or package-execution enablement, then publish the complete source/test/docs batch to `codex/cognitive-development` with an expected-head guard.
+2. Verify Windows/security and Android CI on the exact new commit. Do not transfer the `8b8a94b` green results to the new source SHA.
+3. If CI is green, continue authoritative PyPI/OSV/license publisher and operational key distribution; independently validate a genuine monotonic-anchor adapter. Current public Windows TBS/Android KeyMint evidence does not establish a ready-made portable app-level counter adapter.
+4. Keep dependency acquisition, installation and generated-code execution disabled until F2.1 production operations and the separate F3 OS-isolation/security-review gate are accepted. Keep `main` unchanged and PR #8 Draft.

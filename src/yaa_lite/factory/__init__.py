@@ -46,6 +46,27 @@ from .dependency_lock import (
     verify_cached_artifacts,
     verify_dependency_lock,
 )
+from .catalog_anchor import (
+    AnchoredCatalogV2,
+    CatalogAnchorError,
+    CatalogAnchorState,
+    CatalogLedgerError,
+    EncryptedCatalogSequenceLedger,
+    MonotonicCatalogAnchor,
+    accept_catalog_v2_with_anchor,
+    accept_sequence_digest_with_anchor,
+)
+from .trust_bundle import (
+    AnchoredTrustBundle,
+    CatalogSigner,
+    TrustBoundCatalogV2,
+    TrustBundleError,
+    VerifiedTrustBundle,
+    accept_trust_bundle_with_anchor,
+    sign_trust_bundle,
+    verify_signed_catalog_v2_with_trust_bundle,
+    verify_signed_trust_bundle,
+)
 from .trusted_catalog import (
     CatalogGateResult,
     CatalogPackage,
@@ -111,6 +132,23 @@ from .catalog_v2 import (
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
+    "AnchoredCatalogV2",
+    "AnchoredTrustBundle",
+    "CatalogAnchorError",
+    "CatalogAnchorState",
+    "CatalogLedgerError",
+    "CatalogSigner",
+    "EncryptedCatalogSequenceLedger",
+    "MonotonicCatalogAnchor",
+    "TrustBoundCatalogV2",
+    "TrustBundleError",
+    "VerifiedTrustBundle",
+    "accept_catalog_v2_with_anchor",
+    "accept_sequence_digest_with_anchor",
+    "accept_trust_bundle_with_anchor",
+    "sign_trust_bundle",
+    "verify_signed_catalog_v2_with_trust_bundle",
+    "verify_signed_trust_bundle",
     "BUILD_PROFILES",
     "CatalogV2Artifact",
     "CatalogV2Error",

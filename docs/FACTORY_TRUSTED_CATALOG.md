@@ -226,3 +226,33 @@ The protocol-level `MonotonicCatalogAnchor` remains an injected interface. This 
 - Do not auto-provision or clear TPM NV indices, alter TPM owner-auth policy, or require privileged/device state changes without a separately reviewed provisioning design and owner authorization.
 - Continue to fail closed when the independent anchor is unavailable. A separately operated witness is only a future option if its independence, authentication, availability, privacy, cost and recovery properties are designed and accepted; none is implemented here.
 - Next trust-bundle design must cover offline-root authorization, key validity windows, signer rotation/revocation, emergency recovery, and trust-bundle sequence+digest anchoring. Add deterministic rollback/equivocation and rotation tests. F3 OS isolation and independent security review remain separate mandatory gates.
+
+## Signed trust-bundle v1 and current-root acceptance — 2026-12-06
+
+The local F2.1 candidate now adds a strict offline-root-signed trust-bundle lifecycle. This is verifier/acceptance logic only; it does not create or store production keys and does not supply a production monotonic-anchor adapter.
+
+### Envelope and payload
+
+- The envelope contains exactly `schema_version`, `root_key_id`, `payload` and `signature`. Ed25519 signs canonical JSON for `{schema_version, root_key_id, payload}`, so the root key identity is cryptographically bound to the signature.
+- The anchored bundle digest is SHA-256 over the canonical complete envelope, including the root key ID and signature. Same-sequence re-signing under a different root therefore becomes equivocation rather than silently retaining the same digest.
+- The payload contains exactly `schema_version`, `bundle_id`, `sequence`, `issued_at`, `expires_at`, `signers` and `revoked_key_ids`. Strict JSON parsing rejects duplicate keys, unknown/missing fields, invalid encodings and oversized input.
+- Bundle lifetime is limited to 90 days. Signer entries contain a unique key ID, canonical 32-byte Ed25519 public key, UTC `not_before`/`not_after` window and explicit catalog-ID scope. Revoked signer IDs are sorted, unique and cannot also be active in the same bundle.
+- A catalog must be signed by a currently active bundle signer, fall within that signer's validity window and catalog scope, and expire no later than either the signer or bundle.
+
+### Root and signer lifecycle
+
+- Root public keys are pinned out of band and passed explicitly to verification, acceptance and the release gate. The verified bundle retains a SHA-256 fingerprint of the root public key; the current root pin and root-revocation set are rechecked before catalog verification, catalog acceptance and release authorization.
+- Root rotation is deliberately **not self-authorized by a bundle**. It requires an owner-controlled out-of-band root-pin update/revocation, followed by a higher-sequence bundle signed by the newly pinned root. A compromised root cannot safely authorize its own replacement.
+- Normal signer rotation/emergency signer recovery uses a higher-sequence root-signed bundle that revokes the compromised/retired signer and activates its replacement. The independent anchor makes the previous bundle receipt stale immediately. If the new bundle or root policy cannot be verified, release remains blocked.
+
+### Shared monotonic-anchor protocol
+
+- Trust bundles use the identity namespace `trust-bundle:<bundle_id>`; catalog records use their catalog identity. Both use the same encrypted local ledger plus injected independent atomic-CAS anchor and the same sequence/digest acceptance helper.
+- Lower sequences and same-sequence/different-digest equivocation are rejected. Exact same sequence/digest is idempotent. Anchor-first interruption can recover only the exact signed object already present at the independent anchor; local profile state never overrides the anchor.
+- Catalog verification and acceptance require the current anchor-accepted trust bundle and current root pin. The dependency release gate re-reads both trust-bundle and catalog anchor states, rechecks root revocation/pin, signer scope/validity and catalog validity, then applies exact artifact hash and SPDX policy checks. Raw v1/v2 metadata and v2 receipts without trust-bundle context cannot authorize release.
+
+### Acceptance boundary
+
+Local deterministic tests cover root signature and pin changes, root rotation/revocation, signer scope/validity, signer emergency revocation, sequence rollback/equivocation, anchor-first crash recovery, stale bundle/catalog receipts and exact artifact digest mismatch. Test keys are ephemeral. No production root or signer key is embedded, and `sign_trust_bundle` accepts only an injected private-key object.
+
+Still OPEN/BLOCKING: authoritative PyPI/OSV/license publisher and refresh operations, production offline-root custody, operational signer distribution, a real independently operated or hardware-backed monotonic-anchor adapter, independent security review and F3 OS isolation. Do not enable dependency acquisition, installation or generated-code execution.

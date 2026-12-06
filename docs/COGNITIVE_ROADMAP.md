@@ -439,3 +439,9 @@ The artifact-specific schema-v2 implementation passed exact-head Windows/securit
 ## 2026-12-06 — F2.1 sequence/digest acceptance checkpoint
 
 The dependency release path now requires an anchor-accepted v2 catalog receipt. A local encrypted ledger records sequence and payload digest, while an injected atomic-CAS anchor is the only authority for rollback/equivocation resistance. Tests cover restart/interruption recovery and older profile-snapshot restoration. This is a protocol/ledger foundation only: there is no production hardware-backed or independently operated anchor adapter yet. Next: implement and threat-review the real anchor plus signed trust-bundle/root/signer lifecycle; keep package acquisition and execution disabled until those gates and F3 are accepted.
+
+## 2026-12-06 — F2.1 trust-bundle lifecycle candidate
+
+The local development worktree adds a strict offline-root-signed trust-bundle verifier and signer lifecycle: signer validity windows and catalog scopes, signer revocation/rotation, root pin fingerprint checks, out-of-band root rotation, bundle sequence+digest anchoring, crash recovery and release-gate revalidation of current bundle/catalog anchor receipts. Local regression selection passes (217 factory tests; 353 combined factory/ZIP/file/backup tests). This candidate is based on `8b8a94b` and has not yet been published or run through exact-head CI.
+
+F2.1 remains incomplete until the authoritative PyPI/OSV/license publisher, production root custody/distribution, genuine independent monotonic-anchor adapter and independent security review are accepted. F3 OS isolation remains mandatory before package installation or generated-code execution. Keep those capabilities disabled.

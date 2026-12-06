@@ -21,8 +21,13 @@ from .catalog_v2 import (
     VerifiedCatalogV2,
     catalog_v2_metadata_for_lock,
     evaluate_dependency_catalog_v2,
+    _timestamp as _catalog_timestamp,
 )
-from .catalog_anchor import AnchoredCatalogV2, CatalogAnchorError, _require_anchored
+from .catalog_anchor import (
+    AnchoredCatalogV2, CatalogAnchorError, CatalogAnchorState, MonotonicCatalogAnchor,
+    _require_anchored,
+)
+from .trust_bundle import TrustBundleError, _require_current_trust_bundle
 from .trusted_catalog import (
     LicensePolicy,
     TrustedCatalogError,
@@ -385,13 +390,19 @@ def create_spdx_sbom(
 def evaluate_dependency_release_gate(
     lock: DependencyLock,
     *,
-    catalog: VerifiedCatalog | VerifiedCatalogV2 | None = None,
+    catalog: VerifiedCatalog | VerifiedCatalogV2 | AnchoredCatalogV2 | None = None,
     license_policy: LicensePolicy | None = None,
+    anchor: MonotonicCatalogAnchor | None = None,
+    root_trust_store: Mapping[str, bytes] | None = None,
+    revoked_root_key_ids: set[str] | frozenset[str] = frozenset(),
+    now: datetime | None = None,
 ) -> DependencyGateResult:
-    """Authorize only v2 catalogs whose sequence/digest receipt is independently anchored.
+    """Authorize only a current catalog bound to the current anchored trust bundle.
 
     V1 and raw v2 objects remain usable for metadata/SBOM inspection, but cannot
-    authorize dependency release through this gate.
+    authorize dependency release through this gate. The current independent
+    anchor is re-read for both the trust bundle and catalog to reject stale
+    in-memory receipts after a signer revocation or catalog advancement.
     """
     _validate_lock_object(lock)
     if isinstance(catalog, VerifiedCatalogV2):
@@ -403,8 +414,47 @@ def evaluate_dependency_release_gate(
     if isinstance(catalog, AnchoredCatalogV2):
         try:
             anchored = _require_anchored(catalog)
+            if anchored.trust_bundle is None:
+                raise TrustBundleError(
+                    "An anchor-accepted trust bundle is required for dependency release authorization."
+                )
+            if anchor is None or not callable(getattr(anchor, "read", None)):
+                raise CatalogAnchorError(
+                    "The current independent monotonic anchor is required for release authorization."
+                )
+            trust_bundle = _require_current_trust_bundle(
+                anchored.trust_bundle, anchor, root_trust_store, revoked_root_key_ids
+            )
+            current = now or datetime.now(timezone.utc)
+            if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
+                raise TrustBundleError("Dependency release verification time must be timezone-aware.")
+            current = current.astimezone(timezone.utc)
+            bundle = trust_bundle.bundle
+            bundle_issued = _catalog_timestamp(bundle.issued_at, "trust bundle issued_at")
+            bundle_expires = _catalog_timestamp(bundle.expires_at, "trust bundle expires_at")
+            if current < bundle_issued or current >= bundle_expires:
+                raise TrustBundleError("The current anchor-accepted trust bundle is expired or not yet valid.")
+            try:
+                current_catalog_state = anchor.read(anchored.catalog.catalog_id)
+            except Exception as exc:
+                raise CatalogAnchorError("The current independent monotonic anchor is unavailable.") from exc
+            if type(current_catalog_state) is not CatalogAnchorState or current_catalog_state != anchored.receipt:
+                raise CatalogAnchorError("Catalog receipt is stale or does not match the current independent anchor.")
+            signer = next((item for item in bundle.signers if item.key_id == anchored.catalog.key_id), None)
+            if signer is None or signer.key_id in bundle.revoked_key_ids:
+                raise TrustBundleError("Catalog signer is absent or revoked in the current trust bundle.")
+            if anchored.catalog.catalog_id not in signer.catalog_ids:
+                raise TrustBundleError("Catalog signer is not authorized for this catalog identity.")
+            catalog_issued = _catalog_timestamp(anchored.catalog.issued_at, "catalog issued_at")
+            catalog_expires = _catalog_timestamp(anchored.catalog.expires_at, "catalog expires_at")
+            signer_not_before = _catalog_timestamp(signer.not_before, "signer not_before")
+            signer_not_after = _catalog_timestamp(signer.not_after, "signer not_after")
+            if (current < catalog_issued or current >= catalog_expires
+                    or catalog_issued < signer_not_before or catalog_issued > signer_not_after
+                    or catalog_expires > signer_not_after or catalog_expires > bundle_expires):
+                raise TrustBundleError("Catalog or signer validity window is no longer acceptable.")
             result = evaluate_dependency_catalog_v2(lock, anchored.catalog, license_policy=license_policy)
-        except (CatalogV2Error, CatalogAnchorError) as exc:
+        except (CatalogV2Error, CatalogAnchorError, TrustBundleError) as exc:
             return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
         return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)
     if isinstance(catalog, VerifiedCatalog):

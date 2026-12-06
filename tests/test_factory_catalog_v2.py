@@ -488,3 +488,25 @@ def test_encrypted_catalog_ledger_derives_key_only_from_unlocked_app_security(tm
         assert reopened.read("pypi-catalog-v2") is None
     finally:
         reopened.close()
+
+
+def test_anchor_rejects_malformed_state_and_non_boolean_cas_result(tmp_path):
+    raw, keys = _sign()
+    catalog = _verify(raw, keys)
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "ledger.sqlite3", key=b"z" * 32)
+    try:
+        class MalformedStateAnchor(_FakeMonotonicAnchor):
+            def read(self, catalog_id):
+                return {"sequence": 9, "payload_sha256": catalog.payload_sha256}
+
+        with pytest.raises(CatalogAnchorError, match="malformed state"):
+            accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=MalformedStateAnchor())
+
+        class NonBooleanCASAnchor(_FakeMonotonicAnchor):
+            def compare_and_set(self, catalog_id, expected, replacement):
+                return "true"
+
+        with pytest.raises(CatalogAnchorError, match="Concurrent"):
+            accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=NonBooleanCASAnchor())
+    finally:
+        ledger.close()

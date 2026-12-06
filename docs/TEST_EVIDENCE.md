@@ -412,3 +412,30 @@ This change records the owner's standing instruction to integrate each independe
 ### 2026-12-06 — milestone publication approval boundary clarification
 
 Documentation-only clarification to avoid ambiguity between the owner's standing authorization for normal GitHub milestone PR merges and the separate approval required for public product releases/deployments or other sensitive external actions. Previous head \`b85f8ae\`: Windows/security \`47618696476\` and Android \`47618696439\` succeeded. Pre-clarification head \`265f02f\`: Windows/security \`47619305686\` and Android \`47619305715\` were in progress. New exact-head runs must be checked after this update.
+
+
+## 2026-12-06 — exact-head PR #8 hosted CI: `ee8eb7e65d5cccebe06d6a2896c873aae528df40`
+
+The following runs completed successfully on the exact PR/development head shown above. They supersede earlier notes that these workflows were still in progress.
+
+### Windows and security
+
+- [Workflow 47619391505](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505): **1,437 passed, 2 skipped, 0 failed**.
+- Dependency/static-security job succeeded, including `pip-audit --strict`, Bandit at the configured thresholds, Python `compileall` and `actionlint`.
+- Windows app startup self-test, current Python test suite, packaged EXE startup, Inno Setup installer and SHA-256 sidecar generation succeeded.
+- Authenticode signing was skipped; the installer is not a signed production release.
+- Windows Setup artifact [15975380835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505/artifacts/15975380835): 55,228,713 bytes; GitHub artifact digest `sha256:ab6300d9c237fdb4176bfc76530a12ef91843caec78b444ceb95ef9b2dc89256`.
+
+### Android
+
+- [Workflow 47619391466](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466): Gradle unit tests, lint, Debug and unsigned Release builds succeeded; API 35 emulator installed and started the application.
+- Android release signing and signed release upload were skipped because no release key was configured.
+- Android unsigned Release artifact [15974732189](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974732189): 127,338,762 bytes; GitHub artifact digest `sha256:4c4ec765c33f10240e5d0ceb1433c7591f17564045aaa3af846317b28ae24133`.
+- Android Debug artifact [15974619019](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974619019): 128,870,878 bytes; GitHub artifact digest `sha256:e867f90c101cbe6b011ff83f2f5ca60d905c67835119f96bcb8b5eb54b1c01a6`.
+
+### Scope and limitations
+
+- Both runs identify `ee8eb7e65d5cccebe06d6a2896c873aae528df40` on `codex/cognitive-development`; evidence is exact-head hosted CI, not evidence transferred from an older SHA.
+- Emulator startup is not physical Android acceptance. No physical-device, live-provider, production-signing or independent security-review claim is made.
+- The current PR #8 code diff was reviewed; no obvious blocking issue was found by static review. PR #8 remains Draft pending its documented acceptance, including owner physical-device checks.
+- The latest code-bearing source is `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; the exact head above is documentation-only relative to that source.

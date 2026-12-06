@@ -190,3 +190,12 @@ The development branch now contains the artifact-specific catalog v2, offline-ro
 Local evidence on exact source base \`64aacf8\` plus the follow-up patch: 123 focused catalog/trust/source tests and 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, browser-extension syntax and diff checks passed. Exact-head hosted CI is required after publishing the new source SHA.
 
 Remaining gates: actual remote publication and operational refresh/reconciliation, production offline-root and online-signer custody/distribution, a genuine independent monotonic anchor, independent security review and F3 OS isolation. Keep package acquisition, installation and generated-code execution disabled.
+
+
+## F3 backend trust-boundary review — 2026-12-07
+
+A source review of `src/yaa_lite/factory/contract.py` found that `require_backend_ready()` validates the structure and policy values of `BackendCapabilities`, but the backend supplies the review booleans, review ID/hash and worker image digest. The existing fake-backend test deliberately demonstrates that plausible self-reported values can satisfy this shape validator. This is acceptable as a non-executing F0 contract test only; it is not proof of backend identity or independent security approval.
+
+No F3 execution path is currently enabled: `DEFAULT_BUILD_BACKEND` remains `UnavailableBuildBackend`. Before registering any real backend, require a code-owned backend registry, measured implementation and worker-image digests, a separately signed review attestation rooted outside ordinary profile backups, runtime verification of actual isolation/network/resource settings, a bounded export protocol, and independent adversarial review.
+
+See [F3_BACKEND_FEASIBILITY.md](F3_BACKEND_FEASIBILITY.md) for the implementation sequence and acceptance tests. Windows Sandbox is a prototype candidate only: networking and clipboard are enabled by default, mapped writable folders persist and expose host risk, it is unavailable on Windows Home, and it permits only one concurrent instance. A disposable versioned Hyper-V VM with a reviewed host/guest export channel is the preferred production direction for Windows evaluation; Android builds need a separate pinned Linux VM. Neither backend is implemented or accepted.

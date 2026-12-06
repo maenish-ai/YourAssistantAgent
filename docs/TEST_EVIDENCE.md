@@ -518,3 +518,10 @@ This documentation-only head completed all Windows/security and Android hosted w
 - All jobs completed successfully on exact development head `36502651588c7458168c746a43b50824b928d93e`.
 - These are hosted CI and emulator results, not local Windows execution, physical-device acceptance, live-provider validation, production signing or independent security review.
 - Artifacts expire 2027-01-05.
+
+
+
+## 2026-12-06 — latest live head `9d8761b87fe44907d2699d2e8b90350acf7419ac`
+- Android [47652674785](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674785): success; Gradle tests/lint, Debug/Release builds and API 35 emulator startup passed. Release signing/upload skipped (no configured key).
+- Windows [47652674670](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674670): failed at `tests/test_packaging_branding_v143.py::test_android_and_windows_have_separate_nonduplicated_workflows`; **1,436 passed, 1 failed, 2 skipped**. The test hard-codes exactly two workflow files and fails because the new legitimate `bootstrap-development-checkout.yml` is present. Packaging/installer steps were skipped after the test failure; no Windows installer artifact is claimed for this head.
+- Windows dependency/static-security job passed. The platform workflow-list test must be relaxed to require both platform workflows and validate their separation without rejecting the bootstrap workflow.

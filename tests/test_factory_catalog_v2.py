@@ -15,6 +15,13 @@ from yaa_lite.factory.catalog_v2 import (
     sign_catalog_v2,
     verify_signed_catalog_v2,
 )
+from yaa_lite.factory.catalog_anchor import (
+    CatalogAnchorError,
+    CatalogAnchorState,
+    CatalogLedgerError,
+    EncryptedCatalogSequenceLedger,
+    accept_catalog_v2_with_anchor,
+)
 from yaa_lite.factory.dependency_lock import (
     DependencyLock,
     LockedDependency,
@@ -162,7 +169,8 @@ def test_valid_v2_catalog_binds_exact_distribution_and_enables_release_gate():
     assert result.allowed is True
     assert result.blockers == ()
     integrated = evaluate_dependency_release_gate(_lock(), catalog=catalog, license_policy=_policy("MIT"))
-    assert integrated.allowed is True
+    assert integrated.allowed is False
+    assert "anchor-accepted receipt" in integrated.blockers[0]
     sbom = json.loads(create_spdx_sbom(_lock(), created_at=STAMP, catalog=catalog))
     assert sbom["packages"][0]["downloadLocation"] == ARTIFACT_URL
     assert sbom["packages"][0]["licenseDeclared"] == "MIT"
@@ -348,3 +356,135 @@ def test_v2_osv_response_hash_must_be_bound_to_the_exact_requested_package_scope
     raw, keys = _sign_unchecked(_payload(package))
     with pytest.raises(CatalogV2Error, match="OSV query provenance"):
         _verify(raw, keys)
+
+
+class _FakeMonotonicAnchor:
+    def __init__(self):
+        self.states = {}
+        self.available = True
+
+    def read(self, catalog_id):
+        if not self.available:
+            raise OSError("anchor unavailable")
+        return self.states.get(catalog_id)
+
+    def compare_and_set(self, catalog_id, expected, replacement):
+        if not self.available:
+            raise OSError("anchor unavailable")
+        if self.states.get(catalog_id) != expected:
+            return False
+        self.states[catalog_id] = replacement
+        return True
+
+
+def test_v2_release_gate_requires_anchor_and_encrypted_ledger(tmp_path):
+    raw, keys = _sign()
+    catalog = _verify(raw, keys)
+    anchor = _FakeMonotonicAnchor()
+    ledger_path = tmp_path / "catalog-ledger.sqlite3"
+    ledger = EncryptedCatalogSequenceLedger(ledger_path, key=b"l" * 32)
+    try:
+        accepted = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        result = evaluate_dependency_release_gate(_lock(), catalog=accepted, license_policy=_policy("MIT"))
+        assert result.allowed is True
+        assert anchor.read(catalog.catalog_id) == CatalogAnchorState(catalog.sequence, catalog.payload_sha256)
+        assert ledger.read(catalog.catalog_id) == anchor.read(catalog.catalog_id)
+        assert b"pypi-catalog-v2" not in ledger_path.read_bytes()
+        repeated = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        assert evaluate_dependency_release_gate(_lock(), catalog=repeated, license_policy=_policy("MIT")).allowed
+    finally:
+        ledger.close()
+
+
+def test_anchor_rejects_rollback_and_same_sequence_equivocation(tmp_path):
+    raw, keys = _sign()
+    catalog = _verify(raw, keys)
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "ledger.sqlite3", key=b"k" * 32)
+    try:
+        accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        lower_key = Ed25519PrivateKey.generate()
+        lower_raw = sign_catalog_v2(_payload(sequence=8), KEY_ID, lower_key)
+        lower_public = lower_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        lower_catalog = verify_signed_catalog_v2(lower_raw, {KEY_ID: lower_public}, minimum_sequence=0, now=NOW)
+        with pytest.raises(CatalogAnchorError, match="older"):
+            accept_catalog_v2_with_anchor(lower_catalog, ledger=ledger, anchor=anchor)
+
+        equivocal_key = Ed25519PrivateKey.generate()
+        equivocal_payload = _payload(_package(license_expression="Apache-2.0"), sequence=catalog.sequence)
+        equivocal_raw = sign_catalog_v2(equivocal_payload, KEY_ID, equivocal_key)
+        equivocal_public = equivocal_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        equivocal = verify_signed_catalog_v2(equivocal_raw, {KEY_ID: equivocal_public}, minimum_sequence=0, now=NOW)
+        with pytest.raises(CatalogAnchorError, match="equivocation"):
+            accept_catalog_v2_with_anchor(equivocal, ledger=ledger, anchor=anchor)
+    finally:
+        ledger.close()
+
+
+def test_anchor_missing_unavailable_and_interrupted_update_fail_closed_or_recover(tmp_path, monkeypatch):
+    raw, keys = _sign()
+    catalog = _verify(raw, keys)
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "ledger.sqlite3", key=b"m" * 32)
+    try:
+        original_cas = ledger.compare_and_set
+        monkeypatch.setattr(ledger, "compare_and_set", lambda *args, **kwargs: False)
+        with pytest.raises(CatalogAnchorError, match="retry exact catalog"):
+            accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        monkeypatch.setattr(ledger, "compare_and_set", original_cas)
+        recovered = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        assert recovered.receipt == anchor.read(catalog.catalog_id)
+        anchor.available = False
+        with pytest.raises(CatalogAnchorError, match="unavailable"):
+            accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        anchor.available = True
+        anchor.states.clear()
+        with pytest.raises(CatalogAnchorError, match="anchor is missing"):
+            accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+    finally:
+        ledger.close()
+
+
+def test_restored_old_encrypted_profile_ledger_recovers_from_independent_anchor(tmp_path):
+    key = Ed25519PrivateKey.generate()
+    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    keys = {KEY_ID: public}
+    raw_old = sign_catalog_v2(_payload(sequence=9), KEY_ID, key)
+    raw_new = sign_catalog_v2(_payload(sequence=10), KEY_ID, key)
+    old_catalog = verify_signed_catalog_v2(raw_old, keys, minimum_sequence=0, now=NOW)
+    new_catalog = verify_signed_catalog_v2(raw_new, keys, minimum_sequence=0, now=NOW)
+    anchor = _FakeMonotonicAnchor()
+    path = tmp_path / "catalog-ledger.sqlite3"
+    ledger_key = b"r" * 32
+    ledger = EncryptedCatalogSequenceLedger(path, key=ledger_key)
+    accept_catalog_v2_with_anchor(old_catalog, ledger=ledger, anchor=anchor)
+    old_profile_snapshot = path.read_bytes()
+    accept_catalog_v2_with_anchor(new_catalog, ledger=ledger, anchor=anchor)
+    ledger.close()
+    path.write_bytes(old_profile_snapshot)
+    restored = EncryptedCatalogSequenceLedger(path, key=ledger_key)
+    try:
+        accepted = accept_catalog_v2_with_anchor(new_catalog, ledger=restored, anchor=anchor)
+        assert accepted.receipt == CatalogAnchorState(10, new_catalog.payload_sha256)
+        assert restored.read(new_catalog.catalog_id) == accepted.receipt
+    finally:
+        restored.close()
+
+
+def test_encrypted_catalog_ledger_derives_key_only_from_unlocked_app_security(tmp_path):
+    from yaa_lite.security.manager import SecurityManager
+    security = SecurityManager(tmp_path / "profile")
+    security.setup("test-password")
+    path = tmp_path / "profile" / "catalog-ledger.sqlite3"
+    ledger = EncryptedCatalogSequenceLedger.from_security(path, security)
+    assert ledger.read("pypi-catalog-v2") is None
+    ledger.close()
+    locked = SecurityManager(tmp_path / "profile")
+    with pytest.raises(CatalogLedgerError, match="Unlock the application"):
+        EncryptedCatalogSequenceLedger.from_security(path, locked)
+    locked.unlock_with_password("test-password")
+    reopened = EncryptedCatalogSequenceLedger.from_security(path, locked)
+    try:
+        assert reopened.read("pypi-catalog-v2") is None
+    finally:
+        reopened.close()

@@ -207,7 +207,7 @@ def accept_catalog_v2_with_anchor(
             advanced = anchor.compare_and_set(verified.catalog_id, None, replacement)
         except Exception as exc:
             raise CatalogAnchorError("Independent catalog anchor update failed.") from exc
-        if not advanced:
+        if type(advanced) is not bool or not advanced:
             raise CatalogAnchorError("Concurrent catalog acceptance changed the independent anchor.")
         if not ledger.compare_and_set(verified.catalog_id, None, replacement):
             raise CatalogAnchorError("Anchor advanced but local ledger publication failed; retry exact catalog to recover.")
@@ -225,7 +225,7 @@ def accept_catalog_v2_with_anchor(
         advanced = anchor.compare_and_set(verified.catalog_id, anchor_state, replacement)
     except Exception as exc:
         raise CatalogAnchorError("Independent catalog anchor update failed.") from exc
-    if not advanced:
+    if type(advanced) is not bool or not advanced:
         raise CatalogAnchorError("Concurrent catalog acceptance changed the independent anchor.")
     if not ledger.compare_and_set(verified.catalog_id, anchor_state, replacement):
         raise CatalogAnchorError("Anchor advanced but local ledger publication failed; retry exact catalog to recover.")

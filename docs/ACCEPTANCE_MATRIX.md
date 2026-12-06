@@ -822,3 +822,15 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 - A separate local publisher-preparation candidate now consumes typed PyPI/OSV evidence, validates exact package/advisory coverage, signs and verifies the catalog against the current anchored trust bundle, and accepts the catalog anchor. It is based on `3a8f46` and remains uncommitted/unhosted.
 - Local publisher candidate: **220 factory tests passed; 356 combined factory/ZIP/file/backup tests passed**; compileall, launcher self-test, Node syntax checks and diff check passed.
 - F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: actual remote publication/refresh, production root custody, operational signer distribution, genuine independent monotonic-anchor adapter and independent security review remain outstanding. F3 OS isolation is separate and mandatory.
+
+## F2.1 software-factory trust and refresh checkpoint — 2026-12-07
+
+| Capability | Current verified implementation | Remaining acceptance boundary |
+| --- | --- | --- |
+| Artifact-specific catalog v2 | Per-release wheel/sdist artifact URL, SHA-256, Core Metadata sidecar digest/version and SPDX License-Expression; exact lock artifact matching and yanked rejection | Production catalog publication and independent source reconciliation |
+| PyPI/OSV evidence acquisition | Bounded HTTPS allowlist transport, no redirects, strict response bounds, retrieval timestamps/digests, paginated OSV querybatch and OSV detail alias reconciliation | Live operational refresh/reconciliation service and independent review |
+| Catalog publisher preparation | Typed evidence composition, normalized package identity checks, signed catalog preparation, current trust-bundle/root/signer checks and anchor acceptance | Production root/signer custody and actual remote publishing |
+| Trust bundle | Offline-root-signed bundle, root pin/revocation checks, signer scope/validity/revocation and sequence/digest anchoring protocol | Genuine independent production monotonic anchor and audited operations |
+| F3 execution isolation | Not implemented/accepted | Independent OS-isolation backend and security review; all package and generated-code execution remains disabled |
+
+Local source-refresh orchestration evidence on the \`64aacf8\` exact checkout plus patch: 123 focused tests and 359 combined factory/ZIP/file/backup regressions passed. Exact-head Windows/security and Android CI must be run on the new published source SHA; these local results do not replace platform CI or physical-device acceptance.

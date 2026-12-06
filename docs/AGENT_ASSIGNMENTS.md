@@ -183,3 +183,12 @@ The signed-catalog verifier and caller-supplied SPDX LicensePolicy are now merge
 
 
 Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `boolean.py==5.0` integration against SPDX List 3.26, exception-aware allowlisting, unknown-ID rejection, pip-audit and exact-head Windows/Android CI. Do not reuse the earlier `01468df` CI result for this new code/dependency head.
+
+## 2026-12-07 — current supervised workstream state
+
+| Workstream | Current verified state | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider/memory foundation retained; no new live-provider quality claim in this batch | Real provider and Arabic/multilingual quality evaluation | No live credentials or measured quality acceptance claimed |
+| Autonomous Software Factory | F0–F2.1 inert foundations, artifact-aware catalog v2, trust bundle, publisher preparation; bounded PyPI/OSV refresh orchestration added locally | Publish source-refresh batch, exact-head CI, then operational publisher/key/anchor design and F3 | No package downloads, installation or generated-code execution |
+| Platforms, Cloud and Infrastructure | Existing Windows/Android hosted CI remains green on code head \`64aacf8\` | Re-run exact-head CI for the new source SHA; physical device/network/audio checks remain | Hosted emulator/CI is not physical-device acceptance |
+| Central supervisor | Sequential review; no independent agent process claimed | Maintain exact SHA, evidence, PR and handoff; continue next unblocked gate | No fabricated parallel-agent or Codex local-execution claims |

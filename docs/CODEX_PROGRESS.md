@@ -1086,3 +1086,11 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - A new local branch `catalog-publisher-work` based on `3a8f46e` adds `prepare_catalog_v2_release`: typed PyPI/OSV evidence coverage checks, artifact-level catalog assembly, injected signer, current trust-bundle/root verification and independent-anchor acceptance. It only prepares signed bytes; it does not upload, install or execute packages.
 - Local publisher candidate: **220 factory tests and 356 combined regression tests passed**; compileall, launcher self-test, Node syntax checks and diff check passed. This publisher candidate has not yet been pushed or run through hosted CI.
 - Next: review/publish publisher-preparation batch and require exact-head Windows/security plus Android CI. Operational publication, production root custody, genuine independent anchor and F3 OS isolation remain open.
+
+## 2026-12-07 — bounded PyPI/OSV refresh orchestration
+
+- ChatGPT/repository-supervised local batch added \`acquire_and_prepare_catalog_v2_release\` on exact source base \`64aacf8\`. It orchestrates normalized package validation, PyPI release and artifact Core Metadata acquisition, OSV querybatch pagination, OSV vulnerability-detail alias resolution and the existing signed-catalog/trust-bundle/anchor acceptance path.
+- Duplicate normalized package/version identities are rejected before source fetches. No distribution archive, dependency installation, package execution, generated-code execution, remote catalog upload or production key persistence is enabled.
+- Added end-to-end fake-transport tests for source-to-anchor acceptance and alias-aware affected advisory status.
+- Local evidence: 123 focused catalog/trust/source tests passed; 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, Node syntax and diff checks passed.
+- Next: publish this coherent batch to \`codex/cognitive-development\` with an expected-head guard; require exact-head Windows/security and Android CI. Continue production publisher/key custody and genuine independent-anchor feasibility separately; F3 OS isolation remains mandatory.

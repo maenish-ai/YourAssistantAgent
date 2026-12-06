@@ -162,3 +162,9 @@ The PyPI/OSV parser foundation must never label a release clear unless both sour
 ## 2026-12-06 — source evidence parser boundaries
 
 Keep the PyPI/OSV source parser non-executing and transport-injected. Do not treat parsed source data as a trusted catalog until endpoint provenance and retrieval times are captured, redirects and hosts are strictly controlled, advisory aliases are reconciled, the artifact-specific payload is signed, and an independent anti-rollback/equivocation anchor accepts it. Incomplete or conflicting advisory evidence remains unknown. No dependency acquisition or execution is authorized by the parser.
+
+## 2026-12-07 — bounded source-refresh orchestration without remote publication
+
+**Decision:** Add one bounded orchestration entry point that composes existing PyPI/OSV metadata acquisition, alias resolution, catalog signing and anchor acceptance. Keep remote upload, production key custody and execution out of scope. Reject duplicate normalized package/version identities before network access. The transport remains injected and allowlisted; tests use deterministic fake transport.
+
+**Security boundary:** This entry point may retrieve metadata only. It must not download package distributions, install dependencies, execute package/generated code, persist production signing keys or claim that an injected test anchor is a production independent monotonic primitive. Exact-head CI and separate F2.1/F3 operational acceptance remain required.

@@ -486,3 +486,11 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - A separate local worktree branch `catalog-publisher-work` adds `prepare_catalog_v2_release`, which consumes typed PyPI/OSV acquisitions, enforces exact OSV coverage, builds/signs/verifies/anchors a catalog release and returns signed bytes plus provenance/receipt metadata. It performs no remote upload or package execution.
 - Local publisher candidate evidence: 220 factory tests and 356 combined regressions passed; compileall, launcher self-test, Node checks and diff check passed. Exact-head hosted CI is pending publication.
 - Remaining blockers: operational publication/refresh, production key custody/distribution, real independent monotonic anchor, independent security review and F3 OS isolation.
+
+## 2026-12-07 — live F2.1 refresh-orchestration checkpoint
+
+- Live baseline before this batch: branch \`codex/cognitive-development\`, code head \`64aacf8\`; documentation-only handoff head \`3df6b63\`; PR #8 Draft; \`main\` unchanged at \`f238b2d\`.
+- The signed artifact-aware catalog v2, trust-bundle lifecycle and publisher preparation are now in the development branch. A new local follow-up adds bounded \`acquire_and_prepare_catalog_v2_release\` orchestration across PyPI, OSV querybatch pagination and OSV vulnerability-detail aliases.
+- Local verification: 123 focused catalog/trust/source tests; 359 combined factory/ZIP/file/backup regressions; compileall, launcher self-test, browser-extension syntax and diff checks passed. Pinned wheelhouse checksums and exact checkout bundle checksum verified.
+- Still open: remote publisher/refresh operations, production root and signer custody/distribution, genuine independent monotonic anti-rollback anchor, independent security review and F3 OS isolation. Physical Windows/Android device checks and production signing remain open.
+- This checkpoint is local until the new coherent batch is committed to the live development branch and exact-head Windows/security and Android CI pass. Keep \`main\` unchanged and PR #8 Draft.

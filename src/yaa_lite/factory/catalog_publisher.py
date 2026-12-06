@@ -6,7 +6,7 @@ keys, root pins, the encrypted ledger and the independent anchor are injected.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
 import json
@@ -18,7 +18,11 @@ from .catalog_acquisition import (
     FetchedOSVAliases,
     FetchedOSVAdvisories,
     FetchedPyPIRelease,
+    fetch_osv_advisory_evidence,
+    fetch_osv_alias_resolution,
+    fetch_pypi_release_evidence,
 )
+from .catalog_transport import CatalogHTTPTransport
 from .catalog_anchor import (
     AnchoredCatalogV2,
     EncryptedCatalogSequenceLedger,
@@ -195,4 +199,91 @@ def prepare_catalog_v2_release(
     )
 
 
-__all__ = ["PreparedCatalogV2Release", "prepare_catalog_v2_release"]
+
+
+def acquire_and_prepare_catalog_v2_release(
+    *,
+    packages: Sequence[tuple[str, str]],
+    transport: CatalogHTTPTransport,
+    catalog_id: str,
+    sequence: int,
+    issued_at: str,
+    expires_at: str,
+    signer_key_id: str,
+    signer_private_key: Ed25519PrivateKey,
+    trust_bundle: AnchoredTrustBundle,
+    minimum_sequence: int,
+    root_trust_store: Mapping[str, bytes],
+    ledger: EncryptedCatalogSequenceLedger,
+    anchor: MonotonicCatalogAnchor,
+    now: datetime | None = None,
+    revoked_root_key_ids: set[str] | frozenset[str] = frozenset(),
+) -> PreparedCatalogV2Release:
+    """Acquire current PyPI/OSV metadata and prepare one anchored catalog release.
+
+    This is the bounded source-refresh orchestration entry point. It performs
+    metadata-only HTTPS requests through the injected allowlisted transport;
+    it never downloads distributions, installs dependencies, executes code,
+    uploads the signed catalog, or persists signing keys.
+    """
+    if not isinstance(transport, CatalogHTTPTransport):
+        raise CatalogV2Error("Catalog refresh requires the bounded HTTPS source transport.")
+    if (not isinstance(packages, (list, tuple))
+            or not 1 <= len(packages) <= MAX_CATALOG_V2_PACKAGES):
+        raise CatalogV2Error("Catalog refresh requires a bounded package/version list.")
+
+    normalized: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for pair in packages:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise CatalogV2Error("Catalog refresh package identity is invalid.")
+        try:
+            name = normalize_package_name(pair[0])
+            version = pair[1]
+            # Reuse the transport's strict immutable-version validation without
+            # issuing a request; the returned URL is intentionally discarded.
+            transport.pypi_release_url(name, version)
+        except (TypeError, ValueError) as exc:
+            raise CatalogV2Error("Catalog refresh package name or exact version is invalid.") from exc
+        identity = (name, version)
+        if identity in seen:
+            raise CatalogV2Error("Catalog refresh contains duplicate normalized package/version identities.")
+        seen.add(identity)
+        normalized.append(identity)
+
+    fetched_pypi = tuple(
+        fetch_pypi_release_evidence(transport, name, version)
+        for name, version in normalized
+    )
+    fetched_osv = fetch_osv_advisory_evidence(transport, normalized)
+    advisory_ids = sorted({
+        identifier
+        for advisory in fetched_osv.advisories
+        for identifier in advisory.vulnerability_ids
+    })
+    fetched_aliases = fetch_osv_alias_resolution(transport, advisory_ids)
+    return prepare_catalog_v2_release(
+        catalog_id=catalog_id,
+        sequence=sequence,
+        issued_at=issued_at,
+        expires_at=expires_at,
+        fetched_pypi_releases=fetched_pypi,
+        fetched_osv_advisories=fetched_osv,
+        fetched_osv_aliases=fetched_aliases,
+        signer_key_id=signer_key_id,
+        signer_private_key=signer_private_key,
+        trust_bundle=trust_bundle,
+        minimum_sequence=minimum_sequence,
+        root_trust_store=root_trust_store,
+        ledger=ledger,
+        anchor=anchor,
+        now=now,
+        revoked_root_key_ids=revoked_root_key_ids,
+    )
+
+
+__all__ = [
+    "PreparedCatalogV2Release",
+    "acquire_and_prepare_catalog_v2_release",
+    "prepare_catalog_v2_release",
+]

@@ -535,3 +535,37 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 3. Independently resolve and review a genuine monotonic anti-rollback anchor design; do not misrepresent local encrypted SQLite or test doubles as hardware/independent rollback protection.
 4. Keep package acquisition, installation and generated-code execution disabled until F2.1 operational trust and the separate F3 OS-isolation gate receive independent acceptance.
 5. Preserve all Windows/Android/file/ZIP/recovery features. Keep PR #8 Draft and `main` unchanged until the full project and all acceptance gates are complete.
+
+## 2026-12-07 — live state reconciliation and bounded source-refresh orchestration
+
+### Authoritative live repository state before this batch
+- Development branch: \`codex/cognitive-development\`; code-bearing head \`64aacf8e17f423291e06a8e5f193130bb7b0a697\`; documentation-only checkpoint \`3df6b63dd693a8c52dee6afdf03202fb421074e0\`.
+- PR #8 remains open and Draft against \`main\`; no review submissions or inline review comments. \`main\` remains \`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131\`. No direct-main changes, merge or production release.
+- The earlier \`catalog_publisher.py\` preparation path is now committed and exact-head hosted-tested at \`64aacf8\`. Do not repeat older handoff instructions that describe trust bundle/publisher preparation as unpublished.
+
+### Restored exact local checkout and baseline verification
+- Restored the exact Git bundle for \`64aacf8\` into an isolated local checkout; verified embedded Git bundle SHA-256 \`45f21cd5b285585af03809cdbbc4d2a2dd171e4827112e410e3f48d2b5dd9b78\` and confirmed a clean worktree at the expected SHA.
+- Verified every file in the pinned Python 3.13 wheelhouse against \`SHA256SUMS.txt\`; installed dependencies offline and editable project in a fresh virtual environment. \`pip check\` passed.
+- Re-ran publisher/trust/catalog-focused tests: **120 passed**.
+- Re-ran combined factory + ZIP/file-action/file-move/general-file/backup regression selection: **356 passed**.
+- Re-ran \`compileall\` on \`src/yaa_lite\`, \`launcher.py --self-test\`, browser-extension Node syntax checks and \`git diff --check\`: passed.
+
+### New bounded source-refresh orchestration candidate
+- Added \`acquire_and_prepare_catalog_v2_release\` in \`src/yaa_lite/factory/catalog_publisher.py\`. It validates a bounded normalized package/version set, rejects duplicate normalized identities before network activity, retrieves PyPI release JSON and each artifact Core Metadata sidecar through the existing allowlisted transport, collects paginated OSV querybatch evidence, resolves every returned OSV vulnerability ID through OSV detail/alias endpoints, then delegates to the existing signer/trust-bundle/anchor acceptance pipeline.
+- This is metadata-only source refresh and local release preparation. It does not upload a catalog to a remote service, persist private keys, download distributions, install dependencies, or execute generated/package code.
+- Added orchestration regressions for normalized duplicate rejection before fetch, successful source-to-anchor path, and OSV detail/alias retrieval with affected advisory status.
+- Local candidate results: **123 focused catalog/trust/source tests passed**; **359 combined factory + ZIP/file-action/file-move/general-file/backup tests passed**. \`compileall\`, launcher self-test, browser-extension Node checks and \`git diff --check\` passed.
+- The source-refresh candidate is local to the restored \`64aacf8\` checkout at the time of this note; publish it as one coherent commit on the current live branch using an expected-head guard, then require Windows/security and Android CI on that exact new SHA. Do not transfer the green \`64aacf8\` results to the new code.
+
+### Remaining F2.1/F3 gates
+- Actual remote catalog publication, scheduled/operational refresh, independent source reconciliation and production service operations remain open.
+- Production offline-root custody, managed signer custody/distribution, audited rotation/revocation and emergency recovery remain open.
+- The monotonic-anchor protocol is injected and tested with fakes; no genuine production hardware-backed or independently operated witness adapter is implemented. Do not claim production rollback resistance.
+- F3 OS-isolated build/test execution and independent security review remain mandatory. Keep dependency acquisition, installation and generated-code execution disabled.
+- Physical Windows/Android device acceptance, live-provider/network/browser/audio validation and production signing remain open.
+
+### Exact next action
+1. Publish the tested source-refresh orchestration + tests + this evidence update to \`codex/cognitive-development\` as a child of the live branch head, using expected-SHA protection.
+2. Verify exact-head Windows/security and Android workflows and artifact checksums; repair any failures on a new commit and rerun exact-head CI.
+3. Continue the separate production operations/anchor feasibility design; do not invent a TPM/KeyMint or independent-witness implementation. Then progress to F3 OS-isolation design and independent acceptance.
+4. Keep PR #8 Draft and \`main\` unchanged until the complete F0–F6 product and all acceptance gates are satisfied.

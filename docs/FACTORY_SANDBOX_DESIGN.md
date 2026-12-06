@@ -1,6 +1,6 @@
 # Autonomous Software Factory — Sandbox Design
 
-**Status:** Architecture proposal only — not implemented or accepted.  
+**Status:** F0–F2.1 inert implementation foundations exist in the development branch; F3 isolation is not implemented or accepted. This document remains the architecture and security-acceptance specification.  
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Design baseline:** `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`  
 **Owner:** Autonomous Software Factory workstream, supervised by the central project integrator.
@@ -162,15 +162,11 @@ No gate is complete merely because its interface or documentation exists. Do not
 
 ## 7. Immediate next engineering slice
 
-After a local checkout matching the current development head is available:
+The earlier F0-only proposal below is historical and has been superseded by the F0–F2.1 implementation checkpoints recorded later in this document and in `SESSION_HANDOFF.md`.
 
-1. Implement F0 only: manifest dataclasses/schema validation, fixed profile registry and backend protocol.
-2. Add unit tests for strict schema, path normalization, capability discovery and fail-closed behavior.
-3. Keep the backend implementation unavailable by default; verify that no source can execute through the existing app process.
-4. Run focused tests, then the complete Windows/Android/security CI on the exact new SHA.
-5. Review the full diff and record evidence before the next coherent publication batch.
+Current next gates are production publisher/refresh operations, protected root/signer custody and a genuine independent monotonic anti-rollback anchor. F3 remains a separate mandatory OS-isolation implementation and independent security-review gate. Keep the execution backend unavailable and fail closed until those gates are accepted.
 
-**Current decision:** F0 is a proposed next task, not an implemented feature. The software factory remains **OPEN / NOT ACCEPTED**.
+**Current decision:** F0–F2.1 development foundations are implemented, but the software factory remains **OPEN / NOT ACCEPTED**; F3–F6 and production acceptance remain incomplete.
 
 ## F0–F2 implementation checkpoint — 2026-12-04
 
@@ -186,3 +182,11 @@ No network access, dependency download/extraction/installation, subprocess, proj
 ## F2.1 verifier core — development acceptance
 
 The Ed25519 signed-catalog verifier, caller-supplied SPDX LicensePolicy, exact lock hash matching, fail-closed release gate and SPDX metadata enrichment are integrated at `01468df` and passed exact-head Windows/security and Android CI. This is not an authoritative catalog service. Publisher ingestion, independent source reconciliation, production key custody, durable anti-rollback storage, audited rotation/revocation and emergency revocation remain open. F3 OS-isolated execution remains mandatory before dependency or generated-code execution.
+
+## 2026-12-07 — source-refresh orchestration checkpoint
+
+The development branch now contains the artifact-specific catalog v2, offline-root-signed trust-bundle lifecycle, anchor-accepted release gate and release-preparation composition. A follow-up local batch adds \`acquire_and_prepare_catalog_v2_release\`, which validates a bounded normalized package set, retrieves PyPI release/sidecar metadata, collects paginated OSV query evidence, resolves OSV vulnerability details/aliases, and feeds the evidence into the existing signer/trust/anchor pipeline. It performs no remote catalog upload, package download, installation or execution.
+
+Local evidence on exact source base \`64aacf8\` plus the follow-up patch: 123 focused catalog/trust/source tests and 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, browser-extension syntax and diff checks passed. Exact-head hosted CI is required after publishing the new source SHA.
+
+Remaining gates: actual remote publication and operational refresh/reconciliation, production offline-root and online-signer custody/distribution, a genuine independent monotonic anchor, independent security review and F3 OS isolation. Keep package acquisition, installation and generated-code execution disabled.

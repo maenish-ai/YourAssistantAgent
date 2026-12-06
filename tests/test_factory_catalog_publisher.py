@@ -21,6 +21,7 @@ from yaa_lite.factory.catalog_anchor import (
     EncryptedCatalogSequenceLedger,
 )
 from yaa_lite.factory.catalog_publisher import (
+    acquire_and_prepare_catalog_v2_release,
     prepare_catalog_v2_release,
 )
 from yaa_lite.factory.catalog_transport import CatalogHTTPResponse, CatalogHTTPTransport
@@ -50,11 +51,12 @@ class _DummySession:
 
 
 class _FakeTransport(CatalogHTTPTransport):
-    def __init__(self, release, metadata, osv_page):
+    def __init__(self, release, metadata, osv_page, vulnerability_details=None):
         super().__init__(_DummySession())
         self.release = release
         self.metadata = metadata
         self.osv_page = osv_page
+        self.vulnerability_details = vulnerability_details or {}
 
     def fetch_pypi_release(self, name, version):
         return self.release
@@ -66,7 +68,9 @@ class _FakeTransport(CatalogHTTPTransport):
         return self.osv_page
 
     def fetch_osv_vulnerability(self, identifier):
-        raise AssertionError("No alias detail is expected for a package with no advisories")
+        if identifier not in self.vulnerability_details:
+            raise AssertionError("Unexpected OSV vulnerability detail request")
+        return self.vulnerability_details[identifier]
 
 
 class _FakeAnchor:
@@ -95,7 +99,7 @@ def _response(body: bytes, *, request_sha256=None) -> CatalogHTTPResponse:
     )
 
 
-def _acquisitions(osv_name="requests"):
+def _fake_transport(osv_name="requests", advisory_id=None):
     metadata = (
         b"Metadata-Version: 2.6\nName: requests\nVersion: 2.32.3\n"
         b"License-Expression: MIT\n\n"
@@ -112,14 +116,23 @@ def _acquisitions(osv_name="requests"):
             "digests": {"sha256": "a" * 64},
             "core-metadata": {"sha256": sha256(metadata).hexdigest()},
         }],
-        "vulnerabilities": [],
+        "vulnerabilities": ([] if advisory_id is None else [{"id": advisory_id, "aliases": []}]),
     }, separators=(",", ":")).encode("utf-8")
-    osv_body = json.dumps({"results": [{"vulns": []}]}).encode("utf-8")
-    transport = _FakeTransport(
+    osv_vulns = [] if advisory_id is None else [{"id": advisory_id}]
+    osv_body = json.dumps({"results": [{"vulns": osv_vulns}]}).encode("utf-8")
+    details = {} if advisory_id is None else {
+        advisory_id: _response(json.dumps({"id": advisory_id, "aliases": []}).encode("utf-8"))
+    }
+    return _FakeTransport(
         release=_response(release_body),
         metadata={ARTIFACT_URL + ".metadata": _response(metadata)},
         osv_page=_response(osv_body, request_sha256="f" * 64),
+        vulnerability_details=details,
     )
+
+
+def _acquisitions(osv_name="requests"):
+    transport = _fake_transport(osv_name)
     pypi = fetch_pypi_release_evidence(transport, "requests", "2.32.3")
     osv = fetch_osv_advisory_evidence(transport, [(osv_name, "2.32.3")])
     aliases = fetch_osv_alias_resolution(transport, [])
@@ -320,5 +333,97 @@ def test_catalog_publisher_rejects_duplicate_packages_and_anti_rollback(tmp_path
                 anchor=anchor,
                 now=NOW,
             )
+    finally:
+        ledger.close()
+
+
+def test_catalog_refresh_orchestrates_pypi_osv_and_anchor_acceptance(tmp_path):
+    signer_key = Ed25519PrivateKey.generate()
+    anchor = _FakeAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "refresh-ledger.sqlite3", key=b"r" * 32)
+    bundle, root_store = _anchored_trust_bundle(signer_key, anchor=anchor, ledger=ledger)
+    transport = _fake_transport()
+    try:
+        release = acquire_and_prepare_catalog_v2_release(
+            packages=[("Requests", "2.32.3")],
+            transport=transport,
+            catalog_id=CATALOG_ID,
+            sequence=1,
+            issued_at=STAMP,
+            expires_at=EXPIRES,
+            signer_key_id=SIGNER_KEY_ID,
+            signer_private_key=signer_key,
+            trust_bundle=bundle,
+            minimum_sequence=1,
+            root_trust_store=root_store,
+            ledger=ledger,
+            anchor=anchor,
+            now=NOW,
+        )
+        assert release.package_count == 1
+        assert release.artifact_count == 1
+        assert release.source_fetch_count == 3
+        assert anchor.read(CATALOG_ID) == release.anchored_catalog.receipt
+    finally:
+        ledger.close()
+
+
+def test_catalog_refresh_rejects_duplicate_normalized_identities_before_fetch(tmp_path):
+    signer_key = Ed25519PrivateKey.generate()
+    anchor = _FakeAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "duplicate-refresh-ledger.sqlite3", key=b"d" * 32)
+    bundle, root_store = _anchored_trust_bundle(signer_key, anchor=anchor, ledger=ledger)
+    transport = _fake_transport()
+    try:
+        with pytest.raises(CatalogV2Error, match="duplicate normalized"):
+            acquire_and_prepare_catalog_v2_release(
+                packages=[("Requests", "2.32.3"), ("requests", "2.32.3")],
+                transport=transport,
+                catalog_id=CATALOG_ID,
+                sequence=1,
+                issued_at=STAMP,
+                expires_at=EXPIRES,
+                signer_key_id=SIGNER_KEY_ID,
+                signer_private_key=signer_key,
+                trust_bundle=bundle,
+                minimum_sequence=1,
+                root_trust_store=root_store,
+                ledger=ledger,
+                anchor=anchor,
+                now=NOW,
+            )
+        assert anchor.read(CATALOG_ID) is None
+    finally:
+        ledger.close()
+
+
+def test_catalog_refresh_fetches_and_reconciles_osv_alias_details(tmp_path):
+    advisory_id = "GHSA-aaaa-bbbb-cccc"
+    signer_key = Ed25519PrivateKey.generate()
+    anchor = _FakeAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "advisory-refresh-ledger.sqlite3", key=b"a" * 32)
+    bundle, root_store = _anchored_trust_bundle(signer_key, anchor=anchor, ledger=ledger)
+    transport = _fake_transport(advisory_id=advisory_id)
+    try:
+        release = acquire_and_prepare_catalog_v2_release(
+            packages=[("requests", "2.32.3")],
+            transport=transport,
+            catalog_id=CATALOG_ID,
+            sequence=1,
+            issued_at=STAMP,
+            expires_at=EXPIRES,
+            signer_key_id=SIGNER_KEY_ID,
+            signer_private_key=signer_key,
+            trust_bundle=bundle,
+            minimum_sequence=1,
+            root_trust_store=root_store,
+            ledger=ledger,
+            anchor=anchor,
+            now=NOW,
+        )
+        package = release.anchored_catalog.catalog.packages[0]
+        assert package.advisory_status == "affected"
+        assert package.osv_details[0].identifier == advisory_id
+        assert release.source_fetch_count == 4
     finally:
         ledger.close()

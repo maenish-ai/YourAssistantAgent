@@ -696,3 +696,14 @@ No production monotonic anchor adapter (TPM/secure hardware/independent witness)
 - Exact checkout and pinned wheelhouse were verified; fresh offline Python 3.13 environment and \`pip check\` passed. Local exact-head tests: **124 focused catalog/trust/source tests; 360 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax and diff checks passed.
 - Public \`yaa_lite.factory\` now exports \`acquire_and_prepare_catalog_v2_release\`; tests prove package-level export and duplicate identities rejected before transport activity.
 - No physical-device acceptance, production signing, remote publisher, production key custody, genuine independent monotonic anchor or F3 isolation/security acceptance is claimed.
+
+
+## 2026-12-07 — exact local regression and F3 source review on a26b51d
+
+- Restored the exact development checkout bundle for commit `a26b51d3b1773a6f041b3ee8a17bba34021c9b05` from successful bootstrap run [47707877657](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707877657). Bundle SHA-256: `82e9b64c46fb0a7c71763dc21965c851e382aee6cfa9485ec80016651c6d283f`; embedded Git bundle checksum matched the artifact's `yaa-development.bundle.sha256` file.
+- Restored the pinned Python wheelhouse from the same run; archive SHA-256: `a44aee2e3d5f01f7610ff429d0ff88dfd318bec2896e048f50545330701f5343`. All 39 wheelhouse entries passed `sha256sum -c SHA256SUMS.txt`. Installed `requirements-dev.txt` offline into a fresh Python 3.13 virtual environment; no network package resolution was used.
+- `PYTHONPATH=src python -m pytest -q tests/test_factory*.py`: **224 passed**.
+- `PYTHONPATH=src python -m pytest -q tests/test_factory*.py tests/test_zip_extraction_recovery.py tests/test_file_action_graph.py tests/test_file_move_recovery.py tests/test_general_file_tools.py tests/test_backup.py tests/test_backup_memory_snapshot.py`: **360 passed**.
+- Python `compileall`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js` and `git diff --check`: passed.
+- F3 source review identified a trust-boundary gap: `require_backend_ready()` validates backend-supplied capability/review fields but does not authenticate backend identity or prove actual isolation. This does not expose execution today because the default backend remains unavailable; it must be fixed before any F3 backend registration. See `docs/F3_BACKEND_FEASIBILITY.md`.
+- These local tests ran on exact code commit `a26b51d`; the only changes since then in this session are documentation. They do not constitute Windows local execution, physical-device acceptance, an implemented sandbox, or independent security review.

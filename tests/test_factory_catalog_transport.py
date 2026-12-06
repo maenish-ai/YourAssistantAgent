@@ -118,6 +118,10 @@ def test_osv_querybatch_posts_only_to_fixed_endpoint_and_bounds_batch():
         transport.fetch_osv_querybatch([])
     with pytest.raises(CatalogTransportError):
         transport.fetch_osv_querybatch([{}] * 129)
+    with pytest.raises(CatalogTransportError, match="request exceeds"):
+        transport.fetch_osv_querybatch([{"data": "x" * (1024 * 1024)}])
+    with pytest.raises(CatalogTransportError, match="valid JSON"):
+        transport.fetch_osv_querybatch([{"bad": {1, 2}}])
 
 
 def test_redirects_and_non_200_statuses_are_rejected_and_response_is_closed():

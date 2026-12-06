@@ -55,12 +55,38 @@ from .trusted_catalog import (
     catalog_metadata_for_lock,
     evaluate_dependency_catalog,
     normalize_package_name,
+    normalize_spdx_expression,
     verify_signed_catalog,
+)
+from .catalog_sources import (
+    AdvisoryReconciliation,
+    CatalogSourceError,
+    OSVAdvisoryEvidence,
+    OSVPageResult,
+    PyPIArtifactEvidence,
+    PyPIReleaseEvidence,
+    collect_osv_advisories,
+    match_pypi_artifact,
+    parse_osv_querybatch_page,
+    parse_pypi_release_evidence,
+    reconcile_advisory_evidence,
 )
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "BUILD_PROFILES",
+    "normalize_spdx_expression",
+    "reconcile_advisory_evidence",
+    "parse_pypi_release_evidence",
+    "parse_osv_querybatch_page",
+    "match_pypi_artifact",
+    "collect_osv_advisories",
+    "PyPIReleaseEvidence",
+    "PyPIArtifactEvidence",
+    "OSVPageResult",
+    "OSVAdvisoryEvidence",
+    "CatalogSourceError",
+    "AdvisoryReconciliation",
     "DEFAULT_BUILD_BACKEND",
     "NETWORK_POLICIES",
     "RESOURCE_POLICIES",

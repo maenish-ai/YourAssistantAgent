@@ -259,3 +259,25 @@ This entry follows the one-final-main-integration policy above. All development 
 ## 2026-12-06 — owner-facing communication cadence
 
 The owner explicitly asked for uninterrupted autonomous work and no repeated progress reports. Do not send routine status-only messages after small batches and do not ask whether to continue. Keep the repository records current silently. Report only at a major verified milestone, a genuine blocker requiring owner action/authorization, or final completion. This preference does not authorize bypassing the canonical local-checkout, testing, security or review gates.
+
+## 2026-12-06 — latest live head `9d8761b87fe44907d2699d2e8b90350acf7419ac`: Windows CI regression isolated
+
+### Current repository state
+- Development branch and PR #8 head: `9d8761b87fe44907d2699d2e8b90350acf7419ac`.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open, Draft and mergeable. Do not mark ready or merge.
+- This latest head changes only `.github/workflows/bootstrap-development-checkout.yml`: the pinned wheel snapshot step now downloads the complete `requirements-dev.txt` set rather than three hand-picked packages.
+
+### Exact-head CI
+- Android [workflow 47652674785](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674785): **success**. API 35 emulator startup, Gradle unit tests/lint/Debug+Release build completed. Android release signing/upload were skipped because the release key is not configured.
+- Windows [workflow 47652674670](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674670): **failure**, despite dependency/static-security job success. Test summary: **1,436 passed, 1 failed, 2 skipped**. The sole failure is `tests/test_packaging_branding_v143.py::test_android_and_windows_have_separate_nonduplicated_workflows`.
+- Exact failure cause from the Windows log: the test asserts the workflow directory contains exactly `build-android.yml` and `build-windows.yml`; the newly added `bootstrap-development-checkout.yml` makes that hard-coded exact-list assertion stale. This is a test-maintenance regression, not evidence that the Android/Windows workflows are duplicated. The test should assert that the two platform workflow files exist and remain distinct, while explicitly allowing/ignoring the bootstrap workflow.
+- Because the Windows test job failed, packaging, EXE smoke test, installer and artifact upload were correctly skipped. Do not report a Windows build artifact for this head.
+- Windows dependency/static security job passed. This does not override the failed full Windows workflow.
+
+### Checkout recovery path and next engineering action
+- A bootstrap workflow now exists at `.github/workflows/bootstrap-development-checkout.yml`; it exports an exact Git bundle and a wheelhouse as short-lived Actions artifacts when that workflow is triggered by a push changing itself. The latest observed run list did not contain a bootstrap run for `9d8761b...`; do not assume the bundle exists until the run and artifacts are actually fetched.
+- First restore the exact source checkout using the bootstrap bundle/wheel artifacts when available; verify bundle HEAD equals the live branch SHA and verify the wheelhouse manifest. Do not use an older artifact or infer the checkout path.
+- Once exact checkout is restored, fix the brittle workflow-list test (assert required platform workflows rather than an exact directory listing), run the focused test, then the full suite, static/security checks, Windows packaging/installer and Android emulator CI on the new exact head.
+- Continue F2.1 publisher + independent anti-rollback anchor, then F3 OS isolation and remaining acceptance gates. Dependency acquisition/execution stays disabled until F2.1 and F3 are independently accepted.
+- No executable source/test change was made in this review; the exact local checkout is still not confirmed. The one known Windows CI failure is recorded as an active blocker, not silently waived.

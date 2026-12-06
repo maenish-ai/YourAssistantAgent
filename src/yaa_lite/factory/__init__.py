@@ -76,10 +76,22 @@ from .catalog_transport import (
     CatalogHTTPTransport,
     CatalogTransportError,
 )
+from .catalog_acquisition import (
+    CatalogSourceFetch,
+    FetchedOSVAdvisories,
+    FetchedPyPIRelease,
+    fetch_osv_advisory_evidence,
+    fetch_pypi_release_evidence,
+)
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "BUILD_PROFILES",
+    "fetch_pypi_release_evidence",
+    "fetch_osv_advisory_evidence",
+    "FetchedPyPIRelease",
+    "FetchedOSVAdvisories",
+    "CatalogSourceFetch",
     "CatalogTransportError",
     "CatalogHTTPTransport",
     "CatalogHTTPResponse",

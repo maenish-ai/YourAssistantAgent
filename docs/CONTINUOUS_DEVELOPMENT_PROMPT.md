@@ -350,16 +350,14 @@ A feature may be reported as implemented, tested, hosted-CI verified, device ver
 
 ## 12. Owner-facing reporting
 
-Give concise, useful Arabic updates unless the owner requests another language. After each meaningful batch, state:
-- What changed.
-- Why it changed.
-- Exact branch and commit link.
-- Tests actually run and exact results.
-- CI run links and artifact/checksum evidence.
-- What remains incomplete or blocked.
-- The next task that will be started automatically.
+Use Arabic for owner-facing updates unless the owner requests another language. **Do not send routine progress-only messages after each small batch.** Continue normal development iterations without interrupting the owner, and keep the repository handoff, decision log, progress, acceptance and test-evidence records current.
 
-Do not bury the owner in repeated plans. Do not ask "shall I continue?" after ordinary tasks. Ask only for the specific authorization or information that is genuinely required.
+Send an owner-facing update only when one of these conditions is met:
+- A major, independently verified project milestone is complete.
+- A genuine blocker requires a specific owner action or authorization.
+- The entire project reaches final acceptance.
+
+When an update is warranted, make it concise and evidence-based: state the exact branch/commit, verified result, remaining blockers and next action. Do not repeat old progress, ask "shall I continue?", or ask the owner to restate an existing instruction. Continue automatically whenever no owner action is required.
 
 ## 13. Immediate startup instruction
 

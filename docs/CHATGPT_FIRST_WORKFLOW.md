@@ -124,3 +124,8 @@ This workflow supports the long-term goal of building YourAssistantAgent as a pr
 Build capabilities incrementally and verify them. Do not promise unrestricted device control, universal social-platform access, offline model quality or ChatGPT-equivalent performance unless the actual implementation and evidence support those claims.
 
 **Core rule: Spend Codex credits on necessary local execution—not on work that ChatGPT and authorized repository tools can already complete.**
+
+
+## Owner-facing reporting
+
+Do not send routine progress-only messages after every small batch. Continue normal work autonomously and keep the handoff, decision log, progress, acceptance and test-evidence records current. Report only at a major verified milestone, a genuine blocker requiring owner action, or final completion. Never ask whether to continue or ask the owner to repeat an existing instruction.

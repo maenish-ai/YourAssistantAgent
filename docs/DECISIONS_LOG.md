@@ -135,3 +135,10 @@ The standing milestone authorization applies to code integration into \`main\` t
 **Decision:** F2.1 must not treat a sequence stored only in the named-secret store or profile SQLite as rollback-resistant. Use a local encrypted transactional ledger **plus an independent monotonic anchor outside app backups** (hardware-backed counter or independently operated append-only witness, subject to platform feasibility and threat review). If no independent anchor is available, keep dependency release blocked and do not claim rollback resistance.
 
 **Required semantics/tests:** persist both `last_sequence` and `last_payload_sha256`; same-sequence/same-digest is idempotent, same-sequence/different-digest is equivocation and rejected, lower sequence is rollback and rejected, higher sequence advances through a recoverable atomic protocol. Test old profile/database backup restoration, missing/corrupt/stale anchor, concurrent CAS, restart and interrupted updates. This finding is a design gate, not implemented code.
+
+
+## 2026-12-06 — autonomous continuation with milestone-only owner updates
+
+**Decision:** Continue the agreed development workflow autonomously without routine progress-only messages after small batches. Keep persistent project records current during work. Contact the owner only for a major verified milestone, a genuine blocker that requires owner action/authorization, or final completion. Never ask whether to continue or request repetition of an existing instruction.
+
+**Authority:** This is the owner's latest explicit communication preference and supplements the one-final-main-integration decision above. It does not waive security, checkout, test, review or approval gates.

@@ -254,3 +254,8 @@ This entry follows the one-final-main-integration policy above. All development 
 - F3 OS-isolated worker remains unavailable by default and mandatory before dependency installation or generated-code execution.
 - The current runtime still has no exact local checkout. GitHub repository/CI review and documentation are available, but a local clone could not reach GitHub because outbound network/DNS is blocked. No executable source or test code was edited locally or claimed as locally tested. Per canonical prompt, executable changes wait for an exact matching checkout.
 - Next code task once the exact checkout exists: implement the artifact-aware catalog/publisher and local ledger + independent monotonic anchor with deterministic fixtures; keep package acquisition/execution disabled. Then proceed to F3 OS isolation and the remaining platform/cognitive acceptance gates.
+
+
+## 2026-12-06 — owner-facing communication cadence
+
+The owner explicitly asked for uninterrupted autonomous work and no repeated progress reports. Do not send routine status-only messages after small batches and do not ask whether to continue. Keep the repository records current silently. Report only at a major verified milestone, a genuine blocker requiring owner action/authorization, or final completion. This preference does not authorize bypassing the canonical local-checkout, testing, security or review gates.

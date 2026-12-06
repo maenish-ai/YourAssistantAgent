@@ -17,6 +17,7 @@
 - Never push directly to `main`, force-push, rewrite shared history, reset over owner work, bypass branch protection or overwrite another contributor's work. Do not merge if any required check is pending, cancelled, failed or tied to another SHA.
 - This standing authorization covers that **single final code integration only**. It does not authorize production releases/deployments, production signing, paid services, purchases, destructive data changes or external submissions; those require separate approval. Do not bypass required independent review or branch protection.
 - Keep the repository public unless the owner explicitly changes that instruction.
+- Do not interrupt the owner with routine progress-only messages after small batches. Keep the handoff and evidence current silently; report only a major verified milestone, a genuine blocker requiring owner action, or final completion.
 - Default checkpoint cadence: around every 20 minutes (15–30 minutes). Do not delay a coherent tested development-branch checkpoint to meet the cadence, and do not use cadence as a reason to merge partial work to `main`.
 
 ## Work organization

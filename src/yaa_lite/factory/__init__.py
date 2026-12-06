@@ -91,11 +91,13 @@ from .catalog_aliases import (
     OSVAliasResolution,
     parse_osv_vulnerability_detail,
     resolve_osv_advisory_aliases,
+    reconcile_osv_alias_evidence,
 )
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "BUILD_PROFILES",
+    "reconcile_osv_alias_evidence",
     "resolve_osv_advisory_aliases",
     "parse_osv_vulnerability_detail",
     "OSVAliasResolution",

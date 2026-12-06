@@ -317,3 +317,31 @@ def test_advisory_reconciliation_is_clear_only_when_both_sources_are_complete_an
 def test_advisory_reconciliation_rejects_non_boolean_completeness_flags():
     with pytest.raises(CatalogSourceError, match="must be boolean"):
         reconcile_advisory_evidence([], [], pypi_complete=1, osv_complete=True)
+
+
+def test_pypi_response_and_metadata_sidecar_size_limits_are_enforced():
+    with pytest.raises(CatalogSourceError, match="maximum response size"):
+        parse_pypi_release_evidence(PROJECT, VERSION, b" " * (4 * 1024 * 1024 + 1), lambda _url: b"")
+    oversized_metadata = b"X" * (1024 * 1024 + 1)
+    artifact = _artifact("requests-2.32.3-py3-none-any.whl", oversized_metadata)
+    with pytest.raises(CatalogSourceError, match="invalid or too large"):
+        _parse(_release([artifact]), {artifact["url"] + ".metadata": oversized_metadata})
+
+
+def test_osv_response_size_limit_and_invalid_fetcher_configuration_are_rejected():
+    with pytest.raises(CatalogSourceError, match="maximum response size"):
+        parse_osv_querybatch_page(b" " * (4 * 1024 * 1024 + 1), expected_results=1)
+    with pytest.raises(CatalogSourceError, match="fetcher is required"):
+        parse_pypi_release_evidence(PROJECT, VERSION, _release([]), None)
+    with pytest.raises(CatalogSourceError, match="page limit is invalid"):
+        collect_osv_advisories([(PROJECT, VERSION)], lambda _queries: b"{}", max_pages=0)
+
+
+def test_osv_collector_rejects_duplicate_package_identities_before_fetching():
+    calls = []
+    with pytest.raises(CatalogSourceError, match="duplicate package/version"):
+        collect_osv_advisories(
+            [("Requests", VERSION), ("requests", VERSION)],
+            lambda queries: calls.append(queries) or b"{}",
+        )
+    assert calls == []

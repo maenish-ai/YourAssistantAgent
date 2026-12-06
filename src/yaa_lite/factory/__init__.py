@@ -79,14 +79,30 @@ from .catalog_transport import (
 from .catalog_acquisition import (
     CatalogSourceFetch,
     FetchedOSVAdvisories,
+    FetchedOSVAliases,
     FetchedPyPIRelease,
     fetch_osv_advisory_evidence,
+    fetch_osv_alias_resolution,
     fetch_pypi_release_evidence,
+)
+from .catalog_aliases import (
+    OSVAliasDetail,
+    OSVAliasError,
+    OSVAliasResolution,
+    parse_osv_vulnerability_detail,
+    resolve_osv_advisory_aliases,
 )
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "BUILD_PROFILES",
+    "resolve_osv_advisory_aliases",
+    "parse_osv_vulnerability_detail",
+    "OSVAliasResolution",
+    "OSVAliasError",
+    "OSVAliasDetail",
+    "fetch_osv_alias_resolution",
+    "FetchedOSVAliases",
     "fetch_pypi_release_evidence",
     "fetch_osv_advisory_evidence",
     "FetchedPyPIRelease",

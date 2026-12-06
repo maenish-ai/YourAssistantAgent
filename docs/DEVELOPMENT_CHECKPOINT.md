@@ -451,3 +451,14 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Android: PASS, Gradle build and API 35 emulator startup smoke test passed; physical device testing remains open.
 - Local focused regression: 201 factory tests + 136 ZIP/file/backup tests passed.
 - Next: trust-bundle lifecycle and independent monotonic anti-rollback/equivocation anchor; require anchored acceptance in the v2 release gate. Keep acquisition and execution disabled pending F3 OS isolation and independent review.
+
+
+## 2026-12-06 — anchored catalog release-gate foundation
+
+- Development source/test batch: implementation commits 56b24eaa36ee0e0f89b282f46e06798dff79d54a, 77086f29036e240e2090c42078b43746998f372b, 1d4696300e325c74672f6bb4bda5cc6c1fa682a, 25a6f26defeeb0ab4f0389a0537cac7112c2f3e4.
+- Added encrypted local sequence/digest ledger and injected independent monotonic-anchor CAS contract. Added safe repair for interrupted anchor-first publication and restored older profile ledger snapshots, but only when the exact signed catalog matches the current anchor.
+- Dependency release gate now rejects raw v2 and legacy v1 catalogs; it accepts v2 only through an anchor-receipt object created by the acceptance function.
+- Local focused validation: 206 factory tests passed; 136 ZIP/file/backup tests passed. compileall, launcher self-test, Node syntax checks and git diff check passed.
+- Full Linux suite exceeded the 300-second execution limit before completion; no full-suite pass is claimed.
+- Exact-head Windows and Android workflows for 25a6f26 are running; verify their final results before treating the batch as hosted-CI accepted.
+- Production anchor adapter, trust-bundle lifecycle/key custody/rotation/revocation, independent review and F3 remain open. No package acquisition, installation or generated-code execution.

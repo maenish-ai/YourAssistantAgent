@@ -1055,3 +1055,8 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - Exact-head Android CI passed Gradle build and API 35 emulator startup (`MainActivity` started successfully).
 - Bootstrap checkout and pinned wheelhouse artifacts were produced with recorded SHA-256 digests; Windows setup and Android debug/unsigned artifacts were produced with recorded digests.
 - Next work is the trust-bundle lifecycle and independent monotonic anchor; the v2 release gate must require an anchor-accepted receipt. Production acquisition/execution remains disabled.
+
+
+## 2026-12-06 — F2.1 anchored acceptance foundation
+
+ChatGPT/repository-supervised batch added the encrypted local catalog sequence/digest ledger, an injected monotonic-anchor CAS contract, crash/profile-rollback reconciliation and a fail-closed dependency release gate requiring an anchor-accepted v2 receipt. Legacy v1 and raw v2 remain metadata-compatible but cannot authorize release. Local focused tests: 206 factory + 136 ZIP/file/backup passed; full Linux suite timed out at 300 seconds and is not claimed. No Codex delegation was needed for this batch. Production anchor hardware/witness, signed trust-bundle lifecycle and F3 OS isolation remain unimplemented and block package execution.

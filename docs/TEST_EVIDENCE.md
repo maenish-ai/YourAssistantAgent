@@ -634,3 +634,17 @@ Source changes are in development branch commits ending at 25a6f26defeeb0ab4f038
 
 ### Remaining limits
 No production monotonic anchor adapter (TPM/secure hardware/independent witness), signed trust-bundle lifecycle, production signer custody/rotation/revocation, independent security review, physical device acceptance or F3 OS isolation is claimed. Dependency acquisition, installation and generated-code execution remain disabled.
+
+
+## 2026-12-06 — anchored v2 release-gate regression correction (local working-tree evidence)
+
+- Baseline source commit: `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69` on `codex/cognitive-development`; PR #8 remains Draft. The tested working tree adds only the two test-file changes described below. Patch SHA-256: `c726f98fdbea539d270006ac0483f6155810b28a9b71de72320a08db5f7c6bf3`.
+- Prior exact-head Windows/security run [47694086256](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694086256) on `6ca83ee6c0b53a75e60523dcc25e85e4728af52f`: **1,515 passed, 3 skipped, 2 failed**. The only failures were stale expectations in `tests/test_factory_trusted_catalog.py`; dependency/static-security checks passed. Android [47694086272](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694086272) succeeded on the same SHA.
+- Corrected the metadata-only v1 digest assertion and the v1 release-gate assertion; added an anchored-v2 artifact digest mismatch regression.
+- Local commands/results:
+  - `python -m pytest -q tests/test_factory_trusted_catalog.py tests/test_factory_catalog_v2.py` — **44 passed**.
+  - `python -m pytest -q tests/test_zip_extraction_recovery.py tests/test_factory_source_archive.py` — **52 passed**.
+  - `python -m pytest -q tests/test_factory*.py tests/test_zip_extraction_recovery.py tests/test_file_action_graph.py tests/test_file_move_recovery.py tests/test_general_file_tools.py tests/test_backup.py tests/test_backup_memory_snapshot.py` — **344 passed**.
+  - Python `compileall`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js`, and `git diff --check` — passed.
+- Bootstrap run [47694733421](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421) successfully exported the exact baseline checkout and offline test wheelhouse. Bundle artifact [16006493151](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421/artifacts/16006493151), bundle SHA-256 `683fde91cadf1a1d4663639c2b545de4ba0629f7fc2fe43a9e3de096ec5fbb2c`. Wheelhouse artifact [16006243010](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421/artifacts/16006243010); its embedded SHA256SUMS manifest verified.
+- The local tests ran on Linux against the exact baseline checkout plus the patch, not on Windows. New exact-head Windows/Android CI must be verified after publication. No physical-device, live-provider, production-signing or independent security acceptance is claimed.

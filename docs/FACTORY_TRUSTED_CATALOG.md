@@ -206,3 +206,23 @@ Code/test batch: 25a6f26defeeb0ab4f0389a0537cac7112c2f3e4 and its immediately pr
 - Deterministic tests cover acceptance, idempotency, rollback, same-sequence equivocation, missing/unavailable anchor, interrupted local persistence, profile-snapshot rollback recovery, encrypted-at-rest ledger data and unlock-gated key derivation.
 
 Important boundary: this is an anchor integration contract and local encrypted ledger, not a real independent monotonic anchor. A fake anchor in tests proves protocol behavior only. Production TPM/secure-hardware or independently operated witness implementation, threat review, trust-bundle/root/signer lifecycle, audited rotation/revocation and independent security review remain open. Keep dependency acquisition, installation and execution disabled; F3 OS isolation remains mandatory.
+
+
+## 2026-12-06 — platform feasibility review for an independent monotonic anchor
+
+The protocol-level `MonotonicCatalogAnchor` remains an injected interface. This review does not establish or implement a production adapter.
+
+### Windows TPM 2.0
+- Windows TPM Base Services (TBS) exposes a command transport: `Tbsi_Context_Create` creates a context and `Tbsip_Submit_Command` submits a TPM command buffer. Microsoft explicitly notes that `TBS_SUCCESS` means the command was submitted; the TPM response buffer can still contain a TPM-level failure. Any future adapter must validate both status layers and test the actual NV command/authorization path.
+- Microsoft documents that Windows automatically initializes and takes ownership of the TPM. Since Windows 10 version 1607, it does not retain the TPM owner password by default and recommends against changing that default. Therefore, the application must not assume it can provision an application NV index, obtain owner authorization, or safely manage counter lifecycle from a normal desktop process.
+- References: [TPM Base Services](https://learn.microsoft.com/en-us/windows/win32/tbs/tpm-base-services-portal), [Tbsip_Submit_Command](https://learn.microsoft.com/en-us/windows/win32/api/tbs/nf-tbs-tbsip_submit_command), [Change the TPM owner password](https://learn.microsoft.com/en-us/windows/security/hardware-security/tpm/change-the-tpm-owner-password), [Troubleshoot the TPM](https://learn.microsoft.com/en-us/windows/security/hardware-security/tpm/initialize-and-configure-ownership-of-the-tpm).
+
+### Android KeyMint / Keystore
+- KeyMint's `ROLLBACK_RESISTANCE` property means that once a hardware-protected key is deleted, it cannot later be restored from an old keyblob. It is a key-lifecycle property, not a general-purpose application-state monotonic counter API. KeyMint implementations are not required to support the property, and the low-level KeyMint HAL is not exposed directly to ordinary app developers.
+- References: [KeyMint rollback resistance](https://source.android.com/docs/security/features/keystore/implementer-ref#rollback-resistance), [Android Keystore architecture](https://source.android.com/docs/security/features/keystore).
+
+### Decision and acceptance boundary
+- Current public platform evidence does not establish a portable, production-ready app-level monotonic counter adapter for both Windows and Android. Do not represent TPM command transport, hardware-backed key storage, key attestation, encrypted SQLite, or profile secrets as an independent monotonic anchor.
+- Do not auto-provision or clear TPM NV indices, alter TPM owner-auth policy, or require privileged/device state changes without a separately reviewed provisioning design and owner authorization.
+- Continue to fail closed when the independent anchor is unavailable. A separately operated witness is only a future option if its independence, authentication, availability, privacy, cost and recovery properties are designed and accepted; none is implemented here.
+- Next trust-bundle design must cover offline-root authorization, key validity windows, signer rotation/revocation, emergency recovery, and trust-bundle sequence+digest anchoring. Add deterministic rollback/equivocation and rotation tests. F3 OS isolation and independent security review remain separate mandatory gates.

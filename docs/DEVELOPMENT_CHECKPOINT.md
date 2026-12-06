@@ -462,3 +462,11 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Full Linux suite exceeded the 300-second execution limit before completion; no full-suite pass is claimed.
 - Exact-head Windows and Android workflows for 25a6f26 are running; verify their final results before treating the batch as hosted-CI accepted.
 - Production anchor adapter, trust-bundle lifecycle/key custody/rotation/revocation, independent review and F3 remain open. No package acquisition, installation or generated-code execution.
+
+
+## 2026-12-06 — anchored catalog gate regression checkpoint
+
+- Exact source checkout restored from bootstrap artifact at baseline `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`; the bundle checksum and pinned test-wheelhouse manifest verified.
+- Corrected two stale test expectations following the anchor-accepted v2 release-gate change and added an explicit anchored-v2 artifact-hash mismatch regression.
+- Local factory/ZIP/file/backup regression selection: **344 passed**; compileall, launcher self-test, browser-extension syntax and diff checks passed.
+- New exact-head hosted CI is required after publishing this test-only batch. The production trust-bundle lifecycle, genuine independent monotonic anchor and F3 OS isolation remain open.

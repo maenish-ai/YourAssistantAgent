@@ -799,3 +799,10 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 - Not accepted / blocked: no production monotonic anchor adapter exists. Hardware-backed TPM/secure-element feasibility, independent witness alternative, protected root/signer trust-bundle lifecycle, key rotation/revocation, operational publisher and independent security review remain open.
 - Safety: dependency download/acquisition, installation and generated-code execution remain disabled. F3 OS isolation is a separate mandatory gate.
 - Local focused evidence on matching source changes: factory tests 206 passed; ZIP/file/backup regression selection 136 passed; compileall, launcher self-test, browser-extension syntax and git diff check passed. Full Linux suite timed out at the 300-second tool limit and is not claimed.
+
+
+## 2026-12-06 — F2.1 anchor-accepted release-gate regression coverage
+
+- The dependency release gate continues to reject legacy v1 and raw v2 catalogs; only a module-created anchor-accepted v2 receipt can authorize a dependency release.
+- Regression coverage now explicitly distinguishes v1 metadata digest inspection from release authorization and verifies that an anchor-accepted v2 catalog still fails when its artifact SHA-256 does not uniquely match the lock.
+- This is test-contract hardening, not production trust acceptance. A production trust-bundle lifecycle, protected signer/root custody, independent monotonic anchor adapter and independent review remain OPEN/BLOCKING. F3 OS isolation remains mandatory; dependency acquisition/installation/generated-code execution stay disabled.

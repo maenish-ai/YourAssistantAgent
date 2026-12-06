@@ -1060,3 +1060,12 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 ## 2026-12-06 — F2.1 anchored acceptance foundation
 
 ChatGPT/repository-supervised batch added the encrypted local catalog sequence/digest ledger, an injected monotonic-anchor CAS contract, crash/profile-rollback reconciliation and a fail-closed dependency release gate requiring an anchor-accepted v2 receipt. Legacy v1 and raw v2 remain metadata-compatible but cannot authorize release. Local focused tests: 206 factory + 136 ZIP/file/backup passed; full Linux suite timed out at 300 seconds and is not claimed. No Codex delegation was needed for this batch. Production anchor hardware/witness, signed trust-bundle lifecycle and F3 OS isolation remain unimplemented and block package execution.
+
+
+## 2026-12-06 — F2.1 anchored release-gate regression correction
+
+- Exact-head Windows/security CI on `6ca83ee6c0b53a75e60523dcc25e85e4728af52f` exposed two stale assertions after the release gate was changed to require an anchor-accepted v2 catalog: **1,515 passed, 3 skipped, 2 failed**. The security/static dependency job passed. Android CI on the same SHA succeeded.
+- Corrected the legacy v1 metadata test to assert digest mismatch, corrected the v1 release-gate test to assert the mandatory anchor-accepted v2 receipt, and added a negative test proving an anchored v2 catalog with a non-matching artifact digest is still blocked.
+- Exact checkout restored from the successful bootstrap bundle at baseline `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`; embedded bundle SHA-256 verified as `683fde91cadf1a1d4663639c2b545de4ba0629f7fc2fe43a9e3de096ec5fbb2c`. Test dependencies were installed offline from the matching pinned wheelhouse.
+- Local Linux regression evidence on baseline plus patch: 44 focused catalog tests, 52 ZIP/source-archive tests, and 344 combined factory/ZIP/file-action/file-move/general-file/backup tests passed. Compileall, launcher self-test, browser-extension Node syntax checks and diff checks passed.
+- No runtime/security gate was relaxed. Production trust-bundle lifecycle and a real independent monotonic anchor remain open; F3 OS isolation and independent review remain mandatory. Next: verify new exact-head hosted CI, then resume trust-bundle lifecycle/platform feasibility.

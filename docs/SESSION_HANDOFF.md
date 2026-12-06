@@ -429,3 +429,38 @@ This entry supersedes the older pending-workflow statements above. The live GitH
 
 ### Next action
 Implement the signed trust-bundle lifecycle and platform feasibility evaluation for a genuine independent monotonic anchor. Define key validity windows, root authorization, signer rotation/revocation and emergency recovery; then bind trust-bundle sequence/digest into the same independent-anchor acceptance protocol. Add deterministic tests for root rotation, stale/revoked signers, recovery and rollback/equivocation. Do not create a fake production adapter or enable package execution. After this trust path is independently reviewed, proceed to the separate F3 OS-isolation design and acceptance.
+
+
+## 2026-12-06 — exact-checkout restore and F2.1 gate regression correction
+
+### Live state before this checkpoint commit
+- Development branch: `codex/cognitive-development`, source baseline `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`.
+- PR #8 remains open and Draft against `main`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`. Do not merge or release.
+- The checkout-bootstrap workflow now runs when `docs/SESSION_HANDOFF.md` changes. Run [47694733421](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421) succeeded on the exact baseline above.
+- Downloaded checkout bundle artifact [16006493151](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421/artifacts/16006493151) and pinned test-wheelhouse artifact [16006243010](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421/artifacts/16006243010). Bundle SHA-256: `683fde91cadf1a1d4663639c2b545de4ba0629f7fc2fe43a9e3de096ec5fbb2c`; the embedded bundle checksum and wheelhouse manifest both verified. The clean checkout HEAD matched `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`.
+- Local test work was performed in an isolated Python 3.13 environment using the pinned wheelhouse; no generated project or package was installed or executed.
+
+### Exact-head CI failure analysis
+- Windows/security workflow [47694086256](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694086256) on `6ca83ee6c0b53a75e60523dcc25e85e4728af52f`: **1,515 passed, 3 skipped, 2 failed**. Dependency/static-security checks passed. Both failures were stale assertions in `tests/test_factory_trusted_catalog.py` after the release gate was tightened to require an independently anchor-accepted v2 catalog.
+- Android workflow [47694086272](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694086272) on the same SHA: **success**, including Gradle checks/build and API 35 emulator startup. This is not physical-device acceptance.
+
+### Corrective test batch
+- Corrected the v1 metadata-only digest assertion: `evaluate_dependency_catalog` reports the actual digest mismatch; it is not the dependency release authorization gate.
+- Corrected the v1 release-gate test to assert that legacy v1 cannot authorize release without an anchor-accepted v2 receipt.
+- Added a regression proving that even a signed and independently anchor-accepted v2 catalog is blocked when its artifact SHA-256 does not uniquely match the lock.
+- Only tests and project evidence documents change in this batch; no production runtime behavior is weakened.
+
+### Local verification on the baseline checkout plus patch
+- `tests/test_factory_trusted_catalog.py tests/test_factory_catalog_v2.py`: **44 passed**.
+- `tests/test_zip_extraction_recovery.py tests/test_factory_source_archive.py`: **52 passed**.
+- Factory plus ZIP/file-action/file-move/general-file/backup regression selection: **344 passed**.
+- Python `compileall`, `launcher.py --self-test`, both browser-extension Node syntax checks and `git diff --check`: passed.
+- Patch SHA-256 against baseline `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`: `c726f98fdbea539d270006ac0483f6155810b28a9b71de72320a08db5f7c6bf3`.
+- These are local Linux results on the exact checkout bundle plus the recorded test patch. They are not Windows execution, Android physical-device acceptance or new-head hosted CI. New exact-head CI must be checked after this batch is published.
+
+### Next action
+1. Publish this coherent test/evidence batch to `codex/cognitive-development` with an expected-head guard, then verify the new exact branch/PR head.
+2. Verify Windows/security and Android workflows on that exact new head; inspect and repair any failures without weakening security checks.
+3. Resume the F2.1 signed trust-bundle lifecycle and platform-feasibility work for a genuine independent monotonic anchor. Define root authorization/rotation, signer validity/revocation, emergency recovery and trust-bundle sequence/digest anchoring. Do not invent a production TPM/KeyMint adapter.
+4. Keep dependency acquisition, installation and generated-code execution disabled until F2.1 trust operations and the separate F3 OS-isolation gate have independent acceptance.
+5. Keep `main` unchanged; PR #8 remains the single Draft final-integration candidate.

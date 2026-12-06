@@ -396,6 +396,24 @@ def test_v2_release_gate_requires_anchor_and_encrypted_ledger(tmp_path):
         ledger.close()
 
 
+def test_anchor_accepted_release_gate_rejects_artifact_digest_mismatch(tmp_path):
+    package = _package()
+    package["artifacts"][0]["sha256"] = "c" * 64
+    raw, keys = _sign(_payload(package))
+    catalog = _verify(raw, keys)
+    anchor = _FakeMonotonicAnchor()
+    ledger = EncryptedCatalogSequenceLedger(tmp_path / "catalog-ledger.sqlite3", key=b"x" * 32)
+    try:
+        anchored = accept_catalog_v2_with_anchor(catalog, ledger=ledger, anchor=anchor)
+        result = evaluate_dependency_release_gate(
+            _lock(), catalog=anchored, license_policy=_policy("MIT")
+        )
+        assert result.allowed is False
+        assert any("no unique artifact" in blocker for blocker in result.blockers)
+    finally:
+        ledger.close()
+
+
 def test_anchor_rejects_rollback_and_same_sequence_equivocation(tmp_path):
     raw, keys = _sign()
     catalog = _verify(raw, keys)

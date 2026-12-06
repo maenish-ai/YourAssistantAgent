@@ -147,3 +147,8 @@ The standing milestone authorization applies to code integration into \`main\` t
 
 ## 2026-12-06 — do not waive workflow inventory test regression
 The Windows CI failure at `9d8761b...` is caused by a brittle test expecting exactly two workflow YAML files after adding a third legitimate bootstrap workflow. Keep the bootstrap workflow; update the test to assert the required Android and Windows workflows exist and are distinct, rather than asserting the directory contains exactly two files. Treat the Windows run as failed until a new exact-head run passes. Packaging did not run; do not claim a Windows artifact for this head.
+
+
+## 2026-12-06 — workflow inventory test correction
+
+Keep the independent bootstrap workflow. The platform separation test must assert the presence and distinct responsibilities of the Android and Windows build workflows, not require the workflow directory to contain exactly two files. The corrected test passed locally and exact-head Windows and Android CI passed on `b4e35a657fde6a890391ec2df9a02639b75e8fc9`. Do not merge PR #8 or promote an installer release as part of this test-only correction.

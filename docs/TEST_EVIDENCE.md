@@ -358,3 +358,7 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### التنقل في سجل المهام الطويل
 
 نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. تتحقق الاختبارات من الصفحات دون تكرار على قاعدة عادية ومشفّرة، ومن تمرير طلب الصفحات عبر الوسيط. نجح بناء الدفعة السابقة `6ff825c` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47568224986) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47568225094).
+
+### ربط سجل الاسترجاع بطلب المعاينة
+
+نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجحت اختبارات Android عبر `gradlew --offline :app:testDebugUnitTest`. يغطي الفحص إظهار خيار المعاينة لسجل حصر غير مكتمل وإخفاءه للحالات النشطة وذات المتابعة والكتابة غير المحسومة. نجح بناء الدفعة السابقة `a71b265` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47613618074) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47613618084).

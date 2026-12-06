@@ -1951,7 +1951,8 @@ class ChatDB:
         with self._lock, self._connect() as con:
             con.execute("BEGIN")
             run = con.execute(
-                "SELECT r.id,r.state,r.source_run_id,"
+                "SELECT r.id,r.kind,r.state,r.source_run_id,"
+                "EXISTS (SELECT 1 FROM desktop_run_payloads p WHERE p.run_id=r.id) AS has_resume_payload,"
                 "(SELECT child.id FROM desktop_runs child WHERE child.source_run_id=r.id "
                 "AND child.session_id=r.session_id) AS continuation_id "
                 "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "

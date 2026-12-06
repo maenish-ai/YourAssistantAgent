@@ -976,8 +976,24 @@ public final class MainActivity extends Activity {
         }
         if (continuation.matches("[1-9][0-9]{0,17}")) {
             dialog.setPositiveButton("المتابعة #" + continuation, (view, option) -> readTaskReview(continuation));
+        } else {
+            String resumeCommand = taskResumeCommand(snapshot.optString("resume_kind"));
+            if (resumeCommand != null) {
+                dialog.setPositiveButton("اطلب معاينة الاستئناف", (view, option) ->
+                        submitTaskReview(resumeCommand + " " + taskId, "معاينة استئناف المهمة #" + taskId));
+            }
         }
         dialog.show();
+    }
+
+    private static String taskResumeCommand(String kind) {
+        switch (kind) {
+            case "inventory": return "/resume_inventory";
+            case "read_graph": return "/resume_graph";
+            case "file_action_graph": return "/resume_file_plan";
+            case "mixed_workflow": return "/resume_mixed";
+            default: return null;
+        }
     }
 
     private static String taskStepLabel(String state) {

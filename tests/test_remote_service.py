@@ -3041,7 +3041,16 @@ def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(
     assert [run['uncertain_step'] for run in runs] == [1, None]
     details = assistant.recovery_task_snapshot(parent)
     assert details['continuation_id'] == str(child)
-    assert assistant.recovery_task_snapshot(child)['steps'][0]['tool'] == 'list_windows'
+    child_snapshot = assistant.recovery_task_snapshot(child)
+    assert child_snapshot['steps'][0]['tool'] == 'list_windows'
+    assert child_snapshot['resume_kind'] == 'inventory'
+    assert details['resume_kind'] is None
+    assert assistant.recovery_task_snapshot(uncertain)['resume_kind'] is None
+    assistant._active_inventory_runs.add(child)
+    try:
+        assert assistant.recovery_task_snapshot(child)['resume_kind'] is None
+    finally:
+        assistant._active_inventory_runs.remove(child)
     assert [item['id'] for item in assistant.recovery_queue_snapshot()['items']] == [str(uncertain), str(child)]
     assert assistant.recovery_task_snapshot(db.latest_desktop_run(other)['id']) is None
     assistant.text('/task_queue')

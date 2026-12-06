@@ -10,6 +10,7 @@ from datetime import datetime
 from hashlib import sha256
 from typing import Sequence
 
+from .catalog_aliases import OSVAliasResolution, resolve_osv_advisory_aliases
 from .catalog_sources import (
     CatalogSourceError,
     OSVAdvisoryEvidence,
@@ -40,6 +41,12 @@ class FetchedPyPIRelease:
 @dataclass(frozen=True)
 class FetchedOSVAdvisories:
     advisories: tuple[OSVAdvisoryEvidence, ...]
+    source_fetches: tuple[CatalogSourceFetch, ...]
+
+
+@dataclass(frozen=True)
+class FetchedOSVAliases:
+    resolution: OSVAliasResolution
     source_fetches: tuple[CatalogSourceFetch, ...]
 
 
@@ -110,10 +117,31 @@ def fetch_osv_advisory_evidence(
     return FetchedOSVAdvisories(advisories=advisories, source_fetches=tuple(records))
 
 
+def fetch_osv_alias_resolution(
+    transport: CatalogHTTPTransport,
+    identifiers: Sequence[str],
+) -> FetchedOSVAliases:
+    """Resolve querybatch IDs through OSV detail endpoints and retain response provenance."""
+    if not isinstance(transport, CatalogHTTPTransport):
+        raise CatalogSourceError("A bounded catalog HTTP transport is required.")
+    records: list[CatalogSourceFetch] = []
+
+    def fetch_detail(identifier: str) -> bytes:
+        response = transport.fetch_osv_vulnerability(identifier)
+        url = f"https://api.osv.dev/v1/vulns/{identifier}"
+        records.append(_fetch_record("osv-vulnerability-detail", url, response))
+        return response.body
+
+    resolution = resolve_osv_advisory_aliases(identifiers, fetch_detail)
+    return FetchedOSVAliases(resolution=resolution, source_fetches=tuple(records))
+
+
 __all__ = [
     "CatalogSourceFetch",
     "FetchedOSVAdvisories",
+    "FetchedOSVAliases",
     "FetchedPyPIRelease",
     "fetch_osv_advisory_evidence",
+    "fetch_osv_alias_resolution",
     "fetch_pypi_release_evidence",
 ]

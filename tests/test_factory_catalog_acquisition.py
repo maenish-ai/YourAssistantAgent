@@ -7,6 +7,7 @@ import pytest
 
 from yaa_lite.factory.catalog_acquisition import (
     fetch_osv_advisory_evidence,
+    fetch_osv_alias_resolution,
     fetch_pypi_release_evidence,
 )
 from yaa_lite.factory.catalog_sources import CatalogSourceError
@@ -23,12 +24,14 @@ class DummySession:
 
 
 class FakeTransport(CatalogHTTPTransport):
-    def __init__(self, release=None, metadata=None, osv_pages=None):
+    def __init__(self, release=None, metadata=None, osv_pages=None, osv_details=None):
         super().__init__(DummySession())
         self.release = release
         self.metadata = metadata or {}
         self.osv_pages = list(osv_pages or [])
+        self.osv_details = osv_details or {}
         self.metadata_calls = []
+        self.osv_detail_calls = []
         self.osv_calls = []
 
     def fetch_pypi_release(self, name, version):
@@ -41,6 +44,10 @@ class FakeTransport(CatalogHTTPTransport):
     def fetch_osv_querybatch(self, queries):
         self.osv_calls.append(queries)
         return self.osv_pages.pop(0)
+
+    def fetch_osv_vulnerability(self, identifier):
+        self.osv_detail_calls.append(identifier)
+        return self.osv_details[identifier]
 
 
 def _response(body, *, second=0):
@@ -138,3 +145,23 @@ def test_osv_acquisition_preserves_each_paginated_response_timestamp_and_digest(
     assert fetched.source_fetches[0].source == "osv-querybatch"
     assert fetched.source_fetches[1].fetched_at == "2026-12-06T16:01:00Z"
     assert transport.osv_calls[1][0]["page_token"] == "page-2"
+
+
+
+def test_osv_alias_acquisition_records_every_detail_response():
+    ghsa = b'{"id":"GHSA-abcd-efgh-ijkl","aliases":["CVE-2026-12345"]}'
+    pysec = b'{"id":"PYSEC-2026-123","aliases":["CVE-2026-12345"]}'
+    transport = FakeTransport(osv_details={
+        "GHSA-abcd-efgh-ijkl": _response(ghsa),
+        "PYSEC-2026-123": _response(pysec, second=1),
+    })
+
+    fetched = fetch_osv_alias_resolution(transport, ["PYSEC-2026-123", "GHSA-abcd-efgh-ijkl"])
+
+    assert fetched.resolution.identifiers == (
+        "CVE-2026-12345", "GHSA-abcd-efgh-ijkl", "PYSEC-2026-123"
+    )
+    assert len(fetched.source_fetches) == 2
+    assert all(item.source == "osv-vulnerability-detail" for item in fetched.source_fetches)
+    assert fetched.source_fetches[1].fetched_at == "2026-12-06T16:01:00Z"
+    assert transport.osv_detail_calls == ["GHSA-abcd-efgh-ijkl", "PYSEC-2026-123"]

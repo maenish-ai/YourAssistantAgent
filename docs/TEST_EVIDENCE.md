@@ -564,3 +564,23 @@ This documentation-only head completed all Windows/security and Android hosted w
 - Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
 - `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
 - Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+
+## 2026-12-06 — exact-head F2.1 acquisition/alias batch: 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2
+
+### Windows/security
+- Workflow [47675691932](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691932): all jobs succeeded; Python suite **1,501 passed, 2 skipped**.
+- Dependency/static-security job completed successfully, including pip-audit --strict, Bandit, compileall and actionlint.
+- Windows startup, packaging, packaged EXE startup and Inno Setup succeeded.
+- Setup artifact [15999270338](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691932/artifacts/15999270338): 55,221,639 bytes; SHA-256 15354d168bb8f58c398e3e938dfb7d58c3c3145996d962b66682e1ba8acb4bbd. Unsigned.
+
+### Android
+- Workflow [47675691911](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911): all jobs succeeded; Gradle build/checks and API 35 emulator startup passed.
+- Debug artifact [15998782521](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911/artifacts/15998782521): 128,870,883 bytes; SHA-256 d1bbb7bd6147ab6892f19503d59203223dc0cf2234e652d19437d8bfca918a4a.
+- Unsigned Release artifact [15997909197](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911/artifacts/15997909197): 127,338,762 bytes; SHA-256 01ef6f605aa4929a74d5a817e742703fc6f54086b9581737ee946aea725def41.
+
+### Scope and evidence limits
+- Exact branch/PR head: 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2; both workflow runs report this exact SHA.
+- F2.1 includes bounded PyPI artifact/Core Metadata parsing, redirect-safe PyPI/OSV transport, retrieval provenance, OSV alias resolution and cross-source reconciliation with focused tests.
+- These are hosted Windows/Android emulator results. No physical-device or independent security review is implied. Setup and Android Release artifacts are unsigned; artifacts expire 2027-01-05.
+- Package archives are not downloaded, dependencies are not installed, and generated/package code is not executed. F2.1 publisher v2, independently anchored anti-rollback/equivocation and F3 OS isolation remain open.

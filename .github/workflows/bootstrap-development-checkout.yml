@@ -34,8 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/yaa-wheels"
-          python -m pip download --only-binary=:all: --dest "$RUNNER_TEMP/yaa-wheels" \\
-            'cryptography>=50,<51' 'license-expression==30.4.4' 'boolean.py==5.0'
+          python -m pip download --only-binary=:all: --dest "$RUNNER_TEMP/yaa-wheels" 'cryptography>=50,<51' 'license-expression==30.4.4' 'boolean.py==5.0'
 
       - uses: actions/upload-artifact@v7
         with:

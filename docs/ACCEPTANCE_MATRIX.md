@@ -791,3 +791,11 @@ Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windo
 - Exact-head Windows/security CI: **PASS** (1511 passed, 3 skipped; `pip-audit`, Bandit, `actionlint`, packaged startup self-test passed).
 - Exact-head Android CI: **PASS** (Gradle build and API 35 emulator startup smoke test passed; physical-device validation remains open).
 - Production acceptance remains **PARTIAL / BLOCKED** pending signed trust-bundle lifecycle, protected key custody, independent monotonic anti-rollback/equivocation anchor, anchor-accepted release-gate receipt, F3 OS isolation and independent security review. Dependency acquisition and execution remain disabled.
+
+
+## 2026-12-06 — F2.1 anchor-acceptance gate update
+
+- Verified in code/tests: encrypted local sequence/digest ledger; injected atomic-CAS anchor interface; idempotency, rollback/equivocation rejection and recovery from interrupted writes/profile rollback; v2 dependency release gate requires an anchor-accepted receipt; v1/raw-v2 catalogs cannot authorize release.
+- Not accepted / blocked: no production monotonic anchor adapter exists. Hardware-backed TPM/secure-element feasibility, independent witness alternative, protected root/signer trust-bundle lifecycle, key rotation/revocation, operational publisher and independent security review remain open.
+- Safety: dependency download/acquisition, installation and generated-code execution remain disabled. F3 OS isolation is a separate mandatory gate.
+- Local focused evidence on matching source changes: factory tests 206 passed; ZIP/file/backup regression selection 136 passed; compileall, launcher self-test, browser-extension syntax and git diff check passed. Full Linux suite timed out at the 300-second tool limit and is not claimed.

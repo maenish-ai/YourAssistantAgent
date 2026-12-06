@@ -953,3 +953,13 @@ Added the owner's standing publication instruction to the canonical master promp
 ### 2026-12-06 — publication permission boundary clarified
 
 Clarified in the canonical prompt that the owner's standing instruction authorizes routine milestone PR publication and merge into \`main\` after all gates pass, but does not authorize product releases, deployments or other sensitive external actions. Updated the handoff with the exact pre-update CI state. Documentation only.
+
+
+## 2026-12-06 — PR #8 exact-head review and F2.1 publisher design finding
+
+- Reconciled the live PR #8 state against GitHub: PR #8 remains open/Draft against `main` at `f238b2d`; exact reviewed source head before this documentation batch was `ee8eb7e65d5cccebe06d6a2896c873aae528df40`. No reviews or blocking review threads were present.
+- Exact-head Windows/security CI passed **1,437 tests, 2 skipped, 0 failed**; pip-audit, Bandit, compileall, actionlint, startup and installer packaging passed. Android tests/lint/builds and API 35 emulator startup passed. Authenticode and Android release signing were skipped; physical-device acceptance remains open. See `docs/TEST_EVIDENCE.md`.
+- Reviewed the complete PR #8 code diff for bounded checkpoint pagination, session-scoped task history and resume-preview gating. No obvious blocking issue was found by static review; this is not an independent security review.
+- F2.1 design review found catalog v1's one-hash/one-license-per-package-version model insufficient for PyPI releases with multiple distribution files and per-distribution Core Metadata. The required artifact-aware schema, verified metadata sidecar, advisory reconciliation, durable anti-rollback/equivocation and key lifecycle requirements are recorded in `docs/FACTORY_TRUSTED_CATALOG.md`.
+- This session had GitHub repository/CI access but no exact local checkout; changes in this batch are documentation-only. No application/test source changed and no local tests were run.
+- Next: restore the exact live checkout, implement the artifact-aware publisher and durable trust lifecycle with deterministic fixtures, then proceed to the independently reviewed F3 OS-isolation gate. Keep PR #8 Draft pending physical-device acceptance.

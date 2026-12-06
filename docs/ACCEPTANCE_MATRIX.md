@@ -862,3 +862,13 @@ Local source-refresh orchestration evidence on the `64aacf8` exact checkout plus
 - Critical caveat: Durable Object SQLite storage supports 30-day point-in-time recovery, so it is not a sufficient monotonic anchor by itself.
 - Candidate pairing: Durable Object CAS + Rekor append-only transition evidence + independently operated monitors, with a durable pending/outbox state machine and fail-closed reconciliation.
 - Not selected, deployed or accepted. No provider credentials were accessed. See docs/ANCHOR_FEASIBILITY.md.
+
+
+## F3 backend authenticity and isolation — review checkpoint 2026-12-07
+
+- Source review found that F0 `require_backend_ready()` validates capability field shape/policy, but the backend itself supplies the review boolean, review identifier/hash and worker-image digest. A fake backend can satisfy this validator by design; that is not an authenticated trust decision.
+- This is not an enabled execution vulnerability today: `DEFAULT_BUILD_BACKEND` is still unavailable and no worker backend exists. It is a mandatory pre-F3 implementation gate.
+- Required correction: code-owned backend registry; measured backend implementation and worker-image digests; separately signed, scoped, expiring and revocable review attestation; pinned trust root outside profile backups; independent runtime verification of effective network/resource controls; bounded safe output export; adversarial VM tests and independent review.
+- Windows Sandbox is only a prototype candidate, not accepted production isolation. Explicitly disable default networking/clipboard and other unnecessary redirection; do not use writable host folder mappings as an export channel. Windows Home is unsupported and only one Sandbox instance can run at a time.
+- Preferred Windows evaluation path: disposable versioned Hyper-V VM with isolated networking and a narrow authenticated export protocol. Android builds require a separate pinned Linux VM. No backend is implemented.
+- Detailed gates: [docs/F3_BACKEND_FEASIBILITY.md](F3_BACKEND_FEASIBILITY.md).

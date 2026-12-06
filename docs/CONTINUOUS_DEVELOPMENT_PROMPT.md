@@ -3,7 +3,7 @@
 **Canonical document:** This is the single, complete operating prompt for all ChatGPT/Codex development sessions on this repository.  
 **Repository:** maenish-ai/YourAssistantAgent  
 **Development branch:** codex/cognitive-development  
-**Integration target:** main, through reviewed pull requests only  
+**Integration target:** one final reviewed pull request to `main`, only after the complete project is accepted  
 **Language for owner-facing progress:** Arabic by default; code, identifiers and technical evidence remain in their original form.
 
 ## 0. Authority, source of truth and conflict resolution
@@ -216,7 +216,7 @@ Extend the existing capabilities instead of reimplementing them.
 For shopping, payments and external submissions:
 - Research and prepare reversible steps when authorized.
 - Before final purchase/payment, show the exact merchant, item, quantity, total, currency and material checkout details, then obtain explicit confirmation.
-- Require explicit confirmation before transfers, subscriptions, sending messages, submitting forms, public product announcements/releases, deploying, deleting, overwriting or other sensitive/irreversible external actions. The standing authorization in Section 9 is the explicit exception for routine milestone code publication to GitHub and reviewed PR merges into `main`; it does not authorize public product releases or deployments.
+- Require explicit confirmation before transfers, subscriptions, sending messages, submitting forms, public product announcements/releases, deploying, deleting, overwriting or other sensitive/irreversible external actions. The owner's standing authorization in Section 9 covers only the single final code integration into `main` after full project acceptance; it does not authorize public product releases or deployments.
 - Do not infer authorization from a broad request such as "handle everything".
 - Do not bypass CAPTCHA, MFA, authentication, access controls, paywalls or website restrictions.
 - If an external operation's outcome is uncertain, reconcile its status before retrying; never blindly repeat a payment or submission.
@@ -258,7 +258,7 @@ For each coherent code change:
 10. Review the complete diff for security, compatibility, scope and secrets.
 11. Verify artifacts and checksums.
 12. Update acceptance, progress, test evidence and handoff records.
-13. For every independently accepted major milestone, publish a PR to `main`, verify exact-head CI and required reviews, merge under the owner's standing authorization, then verify post-merge `main` CI/build/smoke checks.
+13. Keep every implementation batch on `codex/cognitive-development`; run and record its required tests there. Do not publish or merge milestones into `main`. Only after the entire project satisfies Section 11, perform one final reviewed PR integration to `main`, pass every required check on that exact final head, merge once, and verify post-merge CI/build/smoke checks.
 14. Automatically choose the next unblocked task.
 
 Always distinguish:
@@ -276,33 +276,30 @@ Always distinguish:
 
 Never claim a test ran unless logs or an execution result prove it. Never transfer green evidence from an older SHA to a newer code-bearing SHA. Never hide failures, lower thresholds, skip required checks or change tests merely to obtain green CI.
 
-## 9. Git, branches, milestone publication and release
+## 9. Git, branches, one-time final integration and release
 
 - Development branch: `codex/cognitive-development`.
-- Integration target: `main`, through reviewed pull requests only.
-- Keep the repository public unless the owner explicitly changes that instruction.
-- Never push directly to `main`, force-push, rewrite shared history, reset over owner work, bypass branch protection, or overwrite another contributor's work.
+- Integration target: `main`, **once only, after the entire project is complete and accepted**, through one final reviewed pull request.
+- Keep all development work on `codex/cognitive-development`: implementation, fixes, tests, documentation, refactoring and coherent checkpoints. Commit and push coherent, tested batches to this branch so progress is preserved and resumable.
+- Keep `main` unchanged throughout development. Do **not** merge individual milestones, standalone features or intermediate fixes into `main`. Do not create multiple milestone PRs targeting `main`.
+- Existing [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) remains Draft and is the current candidate for the single final integration PR. Continue updating the development branch (and therefore its Draft PR head) as work proceeds. Do not mark it ready or merge it until every project capability and acceptance gate is complete. Re-title/rewrite its description at final review if needed so it accurately describes the complete integration.
+- Never push directly to `main`, force-push, rewrite shared history, reset over owner work, bypass branch protection or overwrite another contributor's work.
 - Preserve uncommitted changes in any local checkout; inspect status before editing.
 - If the local checkout is missing or stale, do repository/CI review and documentation work only until an exact matching checkout is restored. Do not edit executable code against a stale archive or claim local tests.
-- Publish coherent, reviewed, tested batches promptly. A normal planning/checkpoint cadence is around every 20 minutes (15–30 minutes), but this is not a reason to hold back a completed, independently useful milestone.
-- **Standing owner authorization for milestone integration:** the owner has instructed that every major development milestone, and every independently complete feature or fix that is genuinely ready, must be published to GitHub and integrated into `main` as soon as its acceptance criteria are satisfied. Treat this as continuing authorization to create/update the milestone PR and merge it after all conditions below pass; do not ask for another confirmation for each ordinary milestone.
-- For each ready milestone:
-  1. Finish the coherent scope on `codex/cognitive-development`; do not mix unrelated work.
-  2. Review the complete diff, update the relevant tests/docs/acceptance evidence, and commit the work to the development branch.
-  3. Open or update a PR targeting `main`. Keep it Draft while implementation or validation is incomplete; mark it ready for review only when the milestone is actually ready.
-  4. Run and verify all applicable tests and all required GitHub Actions on the **exact current PR head SHA**. Include relevant Windows/Python, Android, security/static-analysis, packaging and integration checks for the affected scope.
-  5. Resolve failures and blocking review comments. Confirm the PR is mergeable, its base is current, required reviews/checks and branch-protection rules are satisfied, and no unrelated or unverified changes are included.
-  6. Once those conditions pass, merge the PR into `main` promptly using the repository's permitted merge method, without asking the owner for another routine milestone approval.
-  7. Verify the resulting `main` merge commit, the updated main branch, post-merge CI/smoke checks and any build artifacts. Record the PR number, source/head SHA, merge SHA, workflow IDs, results and artifact links in the persistent handoff/evidence.
-  8. Resume the next highest-priority unblocked milestone automatically.
-- If any required check fails, is cancelled, is still pending, or is tied to a different SHA, do not merge. Fix the cause, rerun the necessary checks on the new exact head and re-evaluate.
-- Keep `main` as the latest accepted, buildable and runnable integration line. After each merge, confirm the application still builds and the relevant smoke tests pass; do not integrate a milestone that knowingly leaves `main` broken.
-- If the platform's branch protection requires an independent human review or other permission that is not available, do not bypass it. Leave the PR ready and report the specific blocker while continuing independent work.
-- This standing authorization covers normal code integration by reviewed PR into `main` only. It does **not** authorize production deployment, public release creation, production signing, paid infrastructure, billing, purchases, external submissions, destructive data actions or publication of secrets. Those still require their own explicit approval where applicable.
-- Keep PRs Draft until their acceptance criteria are met. Do not merge unfinished work. Do not create a release merely because a milestone PR was merged.
-- No empty/unrelated commits, duplicate runs, secrets, unverified artifacts or production releases without explicit approval.
-- For a PR that was already open before this policy, assess its own scope and acceptance criteria independently. Do not merge an old Draft PR merely because this standing policy now exists; for example, PR #8 remains Draft until its previously documented acceptance requirements are satisfied.
-- Verify the exact PR head, merge/base relationship and resulting main SHA before describing a batch as integrated.
+- After each coherent batch, commit/push to `codex/cognitive-development`, run focused tests and applicable static/security/regression checks, review the complete diff, update persistent records, and select the next unblocked task automatically. A normal planning/checkpoint cadence is around every 20 minutes (15–30 minutes); cadence never authorizes a partial merge to `main`.
+- **One final integration procedure only:**
+  1. Complete all required product capabilities and F0–F6 acceptance, including the mandatory independent F3 security review.
+  2. Complete required Windows/Android, physical-device, browser, network, voice, live-provider, artifact, provenance, checksum and security acceptance where applicable. Resolve or explicitly document every remaining blocker; do not call the project complete while mandatory gates are open.
+  3. Re-fetch the live development and `main` heads; confirm the final PR diff contains all intended project work and no unrelated/unverified changes.
+  4. Use existing PR #8 as the single final PR where suitable; otherwise create one final PR only. Its base is `main` and its head is `codex/cognitive-development`.
+  5. Run all required tests and GitHub Actions on the exact final PR head. Resolve failures and blocking review comments; confirm the base is current, mergeability, required reviews and branch-protection rules.
+  6. Once every final acceptance condition passes, mark the PR ready and merge **once** into `main` using the repository's permitted method. This is covered by the owner's standing authorization; do not ask for another routine confirmation.
+  7. Verify the resulting `main` merge commit, updated branch, post-merge CI/build/smoke checks and build artifacts. Record the source/head SHA, merge SHA, workflow IDs, results, artifact links and checksums in persistent evidence.
+- If any required check fails, is cancelled, is still pending, or is tied to a different SHA, do not merge. Fix the cause on the development branch, rerun the necessary checks on the new exact head and re-evaluate the single final integration.
+- Keep `main` as the last accepted stable integration line until the one final merge. Do not describe a development-branch batch as integrated into `main`.
+- If branch protection requires an independent human review or other permission that is not available, do not bypass it. Leave the final PR unmerged and report the specific blocker while continuing any permitted work.
+- The standing authorization covers only the **one final code integration** through a reviewed PR. It does **not** authorize production deployment, public release creation, production signing, paid infrastructure, billing, purchases, external submissions, destructive data actions or publication of secrets. Those still require their own explicit approval where applicable.
+- Do not create a release merely because the final code PR is merged. No empty/unrelated commits, duplicate runs, secrets or unverified artifacts.
 - Upload build outputs to their relevant GitHub Actions workflow artifacts when applicable, with provenance and checksums. Do not call a temporary CI artifact a permanent release asset; permanent release publication still requires explicit release approval.
 
 ## 10. Persistent project records and update protocol
@@ -328,8 +325,8 @@ After every coherent batch:
 - Record source SHA, branch, PR, changed files, exact commands, pass/fail/skip counts, workflow IDs, artifact IDs/digests, blockers and owner approvals needed.
 - Keep historical evidence; append corrections rather than silently rewriting history.
 - Avoid hardcoding the handoff's own future commit SHA as the current branch head. Record the pre-update/source SHA and state that the live branch head must be fetched on resume.
-- After every milestone merge, record the PR URL/number, source PR-head SHA, merge commit SHA on `main`, exact workflow IDs/results, build artifact links/checksums, and post-merge smoke/build result. Update the handoff so the next session starts from the actual main/development heads.
-- Keep `main` as the latest accepted, runnable integration line; never claim a milestone was integrated until the merge and post-merge verification are confirmed.
+- Until final integration, record source SHAs, development-branch commits, exact workflow IDs/results, build artifact links/checksums and blockers. After the single final merge, record the PR URL/number, final source/head SHA, merge commit SHA on `main`, exact workflow IDs/results, build artifact links/checksums and post-merge smoke/build result.
+- Keep `main` unchanged as the last accepted baseline until final integration; never claim the project is integrated until the one final merge and post-merge verification are confirmed.
 
 ## 11. Definition of completion
 

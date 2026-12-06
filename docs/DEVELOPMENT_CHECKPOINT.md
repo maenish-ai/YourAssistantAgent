@@ -371,3 +371,12 @@ The documentation-only development head `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fec
 This head changes documentation only; the latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. PR #8 remains Draft pending physical-device acceptance. F2.1 production publisher/trust lifecycle and F3 OS isolation remain open; generated-code and dependency execution remain disabled.
 
 No exact local checkout is exposed in this session. Per root `AGENTS.md`, further executable-code changes wait until a checkout matching the live development head is restored. Next: implement artifact-aware F2.1 catalog/publisher and persistent trust state with deterministic tests, then independent F3 isolation review.
+
+
+## 2026-12-06 — one-time final main integration policy and exact-head CI
+
+The owner has superseded the earlier milestone-to-main instruction. All development work remains on `codex/cognitive-development`; no partial milestone or standalone feature is merged to `main`. Existing PR #8 remains Draft as the candidate for one final integration PR. Perform one reviewed merge to `main` only after the entire project satisfies F0–F6 and all required physical/platform, independent F3/security, artifact, exact-head CI, review and branch-protection gates. `main` remains unchanged until then.
+
+At development head `244bf441dc6bde7c1be9f54bedafd75d78fde682`, exact-head Windows/security workflow `47626673142` passed 1,436 tests (3 skipped, 0 failed), pip-audit, Bandit, compileall, actionlint and Windows packaging/EXE/installer checks. Android workflow `47626673174` passed Gradle tests, lint, Debug/Release builds and API 35 emulator startup. Artifact evidence is in `TEST_EVIDENCE.md`.
+
+This governance/evidence batch changes documentation only; latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. F2.1 production publisher/trust lifecycle and F3 isolation remain open. The current runtime has no exact local checkout, so executable-code changes must wait for that checkout; no local tests are claimed.

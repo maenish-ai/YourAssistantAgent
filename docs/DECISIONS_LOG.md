@@ -113,3 +113,16 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 ### Clarification — GitHub code integration versus public release
 
 The standing milestone authorization applies to code integration into \`main\` through reviewed PRs after all required checks and reviews pass. It does not grant blanket authorization for public product releases, production deployment/signing, billing, purchases or other sensitive external actions. This distinction is explicit in Section 6 and Section 9 of the canonical master prompt.
+
+
+## 2026-12-06 — owner supersedes milestone merges with one final main integration
+
+**Decision:** All development, code, tests, fixes, documentation and coherent commits remain on `codex/cognitive-development`. Do not merge individual milestones or standalone features into `main`. Integrate the complete project into `main` once only, through one final reviewed PR, after the full project definition of completion and all required acceptance gates pass.
+
+**Authority:** This is the owner's latest explicit instruction and supersedes the earlier 2026-12-06 decision titled “standing milestone publication and main integration” and every older prompt/AGENTS/specification sentence that called for milestone-by-milestone merges. Preserve those earlier entries as historical records; do not continue applying them.
+
+**Execution:** Keep existing PR #8 Draft as the current candidate for the single final integration PR. Continue committing/publishing coherent batches to the development branch and running exact-head tests/CI there. Do not mark PR #8 ready or merge it while any project requirement or acceptance gate remains open. At full completion, update/retitle the one final PR as needed, satisfy exact-head checks, required independent reviews and branch protection, then merge once. No direct push to `main`, no intermediate main PRs, no force-push.
+
+**Current state at decision:** development head before this documentation batch `244bf441dc6bde7c1be9f54bedafd75d78fde682`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains open/Draft. The exact-head Windows/security and Android workflows for `244bf441dc6bde7c1be9f54bedafd75d78fde682` passed; evidence is recorded in `docs/TEST_EVIDENCE.md`. The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+**Scope boundary:** One final code merge does not authorize a production release, deployment, signing, paid infrastructure, purchases, destructive actions or external submissions; those retain their separate approval gates.

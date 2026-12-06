@@ -182,3 +182,40 @@ This is the newest handoff entry and supersedes older pending/in-progress workfl
 ### Next action
 
 Restore an exact local checkout at `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` on `codex/cognitive-development`, first inspecting `git status` and preserving any owner changes. Then implement the artifact-aware F2.1 catalog/publisher with deterministic source fixtures and durable anti-rollback/equivocation tests; keep package acquisition/execution disabled. Continue to F3 only after F2.1 operational review. Re-fetch the live branch head because this handoff update advances it.
+
+
+## 2026-12-06 — latest owner instruction: development branch only, one final merge
+
+This entry supersedes the earlier Section 9 “Standing milestone-to-main publication instruction” and every older instruction in this handoff that says to merge each ready milestone into `main`.
+
+### Binding publication rule
+
+- Keep **all** ongoing code, tests, fixes, documentation and coherent commits on `codex/cognitive-development`.
+- Do not merge individual milestones or standalone features into `main`; do not create intermediate PRs targeting `main`.
+- Keep `main` unchanged until the entire project satisfies the full completion definition in `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`, including F0–F6, required physical/platform acceptance, independent F3/security review, artifact verification and all required CI/reviews.
+- Existing PR #8 remains Draft and is the current candidate for the **single final integration PR**. Continue updating the development branch; do not mark PR #8 ready or merge it while any project work or acceptance gate remains open.
+- At full completion, use one reviewed PR from `codex/cognitive-development` to `main`, pass all checks on the exact final PR head, satisfy branch protection and required reviews, then merge once and verify post-merge CI/build/smoke checks. Do not push directly to `main` or bypass required reviews.
+- This latest owner instruction supersedes the earlier 2026-12-06 milestone-merge decision. Historical entries are retained only as history.
+
+### Live state before this documentation-only policy correction
+
+- Development branch / PR #8 head: `244bf441dc6bde7c1be9f54bedafd75d78fde682`.
+- `main` / PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8: open, Draft, mergeable; no submitted reviews or review threads. Keep it Draft.
+- Latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; `244bf441dc6bde7c1be9f54bedafd75d78fde682` is documentation-only relative to it.
+
+### Exact-head CI for `244bf441dc6bde7c1be9f54bedafd75d78fde682`
+
+- [Windows/security workflow 47626673142](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673142): **1,436 passed, 3 skipped, 0 failed**. Dependency/static-security job passed; `pip-audit` reported no known vulnerabilities, Bandit reported no issues at configured thresholds, and `compileall` plus `actionlint` passed. Windows startup checks, EXE packaging/startup, Inno Setup installer and SHA-256 generation passed.
+- Windows Setup artifact [15978282215](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673142/artifacts/15978282215): 55,233,151 bytes; digest `sha256:5ea0302f6918a6d20bb6b3b42626b87f6b6657e7524187013944d2c4a85a5fb3`. Authenticode signing was skipped; this is not a signed production release.
+- [Android workflow 47626673174](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174): Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup of `MainActivity` passed.
+- Android Debug artifact [15977672485](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174/artifacts/15977672485): 128,870,879 bytes; digest `sha256:6df388457df03fd252eb6caae3ed837ca078322674167d31a649fc9045ee2cae`.
+- Android unsigned Release artifact [15977851998](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174/artifacts/15977851998): 127,338,762 bytes; digest `sha256:ab181ec8a8241f92b4673ea86bcf866ca713e9f00c18bc9b34c4f34e47a93713`. Release signing was skipped because no release key was configured.
+- Both workflows completed successfully on the exact SHA `244bf441dc6bde7c1be9f54bedafd75d78fde682`. Artifacts expire 2027-01-05. Hosted CI/emulator evidence is not physical-device acceptance, live-provider acceptance or independent security review.
+
+### Current engineering state and next action
+
+- F0–F2.1 verifier/policy core exists. F2.1 production publisher, artifact-aware per-file metadata, authoritative source/advisory reconciliation, durable anti-rollback/equivocation state, protected trust-root custody, audited rotation/revocation and independent review remain open.
+- F3 OS isolation remains a mandatory gate. Dependency installation and generated-code execution stay disabled.
+- The current container does not have a local checkout. A direct Git clone attempt could not resolve `github.com`; therefore this batch is limited to authorized repository/CI review and documentation. No executable source or test code was edited and no local tests are claimed. Per root `AGENTS.md`, executable-code changes wait for an exact matching local checkout.
+- Next unblocked engineering task after the exact checkout is available: implement the artifact-aware F2.1 catalog schema/publisher and durable trust lifecycle with deterministic fixtures/tests; keep package acquisition/execution disabled, then proceed to the independent F3 OS-isolation gate. Continue other repository/CI review and documentation without asking the owner to repeat requirements.

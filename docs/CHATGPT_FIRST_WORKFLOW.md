@@ -84,8 +84,8 @@ For each coherent milestone:
 6. Delegate only unavoidable local execution to Codex.
 7. Review the diff and run focused tests first.
 8. Run broader regression, security and platform checks when the scope warrants them.
-9. Publish a coherent, tested batch through the approved GitHub workflow.
-10. Update the project evidence and identify the next milestone.
+9. Commit/push the coherent, tested batch to `codex/cognitive-development`; keep all milestones there and do not merge partial work into `main`.
+10. Update the project evidence and identify the next unblocked task. Use the existing Draft PR #8 as the single final integration PR, and merge to `main` only once after the complete project passes every acceptance gate.
 
 Do not change unrelated components merely to increase the size of a batch. Do not suppress required checks to obtain a green result.
 
@@ -95,8 +95,9 @@ Do not change unrelated components merely to increase the size of a batch. Do no
 - Development branch: `codex/cognitive-development`.
 - Keep the repository public unless the owner explicitly changes that instruction.
 - Preserve existing features, APIs, Groq integration, Windows and Android applications, browser integration, memory, recovery and ZIP open/edit/repack behavior.
-- Do not push directly to `main`, force-push, rewrite shared history or overwrite another contributor's work.
-- Promote changes to `main` only through a reviewed pull request after the applicable acceptance gates pass.
+- Keep all code, test, fix and documentation commits on `codex/cognitive-development` throughout development.
+- Do not merge individual milestones/features into `main` and do not create intermediate PRs targeting `main`.
+- Keep existing PR #8 Draft as the current candidate for the one final integration PR. After the entire project meets the full acceptance definition, complete one reviewed PR merge to `main` only; never push directly to `main`, force-push, rewrite shared history or overwrite another contributor's work.
 - A green hosted workflow is evidence for that exact commit and runner only. It is not proof of physical-device acceptance, live provider quality, production signing or independent security review.
 - Do not publish secrets, personal data or untrusted generated artifacts.
 

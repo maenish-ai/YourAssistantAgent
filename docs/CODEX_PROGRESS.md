@@ -973,3 +973,14 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - PR #8 remains open/Draft, no reviews or blocking threads, physical-device acceptance open. The complete available diff has been statically reviewed; no obvious blocker was found. This is not an independent security review.
 - No application or test source changed in this documentation-only batch; no local tests were run.
 - F2.1 production trust lifecycle and F3 isolation remain open. Next: restore an exact local checkout and implement the artifact-aware publisher plus durable anti-rollback/equivocation tests.
+
+
+## 2026-12-06 — owner resets integration policy to one final main merge
+
+- The owner explicitly superseded the earlier milestone-by-milestone merge instruction: all code, tests, fixes, docs and coherent batches remain on `codex/cognitive-development`.
+- Do not merge milestones/features into `main` or create intermediate main PRs. Keep PR #8 Draft as the current candidate for one final integration PR.
+- Merge into `main` once only after the entire product meets the full completion definition and all F0–F6, physical/platform, independent F3/security, exact-head CI and review gates pass.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; development head before this documentation-only update was `244bf441dc6bde7c1be9f54bedafd75d78fde682`.
+- Exact-head Windows/security run `47626673142`: 1,436 passed, 3 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, Windows packaging/EXE startup and installer passed. Android run `47626673174`: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed. Artifact IDs/digests are in `docs/TEST_EVIDENCE.md`.
+- No executable source changed in this batch. F2.1 production publisher/trust lifecycle and F3 OS isolation remain open; keep package installation/generated-code execution disabled.
+- The current environment has no exact local checkout (GitHub DNS resolution failed on clone), so code changes remain gated by the repository's local-first rule. Next: restore the exact checkout and implement artifact-aware F2.1 publisher/durable trust state, then F3.

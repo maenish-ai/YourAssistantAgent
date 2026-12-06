@@ -2,7 +2,7 @@
 
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
-**Integration target:** `main` through reviewed pull requests; never push directly to `main`. The owner has granted standing authorization to merge each ready major milestone PR after its acceptance criteria, exact-head CI, required reviews and branch-protection checks pass. Production releases/deployments still require separate approval.  
+**Integration target:** one final reviewed PR to `main` only after the complete project is accepted. All development remains on `codex/cognitive-development`; no intermediate milestone merges. Never push directly to `main`.  
 **Status:** Active development; not yet accepted as production-ready
 
 ## 1. Product objective
@@ -82,16 +82,16 @@ Each checkpoint records current phase, completed/incomplete capabilities, source
 
 1. Inspect repository and exact source state.
 2. Analyze requirements and acceptance criteria.
-3. Assign the three workstreams and establish disjoint ownership.
-4. Implement in an authorized local checkout; parallelize only where safe.
-5. Integrate locally and resolve conflicts.
-6. Run focused tests, security/static checks and regression tests.
+3. Coordinate the three workstreams and establish clear file/interface ownership.
+4. Implement in an authorized local checkout; parallelize only where safe and actually supported.
+5. Integrate coherent changes within `codex/cognitive-development`.
+6. Run focused tests, security/static checks and regression tests on the development branch.
 7. Review the complete diff and artifact integrity.
-8. Publish a coherent batch through a PR to `main`.
-9. Verify CI on the exact PR/merge SHA.
-10. Record the checkpoint and continue.
+8. Commit and publish each coherent development batch to `codex/cognitive-development`; preserve a single Draft integration PR as the eventual final review vehicle.
+9. Verify applicable CI on the exact development-branch head and record evidence.
+10. Update the checkpoint and continue to the next unblocked task automatically.
 
-Batch interval: minimum 15 minutes, normal/default 20 minutes, maximum 30 minutes; however, do not delay a completed independently useful milestone merely to meet the cadence. Each ready major milestone is committed on `codex/cognitive-development`, published through a reviewed PR to `main`, tested on the exact PR head, and merged promptly once all acceptance criteria, required reviews and branch-protection checks pass under the owner's standing authorization. After merge, verify `main` build/smoke checks and record the merge SHA and artifacts. Do not merge pending/failed/cancelled checks or bypass required reviews. Never push directly to `main`. This standing authorization does not authorize production releases, signing, deployment, purchases, destructive actions or external submissions. No force-push, secret publication, duplicate/empty commits, unnecessary CI runs or unverified releases.
+All code, tests, fixes, documentation and milestones remain on `codex/cognitive-development` while the project is being built. Do not merge individual milestones or standalone features into `main`, and do not create intermediate PRs targeting `main`. Keep existing PR #8 Draft as the current candidate for the single final integration PR. Only after the complete product satisfies the full definition of completion—including F0–F6, physical/platform acceptance, independent F3 security review, verified artifacts and all required checks—prepare one final reviewed PR from `codex/cognitive-development` to `main` and merge it once after exact-head CI, reviews and branch protection pass. Verify post-merge `main` build/smoke checks and record the final merge SHA and artifacts. Never push directly to `main` or bypass required reviews. Production releases/deployments/signing, purchases, destructive actions and external submissions still require separate approval.
 
 ## 9. Testing and final acceptance
 

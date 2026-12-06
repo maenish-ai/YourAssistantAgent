@@ -1,4 +1,4 @@
-# YourAssistantAgent engineering instructions — V3.1
+# YourAssistantAgent engineering instructions — V3.2
 
 ## Authoritative project state
 - Repository: `maenish-ai/YourAssistantAgent`.
@@ -9,15 +9,15 @@
 
 ## Branch and publication policy
 - Development branch: `codex/cognitive-development`.
-- Integration/publication target: `main`, as most recently requested by the repository owner.
-- Publish every independently complete major milestone or ready standalone feature to `main` through a reviewed pull request as soon as its acceptance criteria and exact-head checks pass. The owner has granted standing authorization to merge these normal milestone PRs without asking again for each one. Do not push directly to `main`; do not force-push or overwrite another contributor's work.
-- For each milestone: commit to `codex/cognitive-development`, open/update a PR to `main`, review the diff, pass all applicable tests and required exact-PR-head CI/reviews, confirm branch protection and mergeability, then merge promptly. If any check is pending, cancelled, failed or for another SHA, do not merge; fix and rerun. After merge, verify the new `main` SHA and post-merge build/smoke checks, and record PR/merge/workflow/artifact evidence in the handoff.
-- Keep `main` as the latest accepted, buildable and runnable integration line. Keep incomplete PRs Draft. Do not merge an old Draft PR just because this standing authorization exists; each PR must satisfy its own acceptance criteria.
-- This authorization covers ordinary reviewed code merges only. It does not authorize production releases/deployments, production signing, paid services, purchases, destructive data changes or external submissions; those require separate approval. Do not bypass required independent review or branch protection.
+- Keep **all development**—code, tests, documentation, fixes and coherent commits—on `codex/cognitive-development`. Push coherent batches to this branch so work is safely checkpointed and the development workspace stays current.
+- Keep `main` unchanged throughout development. The owner's latest instruction explicitly prohibits merging individual milestones or standalone features into `main`.
+- Maintain one final integration PR only. Existing [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) remains Draft and is the current candidate for that single final PR; update it as the development branch advances, but do not mark it ready or merge while any project work or acceptance gate remains open.
+- Perform **one final reviewed PR merge to `main)** only after the complete project meets the full definition of completion in the canonical prompt, including F0–F6, required platform/physical-device acceptance, independent F3/security review, artifact verification and all required exact-head CI/reviews. Do not create intermediate PRs targeting `main`.
+- At final integration: review the complete diff, confirm the PR base is current and mergeable, pass all applicable checks on the exact final PR head, satisfy branch protection and required reviews, then merge once. Verify the resulting `main` SHA and post-merge build/smoke checks and record the evidence.
+- Never push directly to `main`, force-push, rewrite shared history, reset over owner work, bypass branch protection or overwrite another contributor's work. Do not merge if any required check is pending, cancelled, failed or tied to another SHA.
+- This standing authorization covers that **single final code integration only**. It does not authorize production releases/deployments, production signing, paid services, purchases, destructive data changes or external submissions; those require separate approval. Do not bypass required independent review or branch protection.
 - Keep the repository public unless the owner explicitly changes that instruction.
-- Default checkpoint cadence: around every 20 minutes (15–30 minutes), but do not delay a completed, independently useful milestone just to meet the cadence. Publish only coherent, reviewed, tested batches; defer an unready batch and record why.
-- Emergency publication is permitted only for a verified critical security, data-integrity or release-blocking fix.
-
+- Default checkpoint cadence: around every 20 minutes (15–30 minutes). Do not delay a coherent tested development-branch checkpoint to meet the cadence, and do not use cadence as a reason to merge partial work to `main`.
 ## Work organization
 - Organize work into three specialized workstreams: (1) Intelligence and Cognitive Architecture; (2) Autonomous Software Factory; (3) Platforms, Cloud and Infrastructure.
 - ChatGPT is the central architecture, integration and acceptance supervisor.

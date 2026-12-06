@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha256
+import json
 import re
 from typing import Mapping, Sequence
 from urllib.parse import unquote, urlsplit
@@ -21,6 +22,7 @@ MAX_PYPI_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_CORE_METADATA_BYTES = 1024 * 1024
 MAX_OSV_RESPONSE_BYTES = 4 * 1024 * 1024
 MAX_OSV_BATCH_SIZE = 128
+MAX_OSV_REQUEST_BYTES = 1024 * 1024
 _CONNECT_TIMEOUT_SECONDS = 3.05
 _READ_TIMEOUT_SECONDS = 12.0
 _VERSION = re.compile(
@@ -126,10 +128,17 @@ class CatalogHTTPTransport:
             raise CatalogTransportError("OSV querybatch must contain between 1 and 128 queries.")
         if any(not isinstance(query, Mapping) for query in queries):
             raise CatalogTransportError("OSV querybatch contains an invalid query.")
+        payload = {"queries": [dict(q) for q in queries]}
+        try:
+            encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise CatalogTransportError("OSV querybatch is not valid JSON data.") from exc
+        if len(encoded) > MAX_OSV_REQUEST_BYTES:
+            raise CatalogTransportError("OSV querybatch request exceeds the size limit.")
         url = "https://api.osv.dev/v1/querybatch"
         return self._request(
             "POST", url, limit=MAX_OSV_RESPONSE_BYTES,
-            accept="application/json", json_body={"queries": [dict(q) for q in queries]},
+            accept="application/json", json_body=payload,
         )
 
     def _request(

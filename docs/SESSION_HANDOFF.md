@@ -643,3 +643,19 @@ Continue the separate production publisher/refresh service and anchor-feasibilit
 - Identified a critical limitation: Cloudflare documents 30-day point-in-time recovery for SQLite-backed Durable Objects. A DO database alone is therefore not accepted as an independent monotonic anchor.
 - Candidate architecture: one Durable Object per catalog identity for atomic CAS, plus independent Rekor append-only evidence and monitors. Use a pending/outbox reconciliation protocol; never return success until the Rekor inclusion receipt is verified. Fail closed on stale restored state, log outage or equivocation.
 - This remains a research candidate only: no Cloudflare account was accessed, no provider selected, no secrets requested and no deployment performed. Full findings and official links are in ANCHOR_FEASIBILITY.md.
+
+
+## 2026-12-07 — F3 trust-boundary review and local regression checkpoint
+
+- Live branch before this batch: `4a27346304da23c6fcbc81696f026012cb2f9e3a` (documentation-only anchor feasibility note); PR #8 remains Draft; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Code-bearing baseline reviewed and tested: `a26b51d3b1773a6f041b3ee8a17bba34021c9b05`. The exact bootstrap bundle and pinned wheelhouse were downloaded from run `47707877657`; checksums verified; offline Python 3.13 test environment recreated.
+- Local exact-source results: **224 factory tests passed**; **360 combined factory/ZIP/file-action/file-move/general-file/backup tests passed**; compileall, launcher self-test, browser-extension Node syntax and diff checks passed.
+- New source-review finding: the F0 backend readiness function validates self-reported capability/review metadata but does not authenticate backend identity or measure actual isolation. This is not an enabled execution path because the default backend remains unavailable. It is now an explicit F3 blocker.
+- Added `docs/F3_BACKEND_FEASIBILITY.md`: backend registry and signed review attestation requirements; measured implementation/image identity; runtime verification of effective controls; Windows Sandbox limitations; disposable Hyper-V VM direction; separate pinned Linux VM for Android builds; and adversarial acceptance criteria. Updated the sandbox design, acceptance matrix and test evidence accordingly.
+- Documentation-only commit for this review: `0c0b20356a0e63f3fc00456ce40434f5c70979c8`. No application source or test code changed; exact-source local results remain tied to `a26b51d`.
+- Exact-head CI is required for the new documentation head; it must not be represented as a new code-tested SHA. Keep PR #8 Draft, `main` unchanged, dependency installation disabled and generated-code execution disabled.
+
+### Next action
+1. Verify the live branch/PR and documentation-head bootstrap workflow.
+2. Continue the F3 backend design by specifying the code-owned backend registry, signed review-attestation schema, measurement process and safe guest-output protocol. Do not implement a real worker until host capabilities and the Windows edition/hardware support matrix are verified and the exact backend has independent review.
+3. Keep the remote F2.1 witness candidate unselected and undeployed until operational ownership, retention, privacy, recovery and security review are resolved.

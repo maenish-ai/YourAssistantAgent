@@ -984,3 +984,13 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - Exact-head Windows/security run `47626673142`: 1,436 passed, 3 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, Windows packaging/EXE startup and installer passed. Android run `47626673174`: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed. Artifact IDs/digests are in `docs/TEST_EVIDENCE.md`.
 - No executable source changed in this batch. F2.1 production publisher/trust lifecycle and F3 OS isolation remain open; keep package installation/generated-code execution disabled.
 - The current environment has no exact local checkout (GitHub DNS resolution failed on clone), so code changes remain gated by the repository's local-first rule. Next: restore the exact checkout and implement artifact-aware F2.1 publisher/durable trust state, then F3.
+
+
+## 2026-12-06 — exact-head CI and anti-rollback threat review
+
+- Policy-alignment branch head `36502651588c7458168c746a43b50824b928d93e` passed exact-head Windows/security and Android hosted CI. Windows: 1,436 passed, 3 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, startup, packaging, EXE and installer passed. Android: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed.
+- Artifacts/digests are recorded in `docs/TEST_EVIDENCE.md`. Windows Authenticode and Android release signing were skipped; physical-device acceptance remains open.
+- The owner's latest policy remains: all work on `codex/cognitive-development`; no milestone merges to `main`; one final reviewed merge only after complete acceptance. PR #8 remains Draft; `main` unchanged.
+- F2.1 review identified that profile-local encrypted state can be rolled back by restoring a full authenticated profile backup. A profile-only sequence floor is insufficient. Require an independent monotonic anchor outside app backups and compare-and-swap sequence+payload-digest state; details are in `FACTORY_TRUSTED_CATALOG.md`.
+- F2.1 publisher/trust lifecycle and F3 OS isolation remain open. No executable source changed in this documentation batch; the latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+- Exact local checkout is still unavailable in this runtime; no local code/test execution is claimed. Continue repository/CI review and documentation, and resume executable work only from an exact matching checkout.

@@ -219,3 +219,38 @@ This entry supersedes the earlier Section 9 “Standing milestone-to-main public
 - F3 OS isolation remains a mandatory gate. Dependency installation and generated-code execution stay disabled.
 - The current container does not have a local checkout. A direct Git clone attempt could not resolve `github.com`; therefore this batch is limited to authorized repository/CI review and documentation. No executable source or test code was edited and no local tests are claimed. Per root `AGENTS.md`, executable-code changes wait for an exact matching local checkout.
 - Next unblocked engineering task after the exact checkout is available: implement the artifact-aware F2.1 catalog schema/publisher and durable trust lifecycle with deterministic fixtures/tests; keep package acquisition/execution disabled, then proceed to the independent F3 OS-isolation gate. Continue other repository/CI review and documentation without asking the owner to repeat requirements.
+
+
+## 2026-12-06 — exact-head CI and F2.1 trust-state threat review
+
+This entry follows the one-final-main-integration policy above. All development remains on `codex/cognitive-development`; PR #8 stays Draft; `main` is not changed.
+
+### Live GitHub state before this documentation batch
+
+- Development branch / PR #8 head: `36502651588c7458168c746a43b50824b928d93e`.
+- `main` / PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open/Draft and mergeable. Do not mark ready or merge before the entire project is accepted.
+- This head is documentation-only relative to the latest code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Exact-head CI for `36502651588c7458168c746a43b50824b928d93e`
+
+- [Windows/security workflow 47628369982](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982): **1,436 passed, 3 skipped, 0 failed**. `pip-audit` found no known vulnerabilities; Bandit found no issues at configured thresholds; `compileall` and `actionlint` passed. Startup checks, bilingual lexical-memory acceptance probe, cloud-only runtime payload check, app-folder packaging, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Windows Setup artifact [15978976977](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982/artifacts/15978976977): 55,231,599 bytes; digest `sha256:c2dbdba92c9fe8e6bfa5e06665fa600c443b8895b1605b66b6990e06b434cf52`. Authenticode signing was skipped.
+- [Android workflow 47628369981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981): Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup of `MainActivity` passed.
+- Android Debug artifact [15978369560](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15978369560): 128,870,876 bytes; digest `sha256:07fd18b565c369d3b1fdc38cf54fee392a6c515274c59ac337bc0bb497596ddc`.
+- Android unsigned Release artifact [15979141058](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15979141058): 127,338,762 bytes; digest `sha256:f0c2174a5702d472c39268670c51739be43d0b21d2b221b7d174d09bf3945480`. Android release signing was skipped because no key was configured.
+- All Windows, Android and CI-retention jobs completed successfully on this exact SHA. Artifacts expire 2027-01-05.
+
+### F2.1 source-review finding — anti-rollback storage
+
+- The existing named-secret store is AES-GCM encrypted and atomically replaced, but capped at 8 KiB and has no compare-and-swap writer coordination.
+- The encrypted SQLite profile store offers transactions and atomic snapshots, but app backups include both config and data trees and restore those files/database. Profile-only sequence state can therefore be rolled back by restoring an older authenticated backup.
+- Do not treat a sequence in `SecurityManager.save_secret` or the profile database as rollback-resistant. F2.1 requires a local encrypted ledger plus an independent monotonic anchor outside app backups (hardware-backed counter or independently operated append-only witness, subject to feasibility/security review). Missing/stale/rolled-back anchor must fail closed.
+- Preserve sequence+payload-digest semantics and test full profile-backup rollback, database snapshot rollback, concurrent compare-and-swap, restart, missing/corrupt anchor and same-sequence equivocation. See `docs/FACTORY_TRUSTED_CATALOG.md`.
+
+### Current engineering boundary
+
+- F2.1 artifact-aware PyPI publisher, distribution-specific Core Metadata, authoritative advisory reconciliation, production trust-root custody, durable anti-rollback/equivocation, audited key rotation/revocation and independent review remain open.
+- F3 OS-isolated worker remains unavailable by default and mandatory before dependency installation or generated-code execution.
+- The current runtime still has no exact local checkout. GitHub repository/CI review and documentation are available, but a local clone could not reach GitHub because outbound network/DNS is blocked. No executable source or test code was edited locally or claimed as locally tested. Per canonical prompt, executable changes wait for an exact matching checkout.
+- Next code task once the exact checkout exists: implement the artifact-aware catalog/publisher and local ledger + independent monotonic anchor with deterministic fixtures; keep package acquisition/execution disabled. Then proceed to F3 OS isolation and the remaining platform/cognitive acceptance gates.

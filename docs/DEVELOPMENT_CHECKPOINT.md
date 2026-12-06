@@ -380,3 +380,14 @@ The owner has superseded the earlier milestone-to-main instruction. All developm
 At development head `244bf441dc6bde7c1be9f54bedafd75d78fde682`, exact-head Windows/security workflow `47626673142` passed 1,436 tests (3 skipped, 0 failed), pip-audit, Bandit, compileall, actionlint and Windows packaging/EXE/installer checks. Android workflow `47626673174` passed Gradle tests, lint, Debug/Release builds and API 35 emulator startup. Artifact evidence is in `TEST_EVIDENCE.md`.
 
 This governance/evidence batch changes documentation only; latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. F2.1 production publisher/trust lifecycle and F3 isolation remain open. The current runtime has no exact local checkout, so executable-code changes must wait for that checkout; no local tests are claimed.
+
+
+## 2026-12-06 — exact-head CI and F2.1 rollback-anchor requirement
+
+At development head `36502651588c7458168c746a43b50824b928d93e`, Windows/security CI `47628369982` passed 1,436 tests (3 skipped, 0 failed), pip-audit, Bandit, compileall, actionlint, Windows startup, packaging, EXE startup and installer. Android CI `47628369981` passed Gradle tests, lint, Debug/Release builds and API 35 emulator startup. Artifact IDs/digests are in `TEST_EVIDENCE.md`. Signing and physical-device acceptance remain open.
+
+The latest owner integration policy is binding: all development remains on `codex/cognitive-development`; no partial milestone merges to `main`; one final reviewed merge only after full project acceptance. PR #8 remains Draft and `main` remains unchanged.
+
+F2.1 design review found that profile-local encrypted files/SQLite are included in authenticated app backups and can be rolled back together. Require an independent monotonic anchor outside app backups plus a local transactional sequence+payload-digest ledger; no dependency release until rollback/equivocation behavior and key lifecycle pass. See `FACTORY_TRUSTED_CATALOG.md`. F3 OS isolation remains mandatory.
+
+This is a documentation/review checkpoint only. Latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; no local code changes or local test runs are claimed because an exact checkout is unavailable in this runtime.

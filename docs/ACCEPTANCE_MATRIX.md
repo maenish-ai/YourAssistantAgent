@@ -771,3 +771,10 @@ F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: artifact-level PyPI dist
 - Exact-head Android workflow `47624651743` passed Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup. Artifacts and digests are in `docs/TEST_EVIDENCE.md`.
 - The head is documentation-only relative to code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; no local or physical-device test is claimed.
 - F2.1 strict SPDX verifier/policy core is hosted-CI verified. Production publisher, artifact-specific metadata, durable anti-rollback/equivocation state, protected key custody, rotation/revocation and independent review remain OPEN/BLOCKING. F3 OS isolation remains mandatory before dependency installation or generated-code execution.
+
+
+## 2026-12-06 — F2.1 anti-rollback storage threat review
+
+F2.1 remains **OPEN / BLOCKING FOR PACKAGE ACQUISITION AND EXECUTION**. The current profile named-secret store is encrypted/atomically replaced but bounded to 8 KiB and lacks compare-and-swap; the encrypted SQLite store is transactional but its data and config are included in restorable profile backups. Therefore neither is an independent monotonic anti-rollback anchor. Require a local encrypted sequence+payload-digest ledger plus an independent monotonic anchor outside app backups, with fail-closed behavior and tests for backup/database rollback, concurrency, restart, stale/missing/corrupt anchor and same-sequence equivocation. See `docs/FACTORY_TRUSTED_CATALOG.md`.
+
+Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windows/security workflow `47628369982` (1,436 passed, 3 skipped, 0 failed) and Android workflow `47628369981` (Gradle tests/lint/Debug/Release and API 35 emulator startup). This does not close physical-device, production-signing, live-provider or independent security acceptance. F3 OS isolation remains mandatory before any package installation or generated-code execution.

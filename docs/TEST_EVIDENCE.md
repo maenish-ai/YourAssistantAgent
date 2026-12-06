@@ -492,3 +492,29 @@ This documentation-only development head completed both hosted workflows success
 - Both workflows ran and completed successfully on exact development head `244bf441dc6bde7c1be9f54bedafd75d78fde682`.
 - These are hosted CI and emulator results, not local Windows execution, physical-device acceptance, live-provider validation, production signing or independent security review.
 - The artifacts expire 2027-01-05.
+
+
+## 2026-12-06 — exact-head hosted CI for `36502651588c7458168c746a43b50824b928d93e`
+
+This documentation-only head completed all Windows/security and Android hosted workflows successfully. The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Windows and security
+
+- [Workflow 47628369982](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982): **1,436 passed, 3 skipped, 0 failed**.
+- `pip-audit` reported no known vulnerabilities; Bandit reported no issues at configured thresholds; `compileall` and `actionlint` passed.
+- Source startup checks, lexical-memory acceptance probe, cloud-only runtime payload check, app-folder build, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Authenticode signing of the application EXE and Setup EXE was skipped; this is not a production-signed release.
+- Windows Setup artifact [15978976977](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982/artifacts/15978976977): 55,231,599 bytes; GitHub digest `sha256:c2dbdba92c9fe8e6bfa5e06665fa600c443b8895b1605b66b6990e06b434cf52`.
+
+### Android
+
+- [Workflow 47628369981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981): Gradle `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` and API 35 emulator startup passed.
+- Android release signing and signed release upload were skipped because no release key was configured.
+- Android Debug artifact [15978369560](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15978369560): 128,870,876 bytes; digest `sha256:07fd18b565c369d3b1fdc38cf54fee392a6c515274c59ac337bc0bb497596ddc`.
+- Android unsigned Release artifact [15979141058](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15979141058): 127,338,762 bytes; digest `sha256:f0c2174a5702d472c39268670c51739be43d0b21d2b221b7d174d09bf3945480`.
+
+### Evidence limits
+
+- All jobs completed successfully on exact development head `36502651588c7458168c746a43b50824b928d93e`.
+- These are hosted CI and emulator results, not local Windows execution, physical-device acceptance, live-provider validation, production signing or independent security review.
+- Artifacts expire 2027-01-05.

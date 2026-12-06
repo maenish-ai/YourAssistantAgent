@@ -131,3 +131,23 @@ F2.1 remains **OPEN / NOT PRODUCTION ACCEPTED** until the publisher, durable tru
 The previous “pending exact-head CI” note above is superseded for the current code-bearing source: exact-head hosted CI completed on documentation-only development head `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`, whose runtime/test source is unchanged from `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Windows/security workflow `47624651731` passed 1,435 tests (4 skipped, 0 failed), pip-audit, Bandit, compileall and actionlint; Android workflow `47624651743` passed unit tests, lint, Debug/Release builds and API 35 emulator startup.
 
 This verifies the strict SPDX parser and fail-closed license policy in hosted CI. It does **not** close F2.1 production operations: artifact-aware PyPI records, verified distribution-specific metadata, authoritative source reconciliation, durable anti-rollback/equivocation state, protected signing keys, rotation/revocation and independent review remain open.
+
+
+## 2026-12-06 — profile backup rollback boundary for durable catalog trust state
+
+A focused review of the existing persistence implementation found that profile-local encrypted storage is not, by itself, a rollback-resistant anchor:
+
+- `SecurityManager.save_secret` stores an AES-GCM-authenticated file below `config_dir()/secrets`, binds ciphertext to the secret name, and publishes it with a same-directory atomic replace/fsync. However, the current named-secret API is capped at 8 KiB and has no compare-and-swap transaction or cross-process writer coordination. Do not use it as the sole sequence/digest ledger.
+- The primary encrypted SQLite store provides encrypted-at-rest snapshots, process locking, transaction boundaries and atomic snapshot replacement. That is useful for the local trust ledger, but it remains profile data.
+- `crypto_backup._zip_payload` walks both `data_dir()` and `config_dir()` (excluding documented transient paths), and `_restore_plain` restores those files plus the database snapshot. An older authenticated profile backup can therefore roll back profile-local catalog sequence/digest state and the corresponding security metadata together.
+- Consequently, a sequence floor stored only in `security.json`, a named secret, or the encrypted profile database cannot honestly be called rollback-resistant against profile-backup restoration. Encryption and atomic replacement do not provide a monotonic counter.
+
+Required F2.1 design before enabling the dependency release gate:
+
+1. Keep a local encrypted ledger for transactional state and audit, with a per-catalog `last_sequence`, `last_payload_sha256`, trust-bundle version and update evidence. Use atomic compare-and-swap/serialized writers.
+2. Bind that ledger to an **independent monotonic anchor that is not included in app backups**. Evaluate a supported hardware-backed monotonic primitive (for example, a platform TPM/secure-hardware counter) or an independently operated append-only witness with signed checkpoints. Do not assume either is available until platform feasibility and threat review prove it.
+3. On every catalog verification/recovery, reconcile local state with the independent anchor. Missing, corrupt, stale, rolled-back, unavailable or inconsistent anchor state must fail closed. If no independent anchor is available, describe the feature only as tamper-evident and keep dependency release blocked; do not claim rollback resistance.
+4. Preserve the sequence/digest semantics: lower sequence rejects; same sequence + same digest is idempotent; same sequence + different digest rejects as equivocation; higher sequence advances the local ledger and anchor atomically or through a recoverable two-phase protocol.
+5. Add deterministic tests for restoring an older full profile backup, restoring an old database snapshot, missing/corrupt/stale anchor, concurrent writers/CAS, restart, same-sequence equivocation and interrupted anchor updates. No production keys or package execution in tests.
+
+This is a design/acceptance finding from source review, not an implementation claim. F2.1 remains OPEN/BLOCKING for package acquisition or execution until the publisher, artifact-specific metadata, durable anti-rollback/equivocation state, trust-root lifecycle and independent review all pass. F3 remains a separate mandatory OS-isolation gate.

@@ -126,3 +126,12 @@ The standing milestone authorization applies to code integration into \`main\` t
 **Current state at decision:** development head before this documentation batch `244bf441dc6bde7c1be9f54bedafd75d78fde682`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains open/Draft. The exact-head Windows/security and Android workflows for `244bf441dc6bde7c1be9f54bedafd75d78fde682` passed; evidence is recorded in `docs/TEST_EVIDENCE.md`. The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
 
 **Scope boundary:** One final code merge does not authorize a production release, deployment, signing, paid infrastructure, purchases, destructive actions or external submissions; those retain their separate approval gates.
+
+
+## 2026-12-06 — profile-local encrypted storage is not a rollback anchor
+
+**Finding:** Current `SecurityManager.save_secret` is an encrypted, atomically replaced profile file with an 8 KiB limit and no compare-and-swap writer coordination. The encrypted SQLite store is transactional and protected at rest, but `crypto_backup._zip_payload` backs up both config and data trees and `_restore_plain` restores them. Restoring an older authenticated profile backup can therefore roll back local catalog sequence/digest state together with its profile security metadata.
+
+**Decision:** F2.1 must not treat a sequence stored only in the named-secret store or profile SQLite as rollback-resistant. Use a local encrypted transactional ledger **plus an independent monotonic anchor outside app backups** (hardware-backed counter or independently operated append-only witness, subject to platform feasibility and threat review). If no independent anchor is available, keep dependency release blocked and do not claim rollback resistance.
+
+**Required semantics/tests:** persist both `last_sequence` and `last_payload_sha256`; same-sequence/same-digest is idempotent, same-sequence/different-digest is equivocation and rejected, lower sequence is rollback and rejected, higher sequence advances through a recoverable atomic protocol. Test old profile/database backup restoration, missing/corrupt/stale anchor, concurrent CAS, restart and interrupted updates. This finding is a design gate, not implemented code.

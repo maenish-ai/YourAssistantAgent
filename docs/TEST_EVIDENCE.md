@@ -407,3 +407,8 @@ The canonical master-prompt consolidation and formatting cleanup are documentati
 ## 2026-12-06 — milestone-to-main publication policy (documentation only)
 
 This change records the owner's standing instruction to integrate each independently accepted major milestone through a reviewed PR to `main`, without waiting for final project completion. A milestone may merge only after exact-head tests/CI, acceptance criteria, required reviews and branch-protection checks pass. Post-merge `main` build/smoke checks and the merge SHA must be recorded. This policy update itself changes documentation only; no application or test source was changed. The pre-update PR head was `b85f8ae6872a2977593be6c1d6b8f46f3bca32af`; Windows/security run `47618696476` and Android run `47618696439` were in progress. Verify the new exact-head runs after this commit.
+
+
+### 2026-12-06 — milestone publication approval boundary clarification
+
+Documentation-only clarification to avoid ambiguity between the owner's standing authorization for normal GitHub milestone PR merges and the separate approval required for public product releases/deployments or other sensitive external actions. Previous head \`b85f8ae\`: Windows/security \`47618696476\` and Android \`47618696439\` succeeded. Pre-clarification head \`265f02f\`: Windows/security \`47619305686\` and Android \`47619305715\` were in progress. New exact-head runs must be checked after this update.

@@ -948,3 +948,8 @@ Removed formatting escapes from the repository instructions and handoff, aligned
 ## 2026-12-06 — milestone-by-milestone integration into main
 
 Added the owner's standing publication instruction to the canonical master prompt, root `AGENTS.md`, master specification, session handoff and engineering evidence. Every ready major milestone/standalone feature should be published through a reviewed PR to `main` and merged promptly after exact-head checks, acceptance criteria, required reviews and branch protection pass. Never push directly to `main`; verify post-merge main builds/smoke checks. Production release/deployment/signing still needs separate approval. Existing PR #8 remains Draft until its own acceptance criteria pass. Documentation-only change; no runtime/test source changes.
+
+
+### 2026-12-06 — publication permission boundary clarified
+
+Clarified in the canonical prompt that the owner's standing instruction authorizes routine milestone PR publication and merge into \`main\` after all gates pass, but does not authorize product releases, deployments or other sensitive external actions. Updated the handoff with the exact pre-update CI state. Documentation only.

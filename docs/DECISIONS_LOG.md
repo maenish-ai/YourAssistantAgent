@@ -108,3 +108,8 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 **Authorization:** The owner's instruction is standing authorization for routine milestone PR merges after required checks, reviews and branch-protection rules pass. Do not ask for a separate confirmation for each ordinary milestone.
 
 **Boundaries:** Never push directly to `main` or bypass branch protection. Do not merge pending, cancelled, failed or stale-SHA checks. Verify post-merge `main` build/smoke checks and record PR/head/merge SHAs, workflows and artifacts. This is not authorization for production deployment/release, signing, purchases, paid infrastructure, destructive changes or external submissions. Existing PR #8 must meet its own acceptance criteria before merge.
+
+
+### Clarification — GitHub code integration versus public release
+
+The standing milestone authorization applies to code integration into \`main\` through reviewed PRs after all required checks and reviews pass. It does not grant blanket authorization for public product releases, production deployment/signing, billing, purchases or other sensitive external actions. This distinction is explicit in Section 6 and Section 9 of the canonical master prompt.

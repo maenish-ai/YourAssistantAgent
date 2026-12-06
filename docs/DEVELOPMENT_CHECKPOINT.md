@@ -350,3 +350,8 @@ The canonical master prompt is stored in `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`
 ## 2026-12-06 — standing authorization for milestone integration into main
 
 The owner has instructed that every major development milestone and independently complete, ready feature/fix be published to GitHub and integrated into `main` promptly. This is standing authorization to merge the milestone PR once the exact current PR-head checks, applicable acceptance criteria, required reviews and branch-protection conditions pass. No direct push to `main`; use a reviewed PR from `codex/cognitive-development`. If checks are pending/cancelled/failed or tied to a different SHA, fix and rerun before merging. After merge, verify `main` build/smoke checks and record PR, merge SHA, workflow IDs and artifact evidence. Production release/deployment/signing and other sensitive external actions still require separate approval. Existing PR #8 remains Draft until its own acceptance criteria pass.
+
+
+### 2026-12-06 — clarify milestone publication exception
+
+Clarified that the standing authorization in Section 9 applies to routine milestone code publication to GitHub and reviewed PR merges into \`main\`, while public product announcements/releases, deployments, purchases and other sensitive external actions still require separate approval. Before this clarification, PR head \`265f02f\` had Windows/security run \`47619305686\` and Android run \`47619305715\` in progress; the previous head \`b85f8ae\` had both corresponding workflows complete successfully. Documentation only.

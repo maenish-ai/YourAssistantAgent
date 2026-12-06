@@ -216,7 +216,7 @@ Extend the existing capabilities instead of reimplementing them.
 For shopping, payments and external submissions:
 - Research and prepare reversible steps when authorized.
 - Before final purchase/payment, show the exact merchant, item, quantity, total, currency and material checkout details, then obtain explicit confirmation.
-- Require explicit confirmation before transfers, subscriptions, sending messages, submitting forms, publishing, deploying, deleting, overwriting or other sensitive/irreversible external actions.
+- Require explicit confirmation before transfers, subscriptions, sending messages, submitting forms, public product announcements/releases, deploying, deleting, overwriting or other sensitive/irreversible external actions. The standing authorization in Section 9 is the explicit exception for routine milestone code publication to GitHub and reviewed PR merges into `main`; it does not authorize public product releases or deployments.
 - Do not infer authorization from a broad request such as "handle everything".
 - Do not bypass CAPTCHA, MFA, authentication, access controls, paywalls or website restrictions.
 - If an external operation's outcome is uncertain, reconcile its status before retrying; never blindly repeat a payment or submission.

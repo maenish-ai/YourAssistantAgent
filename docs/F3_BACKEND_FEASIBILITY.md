@@ -1,0 +1,106 @@
+# F3 Backend Feasibility and Trust Gate
+
+**Status:** Design review only. No worker backend is implemented, enabled, selected for production, or security-accepted.
+**Reviewed source baseline:** `a26b51d3b1773a6f041b3ee8a17bba34021c9b05`.
+**Related design:** [FACTORY_SANDBOX_DESIGN.md](FACTORY_SANDBOX_DESIGN.md).
+
+## 1. Review finding: capability claims are not backend identity
+
+The current F0 `BackendCapabilities` record contains fields such as `security_reviewed`, `security_review_id`, `security_review_sha256`, `isolation_level`, `network_mode` and `resource_limits_enforced`. `require_backend_ready()` validates the shape and policy values of these claims. It does not cryptographically establish who supplied them, measure the loaded backend implementation, or prove that the reported worker image and runtime controls are the ones actually executing.
+
+The existing contract tests intentionally use a fake backend that supplies plausible capability values. This is useful for testing policy-shape validation; it is not evidence that a fake or third-party backend is trusted.
+
+**Security consequence:** no production caller may treat `require_backend_ready()` or a backend's self-reported booleans as an authorization decision. This is not currently an exposed execution path: the default backend remains unavailable and no F3 worker is implemented. It is a mandatory design correction before any worker can be registered or execution enabled.
+
+## 2. Required backend approval model
+
+Before enabling a backend, implement all of the following:
+
+1. **Code-owned backend registry:** only built-in, reviewed backend identifiers and exact implementation versions may be registered. Do not load arbitrary Python plugins or model-selected backend modules.
+2. **Measured implementation identity:** bind approval to the actual packaged backend implementation digest and exact supported host/runtime versions. Verify the measured bytes at startup; do not trust a digest returned by the backend itself.
+3. **Signed review attestation:** a separately controlled review key signs a canonical statement binding backend ID/version, implementation digest, worker image digest, isolation class, network policy, resource policy, supported build profiles, review report digest, issue/expiry times and revocation epoch.
+4. **Pinned review trust root:** verify the attestation against a root pin distributed independently of ordinary project/profile backups. Reject unknown roots, expired attestations, revoked backend versions and rollback to an older review epoch.
+5. **Runtime evidence:** the broker independently verifies the selected worker image digest and effective runtime configuration before dispatch. A declaration that networking is disabled is not proof; inspect the actual VM/vSwitch/firewall configuration and test egress denial.
+6. **No self-authorization:** the backend cannot provide its own approval key, root pin, review report, expected implementation digest or revocation state. These come from the app's code-owned registry and separately managed trust configuration.
+7. **Review lifecycle:** approvals have bounded validity, explicit scope and emergency revocation. Any backend/image/policy update invalidates the old attestation until re-reviewed.
+8. **Fail closed:** missing measurement, unverifiable signature, unavailable revocation state, policy mismatch, host unsupported, image mismatch or uncertain worker state returns `sandbox_unavailable`; no normal host subprocess fallback.
+
+The signed attestation proves that an identified implementation was reviewed against a stated scope. It does not prove the absence of vulnerabilities. Independent adversarial isolation tests and a security review of the exact release candidate remain mandatory.
+
+## 3. Windows worker feasibility
+
+### Windows Sandbox: useful prototype, not accepted production backend
+
+Microsoft documents Windows Sandbox as a disposable, hypervisor-isolated environment, available on supported Pro, Enterprise and Education editions (not Windows Home). Its configuration file can disable networking and vGPU, set a memory limit, configure logon commands and map host folders read-only or read-write. Networking and clipboard redirection are enabled by default in the ordinary configuration; a hardened profile must explicitly disable them. Microsoft warns that mapped folders can be compromised by sandboxed applications and that writes to mapped folders persist on the host. Windows Sandbox currently does not allow multiple simultaneous instances.
+
+Implications for this project:
+
+- It may be evaluated as a first Windows prototype only after host edition, virtualization and policy preflight.
+- Disable networking, vGPU, clipboard, audio/video input and printer redirection explicitly; do not rely on defaults.
+- Map only a newly created, minimal, read-only source snapshot. Never map the user profile, repository root, app data, secrets, browser profile, SSH material or signing credentials.
+- Do not expose a writable host output directory to untrusted build code. A writable mapped folder is a host-facing attack surface. Design and review a bounded export channel before using it.
+- Windows Sandbox configuration exposes memory but does not by itself establish all required CPU, process-count, disk, file-count, log and wall-clock quotas. These must be independently enforced and verified, not merely declared in the manifest.
+- The host-provided Sandbox image follows the host OS servicing state; do not call it a pinned reproducible worker image. Record the exact host build and toolchain, or use a separately versioned image.
+- The one-instance limitation constrains parallel build scheduling.
+
+Therefore Windows Sandbox is a candidate for constrained experiments, not a production F3 acceptance claim.
+
+### Preferred Windows production direction: disposable, versioned VM
+
+Evaluate a disposable Hyper-V VM created from a signed, versioned, measured base image. The host broker should:
+
+- verify the image digest and host capability before launch;
+- create a fresh VM per build (no reused mutable worker state);
+- attach only a read-only source snapshot and a dedicated export mechanism;
+- use an isolated virtual switch with no external uplink and verify host/LAN egress denial;
+- enforce host-side memory/processor limits and guest-side process/disk/time/file/log limits;
+- expose no host credentials, app profile, user folders, clipboard, shared drives or signing material;
+- use a narrow, authenticated host/guest result protocol rather than a writable host folder share;
+- verify all output bytes, paths, sizes and hashes on the host after transfer;
+- stop and destroy the VM and confirm cleanup after success, failure, timeout or cancellation.
+
+A Hyper-V checkpoint is a rollback/recovery feature, not an independent anti-rollback anchor or proof of a pristine worker. Recreate workers from the approved image and bind each result to the image digest and run nonce.
+
+This direction still requires compatibility, Windows edition/hardware, lifecycle, escape testing and independent review. Do not assume it is available on every owner's PC.
+
+## 4. Android build worker
+
+Do not execute Gradle or package scripts on the Windows host. Evaluate a separate pinned Linux VM image containing the exact JDK, Android SDK and Gradle toolchain. It must run offline with no host mounts or secrets, use a read-only source snapshot, enforce quotas and export results through the same bounded broker protocol. The Android SDK/toolchain image digest and Gradle wrapper distribution digest must be pinned and included in provenance.
+
+Do not treat WSL2 alone, a child process, a Job Object, or an ordinary container with broad host mounts as the required isolation boundary. A Linux container may be used only inside a separately validated disposable VM with namespaces, seccomp, mandatory-access-control policy, no privileged mode, no host socket, no host filesystem mount and no network egress.
+
+## 5. F3 implementation sequence
+
+1. Implement a non-executing host capability probe and explicit `sandbox_unavailable` result for unsupported hosts.
+2. Implement the code-owned backend registry and signed approval-attestation verifier; add tampering, wrong-key, expiry, revocation, downgrade and implementation-digest mismatch tests.
+3. Build a VM lifecycle broker with fixed profiles and no arbitrary command/path/environment inputs.
+4. Add a read-only source import path and bounded authenticated export channel; test traversal, symlink, hardlink, ADS, Unicode/case collision and malformed transfer cases.
+5. Enforce and measure network, CPU, memory, wall-clock, process, disk, file, output and log quotas.
+6. Run adversarial host-file, secret, network, process, resource exhaustion, cancellation, crash and cleanup tests against the real VM.
+7. Obtain independent security review of exact backend code, VM image, host/guest protocol and operational controls.
+8. Enable only the reviewed profiles on supported hosts. All other hosts remain fail-closed.
+
+## 6. Acceptance tests
+
+- A fake backend with `security_reviewed=True` and a fabricated review ID/hash cannot pass the production approval verifier.
+- Replacing backend module bytes, worker image bytes, review report digest, trust root, policy or profile invalidates approval.
+- Expired, revoked, unknown-root and lower review-epoch attestations fail closed.
+- A compromised guest cannot read host profile/app secrets/browser data or reach host/LAN/Internet.
+- Source is read-only inside the guest; output transfer cannot overwrite host paths or escape its export root.
+- Host broker rejects malformed, oversized, duplicate, special-file, symlink and path-traversal outputs.
+- CPU, memory, time, process, disk, file, output and log limits are measured and enforced.
+- VM cleanup is verified after normal exit, exception, timeout, forced termination and host restart.
+- Lost result-transfer responses are reconciled by run ID/digest; they are never blindly replayed.
+- The complete existing Windows/Android/file/ZIP/backup regression suite remains green.
+- Independent reviewers receive the exact source commit, backend binary/image digests, threat model, test evidence and operational runbook.
+
+## 7. Official platform references
+
+- [Microsoft — Windows Sandbox overview, editions and isolation](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-overview)
+- [Microsoft — Windows Sandbox configuration (.wsb)](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file)
+- [Microsoft — Windows Sandbox sample configurations](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-sample-configuration)
+- [Microsoft — Hyper-V checkpoints](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/checkpoints)
+
+## 8. Decision
+
+Keep F3 **NOT IMPLEMENTED / NOT ACCEPTED**. The current F0 backend protocol and capability-shape validator remain non-executing design contracts only. Do not register a production backend, enable dependency installation, or execute generated/package code until the approval registry, measured identity, actual VM controls, export protocol, adversarial tests and independent security review all pass.

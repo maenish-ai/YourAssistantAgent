@@ -636,3 +636,10 @@ Continue the separate production publisher/refresh service and anchor-feasibilit
 - Rekor is a verifiable append-only transparency log with inclusion/consistency evidence and signed tree heads; it requires independent monitoring and is not itself an atomic CAS service.
 - Current candidate for further evaluation: a separately operated remote atomic-CAS witness, with a transparency log as an audit layer. No provider is selected and no adapter is implemented.
 - Keep F2.1 production anchor OPEN and package/generated-code execution disabled.
+
+## 2026-12-07 — concrete remote-anchor candidate researched (not deployed)
+
+- Evaluated Cloudflare SQLite-backed Durable Objects as a CAS engine: unique per-identity coordination, strongly consistent transactional storage and documented free-tier quotas (100,000 DO requests/day; 13,000 GB-s/day; SQLite row/storage limits).
+- Identified a critical limitation: Cloudflare documents 30-day point-in-time recovery for SQLite-backed Durable Objects. A DO database alone is therefore not accepted as an independent monotonic anchor.
+- Candidate architecture: one Durable Object per catalog identity for atomic CAS, plus independent Rekor append-only evidence and monitors. Use a pending/outbox reconciliation protocol; never return success until the Rekor inclusion receipt is verified. Fail closed on stale restored state, log outage or equivocation.
+- This remains a research candidate only: no Cloudflare account was accessed, no provider selected, no secrets requested and no deployment performed. Full findings and official links are in ANCHOR_FEASIBILITY.md.

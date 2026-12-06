@@ -855,3 +855,10 @@ Local source-refresh orchestration evidence on the `64aacf8` exact checkout plus
 - Rekor offers append-only transparency proofs and signed tree heads, but needs independent monitoring and is not itself atomic CAS.
 - Candidate for further evaluation: separate remote atomic-CAS witness plus transparency-log audit. No provider selected; no production adapter accepted. See docs/ANCHOR_FEASIBILITY.md.
 - Production anti-rollback remains OPEN; keep package installation and generated-code execution disabled.
+
+## Remote anchor candidate assessment — 2026-12-07
+
+- Cloudflare SQLite-backed Durable Objects: promising atomic/strongly consistent per-identity CAS layer; documented Workers Free quotas currently include 100k DO requests/day and 13k GB-s/day, plus SQLite read/write/storage quotas.
+- Critical caveat: Durable Object SQLite storage supports 30-day point-in-time recovery, so it is not a sufficient monotonic anchor by itself.
+- Candidate pairing: Durable Object CAS + Rekor append-only transition evidence + independently operated monitors, with a durable pending/outbox state machine and fail-closed reconciliation.
+- Not selected, deployed or accepted. No provider credentials were accessed. See docs/ANCHOR_FEASIBILITY.md.

@@ -103,3 +103,33 @@ Fail-closed policy:
 Do not implement a speculative Windows TPM NV or Android StrongBox counter adapter. Keep the injected MonotonicCatalogAnchor protocol and fake anchors for deterministic tests. Evaluate a provider-neutral remote atomic-CAS witness, with a transparency log as an audit layer, only after the owner selects an operational provider and the threat model/availability requirements are reviewed.
 
 Until then, F2.1 production anti-rollback acceptance remains **OPEN**, and dependency installation/generated-code execution remain disabled.
+
+## 7. Concrete low-cost CAS candidate — Cloudflare Durable Objects + Rekor
+
+This is a researched candidate, **not a selected provider or deployed service**.
+
+Cloudflare SQLite-backed Durable Objects are a technically plausible CAS engine:
+
+- Cloudflare documents each Durable Object as a uniquely addressed, single-threaded coordination instance with private, strongly consistent, transactional storage.
+- SQLite-backed storage operations are transactionally isolated; the storage API supports explicit transactions. Cloudflare recommends Durable Objects for strong coordination and serialized per-resource state.
+- A deterministic Durable Object ID per catalog identity could serialize CAS updates for that identity, while different catalog identities remain independent.
+- Current Workers Free documentation lists Durable Objects on the Free plan with 100,000 requests/day and 13,000 GB-seconds/day; SQLite storage includes 5 million row reads/day, 100,000 row writes/day and 5 GB total storage. Free-limit exhaustion causes operations to fail rather than silently exceeding the quota.
+
+Important caveat:
+
+- SQLite-backed Durable Objects expose point-in-time recovery that can restore a database to any point in the previous 30 days. Therefore a Durable Object database alone is not a sufficient independent anti-rollback anchor against privileged account/operator recovery or compromise.
+- Pair it with an independently operated transparency log such as Rekor. Every accepted transition should bind the signed catalog envelope digest, identity, sequence and previous receipt digest. Clients and independent monitors must verify inclusion/consistency and detect same-sequence equivocation.
+- The DO state and Rekor append are not one atomic transaction. Use a durable pending/outbox state machine: reserve the CAS transition, append/verify the log entry, then mark the transition accepted. On restart or lost response, reconcile the deterministic entry before retrying. Never report acceptance before a verifiable inclusion receipt exists.
+- If Rekor is unavailable, the DO has been restored behind the latest logged receipt, or monitors disagree, fail closed. A cached old DO row must not authorize a new release.
+
+Official references:
+- [Cloudflare — What are Durable Objects?](https://developers.cloudflare.com/durable-objects/concepts/what-are-durable-objects/)
+- [Cloudflare — SQLite-backed Durable Object Storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+- [Cloudflare — Durable Objects Pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+- [Cloudflare — Durable Objects Limits](https://developers.cloudflare.com/durable-objects/platform/limits/)
+- [Sigstore — Rekor overview](https://docs.sigstore.dev/logging/overview/)
+- [Sigstore — Security model](https://docs.sigstore.dev/about/security/)
+
+### Evaluation decision
+
+Cloudflare Durable Objects + Rekor is the strongest concrete low-cost candidate found in this research pass, but it is not yet approved. Before implementation/deployment, verify account ownership, current free-tier quotas, data location, restore/rollback controls, authentication, signing model, Rekor query strategy, monitor independence, outage policy and security review. No Cloudflare account was accessed and no service was deployed.

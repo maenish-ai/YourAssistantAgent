@@ -6,6 +6,7 @@ on:
     branches: [ codex/cognitive-development ]
     paths:
       - '.github/workflows/bootstrap-development-checkout.yml'
+      - 'docs/SESSION_HANDOFF.md'
 
 permissions:
   contents: read

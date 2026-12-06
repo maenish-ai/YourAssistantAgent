@@ -1,0 +1,44 @@
+name: Bootstrap exact development checkout
+
+on:
+  push:
+    branches: [ codex/cognitive-development ]
+    paths:
+      - '.github/workflows/bootstrap-development-checkout.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yaa-checkout-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: Export exact Git checkout bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact clean checkout and create bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          git bundle create "$RUNNER_TEMP/yaa-development.bundle" --all
+          git bundle verify "$RUNNER_TEMP/yaa-development.bundle"
+          git bundle list-heads "$RUNNER_TEMP/yaa-development.bundle"
+          sha256sum "$RUNNER_TEMP/yaa-development.bundle"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yaa-development-checkout-${{ github.sha }}
+          path: ${{ runner.temp }}/yaa-development.bundle
+          if-no-files-found: error
+          retention-days: 1

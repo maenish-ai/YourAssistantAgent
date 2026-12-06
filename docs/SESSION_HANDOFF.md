@@ -397,3 +397,35 @@ This entry supersedes the older pending-workflow statements above. The live GitH
 - Verified bootstrap artifacts for source SHA `53a33916...`: checkout bundle SHA-256 `db667fc9a7008cce175c23fdd6f8a183859d8fa4a9b042ebe3dd307dc7e5f9e7`; pinned wheelhouse artifact SHA-256 `bbaf33722a02e83c0d71428fab11afd31b4265810b5e7934aff44af267b69787`.
 - Build artifacts: Windows setup `ce51b54ef5971c8b92f34fbdeb60cc08aa8c87158343d5c8d84a620dfd5b8d9c`; Android debug `3809e8348c295f5b7a87e1af24b6a4480b027d3958784c4b5459c604c8c46678`; Android unsigned `4940ed1e47d450eb14e7477fb2abea2efec58817a84ed600ded6517c6afeec86`.
 - Next: implement a signed trust-bundle lifecycle, key validity/rotation/revocation and a durable encrypted ledger coordinated with an independent monotonic anchor. Add explicit same-sequence/different-digest equivocation rejection, backup-rollback detection/recovery, restart/interruption and concurrency tests. Require an anchor-accepted receipt before the v2 release gate can authorize a dependency. Keep acquisition and execution disabled until hardware-backed/platform anchor, F3 OS isolation and independent security review are accepted.
+
+
+## 2026-12-06 — latest live handoff: anchored catalog acceptance foundation
+
+### Live GitHub state
+- Development branch: codex/cognitive-development.
+- Latest code-bearing implementation/test commit: 25a6f26defeeb0ab4f0389a0537cac7112c2f3e4. Documentation follow-ups were published through 25f0a0843b84961b66265504a58c463fa8eab645 before this handoff update.
+- PR #8 remains open and Draft; keep it Draft. main remains f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131. Do not merge or release.
+- The coherent code batch comprises catalog_anchor.py, dependency_lock.py and the catalog/trusted-catalog regression tests.
+
+### Implemented in this batch
+- Added an encrypted local SQLite sequence/digest ledger using the existing encrypted snapshot store. Its key is derived from the unlocked app master key with HKDF and dedicated AAD/domain separation.
+- Added the injected MonotonicCatalogAnchor protocol with atomic compare-and-set semantics. The local ledger is not treated as an anti-rollback anchor.
+- Added an anchor-accepted v2 receipt and changed evaluate_dependency_release_gate to reject raw v2 and legacy v1 catalog objects. Only the anchor-accepted v2 object can authorize the gate. V1/raw-v2 remain available for metadata/SBOM compatibility.
+- Lower sequence rejects; same sequence/same digest is idempotent; same sequence/different digest rejects as equivocation. Missing/unavailable anchor and inconsistent local state fail closed.
+- Exact signed catalog matching the independent anchor can repair an interrupted anchor-first local write or a restored older encrypted profile ledger.
+
+### Verification
+- Local focused factory tests: 206 passed.
+- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot: 136 passed.
+- compileall, launcher self-test, browser-extension Node syntax checks and git diff check passed.
+- Full Linux pytest suite did not complete within the 300-second execution limit. Record as incomplete, not failed and not green.
+- Exact-head workflows for earlier implementation head 25a6f26 (Windows 47693766696, Android 47693766707) were cancelled. New workflows for documentation head 25f0a084 are pending: Windows 47693904600 and Android 47693904599. Verify the final conclusions for the newest relevant head before treating hosted CI as accepted.
+
+### Explicit remaining gates
+- No production TPM/secure-hardware monotonic anchor or independent witness adapter exists. Fake anchors are test doubles only; do not claim rollback resistance in production.
+- Signed trust-bundle/root/signer lifecycle, protected production key custody, audited rotation/revocation, authoritative publisher/refresh operations and independent security review remain open.
+- F3 OS isolation is not implemented/accepted. Keep dependency acquisition, installation, build-worker execution and generated-code execution disabled.
+- Physical Windows/Android device, live provider/network/browser/audio and production signing acceptance remain open.
+
+### Next action
+Implement the signed trust-bundle lifecycle and platform feasibility evaluation for a genuine independent monotonic anchor. Define key validity windows, root authorization, signer rotation/revocation and emergency recovery; then bind trust-bundle sequence/digest into the same independent-anchor acceptance protocol. Add deterministic tests for root rotation, stale/revoked signers, recovery and rollback/equivocation. Do not create a fake production adapter or enable package execution. After this trust path is independently reviewed, proceed to the separate F3 OS-isolation design and acceptance.

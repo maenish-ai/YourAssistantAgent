@@ -1,4 +1,4 @@
-# YourAssistantAgent engineering instructions — V3.0
+# YourAssistantAgent engineering instructions — V3.1
 
 ## Authoritative project state
 - Repository: `maenish-ai/YourAssistantAgent`.
@@ -48,7 +48,7 @@
 ## Mandatory cross-chat and cross-session continuity
 
 - Treat chats and Codex sessions as disposable; the repository is the persistent project memory. Never rely on conversational history as the only source of requirements, decisions, progress or next steps.
-- Codex must use this root `AGENTS.md` on every new session and immediately bootstrap from `docs/SESSION_HANDOFF.md`. Do not ask the owner to repeat the project goal, restate settled requirements, or type "continue" between ordinary development batches.
+- Codex must use this root `AGENTS.md` on every new session, read the canonical master prompt `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`, then bootstrap from `docs/SESSION_HANDOFF.md`. Do not ask the owner to repeat the project goal, restate settled requirements, or type "continue" between ordinary development batches.
 - At session start, verify the live GitHub branch head, open PRs, exact-head workflow results and artifacts. The live repository state wins over stale SHAs or older checkpoint entries. Reconcile any mismatch in the handoff before implementation.
 - Resume from the handoff's explicit **Next action** and continue the highest-priority unblocked work. Do not restart planning or change architecture without evidence and a documented reason.
 - After every coherent batch, and before any context, session, runtime or usage limit may interrupt work, update `docs/SESSION_HANDOFF.md` with the exact branch/SHA, PR state, changed files, test evidence, blockers, approvals needed and one precise next action.
@@ -60,8 +60,8 @@
 
 ## Canonical master prompt and automatic bootstrap
 
-- The single full master prompt is \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`. Read and follow it in every session; do not rely on a prompt pasted in an earlier chat.
-- When this repository is opened as the active Codex workspace and root \`AGENTS.md\` is loaded, bootstrap from the master prompt and session handoff automatically. The owner should not have to paste the long prompt again.
+- The single full master prompt is `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`. Read and follow it in every session; do not rely on a prompt pasted in an earlier chat.
+- When this repository is opened as the active Codex workspace and root `AGENTS.md` is loaded, bootstrap from the master prompt and session handoff automatically. The owner should not have to paste the long prompt again.
 - A new session still needs a user task/message to begin execution (for example: "Resume and start from the next task"). Merely pasting a public URL into a chat that has no repository/workspace access cannot guarantee automatic file access or execution.
 - If the repository is not mounted or accessible, say so and request the workspace/repository connection; never pretend the files were read.
 - The master prompt is the enduring operating contract; the handoff is the mutable progress record. Never duplicate the entire prompt into progress documents.

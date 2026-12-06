@@ -396,4 +396,9 @@ The commits `d4f0c201c39fae69e8f9a6474dd30573b998af3f` and `a9bae8839e8c2646365a
 
 ## 2026-12-06 — master prompt documentation consolidation
 
-This commit consolidates the master prompt, workspace bootstrap and handoff rules only. It changes no application source or test code. The last verified code-bearing/tested source remains \`95e1080d1387f3a1f2307649b1a73788d6ffaff5\`. Before this documentation batch, PR #8 head was \`99fb4eb0ae29dda549932c2d5fff3132999c0293\`, with Windows/security workflow \`47617946007\` and Android workflow \`47617946017\` in progress. Do not claim the new head is green until its exact-head Windows/security and Android workflows complete successfully.
+This commit consolidates the master prompt, workspace bootstrap and handoff rules only. It changes no application source or test code. The last verified code-bearing/tested source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Before this documentation batch, PR #8 head was `99fb4eb0ae29dda549932c2d5fff3132999c0293`, with Windows/security workflow `47617946007` and Android workflow `47617946017` in progress. Do not claim the new head is green until its exact-head Windows/security and Android workflows complete successfully.
+
+
+### 2026-12-06 — master prompt cleanup and exact-head CI
+
+The canonical master-prompt consolidation and formatting cleanup are documentation-only; no application or test source changed. Pre-cleanup PR head: \`975a9ebff99e592f477267807edd8bd0a59da686\`. Its Windows/security run \`47618570758\` and Android run \`47618570727\` were in progress. The last verified code-bearing/tested source remains \`95e1080d1387f3a1f2307649b1a73788d6ffaff5\`. Verify the new exact-head workflows before describing the current PR head as green.

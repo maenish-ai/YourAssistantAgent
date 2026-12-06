@@ -119,4 +119,4 @@ A phase is complete only when its acceptance criteria have reproducible evidence
 
 ## 11. Canonical development prompt and cross-chat continuity
 
-The single full operating prompt is \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`. Root \`AGENTS.md\` is the automatic repository-workspace entry point and requires every new session to read that prompt and then \`docs/SESSION_HANDOFF.md\`. The master prompt defines enduring requirements and execution rules; the handoff defines the changing current state and next action. Do not maintain competing prompt copies or rely on chat history as the project memory.
+The single full operating prompt is `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`. Root `AGENTS.md` is the automatic repository-workspace entry point and requires every new session to read that prompt and then `docs/SESSION_HANDOFF.md`. The master prompt defines enduring requirements and execution rules; the handoff defines the changing current state and next action. Do not maintain competing prompt copies or rely on chat history as the project memory.

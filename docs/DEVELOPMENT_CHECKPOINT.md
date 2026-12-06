@@ -334,9 +334,14 @@ The continuity commits `d4f0c20` and `a9bae8839e8c2646365a298a62e83c23df6a7f6a` 
 
 ## 2026-12-06 — consolidated master prompt and automatic workspace bootstrap
 
-- Consolidated the full autonomous-development requirements and cross-chat continuity rules into the single canonical \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`.
-- Updated root \`AGENTS.md\` to load the canonical master prompt first, then \`docs/SESSION_HANDOFF.md\`, and then the specification, roadmap, acceptance and test records.
+- Consolidated the full autonomous-development requirements and cross-chat continuity rules into the single canonical `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`.
+- Updated root `AGENTS.md` to load the canonical master prompt first, then `docs/SESSION_HANDOFF.md`, and then the specification, roadmap, acceptance and test records.
 - Clarified that selecting/opening this repository as the active Codex workspace loads repository instructions; a fresh session still requires a user start message. A bare URL in a chat without repository access cannot guarantee automatic access or execution.
-- Reconciled \`MASTER_PROJECT_SPEC.md\` with the reviewed-PR publication policy: develop on \`codex/cognitive-development\`, integrate through reviewed PRs to \`main\`, never push directly to \`main\`.
-- This is a documentation-only batch. Last code-bearing/tested source remains \`95e1080\`; new exact-head CI must be checked for the new documentation commit.
+- Reconciled `MASTER_PROJECT_SPEC.md` with the reviewed-PR publication policy: develop on `codex/cognitive-development`, integrate through reviewed PRs to `main`, never push directly to `main`.
+- This is a documentation-only batch. Last code-bearing/tested source remains `95e1080`; new exact-head CI must be checked for the new documentation commit.
 - Next: verify new PR-head Windows/security and Android workflows, then continue PR #8 review and F2.1/F3 in the established order.
+
+
+### 2026-12-06 — master prompt cleanup and exact-head CI checkpoint
+
+The canonical master prompt is stored in \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`; root \`AGENTS.md\` now explicitly loads it before the mutable session handoff. The current documentation-only parent before this cleanup is \`975a9ebff99e592f477267807edd8bd0a59da686\`. PR-head Windows/security workflow \`47618570758\` and Android workflow \`47618570727\` were in progress for that SHA. The cleanup changes documentation only; verify CI on its new exact head. The last verified code-bearing source remains \`95e1080\`.

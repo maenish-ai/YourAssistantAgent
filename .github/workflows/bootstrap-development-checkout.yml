@@ -1,6 +1,7 @@
 name: Bootstrap exact development checkout
 
 on:
+  workflow_dispatch:
   push:
     branches: [ codex/cognitive-development ]
     paths:

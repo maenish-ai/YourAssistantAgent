@@ -353,3 +353,34 @@ The owner explicitly asked for uninterrupted autonomous work and no repeated pro
 5. Continue to the independent F3 OS-isolation gate. No child process, restricted folder or Job Object alone may be accepted as a sandbox.
 6. Keep `main` at `f238b2d`; one final reviewed merge only after the entire project and all required acceptance gates are complete.
 
+
+
+## 2026-12-06 — live reconciliation: F2.1 acquisition, aliases and hosted verification
+
+This entry supersedes the older pending-workflow statements above. The live GitHub branch and exact-head workflow records were checked before this update.
+
+### Live repository state
+- Development branch and PR #8 head: 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2.
+- main and PR #8 base remain f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131; compare reports 76 commits ahead and 0 behind.
+- PR #8 remains open, Draft and mergeable. No submitted reviews or review threads are present. Keep it Draft; do not merge.
+- The current branch diff includes the bounded PyPI/OSV source parser, redirect-safe transport, acquisition/provenance collector, OSV alias-detail resolution and reconciliation, corresponding tests, and the existing long-task recovery/platform changes.
+- The latest commit 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2 updates the factory public exports. No exact local working tree was available in this GitHub-only session.
+
+### Exact-head hosted verification for 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2
+- Windows/security [workflow 47675691932](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691932): all jobs succeeded. Full Windows Python suite: **1,501 passed, 2 skipped**. Dependency/static-security job succeeded; pip-audit --strict, Bandit, Python compileall and actionlint steps completed. Windows application startup, packaging, packaged EXE startup and Inno Setup completed.
+- Windows Setup artifact [15999270338](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691932/artifacts/15999270338): 55,221,639 bytes; SHA-256 15354d168bb8f58c398e3e938dfb7d58c3c3145996d962b66682e1ba8acb4bbd. Authenticode signing was not performed.
+- Android [workflow 47675691911](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911): all jobs succeeded; Gradle build/checks completed and API 35 emulator started MainActivity.
+- Android Debug artifact [15998782521](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911/artifacts/15998782521): 128,870,883 bytes; SHA-256 d1bbb7bd6147ab6892f19503d59203223dc0cf2234e652d19437d8bfca918a4a.
+- Android unsigned Release artifact [15997909197](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911/artifacts/15997909197): 127,338,762 bytes; SHA-256 01ef6f605aa4929a74d5a817e742703fc6f54086b9581737ee946aea725def41.
+- These artifacts expire 2027-01-05. Windows Setup and Android Release are unsigned. Hosted CI/emulator results do not establish physical-device acceptance, live-provider acceptance or independent security review.
+
+### F2.1 current boundary
+- Implemented in the development branch: bounded PyPI release/artifact parsing; per-artifact Core Metadata sidecar SHA-256 verification and SPDX License-Expression validation; exact lock-to-artifact matching; paginated OSV querybatch collection; redirect-safe HTTPS transport with exact host/path allowlists, disabled ambient proxy/.netrc inheritance, bounded response handling and retrieval timestamps/digests; OSV vulnerability-detail alias expansion and cross-source reconciliation; acquisition records preserving source timestamps and response hashes.
+- The implementation remains metadata-only. It does not download distribution archives, install dependencies or execute package/generated code.
+- Still open: complete signed artifact-specific catalog v2 publisher and schema integration; durable sequence plus payload-digest state with an independent monotonic anti-rollback/equivocation anchor; protected offline root and online signer custody; audited rotation/revocation and recovery; operational refresh/reconciliation; independent review of source provenance and trust operations.
+- F3 OS isolation remains unimplemented/unaccepted and is a mandatory gate. Dependency acquisition and generated-code execution remain disabled.
+
+### Environment and next action
+- This session used authorized GitHub repository and Actions evidence only. No exact local checkout was restored in this runtime, so no local source edits or local test runs are claimed. The current source/test state is verified by exact-head hosted CI above.
+- Next: restore an exact checkout at the live development SHA using the repository's bootstrap-checkout workflow/artifact, verify the bundle HEAD and wheelhouse, then implement the signed artifact-aware catalog v2 and durable independent anti-rollback/equivocation lifecycle with deterministic fixtures and adversarial tests. Preserve the fail-closed execution boundary; proceed to F3 only as a separate OS-isolation and independent-review gate.
+- main remains unchanged at f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131; PR #8 remains Draft.

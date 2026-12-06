@@ -994,3 +994,10 @@ Clarified in the canonical prompt that the owner's standing instruction authoriz
 - F2.1 review identified that profile-local encrypted state can be rolled back by restoring a full authenticated profile backup. A profile-only sequence floor is insufficient. Require an independent monotonic anchor outside app backups and compare-and-swap sequence+payload-digest state; details are in `FACTORY_TRUSTED_CATALOG.md`.
 - F2.1 publisher/trust lifecycle and F3 OS isolation remain open. No executable source changed in this documentation batch; the latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
 - Exact local checkout is still unavailable in this runtime; no local code/test execution is claimed. Continue repository/CI review and documentation, and resume executable work only from an exact matching checkout.
+
+
+
+## 2026-12-06 — latest CI regression identified
+- Live branch head advanced to `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 stays Draft.
+- Android CI passed including API 35 emulator startup. Windows CI: 1,436 passed, 1 failed, 2 skipped. Sole failure is a stale exact-list assertion in `test_packaging_branding_v143.py` rejecting the newly added bootstrap workflow. Windows packaging did not run.
+- Next: restore the exact checkout via verified bootstrap bundle/wheels if available; correct the test and rerun complete Windows/security/Android validation. Do not claim complete Windows acceptance until a new exact-head run passes.

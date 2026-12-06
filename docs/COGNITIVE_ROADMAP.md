@@ -434,3 +434,8 @@ The artifact-specific schema-v2 verifier and its dependency-gate/SBOM integratio
 ## 2026-12-06 — F2.1 catalog v2 hosted CI confirmation
 
 The artifact-specific schema-v2 implementation passed exact-head Windows/security CI (1511 passed, 3 skipped) and Android Gradle/emulator startup CI. The next dependency-security milestone is the signed trust-bundle lifecycle, protected signer-key rotation/revocation and durable ledger coordinated with an independent monotonic anchor; the dependency release gate must reject catalogs lacking an anchor-accepted receipt. Production package acquisition/execution remains disabled until F2.1 trust operations and F3 OS isolation/review are complete.
+
+
+## 2026-12-06 — F2.1 sequence/digest acceptance checkpoint
+
+The dependency release path now requires an anchor-accepted v2 catalog receipt. A local encrypted ledger records sequence and payload digest, while an injected atomic-CAS anchor is the only authority for rollback/equivocation resistance. Tests cover restart/interruption recovery and older profile-snapshot restoration. This is a protocol/ledger foundation only: there is no production hardware-backed or independently operated anchor adapter yet. Next: implement and threat-review the real anchor plus signed trust-bundle/root/signer lifecycle; keep package acquisition and execution disabled until those gates and F3 are accepted.

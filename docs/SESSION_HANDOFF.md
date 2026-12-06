@@ -505,3 +505,33 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 2. Verify Windows/security and Android CI on the exact new publisher commit. Do not transfer the green `3a8f46e` checks to that new SHA.
 3. Continue actual remote publication/refresh and operational key custody; independently validate a genuine monotonic-anchor adapter. Keep root keys injected/out of band.
 4. Keep dependency acquisition, installation and generated-code execution disabled until F2.1 operational publication/key/anchor requirements and the separate F3 OS-isolation/security-review gate are accepted. Keep `main` unchanged and PR #8 Draft.
+
+
+## 2026-12-07 — publisher-preparation batch verified on live development head
+
+### Live repository state at session resume
+- Verified live development branch head: `64aacf8e17f423291e06a8e5f193130bb7b0a697` (`Add catalog release preparation from verified source evidence`). This supersedes the older handoff state at `8b8a94b` and the intermediate trust-bundle checkpoint at `3a8f46e`.
+- PR #8 remains open and Draft against `main`; no submitted reviews or inline review comments are present. `main` remains unchanged at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`. Do not merge or mark ready.
+- The latest branch now contains both `src/yaa_lite/factory/trust_bundle.py` and `src/yaa_lite/factory/catalog_publisher.py`. The publisher-preparation candidate described in earlier entries is now committed in `64aacf8`.
+
+### Exact-head hosted CI for `64aacf8`
+- Windows workflow [47700901275](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47700901275): all jobs completed successfully, including dependency/static-security checks, Python test step, startup/self-test, packaging, packaged EXE startup, installer and SHA-256 generation. Authenticode signing was skipped.
+- Android workflow [47700901267](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47700901267): Gradle tests/lint/build and API 35 emulator startup all succeeded. Production release signing was skipped; emulator success is not physical-device acceptance.
+- Windows artifact [16009117965](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47700901275/artifacts/16009117965), digest `sha256:f8f92b39fa1336ba6de9ff317e296d2e77d6e262a07607da7168af78767fbd9d`.
+- Android Debug artifact [16008842682](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47700901267/artifacts/16008842682), digest `sha256:0066692bb5ee848395d7ffcad4bf2a202451c52def82a46137ba3b0f2171801a`.
+- Android unsigned Release artifact [16008772777](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47700901267/artifacts/16008772777), digest `sha256:c10d2a501c105f362d143ecf2961e4fb8d92abec866c07523ce2b6cf14448104`.
+
+### Exact checkout and local verification
+- Restored the bootstrap checkout for exactly `64aacf8`; bundle archive SHA-256 `236ce3eff1250a7588bfb60811d8b3b70857398df4d86b9c898f1888fac89238`; embedded Git bundle checksum verified as `45f21cd5b285585af03809cdbbc4d2a2dd171e4827112e410e3f48d2b5dd9b78`.
+- Pinned Python wheelhouse archive SHA-256 `704c05a0972cd5758bb3cd2f4dd0f8a168b052bf4c240935f0178371099e0034`; every entry in `SHA256SUMS.txt` verified. Dependencies installed offline in a fresh Python 3.13 virtual environment.
+- Publisher/trust/catalog focused selection: **120 passed**.
+- Full bounded factory + ZIP/file-action/file-move/general-file/backup regression selection: **356 passed**.
+- `compileall`, `launcher.py --self-test`, both browser-extension Node syntax checks and `git diff --check`: passed.
+- No full-repository pytest run, physical-device test, live catalog publication, production key custody, real independent monotonic-anchor implementation, independent security review or production signing is claimed.
+
+### Next actions
+1. Review `catalog_publisher.py` and its tests for adversarial edge cases, especially source-provenance completeness, cross-source package identity normalization, alias coverage, deterministic signing and anchor failure recovery. Add focused tests only where a concrete gap is found.
+2. Design the operational publisher/refresh and signer-distribution boundary without embedding production keys or enabling package download/installation/execution. A prepared signed catalog is not a remote publishing service.
+3. Independently resolve and review a genuine monotonic anti-rollback anchor design; do not misrepresent local encrypted SQLite or test doubles as hardware/independent rollback protection.
+4. Keep package acquisition, installation and generated-code execution disabled until F2.1 operational trust and the separate F3 OS-isolation gate receive independent acceptance.
+5. Preserve all Windows/Android/file/ZIP/recovery features. Keep PR #8 Draft and `main` unchanged until the full project and all acceptance gates are complete.

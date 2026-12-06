@@ -4,14 +4,15 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
+**Canonical operating prompt:** [docs/CONTINUOUS_DEVELOPMENT_PROMPT.md](CONTINUOUS_DEVELOPMENT_PROMPT.md) — the single full master prompt; root AGENTS.md requires every new workspace session to read it.
 
 > This file is the compact, current handoff for every new ChatGPT/Codex chat. Read it first after `AGENTS.md`. It supersedes older status statements when they conflict, but always verify the live GitHub state before acting.
 
 ## 1. Verified repository state
 
-- Last verified code-bearing/tested commit: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.com/maenish-ai/YourAssistantAgent/commit/95e1080d1387f3a1f2307649b1a73788d6ffaff5). Subsequent continuity commits are documentation-only. Always query the live branch head; do not treat a SHA recorded in this handoff as the current head.
+- Last verified code-bearing/tested commit: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.com/maenish-ai/YourAssistantAgent/commit/95e1080d1387f3a1f2307649b1a73788d6ffaff5). Subsequent continuity commits are documentation-only. The PR head before this master-prompt documentation batch was `99fb4eb0ae29dda549932c2d5fff3132999c0293`; fetch the live branch/PR head on every resume because this handoff commit itself advances the branch.
 - `main` / PR #8 base: [`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`](https://github.com/maenish-ai/YourAssistantAgent/commit/f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131).
-- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) is **open and Draft**, base `main`, head `codex/cognitive-development`, head `codex/cognitive-development` (verify its exact live SHA at session start; recent commits only updated documentation after code-bearing parent `95e1080`). Its current scope is recovery details for long desktop tasks. The PR description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) is **open and Draft**, base `main` at `f238b2d`, head `codex/cognitive-development` at `99fb4eb` before this documentation-only batch (verify its exact live SHA at session start). Its current scope is recovery details for long desktop tasks. The PR description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
 - PR #6 was merged. Verify current PR state again at every new session.
 - Do not force-push, rewrite history or push directly to `main`. Follow the reviewed-PR publication policy in `AGENTS.md`.
 
@@ -53,7 +54,7 @@ The repository already contains observed-UI desktop control, window/application 
 
 ## 4. Next actions — resume here
 
-1. Re-fetch the current branch head, PR #8, all relevant workflow runs and artifact metadata. Continuity documentation updates have triggered fresh PR CI runs. Query the live PR head and its Windows/security and Android workflow conclusions now; never rely on the earlier green parent runs as proof that a newer head has completed CI.
+1. Re-fetch the current branch head, PR #8, all relevant workflow runs and artifact metadata. Before this batch, PR-head workflows `47617946007` (Windows/security) and `47617946017` (Android) were in progress for `99fb4eb`. Verify their final conclusions and the fresh workflows triggered by this master-prompt documentation commit; never rely on earlier green parent runs as proof that a newer head has completed CI.
 2. Review the complete PR #8 diff against its stated recovery goal. Keep it Draft until its documented acceptance criteria, including owner physical-device checks where required, are satisfied.
 3. Reconcile stale entries in `DEVELOPMENT_CHECKPOINT.md`, `CODEX_PROGRESS.md`, `TEST_EVIDENCE.md`, `ACCEPTANCE_MATRIX.md` and `COGNITIVE_ROADMAP.md` without deleting historical evidence.
 4. Continue the highest-priority remaining Software Factory work: finish F2.1 operational trust lifecycle, then design, implement and independently review F3 OS isolation.
@@ -69,14 +70,15 @@ The repository already contains observed-UI desktop control, window/application 
 - Before stopping, write the exact next action and evidence here. Never state that development will continue in the background if no persistent worker is actually running.
 - Ask the owner only for real blockers or explicit approvals for payments, external submissions, destructive changes, credentials, production signing/deployment or physical-device acceptance.
 
-## 6. New-chat recovery prompt
+## 6. New-chat recovery and canonical prompt
 
-When opening a new Codex chat with this repository selected, the owner can simply send:
+The full and only master prompt is \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`. Root \`AGENTS.md\` instructs Codex to read it automatically whenever the repository is opened as the active workspace. The owner should not need to paste the full prompt again.
 
-> Resume YourAssistantAgent from the repository's `AGENTS.md` and `docs/SESSION_HANDOFF.md`. Verify the latest GitHub state, then continue the next unblocked development task automatically. Do not ask me to repeat the requirements or type "continue" between normal batches. Update the handoff before any session interruption.
+If a new chat needs an explicit start signal, send only:
 
-If Codex has already loaded the repository's `AGENTS.md`, this short message is sufficient; the full project context and continuation rules live in the repository.
+> Resume maenish-ai/YourAssistantAgent from AGENTS.md, docs/CONTINUOUS_DEVELOPMENT_PROMPT.md and docs/SESSION_HANDOFF.md. Verify the live GitHub state and continue the next unblocked task automatically. Do not ask me to repeat requirements or say "continue" between normal batches. Start working now and checkpoint before any interruption.
 
+A repository URL pasted into a chat without workspace or connector access does not itself guarantee file access or automatic execution. The repo must be opened/connected as the active workspace, and a new chat still needs a user message to begin.
 
 ## 7. Documentation continuity commit
 
@@ -86,3 +88,13 @@ If Codex has already loaded the repository's `AGENTS.md`, this short message is 
 
 
 **Live-head reminder:** this handoff is intentionally not self-referential. The commit that updates this file becomes the new branch head, so the exact current branch SHA must always be fetched from GitHub when a new session starts. The last verified runtime/code SHA remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; continuity updates after it are documentation-only unless a later source diff proves otherwise.
+
+
+## 8. Canonical master prompt consolidation — 2026-12-06
+
+- Expanded \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\` into the single full master operating prompt. It consolidates the previous autonomous-development prompt with the new cross-chat bootstrap and persistent handoff rules.
+- Updated root \`AGENTS.md\` so the master prompt is read first in every repository workspace session, followed by this handoff and the project evidence/specification documents.
+- Updated \`MASTER_PROJECT_SPEC.md\` to reconcile the integration target with the current reviewed-PR policy: develop on \`codex/cognitive-development\`, integrate to \`main\` through reviewed PRs, and never push directly to \`main\`.
+- This batch is documentation-only; it does not change application or test source. The last code-bearing/tested commit remains \`95e1080\`.
+- Before this batch, PR #8 pointed to \`99fb4eb\`; Windows/security run \`47617946007\` and Android run \`47617946017\` were in progress. Verify those and the new exact-head runs after this batch.
+- Next action: verify the new PR-head CI, then resume the previously recorded PR #8 review and remaining F2.1/F3 work. Do not re-plan from scratch.

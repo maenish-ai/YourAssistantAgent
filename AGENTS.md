@@ -2,7 +2,7 @@
 
 ## Authoritative project state
 - Repository: `maenish-ai/YourAssistantAgent`.
-- First read `docs/SESSION_HANDOFF.md` (latest cross-chat state) and `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` (resume protocol), then read `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, `docs/CODEX_PROGRESS.md`, `docs/ACCEPTANCE_MATRIX.md`, `docs/COGNITIVE_ROADMAP.md`, `docs/AGENT_ASSIGNMENTS.md`, `docs/DECISIONS_LOG.md`, and `docs/TEST_EVIDENCE.md` before resuming.
+- First read `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` (the single canonical master operating prompt), then `docs/SESSION_HANDOFF.md` (the latest changing project state), then read `docs/MASTER_PROJECT_SPEC.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, `docs/CODEX_PROGRESS.md`, `docs/ACCEPTANCE_MATRIX.md`, `docs/COGNITIVE_ROADMAP.md`, `docs/AGENT_ASSIGNMENTS.md`, `docs/DECISIONS_LOG.md`, `docs/TEST_EVIDENCE.md`, `docs/CHATGPT_FIRST_WORKFLOW.md`, and `docs/FACTORY_SANDBOX_DESIGN.md` before resuming.
 - Verify the actual branch, commit, CI state and working-tree state. Repository records, not conversational memory, are authoritative.
 - Read `docs/CHATGPT_FIRST_WORKFLOW.md` before starting a development task; it defines the ChatGPT-first/Codex-minimal delegation and cost policy.
 - Preserve the existing Groq integration and all verified Windows/Android functionality.
@@ -55,4 +55,13 @@
 - If a chat becomes stuck or context is compacted, save the handoff first. A new chat opened with this repository must read the same files and resume from that checkpoint without requiring the owner to reconstruct the history.
 - Do not claim an infinite or background Codex session. Work in bounded, resumable cycles; if the current session ends, the repository handoff is the recovery mechanism.
 - Only interrupt the owner for genuinely required input: unavailable credentials, a physical-device action, an ambiguous product requirement that cannot be safely inferred, or explicit approval for a sensitive/irreversible external action. Continue all independent work meanwhile.
-- Keep `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` as the short reusable new-chat prompt. It must point to the repository's source-of-truth documents rather than duplicate and drift from them.
+- Treat `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` as the one full, canonical master prompt. It contains the complete project mission, milestone order, cost policy, testing, security, approval and cross-chat continuation rules. Do not create competing prompt copies. Update this one file when enduring operating rules change; keep changing progress in `docs/SESSION_HANDOFF.md`.
+
+
+## Canonical master prompt and automatic bootstrap
+
+- The single full master prompt is \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`. Read and follow it in every session; do not rely on a prompt pasted in an earlier chat.
+- When this repository is opened as the active Codex workspace and root \`AGENTS.md\` is loaded, bootstrap from the master prompt and session handoff automatically. The owner should not have to paste the long prompt again.
+- A new session still needs a user task/message to begin execution (for example: "Resume and start from the next task"). Merely pasting a public URL into a chat that has no repository/workspace access cannot guarantee automatic file access or execution.
+- If the repository is not mounted or accessible, say so and request the workspace/repository connection; never pretend the files were read.
+- The master prompt is the enduring operating contract; the handoff is the mutable progress record. Never duplicate the entire prompt into progress documents.

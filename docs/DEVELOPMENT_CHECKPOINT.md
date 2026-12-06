@@ -330,3 +330,13 @@ The current branch head is now documentation-only commit `d4f0c201c39fae69e8f9a6
 ### Cross-chat handoff SHA clarification
 
 The continuity commits `d4f0c20` and `a9bae8839e8c2646365a298a62e83c23df6a7f6a` update documentation only. The last verified code-bearing commit remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Because each handoff update itself advances the branch, always resolve the current branch/PR head live rather than hardcoding the handoff commit SHA. Recheck exact-head PR CI after the latest documentation-only update.
+
+
+## 2026-12-06 — consolidated master prompt and automatic workspace bootstrap
+
+- Consolidated the full autonomous-development requirements and cross-chat continuity rules into the single canonical \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`.
+- Updated root \`AGENTS.md\` to load the canonical master prompt first, then \`docs/SESSION_HANDOFF.md\`, and then the specification, roadmap, acceptance and test records.
+- Clarified that selecting/opening this repository as the active Codex workspace loads repository instructions; a fresh session still requires a user start message. A bare URL in a chat without repository access cannot guarantee automatic access or execution.
+- Reconciled \`MASTER_PROJECT_SPEC.md\` with the reviewed-PR publication policy: develop on \`codex/cognitive-development\`, integrate through reviewed PRs to \`main\`, never push directly to \`main\`.
+- This is a documentation-only batch. Last code-bearing/tested source remains \`95e1080\`; new exact-head CI must be checked for the new documentation commit.
+- Next: verify new PR-head Windows/security and Android workflows, then continue PR #8 review and F2.1/F3 in the established order.

@@ -929,3 +929,12 @@ The current branch/PR head is documentation-only commit `d4f0c201c39fae69e8f9a64
 ### Cross-chat continuity SHA clarification
 
 Continuity documentation commits `d4f0c20` and `a9bae88` do not change runtime code. The last verified code-bearing commit remains `95e1080`; fetch the actual branch/PR head at every session start because updating the handoff itself creates a new documentation commit. Verify fresh exact-head PR CI before treating the current head as green.
+
+
+## 2026-12-06 — single canonical master prompt and workspace bootstrap
+
+- Expanded \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\` into the one full master prompt, consolidating project mission, F0–F6, computer/browser/file workflows, financial approvals, security gates, credit minimization, testing, Git policy and cross-chat continuity.
+- Updated \`AGENTS.md\` so a new Codex workspace session reads the master prompt first and then restores the latest state from \`SESSION_HANDOFF.md\`.
+- Updated \`MASTER_PROJECT_SPEC.md\` to match the reviewed-PR integration policy.
+- This batch changes documentation only; it does not change executable or test source. New exact-head PR CI remains required.
+- Next: inspect exact-head CI, then resume PR #8 review and F2.1/F3. The owner should not need to repeat requirements or type "continue" between ordinary batches.

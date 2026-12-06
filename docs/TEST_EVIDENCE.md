@@ -392,3 +392,8 @@ Commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-a
 ### Continuity documentation commits
 
 The commits `d4f0c201c39fae69e8f9a6474dd30573b998af3f` and `a9bae8839e8c2646365a298a62e83c23df6a7f6a` changed documentation only. The runtime/test source remains at code-bearing commit `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. The completed test evidence above applies to that code-bearing source. Re-query Windows/security and Android PR workflows for the live branch head after the most recent docs-only commit; do not infer green status from the parent commit.
+
+
+## 2026-12-06 — master prompt documentation consolidation
+
+This commit consolidates the master prompt, workspace bootstrap and handoff rules only. It changes no application source or test code. The last verified code-bearing/tested source remains \`95e1080d1387f3a1f2307649b1a73788d6ffaff5\`. Before this documentation batch, PR #8 head was \`99fb4eb0ae29dda549932c2d5fff3132999c0293\`, with Windows/security workflow \`47617946007\` and Android workflow \`47617946017\` in progress. Do not claim the new head is green until its exact-head Windows/security and Android workflows complete successfully.

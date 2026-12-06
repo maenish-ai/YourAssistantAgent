@@ -2,7 +2,7 @@
 
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
-**Integration target:** `codex/cognitive-development`; keep `main` unchanged until explicit owner release approval  
+**Integration target:** `main` through reviewed pull requests; never push directly to `main`; merge/release only after the applicable acceptance gates and owner approval  
 **Status:** Active development; not yet accepted as production-ready
 
 ## 1. Product objective
@@ -115,3 +115,8 @@ Production readiness additionally requires real local/Arabic embedding-model eva
 12. Production readiness.
 
 A phase is complete only when its acceptance criteria have reproducible evidence.
+
+
+## 11. Canonical development prompt and cross-chat continuity
+
+The single full operating prompt is \`docs/CONTINUOUS_DEVELOPMENT_PROMPT.md\`. Root \`AGENTS.md\` is the automatic repository-workspace entry point and requires every new session to read that prompt and then \`docs/SESSION_HANDOFF.md\`. The master prompt defines enduring requirements and execution rules; the handoff defines the changing current state and next action. Do not maintain competing prompt copies or rely on chat history as the project memory.

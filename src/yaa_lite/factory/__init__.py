@@ -71,10 +71,18 @@ from .catalog_sources import (
     parse_pypi_release_evidence,
     reconcile_advisory_evidence,
 )
+from .catalog_transport import (
+    CatalogHTTPResponse,
+    CatalogHTTPTransport,
+    CatalogTransportError,
+)
 from .source_archive import SourceArchive, build_source_archive
 
 __all__ = [
     "BUILD_PROFILES",
+    "CatalogTransportError",
+    "CatalogHTTPTransport",
+    "CatalogHTTPResponse",
     "normalize_spdx_expression",
     "reconcile_advisory_evidence",
     "parse_pypi_release_evidence",

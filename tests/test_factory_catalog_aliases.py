@@ -9,6 +9,7 @@ from yaa_lite.factory.catalog_aliases import (
     OSVAliasError,
     parse_osv_vulnerability_detail,
     resolve_osv_advisory_aliases,
+    reconcile_osv_alias_evidence,
 )
 
 
@@ -126,3 +127,46 @@ def test_osv_detail_transport_rejects_invalid_ids_before_network(identifier):
     with pytest.raises(CatalogTransportError):
         CatalogHTTPTransport(session).fetch_osv_vulnerability(identifier)
     assert session.calls == []
+
+
+def test_cross_source_reconciliation_uses_osv_aliases_not_raw_id_equality():
+    resolution = resolve_osv_advisory_aliases(
+        ["GHSA-abcd-efgh-ijkl"],
+        lambda identifier: '{"id":"GHSA-abcd-efgh-ijkl","aliases":["PYSEC-2026-123"]}',
+    )
+    result = reconcile_osv_alias_evidence(
+        ["PYSEC-2026-123"], ["GHSA-abcd-efgh-ijkl"], resolution,
+        pypi_complete=True, osv_complete=True,
+    )
+    assert result.status == "affected"
+    assert result.vulnerability_ids == ("GHSA-abcd-efgh-ijkl", "PYSEC-2026-123")
+
+
+def test_cross_source_reconciliation_marks_missing_detail_or_disagreement_unknown():
+    empty = resolve_osv_advisory_aliases([], lambda _identifier: "{}")
+    missing = reconcile_osv_alias_evidence(
+        ["PYSEC-2026-123"], ["GHSA-abcd-efgh-ijkl"], empty,
+        pypi_complete=True, osv_complete=True,
+    )
+    assert missing.status == "unknown"
+    resolution = resolve_osv_advisory_aliases(
+        ["GHSA-abcd-efgh-ijkl"],
+        lambda identifier: '{"id":"GHSA-abcd-efgh-ijkl","aliases":["CVE-2026-12345"]}',
+    )
+    disagreement = reconcile_osv_alias_evidence(
+        ["PYSEC-2026-123"], ["GHSA-abcd-efgh-ijkl"], resolution,
+        pypi_complete=True, osv_complete=True,
+    )
+    assert disagreement.status == "unknown"
+
+
+def test_cross_source_reconciliation_requires_complete_evidence_and_clears_only_when_both_empty():
+    empty = resolve_osv_advisory_aliases([], lambda _identifier: "{}")
+    clear = reconcile_osv_alias_evidence(
+        [], [], empty, pypi_complete=True, osv_complete=True,
+    )
+    assert clear.status == "clear"
+    unknown = reconcile_osv_alias_evidence(
+        [], [], empty, pypi_complete=True, osv_complete=False,
+    )
+    assert unknown.status == "unknown"

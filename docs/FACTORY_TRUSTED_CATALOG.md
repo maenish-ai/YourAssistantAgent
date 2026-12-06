@@ -192,3 +192,17 @@ The artifact-specific schema-v2 implementation is on `codex/cognitive-developmen
 ### Remaining production gates
 
 This batch does **not** provide a production publisher, production key custody, signed trust-bundle lifecycle, audited signer rotation/revocation, durable sequence-plus-digest ledger transactions, or an independent monotonic anti-rollback/equivocation anchor. The local encrypted profile database/secret is rollbackable through profile restore and is not an independent anchor. The release gate must be upgraded to require an anchor-accepted catalog receipt. Physical device acceptance and F3 OS isolation/independent review remain open. Keep dependency acquisition, installation and execution blocked until those gates are accepted.
+
+
+## 2026-12-06 — anchored catalog acceptance foundation (development only)
+
+Code/test batch: 25a6f26defeeb0ab4f0389a0537cac7112c2f3e4 and its immediately preceding implementation commits on codex/cognitive-development.
+
+- Added an encrypted local SQLite sequence/digest ledger using the existing authenticated encrypted-snapshot store, process lock, transaction boundary and atomic publication. The ledger key is derived from the unlocked application master key with HKDF and a dedicated domain/AAD.
+- Added an injected MonotonicCatalogAnchor contract requiring atomic compare-and-set. No production TPM, secure-hardware counter or independent witness adapter is implemented or claimed.
+- Acceptance binds catalog identity, sequence and payload SHA-256. Lower sequence rejects; same sequence/same digest is idempotent; same sequence/different digest rejects as equivocation; concurrent CAS conflicts fail closed.
+- Recovery supports the exact anchor-accepted catalog after an interrupted anchor-first write or restoration of an older encrypted profile snapshot. Missing/unavailable anchor or inconsistent local state blocks acceptance.
+- evaluate_dependency_release_gate now rejects raw v2 catalogs and legacy v1 catalogs. Only a v2 object carrying the module-created anchor receipt can pass the dependency release gate. Unanchored signed metadata remains available for SBOM inspection only.
+- Deterministic tests cover acceptance, idempotency, rollback, same-sequence equivocation, missing/unavailable anchor, interrupted local persistence, profile-snapshot rollback recovery, encrypted-at-rest ledger data and unlock-gated key derivation.
+
+Important boundary: this is an anchor integration contract and local encrypted ledger, not a real independent monotonic anchor. A fake anchor in tests proves protocol behavior only. Production TPM/secure-hardware or independently operated witness implementation, threat review, trust-bundle/root/signer lifecycle, audited rotation/revocation and independent security review remain open. Keep dependency acquisition, installation and execution disabled; F3 OS isolation remains mandatory.

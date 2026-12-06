@@ -504,8 +504,14 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 
 ## 2026-12-07 — exact-head public API correction accepted
 
-- Code-bearing head \`a26b51d\` exports the catalog refresh orchestration function from the public factory package. Public import and duplicate-no-fetch regressions are included.
-- Exact-head Windows/security CI passed 1,534 tests, 3 skipped, 0 failed. \`pip-audit --strict\`, Bandit and actionlint passed; Windows setup/installer built successfully, but Authenticode signing was skipped.
+- Code-bearing head `a26b51d` exports the catalog refresh orchestration function from the public factory package. Public import and duplicate-no-fetch regressions are included.
+- Exact-head Windows/security CI passed 1,534 tests, 3 skipped, 0 failed. `pip-audit --strict`, Bandit and actionlint passed; Windows setup/installer built successfully, but Authenticode signing was skipped.
 - Exact-head Android tests/lint/build and API 35 emulator startup passed. Debug and unsigned Release artifacts were produced; this is not physical-device acceptance.
 - Exact local checkout and wheelhouse verified; 124 focused and 360 combined tests passed with static/startup checks.
-- Remaining gates: remote publication/refresh operations, production root/signer custody, genuine independent anchor, independent security review and F3 isolation. PR #8 stays Draft; \`main\` unchanged.
+- Remaining gates: remote publication/refresh operations, production root/signer custody, genuine independent anchor, independent security review and F3 isolation. PR #8 stays Draft; `main` unchanged.
+
+## 2026-12-07 — anchor feasibility decision record
+
+- Added docs/ANCHOR_FEASIBILITY.md with current Windows TPM/TBS, Android Keystore/StrongBox and Sigstore Rekor findings.
+- Do not claim TBS/TPM or StrongBox provides a portable application monotonic counter. Rekor is a transparency/audit log and requires independent monitoring; it is not an atomic CAS database.
+- Keep the injected anchor protocol. Further evaluate a separate remote atomic-CAS witness and transparency audit only after owner provider selection. No production anchor adapter is implemented or accepted.

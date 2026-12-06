@@ -603,16 +603,16 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 ## 2026-12-07 — public catalog-refresh API exact-head CI accepted
 
 ### Current verified state
-- Code-bearing development head: \`a26b51d3b1773a6f041b3ee8a17bba34021c9b05\`; public catalog-refresh API export correction is now committed. PR #8 remains open and Draft against \`main\`; \`main\` remains \`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131\`.
-- Exact-head Windows/security workflow [47707883396](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396) passed: **1,534 tests passed, 3 skipped, 0 failed**. \`pip-audit --strict\` reported no known vulnerabilities; Bandit reported no issues; actionlint, source startup, packaged EXE startup, Windows build and installer succeeded. Authenticode signing was skipped.
-- Windows Setup artifact [16012272114](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396/artifacts/16012272114), SHA-256 \`c8fa0fa7f8a4d38eab2a288963643fe1baf997f3bf27b1063212bdd2496cca7b\`.
-- Exact-head Android workflow [47707883061](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061) passed Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup with \`MainActivity\`.
-- Android Debug artifact [16011487624](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16011487624), SHA-256 \`05858475138d40f95f4b87dbcfed25ee33f0c598e7093c3fcdc564dd4f03dc38\`.
-- Android unsigned Release artifact [16012056393](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16012056393), SHA-256 \`4132fc2ba124a129a407a03a1f57dddb6ec7c2376d39d53d2ee109794b6bd90f\`.
-- Exact checkout bundle and pinned wheelhouse were restored for \`a26b51d\`; both checksum sets verified. Fresh Python 3.13 offline install and \`pip check\` passed. Exact-head local regression selection: **124 focused catalog/trust/source tests and 360 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, both browser-extension Node syntax checks and diff check passed.
+- Code-bearing development head: `a26b51d3b1773a6f041b3ee8a17bba34021c9b05`; public catalog-refresh API export correction is now committed. PR #8 remains open and Draft against `main`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Exact-head Windows/security workflow [47707883396](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396) passed: **1,534 tests passed, 3 skipped, 0 failed**. `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues; actionlint, source startup, packaged EXE startup, Windows build and installer succeeded. Authenticode signing was skipped.
+- Windows Setup artifact [16012272114](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396/artifacts/16012272114), SHA-256 `c8fa0fa7f8a4d38eab2a288963643fe1baf997f3bf27b1063212bdd2496cca7b`.
+- Exact-head Android workflow [47707883061](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061) passed Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup with `MainActivity`.
+- Android Debug artifact [16011487624](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16011487624), SHA-256 `05858475138d40f95f4b87dbcfed25ee33f0c598e7093c3fcdc564dd4f03dc38`.
+- Android unsigned Release artifact [16012056393](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16012056393), SHA-256 `4132fc2ba124a129a407a03a1f57dddb6ec7c2376d39d53d2ee109794b6bd90f`.
+- Exact checkout bundle and pinned wheelhouse were restored for `a26b51d`; both checksum sets verified. Fresh Python 3.13 offline install and `pip check` passed. Exact-head local regression selection: **124 focused catalog/trust/source tests and 360 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, both browser-extension Node syntax checks and diff check passed.
 
 ### Public API correction
-- \`acquire_and_prepare_catalog_v2_release\` is exported from \`yaa_lite.factory\` and included in package \`__all__\`.
+- `acquire_and_prepare_catalog_v2_release` is exported from `yaa_lite.factory` and included in package `__all__`.
 - Regression verifies the public package import resolves to the implementation.
 - Duplicate normalized package/version identities are rejected before any source transport call.
 - The exact-head hosted CI above includes this public API correction.
@@ -626,4 +626,13 @@ Implement the signed trust-bundle lifecycle and platform feasibility evaluation 
 - Keep package installation and generated-code execution disabled until F2.1 production trust operations and F3 are independently accepted.
 
 ### Next action
-Continue the separate production publisher/refresh service and anchor-feasibility design. Do not invent a hardware or witness adapter; prove the operational trust boundary and obtain independent review. Then progress to F3 OS isolation. Keep PR #8 Draft and \`main\` unchanged.
+Continue the separate production publisher/refresh service and anchor-feasibility design. Do not invent a hardware or witness adapter; prove the operational trust boundary and obtain independent review. Then progress to F3 OS isolation. Keep PR #8 Draft and `main` unchanged.
+
+## 2026-12-07 — independent-anchor platform feasibility review
+
+- Added [ANCHOR_FEASIBILITY.md](ANCHOR_FEASIBILITY.md) after reviewing current Microsoft TBS, Android Keystore/StrongBox and Sigstore Rekor documentation.
+- Windows TBS centralizes low-level TPM access; Microsoft's resource-virtualization documentation explicitly excludes counters/NV storage from virtualization and says they must be cooperatively shared. No generic app-owned monotonic-counter lifecycle is assumed.
+- Android Keystore/StrongBox provides hardware-backed non-exportable keys, secure storage/timer and attestation, but the public API docs reviewed do not expose an app-level monotonic counter/CAS interface.
+- Rekor is a verifiable append-only transparency log with inclusion/consistency evidence and signed tree heads; it requires independent monitoring and is not itself an atomic CAS service.
+- Current candidate for further evaluation: a separately operated remote atomic-CAS witness, with a transparency log as an audit layer. No provider is selected and no adapter is implemented.
+- Keep F2.1 production anchor OPEN and package/generated-code execution disabled.

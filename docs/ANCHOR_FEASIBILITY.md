@@ -1,0 +1,105 @@
+# Independent Monotonic Anchor — Platform Feasibility
+
+**Status:** Research and design decision record only. No production adapter is implemented or accepted.
+**Scope:** F2.1 anti-rollback/equivocation protection for signed catalog and trust-bundle receipts.
+
+## 1. Required security property
+
+The anchor must provide a durable, independent sequence-and-digest state for each catalog/trust-bundle identity. It must support an atomic compare-and-set transition and return a verifiable receipt.
+
+It must detect or reject lower-sequence rollback, same-sequence/different-digest equivocation, stale expected-state writes, concurrent writers, replay after application profile restore, ambiguous writes where the client loses the response, and missing/unavailable/corrupt/inconsistent state.
+
+The anchor must be outside ordinary application backups and profile restore. A local encrypted SQLite ledger remains useful for crash recovery, but is not an independent monotonic anchor.
+
+## 2. Platform findings
+
+### Windows TPM / TBS
+
+Microsoft describes TPM Base Services (TBS) as the API that centralizes and schedules TPM access. Microsoft recommends higher-level Key Storage APIs for cryptographic key storage/signing use cases rather than using TBS directly. The separate TBS resource-virtualization documentation explicitly says TPM counters and NV storage are not virtualized by TBS and must be cooperatively shared among software stacks.
+
+Implications:
+
+- TBS is a low-level TPM command transport, not an application-managed monotonic-counter service.
+- A real NV-counter adapter would need a supported provisioning/authorization/retirement lifecycle, index ownership/collision handling, firmware/device compatibility and failure recovery.
+- Do not infer that a present TPM, successful TBS context creation or hardware-backed signing key proves that an app-specific NV counter can be safely provisioned and used by a standard user.
+- Do not ship a raw TPM command adapter as a production anchor without a documented lifecycle, hardware matrix and independent security review.
+
+References:
+- [Microsoft — TPM Base Services](https://learn.microsoft.com/en-us/windows/win32/tbs/tpm-base-services-portal)
+- [Microsoft — TBS Resource Virtualization](https://learn.microsoft.com/en-us/windows/win32/tbs/resource-virtualization)
+- [Microsoft — Using TBS](https://learn.microsoft.com/en-us/windows/win32/tbs/using-tbs)
+
+### Android Keystore / StrongBox
+
+Android Keystore can keep key material non-exportable and, where supported, bind keys to a TEE or StrongBox. The Android documentation describes StrongBox secure storage, a secure timer, reboot notification and key attestation. The public Keystore API documentation reviewed here does not expose an application-level monotonic counter or atomic compare-and-set storage API.
+
+Implications:
+
+- StrongBox is useful for device-bound signing/attestation keys, not a portable app-level monotonic counter.
+- A hardware-backed key can protect signing operations, but it does not by itself prove that an application-supplied sequence value has not been rolled back.
+- Android device capability and security level vary; feature detection and attestation are required even for the key-storage use case.
+- Do not label StrongBox KeyMint as the production MonotonicCatalogAnchor implementation.
+
+Reference:
+- [Android Developers — Android Keystore system](https://developer.android.com/privacy-and-security/keystore)
+
+## 3. Transparency-log option
+
+Sigstore Rekor provides an append-only transparency log for signed supply-chain metadata. Its documented features include inclusion proofs, verifiable log integrity and signed Merkle tree heads/timestamps. Sigstore also documents that long-term trust requires monitoring; short windows can permit a log operator to forge timestamps, and independent monitoring is important.
+
+Potential use:
+
+- Publish only the catalog/trust-bundle identity, sequence, canonical envelope digest, previous receipt digest and signer/root identifiers.
+- Keep user-specific data, local paths, secrets and private package inventories out of the log.
+- Verify inclusion proofs, signed tree heads and consistency proofs; retain the signed tree-head evidence.
+- Operate independent monitors/witnesses that compare tree heads and report equivocation.
+
+Limitations:
+
+- A transparency log is an append-only audit layer, not automatically an atomic compare-and-set key/value service.
+- Concurrent conflicting entries may both be appended; clients must detect and reject equivocation rather than assuming the log serialized the writes.
+- A cached old tree head alone does not prove freshness after a profile restore or prolonged offline period.
+- Rekor should not be treated as a drop-in implementation of the existing MonotonicCatalogAnchor protocol without a separately specified serialization/consistency design and independent monitoring.
+
+References:
+- [Sigstore — Rekor overview](https://docs.sigstore.dev/logging/overview/)
+- [Sigstore — Security model](https://docs.sigstore.dev/about/security/)
+
+## 4. Candidate architecture — not yet selected
+
+A practical cross-platform candidate is a separately operated remote witness service with:
+
+1. An atomic compare-and-set operation for identity, sequence, payload digest and previous receipt digest.
+2. A signed receipt binding the identity, new sequence/digest, previous receipt and witness transaction ID.
+3. Durable storage and replication outside the app's backup/restore domain.
+4. A separate operational/security boundary from the catalog signer and application profile.
+5. An append-only audit trail, preferably with independent transparency-log publication and monitor/witness checks.
+6. Explicit key rotation, incident recovery, availability objectives, retention and privacy policy.
+
+The service provider is deliberately **not selected** in this document. A provider must be evaluated for atomic conditional writes, durability, operator independence, export/recovery, cost/free-tier limits, data location, account recovery and auditability before implementation.
+
+Fail-closed policy:
+
+- If the witness cannot provide a fresh verified state, do not authorize a new catalog/trust-bundle release.
+- If a write response is lost, query and reconcile the exact transaction/receipt; never blindly replay an uncertain write.
+- If two valid entries claim the same sequence with different digests, mark the identity conflicted and block release until an owner-controlled recovery procedure resolves it.
+- A cached receipt may support local inspection, but cannot authorize a new release while the anchor is unavailable.
+
+## 5. Acceptance tests required before production
+
+- Concurrent compare-and-set with identical and conflicting replacements.
+- Same sequence/same digest idempotence; same sequence/different digest rejection.
+- Lost-response reconciliation and restart after each write boundary.
+- App profile, SQLite and full-backup rollback.
+- Device replacement, TPM clear, StrongBox unavailable and key re-enrollment.
+- Witness outage, stale read, network partition, rate limiting and clock skew.
+- Witness receipt signature corruption, wrong identity, wrong previous receipt and wrong digest.
+- Transparency-log inclusion/consistency proof verification and monitor disagreement.
+- Key rotation, root revocation and emergency recovery.
+- Independent security review of the complete service, storage, operational controls and client verifier.
+
+## 6. Decision
+
+Do not implement a speculative Windows TPM NV or Android StrongBox counter adapter. Keep the injected MonotonicCatalogAnchor protocol and fake anchors for deterministic tests. Evaluate a provider-neutral remote atomic-CAS witness, with a transparency log as an audit layer, only after the owner selects an operational provider and the threat model/availability requirements are reviewed.
+
+Until then, F2.1 production anti-rollback acceptance remains **OPEN**, and dependency installation/generated-code execution remain disabled.

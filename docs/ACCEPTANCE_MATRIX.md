@@ -842,8 +842,16 @@ Local source-refresh orchestration evidence on the `64aacf8` exact checkout plus
 
 ## F2.1 public catalog-refresh API — exact-head acceptance 2026-12-07
 
-- \`a26b51d\` exports \`acquire_and_prepare_catalog_v2_release\` from the public \`yaa_lite.factory\` package. Regression tests cover public import identity and prove duplicate normalized package identities are rejected before source transport calls.
+- `a26b51d` exports `acquire_and_prepare_catalog_v2_release` from the public `yaa_lite.factory` package. Regression tests cover public import identity and prove duplicate normalized package identities are rejected before source transport calls.
 - Exact-head Windows/security: **1,534 passed, 3 skipped, 0 failed**; pip-audit found no known vulnerabilities; Bandit reported no issues; actionlint and installer/startup checks passed.
 - Exact-head Android Gradle tests/lint/build and API 35 emulator startup passed. Physical-device acceptance and production signing remain open.
 - Local exact-head validation: 124 focused catalog/trust/source tests and 360 combined factory/ZIP/file/backup regressions passed.
 - Still open: actual remote catalog publisher, production root/signer custody, genuine independent monotonic anchor, independent security review and F3 OS isolation. Keep dependency installation and generated-code execution disabled.
+
+## F2.1 production-anchor feasibility — 2026-12-07
+
+- Windows TBS is a low-level TPM interface; Microsoft documents that counters/NV storage are not TBS-virtualized and must be cooperatively shared. Do not claim a generic app NV-counter lifecycle.
+- Android Keystore/StrongBox provides protected keys and attestation, but the public API documentation reviewed does not expose app-level monotonic counter/CAS storage.
+- Rekor offers append-only transparency proofs and signed tree heads, but needs independent monitoring and is not itself atomic CAS.
+- Candidate for further evaluation: separate remote atomic-CAS witness plus transparency-log audit. No provider selected; no production adapter accepted. See docs/ANCHOR_FEASIBILITY.md.
+- Production anti-rollback remains OPEN; keep package installation and generated-code execution disabled.

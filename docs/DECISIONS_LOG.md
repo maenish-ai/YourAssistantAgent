@@ -112,7 +112,7 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 
 ### Clarification — GitHub code integration versus public release
 
-The standing milestone authorization applies to code integration into \`main\` through reviewed PRs after all required checks and reviews pass. It does not grant blanket authorization for public product releases, production deployment/signing, billing, purchases or other sensitive external actions. This distinction is explicit in Section 6 and Section 9 of the canonical master prompt.
+The standing milestone authorization applies to code integration into `main` through reviewed PRs after all required checks and reviews pass. It does not grant blanket authorization for public product releases, production deployment/signing, billing, purchases or other sensitive external actions. This distinction is explicit in Section 6 and Section 9 of the canonical master prompt.
 
 
 ## 2026-12-06 — owner supersedes milestone merges with one final main integration
@@ -168,3 +168,9 @@ Keep the PyPI/OSV source parser non-executing and transport-injected. Do not tre
 **Decision:** Add one bounded orchestration entry point that composes existing PyPI/OSV metadata acquisition, alias resolution, catalog signing and anchor acceptance. Keep remote upload, production key custody and execution out of scope. Reject duplicate normalized package/version identities before network access. The transport remains injected and allowlisted; tests use deterministic fake transport.
 
 **Security boundary:** This entry point may retrieve metadata only. It must not download package distributions, install dependencies, execute package/generated code, persist production signing keys or claim that an injected test anchor is a production independent monotonic primitive. Exact-head CI and separate F2.1/F3 operational acceptance remain required.
+
+## 2026-12-07 — independent monotonic-anchor platform feasibility
+
+**Decision:** Do not implement speculative Windows TPM NV or Android StrongBox monotonic-counter adapters. Current platform documentation supports TPM access/key operations and hardware-backed signing keys, but does not establish a portable app-level monotonic-counter/CAS contract. Evaluate a provider-neutral remote atomic-CAS witness, optionally audited through a transparency log such as Rekor, only after provider selection and independent security review. See [ANCHOR_FEASIBILITY.md](ANCHOR_FEASIBILITY.md).
+
+**Boundary:** Rekor is an append-only transparency/audit log, not automatically a linearizable compare-and-set service. Hardware-backed keys do not by themselves prove anti-rollback of application state. F2.1 production anchor remains OPEN; fail closed when no fresh accepted anchor receipt is available.

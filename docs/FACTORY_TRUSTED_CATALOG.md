@@ -54,3 +54,73 @@ The verifier/policy core was squash-merged into `codex/cognitive-development` at
 ## Strict SPDX parser hardening — pending exact-head CI
 
 The ad-hoc grammar-only parser has been replaced by `license-expression==30.4.4` (with `boolean.py==5.0` pinned). The library's bundled SPDX License List 3.26 is newer than PEP 639's minimum 3.17 requirement. Catalog v1 deliberately rejects custom LicenseRef/DocumentRef expressions until the associated license text can be independently bound and reviewed. The exact-head CI rerun is required before this change is accepted. PyPI currently reports no provenance attestation for these parser distributions; exact versions are pinned and pip-audit must pass, but provenance remains a supply-chain caveat.
+
+
+## 2026-12-06 — production publisher design gate and artifact-level metadata
+
+The verifier/policy core remains an offline verifier. Do not implement a production publisher against the current v1 release-level record without resolving the distribution identity problem below.
+
+### 1. Catalog v1 is not sufficient for a multi-file PyPI release
+
+Current `CatalogPackage` represents one `(normalized_name, version)` with one SHA-256, one project-page URL and one SPDX license expression. PyPI releases can expose multiple distribution files for the same version, each with its own URL, SHA-256 and Core Metadata. The manifest/lock currently pins a version and SHA-256, so the catalog must prove that this exact digest belongs to a particular distribution.
+
+Required schema direction for the production catalog:
+
+- Represent a package release separately from its distribution artifacts.
+- Include every accepted file as an artifact record with at least filename, package type, Python/platform compatibility metadata where available, yanked state, exact HTTPS file URL, file SHA-256, Core Metadata sidecar SHA-256 and the distribution's parsed `License-Expression`.
+- Match a lock entry by normalized package name, exact version and exact file SHA-256. The artifact record supplies the filename and URL used to retrieve that exact byte stream; verify the downloaded bytes against the pinned SHA-256 before any later use.
+- Treat license metadata as artifact-specific. If artifacts for the same release have different license expressions, preserve the per-artifact difference; never promote one value to the whole project.
+- Reject ambiguous duplicate artifact identities, missing hashes, yanked artifacts selected for a new lock, unsupported metadata versions and missing/unverifiable license metadata. Unknown means blocked, not implicitly permissive.
+- Make this a deliberate catalog schema-version change before production publication. Do not silently reinterpret existing v1 signed payloads.
+
+PyPI's JSON API documents per-file release URLs and hashes, and explicitly warns that upload-time project metadata may not match the uploaded files. Each file may expose a `core-metadata` hash. Use the per-file metadata sidecar when advertised, verify its digest before parsing, and fail closed when it is absent or unverifiable. PEP 658/714 define the `.metadata` sidecar behavior. The Core Metadata specification states that `License-Expression` applies to the containing distribution archive, not to the project or other archives.
+
+References:
+- [PyPI JSON API](https://docs.pypi.org/api/json/)
+- [Simple Repository API: core-metadata](https://packaging.python.org/en/latest/specifications/simple-repository-api/)
+- [PEP 658](https://peps.python.org/pep-0658/)
+- [PEP 714](https://peps.python.org/pep-0714/)
+- [Core Metadata — License-Expression](https://packaging.python.org/en/latest/specifications/core-metadata/)
+- [PEP 639](https://peps.python.org/pep-0639/)
+
+### 2. Source ingestion and reconciliation
+
+- Use the PyPI project/release JSON and per-file records as the authoritative source for registered file URLs, filenames, yanked status and SHA-256. Do not trust the project-level `info.license`, classifiers or other upload-time summary as proof of the contents of every distribution.
+- When `core-metadata` provides a digest, fetch only the corresponding `.metadata` sidecar, verify the advertised digest, parse it with a bounded RFC-822/Core Metadata parser and validate exact `Name` and `Version`. Accept a license only from a valid, supported `License-Expression`; legacy free-text `License`, classifiers, missing fields or unsupported custom LicenseRef values remain unknown under catalog v1 policy.
+- Query OSV using ecosystem `PyPI`, normalized package name and exact version; consume all response pages. Cross-check PyPI's release-specific vulnerability data where available. Preserve advisory IDs, source, retrieval time and response digest. API errors, incomplete pagination, stale data or source disagreement produce `unknown` and block release.
+- Bound response size, redirects, timeouts, retries and concurrency. Use HTTPS and explicit host allowlists; do not install or execute downloaded packages. Any fallback that downloads an archive to inspect metadata must run in a separately reviewed, disposable parser boundary and is not part of the initial publisher.
+- Record immutable source evidence: endpoint, retrieval timestamp, response SHA-256, publisher version, catalog policy version, selected artifact metadata, advisory source IDs and final payload digest.
+
+References:
+- [OSV POST /v1/query](https://github.com/google/osv.dev/blob/master/docs/api/post-v1-query.md)
+- [PyPI JSON API release endpoint](https://docs.pypi.org/api/json/)
+
+### 3. Durable anti-rollback and trust-root lifecycle
+
+The verifier's caller-supplied `minimum_sequence` is a useful boundary, not persistent production protection. The production verifier integration must use a protected, durable, per-`catalog_id` state record containing both `last_sequence` and `last_payload_sha256`, updated atomically only after successful signature and payload validation:
+
+- Lower sequence: reject.
+- Same sequence and same payload digest: idempotent acceptance.
+- Same sequence and different payload digest: reject as equivocation.
+- Higher sequence: accept only after all other checks pass, then atomically advance the stored state.
+- Missing, corrupt, unavailable or rolled-back trust state: fail closed; never reset the floor to zero automatically.
+
+Trust operations must be separated from application code:
+
+- Keep an offline owner-controlled root key for signing trust-bundle changes; use a narrowly scoped online catalog-signing key behind an HSM/KMS signing operation. No private key in source control, ordinary CI variables, application config, logs or build artifacts.
+- Trust bundles must identify key ID, algorithm, role, public key, validity window and status. Rotation requires an overlap/transition period, verification of the new key before activation, audit evidence and an explicit retirement of the old key.
+- Emergency revocation must be root-authenticated, versioned, quickly distributable and fail closed when the revocation state is stale or cannot be verified.
+- Log signer identity, key ID, sequence, payload digest, source snapshot digests, approval receipt and rotation/revocation events without exposing key material.
+- Do not provision paid signing infrastructure or publish a public feed without the owner's required approval. Test keys and fake KMS interfaces are for deterministic tests only.
+
+### 4. Required acceptance tests before F2.1 production acceptance
+
+- Multiple wheel/sdist files for one name/version with different hashes and license expressions; exact hash-to-artifact matching.
+- Correct and incorrect PEP 658/714 sidecar hashes; absent sidecar; malformed metadata; wrong Name/Version; unsupported metadata version; missing/legacy/unknown License-Expression; conflicting artifact metadata.
+- Yanked files, duplicate filenames/digests, invalid file URLs, redirects to unapproved hosts, oversized responses, timeouts, rate limits and partial PyPI responses.
+- OSV positive, negative, paginated, stale, unavailable and malformed responses; PyPI/OSV disagreement; advisory status must remain unknown on incomplete evidence.
+- Durable sequence restart/recovery, concurrent compare-and-swap, lower-sequence rollback, same-sequence same-digest idempotency and same-sequence different-digest equivocation rejection.
+- Trust-bundle signature failure, unauthorized key role, key rotation overlap, expired key, emergency revocation, stale revocation bundle, signer outage and audit-log integrity.
+- Deterministic fixtures use ephemeral keys and fake source responses. No test may use production private keys or execute packages. Independent review must cover publisher source integrity, trust-root custody, anti-rollback storage, revocation delivery and operational recovery.
+
+F2.1 remains **OPEN / NOT PRODUCTION ACCEPTED** until the publisher, durable trust lifecycle and independent review pass. F3 remains a separate mandatory OS-isolation gate before dependency installation or generated-code execution.

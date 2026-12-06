@@ -152,3 +152,8 @@ The Windows CI failure at `9d8761b...` is caused by a brittle test expecting exa
 ## 2026-12-06 — workflow inventory test correction
 
 Keep the independent bootstrap workflow. The platform separation test must assert the presence and distinct responsibilities of the Android and Windows build workflows, not require the workflow directory to contain exactly two files. The corrected test passed locally and exact-head Windows and Android CI passed on `b4e35a657fde6a890391ec2df9a02639b75e8fc9`. Do not merge PR #8 or promote an installer release as part of this test-only correction.
+
+
+## 2026-12-06 — conservative source reconciliation
+
+The PyPI/OSV parser foundation must never label a release clear unless both source queries completed and both returned no advisory IDs. Until OSV alias details are collected and normalized, differing non-empty ID sets remain unknown rather than being guessed as affected or clear. No package acquisition or execution is authorized by this parser alone.

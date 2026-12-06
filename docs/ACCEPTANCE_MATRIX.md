@@ -743,3 +743,38 @@ The catalog parser now uses the pinned SPDX-aware `license-expression` library, 
 ### فتح تفاصيل المهمة من شاشة المراجعة
 
 يمكن اختيار سجل من نافذة «المهام التي تحتاج مراجعة» لعرض حالته وآخر ثماني خطوات مسجّلة. عند وجود متابعة يمكن فتح سجلها من النافذة نفسها. يرفض الخادم أرقام المهام التابعة لمحادثات أخرى؛ الطلب يقرأ السجل دون تحميل معاملات الخطوات أو إعادة تنفيذها.
+
+### لقطة استرجاع المهام الطويلة
+
+تعرض تفاصيل المهمة أول إجراء غير محسوم حتى لو سبق آخر ثماني خطوات، وعدد الخطوات التي رجعت منها الأداة بنتيجة، ورقم المهمة الأصلية عند فتح متابعة. تُقرأ الحقول في لقطة واحدة من قاعدة البيانات، من دون تحميل بيانات الإدخال أو إخراج الأدوات. القبول على هاتف فعلي ما زال مفتوحًا.
+
+### قراءة الخطوات الأقدم في سجل المهمة
+
+يمكن التنقل إلى الصفحات الأقدم من نافذة تفاصيل المهمة. تقرأ كل صفحة ثماني خطوات كحد أقصى حسب ترتيب السجل، مع إبقاء عدّاد المهمة وأقدم إجراء غير محسوم ظاهرين. نطاق القراءة هو المحادثة الحالية.
+
+### طلب معاينة الاستئناف من تفاصيل المهمة
+
+يظهر زر طلب المعاينة لمرشحي الاستئناف من أنواع الحصر والقراءة المترابطة وخطط الملفات والخطط المختلطة. يُخفى عن السجلات النشطة، ذات متابعة، أو ذات نتيجة كتابة غير محسومة. طلب المعاينة يمر عبر التحقق المعتاد في ويندوز، وبعدها تحتاج أي متابعة موافقة المستخدم.
+
+
+## 2026-12-06 — F2.1 strict SPDX acceptance evidence reconciliation
+
+The older entries above that mark the pinned strict SPDX parser update as awaiting CI are superseded for the current code-bearing source. Exact PR-head hosted CI on documentation-only head `ee8eb7e65d5cccebe06d6a2896c873aae528df40` exercised the unchanged code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: Windows/security run `47619391505` passed with 1,437 tests passed, 2 skipped and 0 failed; Android run `47619391466` passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. This verifies the strict SPDX parser/policy code in hosted CI; it does not accept the production catalog lifecycle.
+
+F2.1 remains **OPEN / BLOCKING FOR PACKAGE EXECUTION**: artifact-level PyPI distribution records, live source ingestion/reconciliation, publisher signing, protected production trust-root custody, durable sequence-plus-payload-digest state, audited rotation and emergency revocation remain unimplemented/unaccepted. The artifact-specific metadata and fail-closed publisher requirements are in `docs/FACTORY_TRUSTED_CATALOG.md`. F3 OS isolation remains a separate mandatory gate. The later documentation-only branch head must still pass its own exact-head CI before being described as green.
+
+
+## 2026-12-06 — exact-head acceptance evidence for `4c0bc9fe`
+
+- PR #8 remains open/Draft and mergeable against `main`, but has no submitted reviews or review threads. The owner physical-device acceptance for the recovery UI remains open; do not merge.
+- Exact-head Windows/security workflow `47624651731` passed on `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`: 1,435 passed, 4 skipped, 0 failed; security/static checks and Windows packaging passed.
+- Exact-head Android workflow `47624651743` passed Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup. Artifacts and digests are in `docs/TEST_EVIDENCE.md`.
+- The head is documentation-only relative to code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; no local or physical-device test is claimed.
+- F2.1 strict SPDX verifier/policy core is hosted-CI verified. Production publisher, artifact-specific metadata, durable anti-rollback/equivocation state, protected key custody, rotation/revocation and independent review remain OPEN/BLOCKING. F3 OS isolation remains mandatory before dependency installation or generated-code execution.
+
+
+## 2026-12-06 — F2.1 anti-rollback storage threat review
+
+F2.1 remains **OPEN / BLOCKING FOR PACKAGE ACQUISITION AND EXECUTION**. The current profile named-secret store is encrypted/atomically replaced but bounded to 8 KiB and lacks compare-and-swap; the encrypted SQLite store is transactional but its data and config are included in restorable profile backups. Therefore neither is an independent monotonic anti-rollback anchor. Require a local encrypted sequence+payload-digest ledger plus an independent monotonic anchor outside app backups, with fail-closed behavior and tests for backup/database rollback, concurrency, restart, stale/missing/corrupt anchor and same-sequence equivocation. See `docs/FACTORY_TRUSTED_CATALOG.md`.
+
+Exact-head hosted CI on `36502651588c7458168c746a43b50824b928d93e` passed: Windows/security workflow `47628369982` (1,436 passed, 3 skipped, 0 failed) and Android workflow `47628369981` (Gradle tests/lint/Debug/Release and API 35 emulator startup). This does not close physical-device, production-signing, live-provider or independent security acceptance. F3 OS isolation remains mandatory before any package installation or generated-code execution.

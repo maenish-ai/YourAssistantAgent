@@ -2172,17 +2172,37 @@ class RemoteAssistant:
                 lines.append(f"{line} | /task_status {run['id']}")
             return {'text': '\n'.join(lines), 'items': items}
 
-    def recovery_task_snapshot(self, run_id: int) -> dict | None:
+    def recovery_task_snapshot(self, run_id: int, *, before: int | None = None) -> dict | None:
         with self._lock:
             if self._closed:
                 return None
-            run = self.db.get_desktop_run(self.session_id, run_id)
+            run = self.db.desktop_run_checkpoint(self.session_id, run_id, before=before)
             if not run:
                 return None
+            resume_kind = None
+            kind = run['kind']
+            active = (run_id in self._active_inventory_runs or run_id in self._active_file_action_runs
+                      or run_id in self._active_mixed_workflow_runs)
+            if (not active and run['continuation_id'] is None and run['uncertain_step'] is None
+                    and run['state'] in {'running', 'stopped', 'failed', 'unverified'}
+                    and run['returned_count'] < run['step_count']):
+                if kind == 'inventory' and run['state'] in {'running', 'stopped'}:
+                    resume_kind = kind
+                elif kind == 'read_graph' and run['state'] != 'unverified':
+                    resume_kind = kind
+                elif kind in {'file_action_graph', 'mixed_workflow'} and run['has_resume_payload']:
+                    if self.db.unresolved_desktop_mutation(self.session_id) is None:
+                        resume_kind = kind
             return {
                 'id': str(run['id']),
                 'state': run['state'],
-                'steps': run['steps'][-8:],
+                'resume_kind': resume_kind,
+                'steps': run['steps'],
+                'step_count': run['step_count'],
+                'before': str(run['before']) if run['before'] is not None else None,
+                'returned_count': run['returned_count'],
+                'uncertain_step': run['uncertain_step'],
+                'source_run_id': str(run['source_run_id']) if run['source_run_id'] is not None else None,
                 'continuation_id': str(run['continuation_id']) if run['continuation_id'] is not None else None,
             }
 

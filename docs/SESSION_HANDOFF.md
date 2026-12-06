@@ -1,0 +1,355 @@
+# SESSION HANDOFF — authoritative cross-chat state
+
+**Last verified:** 2026-12-06 (UTC)  
+**Repository:** `maenish-ai/YourAssistantAgent`  
+**Development branch:** `codex/cognitive-development`  
+**Status:** Active development; not production-ready; do not claim 100% completion.
+**Canonical operating prompt:** [docs/CONTINUOUS_DEVELOPMENT_PROMPT.md](CONTINUOUS_DEVELOPMENT_PROMPT.md) — the single full master prompt; root AGENTS.md requires every new workspace session to read it.
+
+> This file is the compact, current handoff for every new ChatGPT/Codex chat. Read it after the canonical master prompt and root `AGENTS.md`. It supersedes older status statements when they conflict, but always verify the live GitHub state before acting.
+
+## 1. Verified repository state
+
+- Last verified code-bearing/tested commit: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.com/maenish-ai/YourAssistantAgent/commit/95e1080d1387f3a1f2307649b1a73788d6ffaff5). Subsequent continuity commits are documentation-only. The PR head before this master-prompt documentation batch was `265f02fdb7e2e8dec1aef04369692705066497b0`; fetch the live branch/PR head on every resume because this handoff commit itself advances the branch.
+- `main` / PR #8 base: [`f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`](https://github.com/maenish-ai/YourAssistantAgent/commit/f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131).
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) is **open and Draft**, base `main` at `f238b2d`, head `codex/cognitive-development` at `265f02f` before this documentation-only batch (verify its exact live SHA at session start). Its current scope is recovery details for long desktop tasks. The PR description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
+- PR #6 was merged. Verify current PR state again at every new session.
+- Do not force-push, rewrite history or push directly to `main`. Follow the reviewed-PR publication policy in `AGENTS.md`.
+
+## 2. Exact-head hosted CI evidence
+
+The following completed runs were retrieved for the latest code-bearing commit `95e1080`; subsequent continuity commits change documentation only and do not change runtime source. Recheck exact-head CI for the live PR head on every resume:
+
+### Windows and security
+
+- [Workflow run 47614695366](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366): **1,436 passed, 3 skipped, 0 failed**.
+- Startup/application checks, Python suite and Windows packaging completed successfully.
+- Security/static jobs: `pip-audit` reported no known vulnerabilities; Bandit reported no findings at the configured thresholds; `compileall` and `actionlint` passed.
+- Windows Setup artifact: [15973131518](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366/artifacts/15973131518), 55,228,655 bytes, GitHub artifact digest `sha256:bf4478615705b34fd01855c4a52958535ec0108ec0cb3016058d809dbbd1fd78`.
+
+### Android
+
+- [Workflow run 47614695333](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333): Gradle unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator installed the app and started `MainActivity`.
+- Android unsigned Release artifact: [15973395198](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973395198), 127,338,762 bytes, digest `sha256:3e4d914e361bb808b71f07920e11cdc37437abbd5cf0c1c287603aba5d993de3`.
+- Android Debug artifact: [15973245845](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973245845), 128,870,877 bytes, digest `sha256:c5e781da9c303857d06a07dabc8bdce23bb06f5489b011e04f2674ec3108cc65`.
+
+**Evidence boundary:** These are hosted CI results for the stated SHA. The Windows installer and Android Release are not production-signed. CI/emulator success is not physical-device acceptance, live-provider acceptance, independent security review or production readiness. No local tests were run in the session that recorded this handoff.
+
+## 3. Current implementation reality
+
+### Existing desktop/browser/file foundation
+
+The repository already contains observed-UI desktop control, window/application handling, browser tab/navigation actions, file/folder operations, ZIP extraction and recovery-oriented workflows. Verify each capability in source and tests before extending it; do not reimplement existing features unnecessarily.
+
+### Software Factory
+
+- **F0:** strict project manifest, bounded metadata, validation and build-state contract exist.
+- **F1:** deterministic Python CLI template generation and source ZIP generation exist. This is a constrained template generator, not yet a general-purpose application factory.
+- **F2:** manifest-bound dependency lock, in-memory digest verification and SPDX SBOM core exist.
+- **F2.1:** signed-catalog verification and explicit SPDX license-policy core exist. Production catalog publishing/refresh, independent authoritative-source reconciliation, protected production key custody, durable anti-rollback state and audited key rotation/revocation remain open.
+- **F3:** secure OS-isolated execution worker is not yet accepted. This is a mandatory gate.
+- **F4–F6:** autonomous project orchestration, verified build/artifact delivery and complete natural-language UX remain unfinished.
+
+**Safety invariant:** Do not download/install dependencies or execute generated project code on the host. Keep execution disabled until F3 has a real, independently reviewed isolation boundary and its acceptance tests pass. A child process, restricted folder or Windows Job Object alone is not a sufficient sandbox.
+
+## 4. Next actions — resume here
+
+1. Re-fetch the current branch head, PR #8, all relevant workflow runs and artifact metadata. Before this clarification, PR-head workflows `47619305686` (Windows/security) and `47619305715` (Android) were in progress for `265f02f`. The previous head `b85f8ae` completed both Windows/security workflow `47618696476` and Android workflow `47618696439` successfully. Verify the current-head workflows and the new exact-head runs created by this documentation update; never infer green status from an older SHA.
+2. Review the complete PR #8 diff against its stated recovery goal. Keep it Draft until its documented acceptance criteria, including owner physical-device checks where required, are satisfied.
+3. Reconcile stale entries in `DEVELOPMENT_CHECKPOINT.md`, `CODEX_PROGRESS.md`, `TEST_EVIDENCE.md`, `ACCEPTANCE_MATRIX.md` and `COGNITIVE_ROADMAP.md` without deleting historical evidence.
+4. Continue the highest-priority remaining Software Factory work: finish F2.1 operational trust lifecycle, then design, implement and independently review F3 OS isolation.
+5. Add focused regression and adversarial tests, run exact-head CI, fix failures and repeat verification on the corrected SHA.
+6. Proceed to F4 orchestration, F5 verified ZIP/EXE/APK delivery and F6 conversational UX only behind their acceptance gates.
+
+## 5. Session operating rules
+
+- Start with a read-only preflight; preserve all uncommitted owner work.
+- Use ChatGPT/repository tools and deterministic scripts for analysis, docs, source review and supported edits. Reserve Codex local execution for tasks that truly need its local Windows/Android/device environment.
+- Do not waste credits repeating discovery or already-passing tests on the same SHA.
+- Work in coherent, bounded batches. After each batch, select the next unblocked task automatically; do not wait for the owner to say "continue".
+- Before stopping, write the exact next action and evidence here. Never state that development will continue in the background if no persistent worker is actually running.
+- Ask the owner only for real blockers or explicit approvals for payments, external submissions, destructive changes, credentials, production signing/deployment or physical-device acceptance.
+
+## 6. New-chat recovery and canonical prompt
+
+The full and only master prompt is `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`. Root `AGENTS.md` instructs Codex to read it automatically whenever the repository is opened as the active workspace. The owner should not need to paste the full prompt again.
+
+If a new chat needs an explicit start signal, send only:
+
+> Resume maenish-ai/YourAssistantAgent from AGENTS.md, docs/CONTINUOUS_DEVELOPMENT_PROMPT.md and docs/SESSION_HANDOFF.md. Verify the live GitHub state and continue the next unblocked task automatically. Do not ask me to repeat requirements or say "continue" between normal batches. Start working now and checkpoint before any interruption.
+
+A repository URL pasted into a chat without workspace or connector access does not itself guarantee file access or automatic execution. The repo must be opened/connected as the active workspace, and a new chat still needs a user message to begin.
+
+## 7. Documentation continuity commit
+
+- Initial continuity commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f) added root `AGENTS.md`, this handoff and the reusable prompt; follow-up documentation corrections were committed in [`a9bae8839e8c2646365a298a62e83c23df6a7f6a`](https://github.com/maenish-ai/YourAssistantAgent/commit/a9bae8839e8c2646365a298a62e83c23df6a7f6a).
+- These continuity commits change documentation only; no application source or test code changed.
+- The current PR head may move as this handoff is updated. Always fetch the live head and its CI; the successful Windows/Android evidence above remains tied to code-bearing parent `95e1080`.
+
+
+**Live-head reminder:** this handoff is intentionally not self-referential. The commit that updates this file becomes the new branch head, so the exact current branch SHA must always be fetched from GitHub when a new session starts. The last verified runtime/code SHA remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; continuity updates after it are documentation-only unless a later source diff proves otherwise.
+
+
+## 8. Canonical master prompt consolidation — 2026-12-06
+
+- Expanded `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` into the single full master operating prompt. It consolidates the previous autonomous-development prompt with the new cross-chat bootstrap and persistent handoff rules.
+- Updated root `AGENTS.md` so the master prompt is read first in every repository workspace session, followed by this handoff and the project evidence/specification documents.
+- Updated `MASTER_PROJECT_SPEC.md` to reconcile the integration target with the current reviewed-PR policy: develop on `codex/cognitive-development`, integrate to `main` through reviewed PRs, and never push directly to `main`.
+- This batch is documentation-only; it does not change application or test source. The last code-bearing/tested commit remains `95e1080`.
+- Before this cleanup-only handoff correction, PR #8 pointed to `265f02f`; Windows/security run `47618570758` and Android run `47618570727` were in progress. Verify their conclusions and any runs for the new handoff commit.
+- Next action: verify the new PR-head CI, then resume the previously recorded PR #8 review and remaining F2.1/F3 work. Do not re-plan from scratch.
+
+
+## 9. Standing milestone-to-main publication instruction — 2026-12-06
+
+The owner has explicitly instructed that every major development milestone and every independently complete feature/fix that is genuinely ready should be published to GitHub and integrated into `main` promptly. This is standing authorization for normal milestone PR merges after the exact PR-head tests, applicable acceptance criteria, required reviews and branch-protection checks all pass. Do not ask for a separate routine confirmation at each milestone.
+
+- Never push directly to `main`; use a reviewed PR from `codex/cognitive-development`.
+- Do not merge while any relevant check is pending, cancelled, failed or tied to another SHA.
+- After merge, verify the new `main` SHA, post-merge CI/build/smoke checks, and record PR/merge/workflow/artifact evidence.
+- Keep `main` as the latest accepted, buildable, runnable integration line.
+- This authorization does not cover production release/deployment, signing, paid services, purchases, destructive actions or external submissions; separate approval remains required.
+- Existing PR #8 remains Draft until its own previously documented acceptance requirements are met; this new policy does not waive them.
+- This documentation-only batch does not change application or test source. Before this update, the PR head was `265f02fdb7e2e8dec1aef04369692705066497b0`; Windows/security workflow `47618696476` and Android workflow `47618696439` were still in progress. Verify the new exact-head CI after the commit.
+
+
+## 2026-12-06 — live reconciliation after master-prompt bootstrap
+
+This section supersedes earlier pending/in-progress CI statements above. The live state was rechecked against GitHub before this documentation checkpoint.
+
+### Exact repository and PR state
+
+- Source branch before this documentation batch: `codex/cognitive-development` at `ee8eb7e65d5cccebe06d6a2896c873aae528df40`.
+- `main` and PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) remains **open and Draft**, head `ee8eb7e65d5cccebe06d6a2896c873aae528df40`; review list and blocking review threads are empty.
+- The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; `ee8eb7e65d5cccebe06d6a2896c873aae528df40` is documentation-only relative to that code-bearing source.
+- PR #8 changes the long-task recovery API, bounded SQLite checkpoint query, Android history pagination/resume-preview UI and their regression tests. Static diff review found no obvious blocking defect. This is not an independent security review.
+- Do not merge PR #8 yet: owner physical-device acceptance remains open. Hosted emulator success does not satisfy that gate.
+
+### Exact-head hosted evidence for `ee8eb7e65d5cccebe06d6a2896c873aae528df40`
+
+- [Windows/security workflow 47619391505](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505): **1,437 passed, 2 skipped, 0 failed**. Dependency/static-security job, `pip-audit`, Bandit, `compileall`, `actionlint`, application startup checks, Windows packaging, packaged EXE startup and Inno Setup completed successfully. Authenticode signing was skipped.
+- [Android workflow 47619391466](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466): Gradle tests, lint, Debug and unsigned Release builds, and API 35 emulator startup completed successfully. Android release signing was skipped.
+- Windows Setup artifact [15975380835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505/artifacts/15975380835): 55,228,713 bytes; GitHub digest `sha256:ab6300d9c237fdb4176bfc76530a12ef91843caec78b444ceb95ef9b2dc89256`.
+- Android unsigned Release artifact [15974732189](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974732189): 127,338,762 bytes; GitHub digest `sha256:4c4ec765c33f10240e5d0ceb1433c7591f17564045aaa3af846317b28ae24133`.
+- Android Debug artifact [15974619019](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974619019): 128,870,878 bytes; GitHub digest `sha256:e867f90c101cbe6b011ff83f2f5ca60d905c67835119f96bcb8b5eb54b1c01a6`.
+- These are hosted CI and emulator artifacts, not signed production releases or physical-device acceptance. No local command or physical-device test was run in this ChatGPT session.
+
+### F2.1 operational trust lifecycle — updated finding
+
+The offline Ed25519 verifier, strict SPDX parser and fail-closed dependency policy are integrated. Exact-head Windows/security and Android CI above passed. F2.1 production acceptance remains open.
+
+A schema gap must be resolved before implementing the live publisher: catalog v1 stores one SHA-256 and one license expression per normalized package name/version, while a PyPI release can contain multiple distribution files with different hashes and distribution-specific Core Metadata. The manifest/lock pins a hash, so the publisher/catalog must map that exact hash to an exact distribution and its verified metadata. Do not infer one project-wide license from PyPI's upload-time project summary. See the operational design and acceptance requirements appended to `docs/FACTORY_TRUSTED_CATALOG.md`.
+
+The publisher design must use PyPI's per-file release metadata and, when available, the hash-verified PEP 658/714 `.metadata` sidecar for `License-Expression`; use OSV's PyPI package/version query plus PyPI release-specific vulnerability data, preserving unknown status when sources are unavailable or inconsistent. Durable trust state must persist per-catalog sequence and payload digest, reject rollback and same-sequence equivocation, and support protected root/online signing keys, audited rotation and emergency revocation.
+
+### Environment boundary and next action
+
+No exact local checkout or local Windows/Android execution environment is exposed in this session. Therefore this batch is limited to GitHub repository/CI review and documentation; no executable source or test files were changed. Restore an exact checkout matching the then-live development head before implementation.
+
+Next: implement the artifact-aware catalog schema/publisher and durable trust lifecycle with deterministic source fixtures, persistent anti-rollback/equivocation tests, protected trust-bundle rotation/revocation tests and independent review. Keep dependency acquisition and generated-code execution disabled. Then proceed to F3 OS isolation as a separate mandatory security gate. Re-fetch the live branch head on resume; this handoff does not attempt to predict its own future commit SHA.
+
+
+## 2026-12-06 — live reconciliation after exact-head CI on `4c0bc9fe`
+
+This is the newest handoff entry and supersedes older pending/in-progress workflow statements above.
+
+### Live GitHub state
+
+- Development branch `codex/cognitive-development`: source head before this handoff commit `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`.
+- `main` and PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- [PR #8](https://github.com/maenish-ai/YourAssistantAgent/pull/8) remains open and Draft; head is `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`, base is `main`. GitHub reports mergeable, but no review submissions or review threads are present. Keep Draft and do not merge: owner physical-device acceptance remains open.
+- PR #8's source changes remain the long-task recovery API, bounded SQLite checkpoint snapshot/pagination, Android review history/resume-preview UI and focused regression tests. Static review of the complete available diff found no obvious blocker; this is not an independent security review.
+- The latest code-bearing source is still `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` is documentation-only relative to it.
+
+### Exact-head hosted CI for `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`
+
+- [Windows workflow 47624651731](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731): **1,435 passed, 4 skipped, 0 failed**. Application startup, the full Python suite, lexical-memory probe, cloud-only payload check, app-folder packaging, packaged EXE startup, Inno Setup installer and SHA-256 generation succeeded.
+- Its dependency/static-security job passed: `pip-audit` reported no known vulnerabilities, Bandit reported no issues at configured thresholds, `compileall` and `actionlint` passed. The Windows artifact is not Authenticode-signed.
+- Windows Setup artifact [15977286638](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731/artifacts/15977286638): 55,232,608 bytes; GitHub digest `sha256:2bcda83322ebde0125a12afd20da2e91a145e9fd4c10f5157c114d5dd452206f`.
+- [Android workflow 47624651743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743): `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` and API 35 emulator installation/startup of `MainActivity` succeeded.
+- Android Debug artifact [15977032991](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15977032991): 128,870,877 bytes; digest `sha256:42f6d69cd72c90421b8e10fd4e16c149a7f4528c6f67b40da579264eedb5594a`.
+- Android unsigned Release artifact [15976958577](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15976958577): 127,338,762 bytes; digest `sha256:7d0988e1eb8b075ab411e5b12fd95358c0c1505ab40b2d5f145c91e3590f8cb6`.
+- Android release signing was not configured; the Release APK is unsigned. Emulator startup is not physical-device acceptance. Artifacts expire 2027-01-05.
+
+### F2.1 and implementation boundary
+
+- Strict SPDX parser/policy code is included in the code-bearing source and is covered by the exact-head run above because this head changes documentation only.
+- F2.1 production acceptance remains OPEN: artifact-aware PyPI distribution schema, verified per-file Core Metadata, authoritative publisher/source reconciliation, durable sequence-plus-payload-digest anti-rollback/equivocation state, protected trust-root custody, audited key rotation and emergency revocation are not implemented/accepted.
+- F3 OS isolation remains a separate mandatory gate. Dependency installation and generated-code execution remain disabled.
+- This ChatGPT session has authorized GitHub repository/CI access but no exact local checkout. Root `AGENTS.md` and the canonical prompt require repository/CI review and documentation-only work until an exact checkout is restored. No executable source was edited and no local test was run in this session.
+
+### Next action
+
+Restore an exact local checkout at `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` on `codex/cognitive-development`, first inspecting `git status` and preserving any owner changes. Then implement the artifact-aware F2.1 catalog/publisher with deterministic source fixtures and durable anti-rollback/equivocation tests; keep package acquisition/execution disabled. Continue to F3 only after F2.1 operational review. Re-fetch the live branch head because this handoff update advances it.
+
+
+## 2026-12-06 — latest owner instruction: development branch only, one final merge
+
+This entry supersedes the earlier Section 9 “Standing milestone-to-main publication instruction” and every older instruction in this handoff that says to merge each ready milestone into `main`.
+
+### Binding publication rule
+
+- Keep **all** ongoing code, tests, fixes, documentation and coherent commits on `codex/cognitive-development`.
+- Do not merge individual milestones or standalone features into `main`; do not create intermediate PRs targeting `main`.
+- Keep `main` unchanged until the entire project satisfies the full completion definition in `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`, including F0–F6, required physical/platform acceptance, independent F3/security review, artifact verification and all required CI/reviews.
+- Existing PR #8 remains Draft and is the current candidate for the **single final integration PR**. Continue updating the development branch; do not mark PR #8 ready or merge it while any project work or acceptance gate remains open.
+- At full completion, use one reviewed PR from `codex/cognitive-development` to `main`, pass all checks on the exact final PR head, satisfy branch protection and required reviews, then merge once and verify post-merge CI/build/smoke checks. Do not push directly to `main` or bypass required reviews.
+- This latest owner instruction supersedes the earlier 2026-12-06 milestone-merge decision. Historical entries are retained only as history.
+
+### Live state before this documentation-only policy correction
+
+- Development branch / PR #8 head: `244bf441dc6bde7c1be9f54bedafd75d78fde682`.
+- `main` / PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8: open, Draft, mergeable; no submitted reviews or review threads. Keep it Draft.
+- Latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; `244bf441dc6bde7c1be9f54bedafd75d78fde682` is documentation-only relative to it.
+
+### Exact-head CI for `244bf441dc6bde7c1be9f54bedafd75d78fde682`
+
+- [Windows/security workflow 47626673142](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673142): **1,436 passed, 3 skipped, 0 failed**. Dependency/static-security job passed; `pip-audit` reported no known vulnerabilities, Bandit reported no issues at configured thresholds, and `compileall` plus `actionlint` passed. Windows startup checks, EXE packaging/startup, Inno Setup installer and SHA-256 generation passed.
+- Windows Setup artifact [15978282215](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673142/artifacts/15978282215): 55,233,151 bytes; digest `sha256:5ea0302f6918a6d20bb6b3b42626b87f6b6657e7524187013944d2c4a85a5fb3`. Authenticode signing was skipped; this is not a signed production release.
+- [Android workflow 47626673174](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174): Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup of `MainActivity` passed.
+- Android Debug artifact [15977672485](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174/artifacts/15977672485): 128,870,879 bytes; digest `sha256:6df388457df03fd252eb6caae3ed837ca078322674167d31a649fc9045ee2cae`.
+- Android unsigned Release artifact [15977851998](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174/artifacts/15977851998): 127,338,762 bytes; digest `sha256:ab181ec8a8241f92b4673ea86bcf866ca713e9f00c18bc9b34c4f34e47a93713`. Release signing was skipped because no release key was configured.
+- Both workflows completed successfully on the exact SHA `244bf441dc6bde7c1be9f54bedafd75d78fde682`. Artifacts expire 2027-01-05. Hosted CI/emulator evidence is not physical-device acceptance, live-provider acceptance or independent security review.
+
+### Current engineering state and next action
+
+- F0–F2.1 verifier/policy core exists. F2.1 production publisher, artifact-aware per-file metadata, authoritative source/advisory reconciliation, durable anti-rollback/equivocation state, protected trust-root custody, audited rotation/revocation and independent review remain open.
+- F3 OS isolation remains a mandatory gate. Dependency installation and generated-code execution stay disabled.
+- The current container does not have a local checkout. A direct Git clone attempt could not resolve `github.com`; therefore this batch is limited to authorized repository/CI review and documentation. No executable source or test code was edited and no local tests are claimed. Per root `AGENTS.md`, executable-code changes wait for an exact matching local checkout.
+- Next unblocked engineering task after the exact checkout is available: implement the artifact-aware F2.1 catalog schema/publisher and durable trust lifecycle with deterministic fixtures/tests; keep package acquisition/execution disabled, then proceed to the independent F3 OS-isolation gate. Continue other repository/CI review and documentation without asking the owner to repeat requirements.
+
+
+## 2026-12-06 — exact-head CI and F2.1 trust-state threat review
+
+This entry follows the one-final-main-integration policy above. All development remains on `codex/cognitive-development`; PR #8 stays Draft; `main` is not changed.
+
+### Live GitHub state before this documentation batch
+
+- Development branch / PR #8 head: `36502651588c7458168c746a43b50824b928d93e`.
+- `main` / PR #8 base: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open/Draft and mergeable. Do not mark ready or merge before the entire project is accepted.
+- This head is documentation-only relative to the latest code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Exact-head CI for `36502651588c7458168c746a43b50824b928d93e`
+
+- [Windows/security workflow 47628369982](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982): **1,436 passed, 3 skipped, 0 failed**. `pip-audit` found no known vulnerabilities; Bandit found no issues at configured thresholds; `compileall` and `actionlint` passed. Startup checks, bilingual lexical-memory acceptance probe, cloud-only runtime payload check, app-folder packaging, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Windows Setup artifact [15978976977](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982/artifacts/15978976977): 55,231,599 bytes; digest `sha256:c2dbdba92c9fe8e6bfa5e06665fa600c443b8895b1605b66b6990e06b434cf52`. Authenticode signing was skipped.
+- [Android workflow 47628369981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981): Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup of `MainActivity` passed.
+- Android Debug artifact [15978369560](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15978369560): 128,870,876 bytes; digest `sha256:07fd18b565c369d3b1fdc38cf54fee392a6c515274c59ac337bc0bb497596ddc`.
+- Android unsigned Release artifact [15979141058](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15979141058): 127,338,762 bytes; digest `sha256:f0c2174a5702d472c39268670c51739be43d0b21d2b221b7d174d09bf3945480`. Android release signing was skipped because no key was configured.
+- All Windows, Android and CI-retention jobs completed successfully on this exact SHA. Artifacts expire 2027-01-05.
+
+### F2.1 source-review finding — anti-rollback storage
+
+- The existing named-secret store is AES-GCM encrypted and atomically replaced, but capped at 8 KiB and has no compare-and-swap writer coordination.
+- The encrypted SQLite profile store offers transactions and atomic snapshots, but app backups include both config and data trees and restore those files/database. Profile-only sequence state can therefore be rolled back by restoring an older authenticated backup.
+- Do not treat a sequence in `SecurityManager.save_secret` or the profile database as rollback-resistant. F2.1 requires a local encrypted ledger plus an independent monotonic anchor outside app backups (hardware-backed counter or independently operated append-only witness, subject to feasibility/security review). Missing/stale/rolled-back anchor must fail closed.
+- Preserve sequence+payload-digest semantics and test full profile-backup rollback, database snapshot rollback, concurrent compare-and-swap, restart, missing/corrupt anchor and same-sequence equivocation. See `docs/FACTORY_TRUSTED_CATALOG.md`.
+
+### Current engineering boundary
+
+- F2.1 artifact-aware PyPI publisher, distribution-specific Core Metadata, authoritative advisory reconciliation, production trust-root custody, durable anti-rollback/equivocation, audited key rotation/revocation and independent review remain open.
+- F3 OS-isolated worker remains unavailable by default and mandatory before dependency installation or generated-code execution.
+- The current runtime still has no exact local checkout. GitHub repository/CI review and documentation are available, but a local clone could not reach GitHub because outbound network/DNS is blocked. No executable source or test code was edited locally or claimed as locally tested. Per canonical prompt, executable changes wait for an exact matching checkout.
+- Next code task once the exact checkout exists: implement the artifact-aware catalog/publisher and local ledger + independent monotonic anchor with deterministic fixtures; keep package acquisition/execution disabled. Then proceed to F3 OS isolation and the remaining platform/cognitive acceptance gates.
+
+
+## 2026-12-06 — owner-facing communication cadence
+
+The owner explicitly asked for uninterrupted autonomous work and no repeated progress reports. Do not send routine status-only messages after small batches and do not ask whether to continue. Keep the repository records current silently. Report only at a major verified milestone, a genuine blocker requiring owner action/authorization, or final completion. This preference does not authorize bypassing the canonical local-checkout, testing, security or review gates.
+
+## 2026-12-06 — latest live head `9d8761b87fe44907d2699d2e8b90350acf7419ac`: Windows CI regression isolated
+
+### Current repository state
+- Development branch and PR #8 head: `9d8761b87fe44907d2699d2e8b90350acf7419ac`.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open, Draft and mergeable. Do not mark ready or merge.
+- This latest head changes only `.github/workflows/bootstrap-development-checkout.yml`: the pinned wheel snapshot step now downloads the complete `requirements-dev.txt` set rather than three hand-picked packages.
+
+### Exact-head CI
+- Android [workflow 47652674785](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674785): **success**. API 35 emulator startup, Gradle unit tests/lint/Debug+Release build completed. Android release signing/upload were skipped because the release key is not configured.
+- Windows [workflow 47652674670](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674670): **failure**, despite dependency/static-security job success. Test summary: **1,436 passed, 1 failed, 2 skipped**. The sole failure is `tests/test_packaging_branding_v143.py::test_android_and_windows_have_separate_nonduplicated_workflows`.
+- Exact failure cause from the Windows log: the test asserts the workflow directory contains exactly `build-android.yml` and `build-windows.yml`; the newly added `bootstrap-development-checkout.yml` makes that hard-coded exact-list assertion stale. This is a test-maintenance regression, not evidence that the Android/Windows workflows are duplicated. The test should assert that the two platform workflow files exist and remain distinct, while explicitly allowing/ignoring the bootstrap workflow.
+- Because the Windows test job failed, packaging, EXE smoke test, installer and artifact upload were correctly skipped. Do not report a Windows build artifact for this head.
+- Windows dependency/static security job passed. This does not override the failed full Windows workflow.
+
+### Checkout recovery path and next engineering action
+- A bootstrap workflow now exists at `.github/workflows/bootstrap-development-checkout.yml`; it exports an exact Git bundle and a wheelhouse as short-lived Actions artifacts when that workflow is triggered by a push changing itself. The latest observed run list did not contain a bootstrap run for `9d8761b...`; do not assume the bundle exists until the run and artifacts are actually fetched.
+- First restore the exact source checkout using the bootstrap bundle/wheel artifacts when available; verify bundle HEAD equals the live branch SHA and verify the wheelhouse manifest. Do not use an older artifact or infer the checkout path.
+- Once exact checkout is restored, fix the brittle workflow-list test (assert required platform workflows rather than an exact directory listing), run the focused test, then the full suite, static/security checks, Windows packaging/installer and Android emulator CI on the new exact head.
+- Continue F2.1 publisher + independent anti-rollback anchor, then F3 OS isolation and remaining acceptance gates. Dependency acquisition/execution stays disabled until F2.1 and F3 are independently accepted.
+- No executable source/test change was made in this review; the exact local checkout is still not confirmed. The one known Windows CI failure is recorded as an active blocker, not silently waived.
+
+
+## 2026-12-06 — latest verified development state
+
+
+- Code-bearing head: `b4e35a657fde6a890391ec2df9a02639b75e8fc9` on `codex/cognitive-development`. The only non-document change since the restored source snapshot `9d8761b87fe44907d2699d2e8b90350acf7419ac` is `tests/test_packaging_branding_v143.py`.
+- Fixed the brittle inventory assertion: require `build-android.yml` and `build-windows.yml`, read those workflows by name, and permit independent workflows such as `bootstrap-development-checkout.yml`. No workflow was removed.
+- Local focused packaging/branding tests: 4 passed. Local factory suite: 126 passed. Full local Linux suite: 1,426 passed, 13 skipped, 1 third-party pytest deprecation warning. `launcher.py --self-test`, both browser-extension Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows run `47665155873` (run 533): success. Python suite: 1,437 passed, 2 skipped. Dependency audit: `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues. Startup self-test, cloud-only payload check, packaged EXE startup check, installer build and SHA-256 generation all passed.
+- Windows artifact `15994393800` (`YourAssistantAgent-Windows-Setup-v6.0.0`): 55,224,421 bytes; uploaded archive SHA-256 `2f9e0ff95861b51eb8b8b93adc7e7623470f199e3a99af1c0458e551d0f01363`. Downloaded and re-hashed the archive; digest matched. Inner installer EXE SHA-256 `373aca9210d0c095d0155e032bbb6a4909e996591712307614e9293dfc811baf` matched its sidecar. Authenticode signing was skipped; this is not a signed production release.
+- Exact-head Android run `47665155869` (run 456): success. Gradle tests, lint, build and Android 35 emulator startup smoke test passed. Debug artifact `15994148716` archive SHA-256 `c874239061295e85a7426488fa7cfde200e26450336140996eb786b69f8b8d8c`; unsigned release artifact `15994651097` archive SHA-256 `19fe0395e3da450b38341e81362eb2cfae11dc8af96995e7ffd58399e3cf5e8c`. Both downloaded archives matched GitHub artifact digests and both APK ZIPs passed integrity checks.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release was performed. Physical-device acceptance and signing remain open.
+- Next: continue F2.1 with artifact-specific PyPI metadata, authoritative PyPI/OSV ingestion and an independently protected anti-rollback/equivocation anchor; then F3 OS isolation and remaining platform acceptance. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+
+## 2026-12-06 — current F2.1 source parser checkpoint
+
+
+- Code-bearing branch head: `937891687e6b08046ad65e0b15a3e864ec5814c9` (PR #8 remains Draft). Added `src/yaa_lite/factory/catalog_sources.py`, public SPDX expression normalization, factory exports, and 22 parser/collector tests.
+- PyPI parser: strict bounded JSON, duplicate-key rejection, exact files.pythonhosted.org HTTPS URL validation, per-artifact file and Core Metadata SHA-256, Core Metadata 2.4–2.6, exact normalized Name/Version, mandatory SPDX License-Expression, and duplicate filename/URL/digest rejection. Legacy project-level License is not used.
+- Lock matching now has a pure helper that resolves exact normalized name/version/SHA-256 to one artifact and rejects yanked artifacts.
+- OSV querybatch collector validates result counts and advisory IDs, follows per-query page tokens with a 32-page cap, records response hashes, and fails closed on incomplete pagination. Reconciliation reports clear only when both complete sources are empty; mismatches or incomplete evidence remain unknown.
+- The parser performs no network I/O, archive download, installation, or code execution. HTTP/TLS/redirect allowlisting, source retrieval timestamps, OSV alias-detail reconciliation, signed schema v2, publisher key custody, and an independently protected anti-rollback anchor are not implemented yet.
+- Local validation: 22 new tests passed; all factory tests: 148 passed; full Linux suite: 1,448 passed, 13 skipped, 1 third-party pytest warning. `launcher.py --self-test`, browser-extension Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows and Android CI for `937891687e6b08046ad65e0b15a3e864ec5814c9` was triggered and is pending/in progress at this checkpoint. Do not claim hosted CI success until both workflows complete.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; no merge or release. Keep dependency acquisition and execution disabled until the signed artifact-level catalog, anti-rollback/equivocation protection and F3 OS isolation are implemented and accepted.
+
+
+## 2026-12-06 — latest verified F2.1 checkpoint
+
+
+- Code-bearing head: `c8d1c5a635219c9de44ba7090558c16e9cd31824`. `catalog_sources.py` adds bounded, strict PyPI release parsing with artifact-specific Core Metadata sidecar hash verification and SPDX License-Expression checks; exact lock name/version/SHA-256 matching rejects yanked artifacts. OSV querybatch parsing follows per-query pagination, hashes source responses, and leaves incomplete or disagreeing source evidence unknown.
+- The source parser remains deliberately offline: no HTTP client, archive download, package installation or execution. Publisher timestamps/provenance envelope, redirect-safe transport, OSV alias-detail reconciliation, signed schema v2, protected signing-key custody and independent anti-rollback/equivocation anchor remain open.
+- Local Linux full suite: 1,451 passed, 13 skipped. Factory suite: 151 passed. New PyPI/OSV parser and bounds tests passed. Launcher self-test, Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows run `47670350977`: success; Python suite `1,461 passed, 3 skipped`; `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint passed; startup self-test, cloud-only check, packaged EXE startup, installer build and SHA-256 generation passed.
+- Windows artifact `15996772286`, 55,225,489 bytes: archive SHA-256 `769c43a6e63402495d5481f830eeb2fd0dc0aaf6219ad315b3625743d6570a70`. Downloaded archive hash matched. Inner installer EXE SHA-256 `46f1e461d1b0b313011af1b8ab8a67030a085489b340093a5628e97c2b556215` matched its sidecar. The installer is not Authenticode-signed.
+- Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
+- Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+## 2026-12-06 — F2.1 bounded source transport and exact-head verification
+
+### Live GitHub state
+- Development branch / PR #8 head: `4aeef66749ef265de2184bddd6c235feadd0ca3c`.
+- `main` / PR #8 base remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 remains open and Draft. Keep it Draft; the project is not fully accepted.
+- The latest source batch adds `src/yaa_lite/factory/catalog_transport.py`, exports its API from the factory package, and adds `tests/test_factory_catalog_transport.py`. It remains metadata-only: no distribution archives, dependency installation, package execution, or generated-code execution.
+
+### F2.1 transport implementation
+- Exact HTTPS allowlists: `pypi.org` release JSON, `files.pythonhosted.org` Core Metadata sidecars, and the fixed `api.osv.dev/v1/querybatch` endpoint.
+- Rejects redirects, userinfo, ports, query/fragment components, encoded path traversal and unapproved hosts/paths. TLS verification is explicit; environment proxy/.netrc inheritance is disabled.
+- Uses bounded connect/read timeouts, streaming reads, response size caps, strict Content-Length validation, and a 1 MiB outbound OSV request cap with at most 128 queries.
+- Captures retrieval time, parsed server Date, safe ETag/Last-Modified values and response SHA-256. Sanitizes request/stream errors and closes responses.
+- This is a transport primitive, not the complete catalog publisher. Publisher integration, source provenance envelope, OSV alias-detail reconciliation, signed artifact-specific catalog v2, protected signing-key custody, durable anti-rollback/equivocation anchor and audited rotation/revocation remain open.
+
+### Checkout recovery and test evidence
+- Added `workflow_dispatch` to `.github/workflows/bootstrap-development-checkout.yml` while preserving its push-path trigger. Bootstrap run [47672452067](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47672452067) succeeded on `a9434911744f97eea5755dcf222829caaed5f438`.
+- Downloaded exact checkout bundle artifact `15997625880` and pinned Python wheelhouse artifact `15997725641`; verified the bundle heads included the requested development branch and restored a clean local checkout at that SHA.
+- Local factory suite after the transport changes: **170 passed**, one third-party pytest deprecation warning. Python compileall, `launcher.py --self-test`, Node syntax checks for repository JavaScript files and `git diff --check` passed.
+- The full local Python suite did not complete within the available 300-second execution window; this is recorded as incomplete, not a test failure. The Windows hosted suite on the current exact head is the full-suite gate.
+- Exact-head Windows/security and Android CI for the previous clean checkout SHA `a9434911744f97eea5755dcf222829caaed5f438` both passed: [Windows 47672458481](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47672458481), [Android 47672458298](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47672458298).
+- Exact-head CI for current source head `4aeef66749ef265de2184bddd6c235feadd0ca3c` was triggered: [Windows 47673802461](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47673802461) and [Android 47673802525](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47673802525). Fetch final conclusions before treating this batch as hosted-CI verified.
+- The local full-suite timeout and current-head CI must remain distinct. Do not transfer green results from `a943491` to `4aeef667`.
+
+### Next actions
+1. Verify both current-head workflows `47673802461` and `47673802525` complete successfully on `4aeef66749ef265de2184bddd6c235feadd0ca3c`; inspect any failure and fix only on the development branch.
+2. Integrate the transport into a bounded F2.1 acquisition/publisher path that preserves per-response retrieval timestamps and digests for PyPI release JSON, every artifact Core Metadata sidecar, and each OSV page.
+3. Add OSV vulnerability-detail alias reconciliation and source disagreement/unknown tests.
+4. Implement the artifact-specific signed catalog v2 schema and release gate, then a durable sequence+payload-digest ledger with an independent monotonic anti-rollback/equivocation anchor and protected root/signer lifecycle. Keep all dependency acquisition and execution disabled until the trust path is accepted.
+5. Continue to the independent F3 OS-isolation gate. No child process, restricted folder or Job Object alone may be accepted as a sandbox.
+6. Keep `main` at `f238b2d`; one final reviewed merge only after the entire project and all required acceptance gates are complete.
+

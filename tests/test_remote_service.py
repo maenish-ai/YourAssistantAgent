@@ -3041,7 +3041,16 @@ def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(
     assert [run['uncertain_step'] for run in runs] == [1, None]
     details = assistant.recovery_task_snapshot(parent)
     assert details['continuation_id'] == str(child)
-    assert assistant.recovery_task_snapshot(child)['steps'][0]['tool'] == 'list_windows'
+    child_snapshot = assistant.recovery_task_snapshot(child)
+    assert child_snapshot['steps'][0]['tool'] == 'list_windows'
+    assert child_snapshot['resume_kind'] == 'inventory'
+    assert details['resume_kind'] is None
+    assert assistant.recovery_task_snapshot(uncertain)['resume_kind'] is None
+    assistant._active_inventory_runs.add(child)
+    try:
+        assert assistant.recovery_task_snapshot(child)['resume_kind'] is None
+    finally:
+        assistant._active_inventory_runs.remove(child)
     assert [item['id'] for item in assistant.recovery_queue_snapshot()['items']] == [str(uncertain), str(child)]
     assert assistant.recovery_task_snapshot(db.latest_desktop_run(other)['id']) is None
     assistant.text('/task_queue')
@@ -3053,3 +3062,41 @@ def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(
     assert report not in repr(db.recent_messages('hammer', session_id=session))
     reopened.update_session(session, is_private=True)
     assert reopened.desktop_recovery_queue(session) == []
+
+
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_recovery_checkpoint_keeps_earliest_uncertain_write_outside_recent_steps(tmp_path, encrypted):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = None
+    if encrypted:
+        security = SecurityManager(tmp_path / 'security')
+        security.setup('', mode='none')
+    path = tmp_path / 'checkpoint.sqlite3'
+    store = ChatDB(path, memory_security=security)
+    session = store.create_session('hammer')
+    run = store.start_desktop_run(session)
+    assert store.checkpoint_desktop_step(run, 1, 'list_windows', 'pending')
+    assert store.checkpoint_desktop_step(run, 2, 'type_text', 'unknown')
+    for step in range(3, 13):
+        assert store.checkpoint_desktop_step(run, step, 'list_windows', 'returned')
+    store.close()
+
+    reopened = ChatDB(path, memory_security=security)
+    try:
+        checkpoint = reopened.desktop_run_checkpoint(session, run)
+        assert checkpoint['uncertain_step'] == 2
+        assert checkpoint['step_count'] == 12
+        assert checkpoint['returned_count'] == 10
+        assert [step['step'] for step in checkpoint['steps']] == list(range(5, 13))
+        assert checkpoint['before'] == 5
+        older = reopened.desktop_run_checkpoint(session, run, before=checkpoint['before'])
+        assert [step['step'] for step in older['steps']] == list(range(1, 5))
+        assert older['before'] is None
+        assert older['uncertain_step'] == checkpoint['uncertain_step']
+        other = reopened.create_session('hammer')
+        assert reopened.desktop_run_checkpoint(other, run) is None
+        reopened.update_session(session, is_private=True)
+        assert reopened.desktop_run_checkpoint(session, run) is None
+    finally:
+        reopened.close()

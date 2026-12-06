@@ -410,3 +410,19 @@ Next bounded work:
 ### SPDX metadata correctness gate
 
 Before implementing the live publisher, strict SPDX identifier validation is required. The candidate now uses pinned `license-expression==30.4.4` / `boolean.py==5.0`, SPDX List 3.26, canonical alias normalization and exception-aware allowlisting. Custom LicenseRef/DocumentRef remains unsupported in catalog v1. Exact-head CI and pip-audit are pending.
+
+
+## 2026-12-06 — Software Factory F2.1 operational design correction
+
+The older statement that strict SPDX CI is pending is superseded for the code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: exact-head hosted CI on `ee8eb7e65d5cccebe06d6a2896c873aae528df40` passed Windows/security (1,437 passed, 2 skipped, 0 failed) and Android tests/lint/builds/API 35 emulator startup. Later documentation-only heads must be rechecked independently.
+
+The next F2.1 implementation gate is an artifact-aware catalog schema and live publisher. A PyPI release may contain multiple distributions with distinct file hashes and Core Metadata; `License-Expression` belongs to each distribution archive, not the project overall. The publisher must verify the per-file hash and PEP 658/714 metadata-sidecar hash, match the manifest's exact SHA-256 to one artifact, preserve unknown/ambiguous metadata as blocking, and reconcile advisory records from OSV/PyPI with freshness and source provenance.
+
+After that, implement protected per-catalog anti-rollback state storing both sequence and payload digest (reject lower sequence and same-sequence/different-digest equivocation), offline root and protected online signing-key separation, audited rotation, emergency revocation and deterministic recovery tests. Do not enable package installation or generated-code execution. F3 remains the separate mandatory OS-isolation gate and must receive independent security review before execution is enabled.
+
+
+## 2026-12-06 — software factory exact-head verification and next gate
+
+The current documentation-only head `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` passed exact-head Windows/security and Android hosted CI. Windows: 1,435 passed, 4 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, application startup and packaging passed. Android: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed. Exact artifact hashes are recorded in `docs/TEST_EVIDENCE.md`. The code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+The next implementation task remains the F2.1 artifact-aware catalog and authoritative publisher with verified per-file hashes/Core Metadata, advisory reconciliation, durable sequence-plus-payload-digest anti-rollback/equivocation state, protected trust-root lifecycle, rotation and emergency revocation. This session has no exact local checkout, so no executable source change is permitted under root `AGENTS.md`. Keep package acquisition/execution disabled and F3 OS isolation as a mandatory independent gate.

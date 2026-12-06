@@ -97,3 +97,68 @@ Older repository notes that say PR #2 is still Draft describe the pre-merge stat
 - Catalog v1 rejects custom LicenseRef/DocumentRef identifiers until the associated license text can be bound and independently reviewed.
 - PyPI currently reports no provenance attestation for these parser distributions. Pinning and pip-audit reduce but do not eliminate this supply-chain risk; record the caveat and do not claim provenance.
 - This change postdates tested code commit `01468df`; exact-head Windows/security and Android CI must pass before integration is considered verified.
+
+
+## 2026-12-06 — standing milestone publication and main integration
+
+**Decision:** Publish every independently complete major development milestone (and ready standalone feature/fix) to GitHub and integrate it into `main` promptly through a reviewed pull request, once its acceptance criteria and exact-head tests/CI pass.
+
+**Rationale:** Keep `main` continuously updated with the latest accepted, buildable and runnable product instead of postponing all integration until the end of the project.
+
+**Authorization:** The owner's instruction is standing authorization for routine milestone PR merges after required checks, reviews and branch-protection rules pass. Do not ask for a separate confirmation for each ordinary milestone.
+
+**Boundaries:** Never push directly to `main` or bypass branch protection. Do not merge pending, cancelled, failed or stale-SHA checks. Verify post-merge `main` build/smoke checks and record PR/head/merge SHAs, workflows and artifacts. This is not authorization for production deployment/release, signing, purchases, paid infrastructure, destructive changes or external submissions. Existing PR #8 must meet its own acceptance criteria before merge.
+
+
+### Clarification — GitHub code integration versus public release
+
+The standing milestone authorization applies to code integration into \`main\` through reviewed PRs after all required checks and reviews pass. It does not grant blanket authorization for public product releases, production deployment/signing, billing, purchases or other sensitive external actions. This distinction is explicit in Section 6 and Section 9 of the canonical master prompt.
+
+
+## 2026-12-06 — owner supersedes milestone merges with one final main integration
+
+**Decision:** All development, code, tests, fixes, documentation and coherent commits remain on `codex/cognitive-development`. Do not merge individual milestones or standalone features into `main`. Integrate the complete project into `main` once only, through one final reviewed PR, after the full project definition of completion and all required acceptance gates pass.
+
+**Authority:** This is the owner's latest explicit instruction and supersedes the earlier 2026-12-06 decision titled “standing milestone publication and main integration” and every older prompt/AGENTS/specification sentence that called for milestone-by-milestone merges. Preserve those earlier entries as historical records; do not continue applying them.
+
+**Execution:** Keep existing PR #8 Draft as the current candidate for the single final integration PR. Continue committing/publishing coherent batches to the development branch and running exact-head tests/CI there. Do not mark PR #8 ready or merge it while any project requirement or acceptance gate remains open. At full completion, update/retitle the one final PR as needed, satisfy exact-head checks, required independent reviews and branch protection, then merge once. No direct push to `main`, no intermediate main PRs, no force-push.
+
+**Current state at decision:** development head before this documentation batch `244bf441dc6bde7c1be9f54bedafd75d78fde682`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains open/Draft. The exact-head Windows/security and Android workflows for `244bf441dc6bde7c1be9f54bedafd75d78fde682` passed; evidence is recorded in `docs/TEST_EVIDENCE.md`. The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+**Scope boundary:** One final code merge does not authorize a production release, deployment, signing, paid infrastructure, purchases, destructive actions or external submissions; those retain their separate approval gates.
+
+
+## 2026-12-06 — profile-local encrypted storage is not a rollback anchor
+
+**Finding:** Current `SecurityManager.save_secret` is an encrypted, atomically replaced profile file with an 8 KiB limit and no compare-and-swap writer coordination. The encrypted SQLite store is transactional and protected at rest, but `crypto_backup._zip_payload` backs up both config and data trees and `_restore_plain` restores them. Restoring an older authenticated profile backup can therefore roll back local catalog sequence/digest state together with its profile security metadata.
+
+**Decision:** F2.1 must not treat a sequence stored only in the named-secret store or profile SQLite as rollback-resistant. Use a local encrypted transactional ledger **plus an independent monotonic anchor outside app backups** (hardware-backed counter or independently operated append-only witness, subject to platform feasibility and threat review). If no independent anchor is available, keep dependency release blocked and do not claim rollback resistance.
+
+**Required semantics/tests:** persist both `last_sequence` and `last_payload_sha256`; same-sequence/same-digest is idempotent, same-sequence/different-digest is equivocation and rejected, lower sequence is rollback and rejected, higher sequence advances through a recoverable atomic protocol. Test old profile/database backup restoration, missing/corrupt/stale anchor, concurrent CAS, restart and interrupted updates. This finding is a design gate, not implemented code.
+
+
+## 2026-12-06 — autonomous continuation with milestone-only owner updates
+
+**Decision:** Continue the agreed development workflow autonomously without routine progress-only messages after small batches. Keep persistent project records current during work. Contact the owner only for a major verified milestone, a genuine blocker that requires owner action/authorization, or final completion. Never ask whether to continue or request repetition of an existing instruction.
+
+**Authority:** This is the owner's latest explicit communication preference and supplements the one-final-main-integration decision above. It does not waive security, checkout, test, review or approval gates.
+
+
+
+## 2026-12-06 — do not waive workflow inventory test regression
+The Windows CI failure at `9d8761b...` is caused by a brittle test expecting exactly two workflow YAML files after adding a third legitimate bootstrap workflow. Keep the bootstrap workflow; update the test to assert the required Android and Windows workflows exist and are distinct, rather than asserting the directory contains exactly two files. Treat the Windows run as failed until a new exact-head run passes. Packaging did not run; do not claim a Windows artifact for this head.
+
+
+## 2026-12-06 — workflow inventory test correction
+
+Keep the independent bootstrap workflow. The platform separation test must assert the presence and distinct responsibilities of the Android and Windows build workflows, not require the workflow directory to contain exactly two files. The corrected test passed locally and exact-head Windows and Android CI passed on `b4e35a657fde6a890391ec2df9a02639b75e8fc9`. Do not merge PR #8 or promote an installer release as part of this test-only correction.
+
+
+## 2026-12-06 — conservative source reconciliation
+
+The PyPI/OSV parser foundation must never label a release clear unless both source queries completed and both returned no advisory IDs. Until OSV alias details are collected and normalized, differing non-empty ID sets remain unknown rather than being guessed as affected or clear. No package acquisition or execution is authorized by this parser alone.
+
+
+## 2026-12-06 — source evidence parser boundaries
+
+Keep the PyPI/OSV source parser non-executing and transport-injected. Do not treat parsed source data as a trusted catalog until endpoint provenance and retrieval times are captured, redirects and hosts are strictly controlled, advisory aliases are reconciled, the artifact-specific payload is signed, and an independent anti-rollback/equivocation anchor accepts it. Incomplete or conflicting advisory evidence remains unknown. No dependency acquisition or execution is authorized by the parser.

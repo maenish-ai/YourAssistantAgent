@@ -142,3 +142,8 @@ The standing milestone authorization applies to code integration into \`main\` t
 **Decision:** Continue the agreed development workflow autonomously without routine progress-only messages after small batches. Keep persistent project records current during work. Contact the owner only for a major verified milestone, a genuine blocker that requires owner action/authorization, or final completion. Never ask whether to continue or request repetition of an existing instruction.
 
 **Authority:** This is the owner's latest explicit communication preference and supplements the one-final-main-integration decision above. It does not waive security, checkout, test, review or approval gates.
+
+
+
+## 2026-12-06 — do not waive workflow inventory test regression
+The Windows CI failure at `9d8761b...` is caused by a brittle test expecting exactly two workflow YAML files after adding a third legitimate bootstrap workflow. Keep the bootstrap workflow; update the test to assert the required Android and Windows workflows exist and are distinct, rather than asserting the directory contains exactly two files. Treat the Windows run as failed until a new exact-head run passes. Packaging did not run; do not claim a Windows artifact for this head.

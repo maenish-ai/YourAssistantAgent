@@ -951,3 +951,7 @@ Implement a native Windows handle-based no-overwrite quarantine publisher with o
 2. Next unblocked F3 slice: extend Windows backend-source measurement from top-level files to nested relative paths, opening and holding each directory component with `FILE_FLAG_OPEN_REPARSE_POINT`, rejecting reparse points at every level, and adding nested-path plus directory/file reparse-point tests. Do not enable worker execution.
 3. The real Hyper-V host broker remains blocked on an actual Windows/Hyper-V test host and independent review. Production CAS/witness provider selection, credentials and deployment remain blocked on explicit owner approval.
 4. Keep PR #8 Draft, keep `main` unchanged, preserve ZIP open/edit/repack and all existing Windows/Android functionality, and continue deleting only unneeded completed workflow runs.
+
+
+### Bootstrap dispatch note — 2026-12-07
+The multi-file Git Data API checkpoint commit `b985e23420bc2bcdb832fa3ed759836fd1b206ff` did not produce a push-triggered bootstrap run. A follow-up documentation content commit is being used to trigger the existing push-based exact-checkout bootstrap. Windows and Android workflows ignore documentation-only changes; the exact-head bundle remains pending until the bootstrap run completes.

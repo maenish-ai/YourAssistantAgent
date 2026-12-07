@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Retain required CI evidence and remove obsolete workflow-run history.
 
-For each current workflow (Windows, Android and exact-checkout bootstrap), keep
-the newest successful run, newest valid completed non-success run, and newest
-active run. An active run whose required build/test/security jobs have all passed
+Across the current workflows (Windows, Android and exact-checkout bootstrap), keep
+the newest successful run per workflow, then fill a six-run evidence window with
+the newest completed non-success runs. Every active run is always preserved. An active run whose required build/test/security jobs have all passed
 is treated as the newest success for retention, even while its cleanup job is
 finishing. This avoids retaining the previous green run as an unnecessary duplicate.
 Workflow-parse failures and older completed duplicates are deleted. Completed runs
 from the retired standalone security workflow are also deleted now that its checks
-run inside the Windows workflow. Active runs are never deleted; all runs on other branches, fork repositories and unrelated workflows are outside this cleanup job's ownership. The newest successful bootstrap
-is retained because it carries the exact Git bundle and pinned offline wheelhouse.
+run inside the Windows workflow. Active runs are never deleted; all runs on other branches, fork repositories and unrelated workflows are outside this cleanup job's ownership. The newest successful bootstrap is retained because it carries the exact Git bundle and pinned offline wheelhouse. Active runs may temporarily take the retained total above six.
 """
 from __future__ import annotations
 
@@ -151,8 +150,9 @@ def promote_active_runs_with_green_required_jobs(runs, jobs_by_run):
 
 
 def select_runs_to_keep(runs):
-    """Keep newest success, diagnostic failure and active attempt per development workflow."""
+    """Keep the six-run evidence window plus every active run, scoped to this branch."""
     keep_ids = set()
+    matching_by_workflow = {}
     for workflow_path in REQUIRED_WORKFLOW_PATHS:
         matching = [
             run for run in runs
@@ -161,21 +161,47 @@ def select_runs_to_keep(runs):
             and run.get("id") is not None
             and _is_managed_run(run)
         ]
-        categories = (
-            [run for run in matching
-             if (run.get("status") == "completed" and run.get("conclusion") == "success")
-             or run.get("_required_jobs_green") is True],
-            [run for run in matching
-             if run.get("status") == "completed" and run.get("conclusion") != "success"],
-            [run for run in matching if run.get("status") != "completed"],
-        )
-        for candidates in categories:
-            if candidates:
-                newest = max(
-                    candidates,
-                    key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
-                )
-                keep_ids.add(int(newest["id"]))
+        matching_by_workflow[workflow_path] = matching
+        green = [
+            run for run in matching
+            if (run.get("status") == "completed" and run.get("conclusion") == "success")
+            or run.get("_required_jobs_green") is True
+        ]
+        if green:
+            newest = max(
+                green,
+                key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
+            )
+            keep_ids.add(int(newest["id"]))
+
+    # Never delete an active run, even if that means temporarily exceeding six.
+    keep_ids.update(
+        int(run["id"])
+        for run in runs
+        if run.get("id") is not None
+        and run.get("status") != "completed"
+        and _is_managed_run(run)
+        and run.get("path") in REQUIRED_WORKFLOW_PATHS
+        and run.get("name") == EXPECTED_WORKFLOW_NAMES[run["path"]]
+    )
+
+    # Fill the remaining evidence slots with the newest completed non-success
+    # runs across all required workflows. Green baselines and active runs win.
+    diagnostics = [
+        run for workflow_runs in matching_by_workflow.values()
+        for run in workflow_runs
+        if run.get("status") == "completed"
+        and run.get("conclusion") != "success"
+        and int(run["id"]) not in keep_ids
+    ]
+    diagnostics.sort(
+        key=lambda run: (str(run.get("created_at") or ""), int(run["id"])),
+        reverse=True,
+    )
+    for run in diagnostics:
+        if len(keep_ids) >= 6:
+            break
+        keep_ids.add(int(run["id"]))
     return keep_ids
 
 

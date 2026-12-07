@@ -254,3 +254,37 @@ def test_green_active_run_on_another_branch_is_never_deleted():
     assert select_runs_to_keep(runs) == {2, 3, 4}
     assert select_runs_to_delete(runs) == []
     assert runs[0] not in select_runs_to_delete(runs)
+
+def test_completed_evidence_window_is_capped_at_six_and_keeps_latest_green_per_workflow():
+    runs = [
+        _run(1, "2026-12-01T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-01T00:00:02Z", path=ANDROID),
+        _run(3, "2026-12-01T00:00:03Z", path=BOOTSTRAP),
+        _run(4, "2026-12-02T00:00:01Z", path=WINDOWS, conclusion="failure"),
+        _run(5, "2026-12-02T00:00:02Z", path=ANDROID, conclusion="failure"),
+        _run(6, "2026-12-02T00:00:03Z", path=BOOTSTRAP, conclusion="failure"),
+        _run(7, "2026-12-03T00:00:01Z", path=WINDOWS, conclusion="cancelled"),
+        _run(8, "2026-12-03T00:00:02Z", path=ANDROID, conclusion="failure"),
+        _run(9, "2026-12-03T00:00:03Z", path=BOOTSTRAP, conclusion="failure"),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2, 3, 7, 8, 9}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {4, 5, 6}
+
+
+def test_all_active_runs_are_preserved_even_when_the_six_run_window_is_full():
+    runs = [
+        _run(1, "2026-12-01T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-01T00:00:02Z", path=ANDROID),
+        _run(3, "2026-12-01T00:00:03Z", path=BOOTSTRAP),
+        _run(4, "2026-12-02T00:00:01Z", path=WINDOWS, conclusion="failure"),
+        _run(5, "2026-12-02T00:00:02Z", path=ANDROID, conclusion="failure"),
+        _run(6, "2026-12-02T00:00:03Z", path=BOOTSTRAP, conclusion="failure"),
+        _run(7, "2026-12-04T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2, 3, 7, 4, 5}
+    assert 6 in {run["id"] for run in select_runs_to_delete(runs)}
+    assert 7 not in {run["id"] for run in select_runs_to_delete(runs)}
+
+

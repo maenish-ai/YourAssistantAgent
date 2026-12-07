@@ -473,3 +473,11 @@ A reusable signed provider-adapter conformance helper with a test-only SQLite si
 - The exact-head Windows/Android CI and artifact verification passed on commit `4d627b6`.
 - F3 is **not accepted for execution**: a real Hyper-V host broker has not been validated on a Windows/Hyper-V host, and a production independent CAS/witness provider has not been selected or approved.
 - Next unblocked implementation slice after exact-checkout bootstrap: extend Windows backend-source measurement to nested relative paths using no-follow opens for every directory component; reject directory and file reparse points; add Windows-specific tests. Keep worker execution disabled until host broker, independent witness and review gates are complete.
+
+## 2026-12-07 — Extended T0–T5 and S0–S7 dependency roadmap
+
+See ACCEPTANCE_MATRIX.md for the 14 new open gates and reproducible evidence requirements. Preserve existing phases and reuse existing contracts; do not create a duplicate orchestration engine.
+
+- First safe parallelizable lanes: inventory existing provider/tool contracts for T0, existing task/receipt contracts for S0; implement both in matching authorized checkout with focused tests.
+- T0 → T1 → T2 → T3 → T4 → T5. S0 → S1; S1 → S2, S3 and S5; S1 + T3 → S4; S1 + T2 → S6; S1–S6 + T5 + applicable F0–F6 → S7.
+- Any execution of discovered or generated third-party code remains gated by F3. External approvals, physical-device tests and independent security review are not waived. All gates remain open until evidence is recorded.

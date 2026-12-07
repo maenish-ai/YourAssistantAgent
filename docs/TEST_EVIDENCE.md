@@ -859,3 +859,11 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - Bootstrap [run 47781975540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781975540) passed. Authenticode and Android production signing were skipped.
 - Workflow cleanup deleted 2 older completed runs in Android and 1 more in Windows; the live Actions list contains exactly six protected runs (latest green Windows/Android/bootstrap plus latest diagnostic cancelled Windows/Android and failed bootstrap).
 - The local 32-client conformance patch is after this exact head: focused **106 passed, 7 skipped**; broad **471 passed, 7 skipped**; ten repeated 32-client stress runs passed. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The follow-up needs new exact-head CI.
+## 2026-12-07 — workflow-run retention safety correction (54d1636)
+
+- Source commit: 54d16364d22b1c89f4af989740c8acd0f4a40ea0.
+- Exact source restored from bootstrap artifact for 5c57267ec161fc23abc89f9fd2e3752b03f95479; bundle SHA-256 de7d2ddb77dc53d0f2e82a2666fd4a1e57223064c8bed0b39c1088b5f976d563. Python 3.13.5 wheelhouse: 39/39 SHA-256 entries verified; offline dependency installation passed.
+- Focused cleanup/worker/anchor/publisher tests: 53 passed, 6 skipped. Broad factory/worker/ZIP/file/backup: 467 passed, 7 skipped.
+- compileall, launcher self-test, browser-extension Node syntax, pip check and git diff --check passed.
+- Full repository pytest exceeded the 300-second execution limit at approximately 4% progress; this is a timeout, not a reported test failure or a full-suite pass.
+- Exact-head CI for 54d1636: Windows run 47786367159 and Android run 47786366977 were pending at checkpoint time. Parent Windows run 47785321253 was cancelled by concurrency; parent Android run 47785321186 passed.

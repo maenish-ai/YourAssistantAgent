@@ -1170,3 +1170,10 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Corrected in `734e1c2` by marking the POSIX test module as POSIX-only and adding a Windows-only explicit fail-closed test.
 - Exact-head Windows/security is now green: **1,599 passed, 16 skipped, 0 failed**. Exact-head Android Gradle/lint/build/API 35 emulator is green. All artifacts were downloaded and SHA-256 rechecked; details in TEST_EVIDENCE.
 - Keep PR #8 Draft and `main` unchanged. F3 is not production accepted: no Windows writer, independent CAS provider, real VM transport/lifecycle or independent security review.
+
+
+## 2026-12-07 — Groq redirect hardening
+
+- Disabled automatic redirects for Groq API calls and added explicit 3xx rejection before response parsing. This prevents credential-bearing requests from being replayed to a redirect destination.
+- Added five redirect tests (301/302/303/307/308). Local evidence: 67 provider/runtime tests passed; 300 factory passed / 2 skipped; 436 combined regressions passed / 2 skipped; compileall/startup/Node/pip checks passed.
+- Full local Linux suite timed out and is not claimed. Exact-head CI must run on the redirect patch.

@@ -770,3 +770,11 @@ Publish the POSIX-test skip marker and Windows fail-closed guard with the update
 
 ### Next unblocked engineering gate
 Design the production CAS-provider conformance contract and Windows native handle-based quarantine writer. Do not select/deploy paid infrastructure or claim production anti-rollback without owner authorization and independent review. Continue other unblocked cognitive/platform tasks in parallel only when they preserve existing APIs and features.
+
+
+## 2026-12-07 — Groq redirect security hardening (local patch awaiting publication)
+
+- Source review found the Groq adapter used Requests' default redirect behavior while sending a bearer API key. Custom OpenAI-compatible and Anthropic adapters already disabled redirects; Groq did not.
+- Local patch adds `allow_redirects=False`, rejects every 3xx before response parsing and logs only the status code. Five tests cover 301/302/303/307/308 and verify a single request/no secret or Location leakage.
+- Local exact-base-plus-patch results: 67 provider/runtime tests passed; 300 factory tests passed / 2 skipped; 436 combined regressions passed / 2 skipped; compileall/startup/Node/pip/diff checks passed. Full Linux suite attempt timed out and is not claimed.
+- Prior parent `734e1c2` Windows and Android hosted workflows passed. The redirect patch is not yet published and has no hosted CI evidence. Next action is publish to the development branch and require exact-head CI. Keep PR #8 Draft and main unchanged.

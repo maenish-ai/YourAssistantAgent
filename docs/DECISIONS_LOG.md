@@ -232,3 +232,8 @@ Keep POSIX directory-descriptor/hard-link publisher tests off Windows runners. A
 - The POSIX no-follow/no-overwrite writer remains a prototype and fails closed on Windows. POSIX tests skip on Windows; a dedicated Windows-only guard test verifies this boundary.
 - Exact-head Windows/Android CI for `734e1c2` passed; artifact hashes are recorded in `docs/TEST_EVIDENCE.md`.
 - This does not authorize execution or mark F3 accepted. Production independent CAS, native Windows publisher, real VM/transport and independent review remain required.
+
+
+## 2026-12-07 — no automatic redirect for credential-bearing Groq calls
+
+The Groq adapter must set `allow_redirects=False` and reject 3xx responses before parsing them. A bearer credential must never be automatically replayed to a redirect target, including a same-host path redirect. Logs must not include the Location header or secret. Keep this invariant covered by redirect-status tests.

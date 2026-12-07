@@ -791,3 +791,11 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - Re-downloaded and re-hashed all exact-head artifacts. Windows outer/inner hashes: `0f314d3ffbdd000cf80fd239de0d5534a5413bf43369095a8a88247a9c7c2bc5` / `1852009ae3401697ecd7e3f8421110f43dd0ddf8a54f3db48e197d6038b0a96e`. Android Debug outer/inner: `a48113ec1f4e0d9438d6b1f820ce0acb2ec4f5671f9306ef0506620c1df8381c` / `ef66eb1c8c467ba1dc654de27c8c03353e6575a4fe409a064d330954d9e413ab`. Android unsigned Release outer/inner: `ef482ec2a5ab1061a36bb4ae93c19b279700f94add9e91c39de7f9fa12114029` / `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
 - Local exact-source regression: 32 focused worker tests passed / 1 skipped; 300 factory passed / 2 skipped; 436 combined regressions passed / 2 skipped. Static/startup checks passed.
 - No physical-device acceptance, production signing, native Windows publisher, production CAS provider, actual VM runtime or independent security review is implied.
+
+
+## 2026-12-07 — Groq credential redirect hardening (local patch; CI pending)
+
+- Source change: `_GroqProvider.post` now explicitly sets `allow_redirects=False` and rejects all 3xx responses with `provider_redirect` before parsing a response. The request's bearer credential is never automatically replayed to a redirect target; logs contain only the status code, not Location or credential values.
+- Added five parameterized tests for 301/302/303/307/308, asserting one request only, redirects disabled and no credential/target leakage in logs.
+- Local exact-base-plus-patch tests: **67 provider/runtime tests passed; 300 factory tests passed / 2 skipped; 436 combined factory/ZIP/file/backup regressions passed / 2 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- A local full-repository `pytest -q tests` attempt exceeded the 300-second tool limit; a verbose rerun also exceeded its 150-second shell limit while progressing through factory catalog tests. No full Linux suite result is claimed. The previous exact-head Windows suite passed on `734e1c2`; the new provider patch needs exact-head Windows/security and Android CI.

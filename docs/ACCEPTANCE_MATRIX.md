@@ -961,3 +961,10 @@ A test double does not establish durability, linearizability or rollback resista
 - Exact-head Android: Gradle tests/lint/Debug/unsigned Release and API 35 emulator startup passed.
 - Windows/Android artifact SHA-256 values and local exact-source regression are recorded in `docs/TEST_EVIDENCE.md`.
 - This is still a POSIX prototype only. Native Windows writer, independent production CAS, real VM, egress/resource enforcement and independent review remain open; F3 NOT ACCEPTED.
+
+
+## 2026-12-07 — provider credential redirect protection
+
+- Groq credential-bearing requests now disable HTTP redirects and fail closed on 3xx responses. This aligns Groq with the already stricter OpenAI-compatible and Anthropic adapters.
+- Added 5 tests for redirect status codes 301, 302, 303, 307 and 308. Local provider/runtime selection: 67 passed; factory 300 passed / 2 skipped; combined ZIP/file/backup regression 436 passed / 2 skipped.
+- Exact-head CI for the provider patch remains pending; do not transfer the previous `734e1c2` green CI result to this new code.

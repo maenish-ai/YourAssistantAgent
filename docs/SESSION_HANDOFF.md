@@ -659,3 +659,11 @@ Continue the separate production publisher/refresh service and anchor-feasibilit
 1. Verify the live branch/PR and documentation-head bootstrap workflow.
 2. Continue the F3 backend design by specifying the code-owned backend registry, signed review-attestation schema, measurement process and safe guest-output protocol. Do not implement a real worker until host capabilities and the Windows edition/hardware support matrix are verified and the exact backend has independent review.
 3. Keep the remote F2.1 witness candidate unselected and undeployed until operational ownership, retention, privacy, recovery and security review are resolved.
+
+
+## 2026-12-07 — F3 verifier prototype handoff
+
+- Added `backend_attestation.py` and its 10-test security suite on the development branch. It is a pure, non-executing Ed25519 attestation verifier and deliberately does not alter `DEFAULT_BUILD_BACKEND` or the F0 readiness path.
+- Local offline test results: 10 focused tests, 234 factory tests, 370 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, browser-extension syntax and diff checks passed.
+- Exact-head hosted Windows/security and Android workflows must run against the code-bearing commit. Do not cite the earlier documentation-only CI as verification of this code.
+- Next: review the verifier API and adversarial tests; design a versioned code-owned backend registry whose digests are measured by the host broker; specify secure persistence for review epoch/revocation; then design and test the bounded guest-output protocol. Keep production worker registration, dependency installation and generated-code execution disabled.

@@ -1,3 +1,4 @@
+import scripts.cleanup_workflow_runs as cleanup
 from scripts.cleanup_workflow_runs import (
     REQUIRED_WORKFLOW_PATHS,
     promote_active_runs_with_green_required_jobs,
@@ -13,7 +14,7 @@ BOOTSTRAP = ".github/workflows/bootstrap-development-checkout.yml"
 
 
 def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-development",
-         path=WINDOWS, conclusion="success", name=None):
+         path=WINDOWS, conclusion="success", name=None, head_repo="maenish-ai/YourAssistantAgent"):
     if name is None:
         name = {
             WINDOWS: "Build Windows Setup",
@@ -27,6 +28,7 @@ def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-deve
         "created_at": created_at,
         "status": status,
         "head_branch": branch,
+        "head_repository": {"full_name": head_repo},
         "path": path,
         "conclusion": conclusion,
     }
@@ -45,17 +47,39 @@ def test_retention_keeps_exactly_newest_windows_and_android_runs_independently()
     assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 2, 3}
 
 
-def test_retention_considers_all_branches_but_ignores_unrelated_workflows():
+def test_api_run_listing_filters_every_workflow_to_development_branch_and_repo(monkeypatch):
+    runs = [
+        _run(1, "2026-12-07T00:00:01Z", branch="codex/cognitive-development", path=WINDOWS),
+        _run(2, "2026-12-07T00:00:02Z", branch="main", path=WINDOWS),
+        _run(3, "2026-12-07T00:00:03Z", branch="release", path=ANDROID),
+        _run(4, "2026-12-07T00:00:04Z", branch="main", path=SECURITY),
+        _run(5, "2026-12-07T00:00:05Z", branch="codex/cognitive-development", path=WINDOWS,
+             head_repo="someone-fork/YourAssistantAgent"),
+    ]
+    monkeypatch.setattr(cleanup, "_request", lambda url, token: {"workflow_runs": runs})
+
+    selected = cleanup.list_required_runs("maenish-ai/YourAssistantAgent", "test-token")
+
+    assert [run["id"] for run in selected] == [1]
+
+
+def test_retention_is_scoped_to_development_branch_and_preserves_other_branches():
     runs = [
         _run(1, "2026-11-30T00:00:01Z", branch="codex/cognitive-development", path=WINDOWS),
         _run(2, "2026-11-30T00:00:02Z", branch="codex/cognitive-development", path=ANDROID),
+        _run(5, "2026-11-30T00:00:03Z", branch="codex/cognitive-development", path=WINDOWS),
         _run(3, "2026-12-01T00:00:03Z", branch="main", path=WINDOWS),
         _run(4, "2026-12-01T00:00:04Z", branch="release", path=ANDROID),
         _run(99, "2026-12-02T00:00:00Z", branch="main", path=".github/workflows/release.yml"),
+        _run(100, "2026-12-02T00:00:01Z", branch="release", path=SECURITY),
+        _run(101, "2026-12-02T00:00:02Z", branch="codex/cognitive-development", path=WINDOWS,
+             head_repo="someone-fork/YourAssistantAgent"),
     ]
 
-    assert select_runs_to_keep(runs) == {3, 4}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 2}
+    # The cleanup job owns only development-branch evidence from this repository.
+    assert select_runs_to_keep(runs) == {2, 5}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {1}
+    assert 101 not in {run["id"] for run in select_runs_to_delete(runs)}
     assert REQUIRED_WORKFLOW_PATHS == {WINDOWS, ANDROID, BOOTSTRAP}
 
 
@@ -226,7 +250,7 @@ def test_green_active_run_on_another_branch_is_never_deleted():
 
     assert runs[0]["status"] == "in_progress"
     assert runs[0]["conclusion"] == ""
-    assert runs[0]["_required_jobs_green"] is True
-    assert select_runs_to_keep(runs) == {1, 2, 3, 4}
+    assert "_required_jobs_green" not in runs[0]
+    assert select_runs_to_keep(runs) == {2, 3, 4}
     assert select_runs_to_delete(runs) == []
     assert runs[0] not in select_runs_to_delete(runs)

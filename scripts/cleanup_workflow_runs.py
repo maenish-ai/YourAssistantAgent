@@ -8,8 +8,7 @@ is treated as the newest success for retention, even while its cleanup job is
 finishing. This avoids retaining the previous green run as an unnecessary duplicate.
 Workflow-parse failures and older completed duplicates are deleted. Completed runs
 from the retired standalone security workflow are also deleted now that its checks
-run inside the Windows workflow. Active runs are never deleted; unrelated workflows
-and bootstrap runs on other branches are untouched. The newest successful bootstrap
+run inside the Windows workflow. Active runs are never deleted; all runs on other branches, fork repositories and unrelated workflows are outside this cleanup job's ownership. The newest successful bootstrap
 is retained because it carries the exact Git bundle and pinned offline wheelhouse.
 """
 from __future__ import annotations
@@ -91,8 +90,18 @@ def _request(url: str, token: str, method: str = "GET"):
     raise RuntimeError("GitHub API request exhausted its retry attempts.")
 
 
+def _is_managed_run(run: dict) -> bool:
+    """Return whether a run belongs to this repository's development branch."""
+    head_repository = run.get("head_repository")
+    return (
+        run.get("head_branch") == DEVELOPMENT_BRANCH
+        and isinstance(head_repository, dict)
+        and head_repository.get("full_name") == EXPECTED_REPOSITORY
+    )
+
+
 def list_required_runs(repository: str, token: str):
-    """Fetch every page so old runs on every branch are included."""
+    """Fetch every page, but manage only this repository's development-branch runs."""
     runs = []
     page = 1
     while True:
@@ -104,10 +113,7 @@ def list_required_runs(repository: str, token: str):
             run for run in batch
             if run.get("path") in TRACKED_WORKFLOW_PATHS
             and run.get("id") is not None
-            and not (
-                run.get("path") == BOOTSTRAP_WORKFLOW_PATH
-                and run.get("head_branch") != DEVELOPMENT_BRANCH
-            )
+            and _is_managed_run(run)
         )
         if len(batch) < 100:
             break
@@ -126,6 +132,8 @@ def promote_active_runs_with_green_required_jobs(runs, jobs_by_run):
     for run in runs:
         if run.get("status") == "completed":
             continue
+        if not _is_managed_run(run):
+            continue
         workflow_path = run.get("path")
         required_names = REQUIRED_JOB_NAMES.get(workflow_path, ())
         jobs = jobs_by_run.get(int(run["id"]), ())
@@ -143,7 +151,7 @@ def promote_active_runs_with_green_required_jobs(runs, jobs_by_run):
 
 
 def select_runs_to_keep(runs):
-    """Keep the newest success, diagnostic failure and active attempt per current workflow."""
+    """Keep newest success, diagnostic failure and active attempt per development workflow."""
     keep_ids = set()
     for workflow_path in REQUIRED_WORKFLOW_PATHS:
         matching = [
@@ -151,10 +159,7 @@ def select_runs_to_keep(runs):
             if run.get("path") == workflow_path
             and run.get("name") == EXPECTED_WORKFLOW_NAMES[workflow_path]
             and run.get("id") is not None
-            and not (
-                workflow_path == BOOTSTRAP_WORKFLOW_PATH
-                and run.get("head_branch") != DEVELOPMENT_BRANCH
-            )
+            and _is_managed_run(run)
         ]
         categories = (
             [run for run in matching
@@ -175,11 +180,12 @@ def select_runs_to_keep(runs):
 
 
 def select_runs_to_delete(runs):
-    """Return older completed duplicates and every completed retired-security run."""
+    """Return only development-branch duplicates and retired-security runs."""
     keep_ids = select_runs_to_keep(runs)
     return [
         run for run in runs
         if run.get("status") == "completed"
+        and _is_managed_run(run)
         and (
             run.get("path") in OBSOLETE_WORKFLOW_PATHS
             or (

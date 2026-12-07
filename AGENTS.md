@@ -70,3 +70,9 @@
 - A new session still needs a user task/message to begin execution (for example: "Resume and start from the next task"). Merely pasting a public URL into a chat that has no repository/workspace access cannot guarantee automatic file access or execution.
 - If the repository is not mounted or accessible, say so and request the workspace/repository connection; never pretend the files were read.
 - The master prompt is the enduring operating contract; the handoff is the mutable progress record. Never duplicate the entire prompt into progress documents.
+
+## One-command continuation across new chats
+
+- The owner-defined aliases **"كمل البروموت"**, **"كمل البرومبت"**, **"كمل تطوير المستودع"** and **"resume the prompt"** are complete resume commands when this project is the intended workspace. Equivalent short phrasing is also valid.
+- For any such command, follow Section 2.1 of the canonical prompt immediately. Resolve the latest development branch, verify live GitHub state, read the current handoff, restore/verify an authorized checkout when needed, and execute the next unblocked task with tests and checkpoints. Do not request the long prompt or ordinary continuation confirmations, and do not stop at a status report when authorized work can proceed.
+- Preserve existing milestone, approval, privacy, security, cost and branch rules. Missing repository access or unavailable execution environments are genuine limitations, not permission to fabricate progress. This instruction applies whenever the assistant can access these repository instructions; it does not start a blank chat or a persistent background worker.

@@ -707,3 +707,13 @@ No production monotonic anchor adapter (TPM/secure hardware/independent witness)
 - Python `compileall`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js` and `git diff --check`: passed.
 - F3 source review identified a trust-boundary gap: `require_backend_ready()` validates backend-supplied capability/review fields but does not authenticate backend identity or prove actual isolation. This does not expose execution today because the default backend remains unavailable; it must be fixed before any F3 backend registration. See `docs/F3_BACKEND_FEASIBILITY.md`.
 - These local tests ran on exact code commit `a26b51d`; the only changes since then in this session are documentation. They do not constitute Windows local execution, physical-device acceptance, an implemented sandbox, or independent security review.
+
+
+## 2026-12-07 — F3 signed attestation verifier prototype
+
+- Restored exact branch checkout `f4389b397c85ef10ad62846b3f271c0e69173cc4` and pinned Python wheelhouse from successful bootstrap run `47710630355`; archive digests verified and all wheelhouse entries passed SHA-256 manifest verification. Installed the development environment offline using the pinned wheelhouse.
+- Added `src/yaa_lite/factory/backend_attestation.py`: bounded strict JSON parser, duplicate-key rejection, canonical Ed25519 signature verification, pinned/revoked key checks, exact code-owned policy matching, implementation/image digest binding, host/isolation/network/resource/build-profile binding, review evidence, validity bounds and explicit review-epoch floor. No private key generation/storage or signing API is provided.
+- Added `tests/test_factory_backend_attestation.py` with 10 focused security regressions.
+- Local results on the new source plus exact branch baseline: **10 focused attestation tests passed; 234 factory tests passed; 370 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax and diff checks passed.
+- Scope limitation: the verifier is not wired into the backend contract and is not an execution authorization. The expected digests/policy/trust store must be supplied by a future code-owned measured registry. Epoch persistence is not solved by this module. No VM, worker broker, safe export channel or independent review is implemented.
+- Exact-head Windows/security and Android CI are required on the newly published code head. No `main` merge, signing or physical-device acceptance is implied.

@@ -1,7 +1,7 @@
 # F3 Independent Anchor Provider Conformance Contract
 
 **Status:** Provider-neutral requirements and test guidance. No production provider has been selected, deployed or accepted.
-**Current implementation:** `backend_review_anchor.py` and `worker_run_anchor.py` define injected protocols. Existing in-memory anchors are test doubles only.
+**Current implementation:** `backend_review_anchor.py` and `worker_run_anchor.py` define injected protocols; `worker_run_anchor_receipts.py` verifies provider-signed transition receipts and their per-nonce chain. Existing in-memory/SQLite anchors are test doubles only.
 **Security gate:** No dependency installation or generated-code execution is permitted until F2.1 and F3 are independently accepted.
 
 ## 1. Required trust boundary
@@ -102,7 +102,7 @@ Every production adapter must pass the same provider-neutral suite on its real s
 - audit evidence is emitted without raw nonce, session secret, private key or user data;
 - provider outage prevents new worker dispatch and artifact publication.
 
-The repository tests now include concurrent in-memory protocol probes for one-use nonce consumption, conflicting receipts and idempotent publication reservation. These are useful algorithm tests only; they are not provider conformance evidence.
+The repository tests include 32 independently constructed clients racing conflicting CAS transitions, nonce-key/state binding checks, and strict signed-receipt/chain verification. These are useful algorithm and cryptographic-verifier tests only; they are not provider conformance evidence.
 
 ## 7. Provider evaluation and deployment gate
 
@@ -122,13 +122,83 @@ Do not infer these guarantees from product marketing or a successful demo. Revie
 - Protocols and local state-machine helpers exist.
 - In-memory fake anchors and race tests are not independent durability or linearizability evidence.
 - No production CAS adapter, account, service credential, retention configuration, audit integration or recovery procedure exists.
-- The POSIX quarantine writer remains a prototype; Windows currently fails closed.
-- No Hyper-V/AF_VSOCK transport adapter, VM lifecycle broker, guest agent separation, egress isolation or resource enforcement is implemented.
+- POSIX and native Windows host quarantine publishers exist as non-executing prototypes; Windows-native integration tests have passed hosted CI. Neither publisher is a sandbox or a production worker backend.
+- `worker_run_anchor_receipts.py` verifies pinned-provider Ed25519 receipts, provider/namespace scope, record and transition digests, per-nonce sequence continuity and the exact `consumed → publishing → published` chain. No provider signs or serves these receipts yet.
+- No production CAS adapter, account, service credential, independent witness/monitor, retention configuration, audit integration or rollback-recovery procedure exists.
+- No Hyper-V/AF_VSOCK transport adapter, VM lifecycle broker, guest-agent separation, measured egress isolation or resource enforcement is implemented.
 - No independent F3 security review has been performed.
 
-**Decision:** keep the built-in backend registry empty, dependency acquisition/installation disabled, generated-code execution disabled, and PR #8 Draft. The next code task may implement the native Windows no-overwrite quarantine writer and its Windows-runner tests, but it must not register or execute a worker. Production anchor selection remains a separately approved operational decision.
+**Decision:** keep the built-in backend registry empty, dependency acquisition/installation disabled, generated-code execution disabled, and PR #8 Draft. The next engineering slice is the host-side Hyper-V/VSOCK lifecycle-broker design and testable state-machine boundary; it must not create or launch a VM or register/execute a worker. Production anchor selection remains a separately approved operational decision.
 
 
 ## 9. Repository-local concurrency probes (2026-12-07)
 
 The test suite now exercises simultaneous exact worker nonce replays, conflicting receipts sharing a nonce, concurrent artifact-publication reservations, concurrent exact backend-review acceptance, and concurrent same-epoch/different-digest review attestations. The tests use a thread-safe in-memory CAS implementation and establish state-machine race behavior only. They do not prove distributed linearizability, persistence, failover durability, retention or anti-rollback of a real provider. Production adapter acceptance must run the conformance suite against the real service as specified above.
+
+
+## 10. Provider-signed worker-run transition receipts — 2026-12-07
+
+Every successful production worker-run anchor mutation must return a signed immutable receipt. A boolean CAS result or an unsigned state snapshot is insufficient evidence for a remote provider adapter. The receipt is provider evidence only: it does not prove provider independence, linearizability, durability or rollback resistance.
+
+### 10.1 Envelope and payload
+
+The strict UTF-8 JSON envelope has exactly these fields:
+
+```json
+{
+  "schema_version": 1,
+  "key_id": "provider-signing-key-id",
+  "payload": {
+    "schema_version": 1,
+    "provider_id": "pinned-provider-instance",
+    "namespace": "yaa-worker-run-v1",
+    "sequence": 1,
+    "previous_record_sha256": null,
+    "record": {
+      "nonce_sha256": "<sha256>",
+      "run_id": "<run-id>",
+      "manifest_sha256": "<sha256>",
+      "receipt_sha256": "<sha256>",
+      "archive_sha256": "<sha256>",
+      "phase": "consumed",
+      "artifact_id": null,
+      "published_sha256": null
+    },
+    "record_sha256": "<sha256-of-canonical-record>",
+    "transition": "consume",
+    "transition_sha256": "<sha256-of-canonical-transition>",
+    "issued_at": "2026-12-07T05:00:00Z"
+  },
+  "signature": "<canonical-ed25519-base64>"
+}
+```
+
+The signature covers canonical JSON of `{schema_version, key_id, payload}` using sorted keys, UTF-8 and compact separators. Duplicate JSON keys, unknown fields, non-standard numeric constants, noncanonical timestamps/base64, oversized envelopes and malformed state records are rejected. The key ID is part of the signed statement.
+
+`record_sha256` is SHA-256 over the canonical complete `WorkerRunReceiptState`. `transition_sha256` is SHA-256 over canonical JSON binding protocol identifier, provider ID, namespace, nonce digest, sequence, previous-record digest, new-record digest and transition name. The raw nonce and session secret are never included.
+
+### 10.2 Sequence and lifecycle rules
+
+Sequence is monotonic per nonce key, not a provider-global counter:
+
+| Sequence | Previous record | Transition | Required new phase |
+| --- | --- | --- | --- |
+| 1 | `null` | `consume` | `consumed` |
+| 2 | Exact sequence-1 record digest | `reserve_publication` | `publishing` |
+| 3 | Exact sequence-2 record digest | `publish` | `published` |
+
+Each transition must preserve nonce/run/manifest/worker-receipt/archive identity. The publishing transition chooses one artifact ID; the final transition must preserve that ID and set `published_sha256` exactly to the authenticated archive digest. No fourth transition, phase skip, rollback, identity change or artifact substitution is valid. Exact retries return the existing signed receipt rather than minting another sequence.
+
+### 10.3 Key trust and verification
+
+- Pin Ed25519 public keys outside the project/profile/backup trust boundary. Each key has a bounded validity window and explicit provider-ID and namespace scopes.
+- Pin the expected provider instance identity separately from the receipt. A provider-controlled `provider_id` is not self-authenticating.
+- Reject unknown and revoked keys. Historical receipts may be verified after key expiry only when `issued_at` was inside that key's validity window; emergency revocation invalidates the key immediately.
+- `verify_signed_worker_anchor_receipt()` checks the signature, provider/key scope, canonical fields, record digest, transition digest, bounded sequence and (when supplied) the exact expected CAS replacement state. `verify_worker_anchor_receipt_transition()` checks one predecessor edge; `verify_worker_anchor_receipt_chain()` requires a complete chain from the initial consume record.
+- The client must retain/obtain the last independently trusted sequence checkpoint. A valid signature over an older receipt does not itself prove that the provider has not rolled back. A separate monotonic witness/monitor and provider recovery evidence remain mandatory.
+
+The current verifier is implemented in `src/yaa_lite/factory/worker_run_anchor_receipts.py` and covered by `tests/test_factory_worker_run_anchor_receipts.py`. It is not connected to a production adapter and does not authorize worker dispatch or publication.
+
+## 11. Provider adapter acceptance additions
+
+In addition to Section 6, the real provider adapter must prove that every successful mutation returns a signed receipt whose sequence and previous digest match the committed record; exact retries return the same committed receipt; conflicting concurrent writes cannot produce two valid successors; key rotation preserves historical verification; emergency revocation blocks the revoked key; and provider restore/failover cannot return an older receipt without an independently detected witness alarm. The 32-client race and signature-verifier tests in this repository remain local algorithm tests until run against a real, independently operated provider.

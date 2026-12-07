@@ -265,3 +265,10 @@ The reusable provider-neutral conformance harness and persistent SQLite test ada
 ## 2026-12-07 — require 32 independent clients in anchor CAS conformance
 
 The provider-neutral harness must test at least 32 independently constructed clients racing conflicting state replacements for one nonce, not merely 32 threads sharing one client object or a two-client race. The SQLite test adapter must also reject any mismatch between the CAS key and the nonce embedded in the expected/replacement state. This remains test-protocol evidence only; production signatures, sequence receipts, independent witness and rollback/monitor tests are separate gates.
+
+
+## 2026-12-07 — require provider-signed worker-run transition receipts
+
+Every production worker-run anchor mutation must return a provider-signed immutable receipt. The Ed25519 statement binds a separately pinned provider identity and namespace, per-nonce sequence, exact previous-record digest, complete new record/digest, transition digest and issue time. The client verifies a complete `consumed → publishing → published` chain and enforces key scope, rotation/revocation and historical issue-time validity.
+
+This provider receipt is distinct from the guest's signed output receipt. It authenticates a provider statement only; it does not prove independent operation, durable/linearizable CAS or rollback resistance. Require a separately operated monotonic witness/monitor and real-provider conformance/recovery evidence. No provider, account, credential or paid service is selected or deployed without owner approval and independent review.

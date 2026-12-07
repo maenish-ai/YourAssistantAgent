@@ -1240,3 +1240,20 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Exact-head Windows/security run 47786541971 passed 1,634 tests / 15 skipped / 0 failed. Exact-head Android run 47786541950 passed Gradle tests/lint/build and API 35 emulator startup. Artifact digests and the Windows embedded sidecar match are in TEST_EVIDENCE.md.
 - Cleanup removed five older completed runs across the two cleanup jobs and finished with six protected runs. No active run was deleted.
 - Full local repository pytest timed out at approximately 4% after 300 seconds; no local full-suite pass is claimed.
+
+
+## 2026-12-07 — signed worker-run anchor receipts and lifecycle broker design (local; CI pending)
+
+Implemented a provider-neutral Ed25519 verifier for immutable worker-run anchor transition receipts. It pins provider identity and key scope; rejects revoked/unknown keys, malformed or duplicate JSON, unknown fields, bad timestamps and invalid record/transition digests; and verifies the exact per-nonce sequence `consume → reserve_publication → publish` with immutable run/content identity and artifact binding. Added 18 adversarial tests. This verifies signatures and local chain logic only; it does not create or select a provider, establish CAS durability/linearizability or prevent rollback without an independent witness.
+
+Extended the anchor contract and worker-channel design with the provider-signed receipt schema and a Hyper-V/VSOCK lifecycle-broker state machine covering host-owned VM identity, fixed profiles, no-egress/resource enforcement, guest-agent separation, cancellation, crash recovery and exact VM cleanup. The lifecycle section is design-only; no VM, transport adapter, guest agent, provider, credential or paid service was created.
+
+Local exact-checkout tests: focused worker/anchor/publisher/security **112 passed / 7 skipped**; broad factory/worker/ZIP/file/backup **472 passed / 7 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. Parent `920ef86` exact-head Windows/security **1,632 passed / 17 skipped**, Android Gradle/lint/build/API 35 emulator passed, and bootstrap passed; these results do not cover this uncommitted follow-up. Keep PR #8 Draft, `main` unchanged, backend registry empty, dependency installation disabled and generated-code execution disabled.
+
+## 2026-12-07 — provider-signed anchor receipts and host lifecycle reducer
+
+Added a provider-neutral Ed25519 worker-run anchor receipt verifier with strict key/provider/namespace scope, revocation and validity checks, canonical JSON, signed record/transition digests and a complete monotonic publication chain. Hardened the verifier result marker against `dataclasses.replace()` copying.
+
+Added a pure worker VM lifecycle reducer that models host preflight, fresh VM provisioning, policy enforcement, exact transport peer binding, agent/build identity separation, build completion, frozen output verification, quarantine and cleanup. It is intentionally not connected to Hyper-V, VSOCK, process execution, filesystem operations, or the backend registry. Events must eventually come from trusted host adapters and an independent monotonic journal; the reducer itself is not an attestation source.
+
+F3 remains OPEN / NOT ACCEPTED. No provider, VM, guest agent, production credential or executable backend was created. Dependency installation and generated-code execution remain disabled.

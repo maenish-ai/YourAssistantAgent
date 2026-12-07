@@ -451,3 +451,12 @@ F2.1 remains incomplete until the authoritative PyPI/OSV/license publisher, prod
 Trust-bundle lifecycle commit `3a8f46e` is now on `codex/cognitive-development`. Exact-head Windows/security CI passed 1,528 tests (2 skipped, 0 failed); exact-head Android CI passed Gradle tests/lint/build and API 35 emulator startup. A follow-on local candidate adds a typed-evidence catalog release-preparation pipeline: exact OSV coverage and duplicate checks, artifact-level catalog construction, injected-key signing, current trust-bundle verification and independent-anchor acceptance. It does not upload the catalog or enable package execution. The local candidate passes 220 factory tests and 356 combined regressions; exact-head hosted CI is pending publication.
 
 F2.1 remains incomplete until the authoritative publication/refresh service, production root custody and signer operations, genuine independent monotonic-anchor adapter and independent security review are accepted. F3 OS isolation remains mandatory before installation or generated-code execution.
+
+
+## 2026-12-07 — F3 anchor receipt and VM lifecycle design checkpoint
+
+A provider-neutral Ed25519 verifier now checks provider-signed worker-run state transitions, key/provider/namespace scope, revocation, record and transition digests, and the complete per-nonce `consumed → publishing → published` chain. This is cryptographic verification code only. No production provider, independent witness/monitor, durable CAS, anti-rollback recovery or audit integration exists.
+
+The Hyper-V/VSOCK lifecycle-broker contract now specifies fixed-profile requests, host-owned VM identity, per-run disposable overlays, authenticated output transfer, host/guest agent separation, external egress/resource enforcement, cancellation and host-restart reconciliation. It is design-only; no VM or worker backend is implemented.
+
+Next gates: exact-head CI for the verifier batch; then implement the host lifecycle broker in small fail-closed slices without registering or launching a worker; evaluate production CAS/witness options only after operational approval and independent security review. Keep package acquisition/installation and generated-code execution disabled; F3 remains NOT ACCEPTED.

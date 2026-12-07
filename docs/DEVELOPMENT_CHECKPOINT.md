@@ -590,3 +590,13 @@ Expanded the reusable worker-run anchor conformance suite to 32 independent SQLi
 ## 2026-12-07 — 32-client anchor conformance stress follow-up (local)
 
 The parent source head `2ee8a81` passed exact-head Windows/security (**1,632 passed, 16 skipped**) and Android Gradle/lint/build/API 35 emulator startup; bootstrap passed. Exact artifact hashes are in `TEST_EVIDENCE.md`. The local follow-up expands anchor conformance to 32 independent clients and adds nonce-key/state binding rejection. Local exact-base-plus-patch: 106 focused worker/anchor/publisher/cleanup passed / 7 skipped; 471 broad factory/worker/ZIP/file/backup passed / 7 skipped. Ten repeated stress runs passed. This patch requires its own exact-head CI; SQLite remains test-only.
+
+
+## 2026-12-07 — signed worker-run anchor receipt verifier and VM broker design (local; exact-head CI pending)
+
+- Restored exact base `920ef86f9236cd5b86b698d73d69f6e8aca760eb` and verified the checkout bundle and all 39 pinned Python wheels; offline Python 3.13.5 test environment prepared.
+- Added a provider-neutral Ed25519 worker-run anchor receipt verifier with strict schema/key scope/revocation, record and transition digest checks, per-nonce sequence validation and complete lifecycle-chain verification. Added 18 adversarial tests.
+- Added provider receipt and Hyper-V/VSOCK lifecycle broker specifications. The broker remains design-only; no provider, credentials, VM, guest agent or transport adapter is selected or deployed.
+- Local focused tests: 112 passed / 7 skipped. Broad factory/worker/ZIP/file/backup tests: 472 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Parent `920ef86` Windows/security CI passed 1,632 / 17 skipped; Android Gradle/lint/build/API 35 emulator and bootstrap passed. Artifact outer/inner hashes and Windows sidecar match are recorded in `TEST_EVIDENCE.md`. These parent results do not test this patch.
+- Next: publish one fast-forward batch to `codex/cognitive-development`; require new exact-head Windows/security, Android and bootstrap CI; verify artifact hashes and six-run retention. Keep PR #8 Draft and `main` unchanged.

@@ -222,4 +222,19 @@ The backend source measurement prototype uses race-resistant no-follow reads (PO
 
 ## F3 output publication recovery protocol — 2026-12-07
 
-After receipt and archive validation, the same independent linearizable CAS anchor records the run lifecycle: `consumed`, `publishing`, then `published`. The record binds the nonce, run ID, manifest, receipt and archive digests, deterministic artifact ID and final verified artifact SHA-256. The future host publisher must use exclusive no-follow/no-overwrite creation, verify existing bytes during crash recovery, and only then commit `published`. Exact retries are idempotent; conflicting artifact identity or bytes fail closed. No production anchor provider or host artifact publisher exists yet.
+After receipt and archive validation, the same independent linearizable CAS anchor is intended to record the run lifecycle: `consumed`, `publishing`, then `published`. The record binds the nonce, run ID, manifest, receipt and archive digests, deterministic artifact ID and final verified artifact SHA-256. Non-executing POSIX and native Windows host quarantine publisher prototypes now use exclusive no-follow/no-overwrite creation, verify existing bytes during crash recovery, and only then request the `published` transition. Exact retries are idempotent; conflicting artifact identity or bytes fail closed. No production anchor provider exists yet.
+
+
+## F3 signed anchor receipt and VM lifecycle design checkpoint — 2026-12-07
+
+A provider-neutral Ed25519 receipt verifier now authenticates a provider's immutable worker-run transition statements and verifies the exact per-nonce sequence/digest chain. It is deliberately separate from the guest's signed output receipt. This proves only that a pinned provider key signed a particular statement; it does not establish provider independence, durable CAS, linearizability or anti-rollback. No provider adapter or key is configured.
+
+The host/guest lifecycle design is extended in [F3_WORKER_CHANNEL_PROTOCOL.md](F3_WORKER_CHANNEL_PROTOCOL.md) with a fixed-profile broker contract, host-owned VM identity, Hyper-V VMID/service-GUID and VSOCK CID/port checks, per-run disposable overlays, measured no-egress/resource policy, guest-agent/build identity separation, cancellation and host-restart reconciliation. It is a design only: no VM is created or launched, no transport adapter or guest agent exists, and no backend is registered.
+
+The POSIX and native Windows quarantine publishers remain non-executing prototypes. The built-in backend registry stays empty; dependency acquisition/installation and generated-code execution remain disabled. F3 is OPEN / NOT ACCEPTED pending a real independently reviewed VM backend, production signed CAS provider plus witness/monitor, measured runtime controls, adversarial escape tests and independent security review.
+
+## F3 host VM lifecycle reducer prototype — 2026-12-07
+
+A pure state reducer now codifies the future host broker lifecycle in `src/yaa_lite/factory/worker_vm_lifecycle.py`. It validates closed event schemas, host-owned VM/overlay identity, image and profile digests, no-uplink/no-egress/resource-policy evidence, exact Hyper-V VMID/service-GUID or VSOCK CID/port binding, agent/build identity separation, frozen output, verified archive receipt and cleanup confirmation. Failures and host restart quarantine the run; quarantined VMs cannot resume. Cleanup must prove VM/overlay absence, channel closure and session-secret disposal.
+
+This is a state-machine prototype only. It performs no hypervisor, process, socket, filesystem or network operation, and its typed events are not authenticated measurements. The future broker must source evidence from trusted OS/hypervisor adapters and persist it in the independent monotonic journal. No backend is registered and no dependency installation or generated-code execution is enabled.

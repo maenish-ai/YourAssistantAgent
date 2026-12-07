@@ -152,3 +152,10 @@ A viable candidate would therefore need more than a Durable Object row: an indep
 A reusable provider-neutral conformance helper now exists in tests/worker_run_anchor_conformance.py. It checks fresh-client visibility, exact per-nonce CAS, stale-state rejection, concurrent single-winner transitions, lost-response reconciliation, exact retry and tampered identity-field rejection. It is exercised against a persistent SQLite test-only adapter; that verifies the harness, not production independence or rollback resistance. Provider-specific acceptance must still add signed receipts, cross-process persistence, equivocation, independent rollback witness and monitor recovery.
 
 No provider should be selected or deployed until the owner approves the operational model/cost and an independent security review accepts the full trust and recovery design.
+
+
+## 8. Provider-signed worker-run receipt contract — 2026-12-07
+
+The F3 worker-run anchor now has a provider-neutral signed-receipt schema and local verifier. A pinned Ed25519 key signs provider ID, namespace, per-nonce sequence, previous-record digest, complete record, record digest, transition digest and issue time. The verifier requires the exact three-step lifecycle chain and rejects provider/key-scope mismatch, revocation, signature/digest tampering, sequence gaps and phase/identity substitution. See `F3_ANCHOR_PROVIDER_CONFORMANCE.md` Sections 10–11 and `worker_run_anchor_receipts.py`.
+
+This signature authenticates the provider's statement; it does not prove that the provider is independently operated, that its CAS is linearizable/durable, or that a privileged restore cannot roll it back. A separate monotonic witness/monitor, real-service concurrency/recovery tests and independent security review remain mandatory. No provider has been selected, deployed or credentialed.

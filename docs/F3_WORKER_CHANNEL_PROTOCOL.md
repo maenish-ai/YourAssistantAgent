@@ -59,7 +59,7 @@ Use Hyper-V sockets for Windows and AF_VSOCK for Linux only after the transport 
 
 ## 9. One-use nonce consumption
 
-`src/yaa_lite/factory/worker_run_anchor.py` defines a provider-neutral atomic insert-if-absent protocol keyed by SHA-256 of the 256-bit nonce. It binds run ID, manifest digest, signed receipt digest and archive digest. The caller must invoke it only after the signature and archive have both been verified and before publishing the output. Exact replay returns `newly_consumed=False`; it must trigger reconciliation of the publication journal, not a second publication. A different receipt for the same nonce fails closed. No independent production provider or publication journal is implemented.
+`src/yaa_lite/factory/worker_run_anchor.py` defines a provider-neutral atomic insert-if-absent protocol keyed by SHA-256 of the 256-bit nonce. It binds run ID, manifest digest, signed receipt digest and archive digest. The caller must invoke it only after the signature and archive have both been verified and before publishing the output. Exact replay returns `newly_consumed=False`; it must trigger reconciliation of the publication journal, not a second publication. A different receipt for the same nonce fails closed. `worker_run_anchor.py` contains the in-process state-transition helpers; no independent production provider or durable remote publication journal is implemented.
 
 
 ## 10. Publication journal state machine
@@ -103,3 +103,62 @@ Treat VM ID and service GUID as **routing selectors, not cryptographic authentic
 7. Stop the VM, revoke the one-use session and remove its differencing disk and temporary secrets after publication or failure.
 
 For Linux workers, use a pinned Linux guest with CONFIG_VSOCKET and CONFIG_HYPERV_VSOCKETS; the host-side service GUID maps to the AF_VSOCK port as described by Microsoft. For Windows workers, use AF_HYPERV on both sides. No adapter, broker, VM lifecycle or runtime enforcement is implemented yet; this is a design/acceptance boundary, not a claim of working transport.
+
+
+## 14. Signed provider anchor receipts — 2026-12-07
+
+The guest's Ed25519 output receipt and the provider's anchor-transition receipt are two different trust statements. The guest receipt proves the output statement was signed by the ephemeral key authenticated during the per-run channel handshake. The provider receipt proves that a pinned anchor signing key attests to a specific committed state transition. Neither substitutes for the other.
+
+`src/yaa_lite/factory/worker_run_anchor_receipts.py` implements the provider-receipt verifier. It binds provider instance ID, `yaa-worker-run-v1` namespace, per-nonce sequence, previous-record SHA-256, complete new state, record SHA-256, transition digest, issue time and Ed25519 key ID/signature; callers may require the exact expected CAS replacement state. It validates the exact three-phase chain and fails closed on unknown/revoked keys, scope mismatch, duplicate/extra JSON fields, malformed state, digest/signature tampering, sequence gaps, phase skips, identity changes and artifact substitution.
+
+This is verifier code only. No production provider, provider key, remote adapter, independent monotonic witness or audit monitor is configured. The verifier cannot prove that a provider actually committed the record or that a signed old receipt is not a rollback. Keep provider selection/deployment separate and require the real-service conformance suite plus independent witness/recovery review.
+
+## 15. Hyper-V/VSOCK VM lifecycle broker contract — design only
+
+The broker is a privileged host-side control plane. It accepts only a typed request validated against a code-owned backend registry and fixed build profiles. The request may identify a manifest digest, approved image digest, profile ID, resource-policy ID, network-policy ID and exact expected output manifest. It must not accept arbitrary shell commands, executable paths, environment variables, host paths, mount points, VM settings, network endpoints or guest-supplied identities.
+
+### 15.1 Lifecycle state machine
+
+`requested → preflighted → provisioned → starting → authenticated → running → quiescing → exporting → verified → destroying → destroyed`
+
+Any failure, timeout, cancellation, disconnect or host restart enters reconciliation and then destruction. If ownership or hypervisor state cannot be established, the run becomes `quarantined` and the broker remains unavailable; it must not silently resume or reuse a partially trusted VM. A state transition is keyed by the host-generated run ID and nonce digest and is idempotent.
+
+### 15.2 Provisioning and identity
+
+1. Preflight the host edition/features, hypervisor service, virtualization capability, available CPU/memory/disk capacity, approved image signature/digest and fixed profile. Unsupported or ambiguous hosts return `sandbox_unavailable`.
+2. Create a fresh VM and per-run disposable overlay from the exact approved immutable image. Do not reuse mutable VM state, checkpoints or prior worker disks as a trusted base. Store the VM ID/CID from the hypervisor management plane in a host-owned run handle; never accept it from the guest.
+3. Attach only a minimal read-only source snapshot and the approved dedicated result channel. Do not mount the repository root, profile, application data, browser data, secrets, signing keys or writable host output directories.
+4. Configure a private/no-uplink virtual switch and explicit host firewall deny rules. Verify egress denial from both host and guest. Hyper-V sockets/VSOCK carry the result channel; they do not prove network isolation.
+5. Windows connects to the exact Hyper-V VM ID and registered service GUID; Linux connects to the exact hypervisor-assigned CID and dedicated VSOCK port. Wildcard VM IDs and `CID_ANY` are forbidden for per-run result traffic. Recheck the VM identity and lifecycle state immediately before and after handshake.
+
+### 15.3 Guest identity, quotas and export
+
+- The measured guest agent runs as a dedicated service identity. The untrusted build identity cannot read its memory, session secret, ephemeral signing key, service IPC or control socket.
+- The host generates the one-time 256-bit secret and challenge only after connecting to the exact hypervisor-identified endpoint. The guest agent proves key possession with HMAC; the ephemeral Ed25519 key signs the exact output receipt. Secrets remain memory-only and are discarded after the run.
+- Enforce vCPU, memory, disk and wall-clock ceilings at the host/hypervisor boundary. The guest agent additionally enforces process count, file count, staging size, output size and log size. Host measurements are authoritative; guest-reported values are not enforcement evidence.
+- Export only the exact sorted output manifest through the authenticated bounded channel. Verify the signature and archive bytes before the one-use anchor consume step. Publish only inert bytes through the existing POSIX/Windows quarantine writers; never extract or execute the returned archive.
+
+### 15.4 Cancellation, crash and recovery
+
+- On normal completion, failure, cancellation or timeout: stop accepting output, close the channel, invalidate the nonce, request graceful guest shutdown, then hard-stop and destroy the exact VM if needed. Remove only the run-owned overlay and staging files after verifying their identity. Confirm that the VM is absent, its disk is detached and no channel/session remains.
+- On a lost create/start response, reconcile by the unique host-generated run tag and exact hypervisor record before retrying. Never create a second VM while the first operation is ambiguous.
+- On host restart, enumerate only VMs carrying the broker's authenticated ownership tag; compare them with the host journal and hypervisor state. Destroy stale owned VMs; never delete an unrecognized VM. Do not resume a VM from a saved checkpoint.
+- If cleanup, identity verification, secret invalidation or disk removal is uncertain, mark the broker unhealthy, preserve diagnostic evidence without secrets and block new worker launches until manual reconciliation.
+
+### 15.5 Required lifecycle tests
+
+Test duplicate start, lost create response, wrong VM ID/CID, wildcard listener rejection, stale/replayed nonce, wrong service GUID/port, guest-agent impersonation, build-to-agent IPC access, output mutation after freeze, cancel-vs-export races, VM crash, host restart, timeout, quota breach, attempted egress, disk/overlay cleanup, stale owned-VM cleanup and refusal to delete unmanaged VMs. Run adversarial escape and no-egress tests against the actual supported VM image/hypervisor; mocks cannot establish F3 acceptance.
+
+**Status:** this section is a design contract only. No VM lifecycle broker, Hyper-V socket/AF_VSOCK adapter, guest agent, VM image, network enforcement or real worker exists. Keep `BUILTIN_BACKEND_REGISTRY` empty and dependency installation/generated-code execution disabled.
+
+## 16. Pure host VM lifecycle reducer prototype — 2026-12-07
+
+`src/yaa_lite/factory/worker_vm_lifecycle.py` now provides a deterministic, fail-closed reducer for the broker lifecycle contract. It performs no hypervisor, socket, process, filesystem or network I/O and is not registered as a build backend. The only legal success path is:
+
+`requested → preflighted → provisioned → starting → authenticated → running → quiescing → exporting → verified → destroying → destroyed`
+
+The reducer binds the request to the run/nonce/manifest/image/profile and exact resource/network policy digests. Provisioning evidence must identify a fresh VM, immutable image, per-run overlay, host-generated ownership tag, no writable host mounts, no-uplink network, denied egress and enforced host resource limits. Startup rechecks the exact VM ID and rejects checkpoints or loss of those controls. Hyper-V sessions must bind the exact VM ID and service GUID; VSOCK sessions must bind the hypervisor-assigned CID and fixed port. Build and agent identities must be distinct. Output cannot advance until staging is frozen and the exact manifest/archive/receipt have been accepted by the existing output verifier.
+
+Cancellation, timeout, disconnect, host restart, identity mismatch, policy violation, quota breach or build failure moves the record to `quarantined`; a quarantined run cannot resume. Destruction is accepted only for the exact host ownership tag and only marked complete after the VM and overlay are absent, the channel is closed and the session secret is discarded. Exact duplicate last events are idempotent; reusing an event ID with different evidence is rejected. The reducer's marker is not copied by `dataclasses.replace()`.
+
+The typed event objects are **not authenticated evidence**. A future broker must construct them from trusted hypervisor/OS measurements and persist the state in the independent monotonic journal before using the reducer. The prototype cannot prove no-egress, quota enforcement, peer identity, cleanup or rollback resistance by itself. Its 30 local tests validate only the reducer contract. No VM, provider, credential, transport adapter, guest agent or executable backend was created; keep the built-in registry empty and execution disabled.

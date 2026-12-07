@@ -209,3 +209,12 @@ Older completed duplicates and completed runs from the retired standalone securi
 The Windows host writer now checks that the caller-supplied archive is a bytes object whose exact length and SHA-256 match the authenticated output receipt before opening the quarantine directory or reserving the one-use publication anchor. A mismatched input therefore cannot consume the nonce or create a pending file. A cross-platform regression calls the Windows implementation directly and proves early rejection without invoking Windows APIs.
 
 The Windows implementation passed exact-head hosted integration tests on c4307ef (Windows/security run 47777463829: 1,630 passed, 16 skipped, 0 failed). The preflight follow-up is a separate local patch and still requires exact-head CI. This evidence does not change the F3 boundary: no VM is launched, no dependency is installed, and no generated code is executed.
+
+
+## 15. Current implementation correction — 2026-12-07
+
+The POSIX-only publisher limitation in Section 10 and the Windows-fail-closed status in the historical `734e1c2` checkpoint describe earlier source revisions. They are superseded by the native Windows host quarantine publisher in `src/yaa_lite/factory/worker_artifact_publisher_windows.py`, which passed hosted Windows integration tests on later development commits. POSIX and Windows writers are non-executing quarantine prototypes, not worker sandboxes.
+
+The provider-neutral signed transition-receipt verifier now lives in `src/yaa_lite/factory/worker_run_anchor_receipts.py`. It verifies pinned provider identity/key scope, Ed25519 signatures, record and transition digests, and the complete three-phase per-nonce chain. It is not connected to a real provider and does not establish remote CAS, durability, linearizability or rollback resistance.
+
+The Hyper-V/VSOCK broker lifecycle contract is documented in `F3_WORKER_CHANNEL_PROTOCOL.md` Section 15. It remains design-only. No transport adapter, VM lifecycle broker, guest agent, production CAS/witness, no-egress/resource enforcement or independent F3 review is accepted. Keep the backend registry empty and all dependency installation/generated-code execution disabled.

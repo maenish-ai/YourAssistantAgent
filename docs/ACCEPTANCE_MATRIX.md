@@ -1022,3 +1022,26 @@ The SQLite adapter is a persistent test double only. It does not establish indep
 | Workflow retention | Five older completed runs removed; six protected runs remain | HOSTED ACCEPTED |
 
 Windows Setup and Android APK artifact hashes, and the Windows embedded sidecar match, are recorded in TEST_EVIDENCE.md. Production signing remains skipped. This correction does not change the F3 boundary: no production independent CAS provider, transparency witness/monitor, VM lifecycle or independent security review is accepted.
+
+
+## 2026-12-07 — provider-signed worker-run anchor receipt verifier (local; exact-head CI pending)
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Provider receipt signature | Pinned Ed25519 key, provider ID/namespace scope, revocation and issue-time key validity | IMPLEMENTED / 17 UNIT TESTS |
+| Record and transition binding | Canonical record SHA-256, transition digest, exact predecessor digest and per-nonce sequence | IMPLEMENTED / UNIT TESTED |
+| Lifecycle chain | Requires `consumed → publishing → published`, immutable run/manifest/receipt/archive identity and fixed artifact ID | IMPLEMENTED / UNIT TESTED |
+| Production anchor | Real remote provider, signed response integration, linearizable CAS, durable tombstones and independent rollback witness/monitor | OPEN / NOT ACCEPTED |
+| Hyper-V/VSOCK broker | Fixed-profile lifecycle contract, host-owned VM identity, bounded authenticated channel, cancellation and cleanup design | DESIGN ONLY |
+| Real F3 isolation | Disposable measured VM, enforced no-egress/resource controls, guest-agent separation, adversarial escape tests and independent review | NOT IMPLEMENTED / NOT ACCEPTED |
+
+Local focused selection: 112 passed / 7 skipped; broad factory/worker/ZIP/file/backup selection: 472 passed / 7 skipped. Parent `920ef86` hosted Windows/security and Android results are recorded in TEST_EVIDENCE; this follow-up still requires exact-head CI. The provider verifier is not a provider or anti-rollback witness. Do not register a worker or enable dependency/generated-code execution.
+
+## 2026-12-07 — host VM lifecycle reducer prototype
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Provider-signed anchor receipts | Ed25519 key/provider/namespace scope, revocation, signed state/transition digest and monotonic three-phase chain | VERIFIER PROTOTYPE / LOCAL TESTED; no provider or independent witness |
+| Host VM lifecycle reducer | Closed event schemas, host-owned VM/overlay identity, policy/no-egress/resource gates, Hyper-V/VSOCK peer binding, separate agent/build identities, quarantine and cleanup | PURE REDUCER PROTOTYPE / LOCAL TESTED; no host adapter or VM |
+| Production VM isolation | Real disposable Hyper-V/VSOCK worker, measured agent, independent no-egress/resource enforcement and escape review | NOT IMPLEMENTED / NOT ACCEPTED |
+| Backend execution registration | Code-owned backend registry with independent attestation and runtime enforcement | DISABLED; registry remains empty |

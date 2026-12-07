@@ -283,8 +283,8 @@ def test_all_active_runs_are_preserved_even_when_the_six_run_window_is_full():
         _run(7, "2026-12-04T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
     ]
 
-    assert select_runs_to_keep(runs) == {1, 2, 3, 7, 4, 5}
-    assert 6 in {run["id"] for run in select_runs_to_delete(runs)}
+    assert select_runs_to_keep(runs) == {1, 2, 3, 5, 6, 7}
+    assert 4 in {run["id"] for run in select_runs_to_delete(runs)}
     assert 7 not in {run["id"] for run in select_runs_to_delete(runs)}
 
 

@@ -45,3 +45,10 @@ Cloudflare SQLite-backed Durable Objects plus Rekor remains an unselected candid
 ## 5. Operational approval gate
 
 Do not deploy, create provider credentials, enable billing, choose a paid plan or claim production anti-rollback until the owner approves cost/operations and an independent security review accepts the provider, trust-root lifecycle, witness independence, monitor topology, incident response and recovery process.
+
+
+## 6. Repository conformance harness
+
+The repository includes a reusable helper at tests/worker_run_anchor_conformance.py. Provider-specific tests can call it with a factory that creates fresh clients for the same authoritative store. It checks insert-if-absent, cross-client read-after-write, stale CAS rejection, concurrent single-winner transitions, lost-response reconciliation, exact retry and rejection of tampered run/manifest/receipt/archive identity fields.
+
+The helper is exercised by tests/test_factory_worker_run_anchor_conformance.py against a persistent SQLite test adapter that opens a new connection for each operation. This verifies the harness and state contract across independent client objects. **The SQLite adapter is test-only and is not an independent production anchor.** It does not prove external rollback resistance, signed provider receipts, witness independence or monitor recovery; those remain mandatory provider-specific acceptance tests.

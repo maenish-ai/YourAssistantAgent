@@ -149,6 +149,6 @@ A viable candidate would therefore need more than a Durable Object row: an indep
 
 ### Next provider-neutral engineering gate
 
-Before choosing a vendor, define and run a reusable conformance suite against any proposed adapter: linearizable read/CAS, concurrent single-winner transitions, persistence across client/process restart, exact idempotent retry, stale-state rejection, lost-response reconciliation, equivocation rejection, signed receipts, independent rollback witness and monitor recovery. The current in-memory anchor tests are protocol tests only; they do not qualify a production provider.
+A reusable provider-neutral conformance helper now exists in tests/worker_run_anchor_conformance.py. It checks fresh-client visibility, exact per-nonce CAS, stale-state rejection, concurrent single-winner transitions, lost-response reconciliation, exact retry and tampered identity-field rejection. It is exercised against a persistent SQLite test-only adapter; that verifies the harness, not production independence or rollback resistance. Provider-specific acceptance must still add signed receipts, cross-process persistence, equivocation, independent rollback witness and monitor recovery.
 
 No provider should be selected or deployed until the owner approves the operational model/cost and an independent security review accepts the full trust and recovery design.

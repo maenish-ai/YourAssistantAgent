@@ -257,3 +257,8 @@ Concurrency tests now demonstrate that the local state-transition algorithms han
 ## 2026-12-07 — validate worker archive bytes before reserving publication
 
 The Windows publisher must verify that the supplied archive is a bytes object whose exact length and SHA-256 match the authenticated output receipt before opening the quarantine root or calling the publication anchor. A bad caller-supplied buffer must not consume a one-use nonce or leave a pending artifact. Add a regression that calls the Windows implementation directly on non-Windows and proves the anchor remains empty; keep all actual Windows API integration tests on the Windows runner.
+
+
+## 2026-12-07 — keep production anchor approval separate from test conformance
+
+The reusable provider-neutral conformance harness and persistent SQLite test adapter improve repeatable protocol testing, but do not qualify a production anchor. Require provider-specific signed receipts, independent monotonic witness, monitoring and rollback-recovery evidence. Do not select or deploy a vendor, create credentials or enable billing without owner approval and independent review.

@@ -996,3 +996,10 @@ A test double does not establish durability, linearizability or rollback resista
 - Workflow cleanup reduced the development-branch history from 36 runs to **6 protected runs**. Thirty older completed duplicates/retired-security runs were deleted across the Android and Windows cleanup jobs. Active runs and unrelated branches/workflows were preserved.
 - A local follow-up now validates archive type, exact size and SHA-256 **before** opening the quarantine root or reserving the publication anchor; a regression proves a tampered archive cannot consume the nonce or create files. This is a safety correction beyond the c4307ef hosted result and requires its own exact-head CI.
 - F3 remains NOT ACCEPTED: production independent CAS, real Hyper-V/AF_VSOCK transport and VM lifecycle, enforced egress/resource quotas and independent security review remain open. Dependency installation and generated-code execution stay disabled.
+
+
+## 2026-12-07 — 192e2a2 exact-head acceptance and provider conformance follow-up
+
+- Windows/security [run 47780080540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080540): **1,632 passed, 15 skipped, 0 failed**. Android [run 47780080543](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080543) and bootstrap [run 47780072647](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780072647) passed. Six protected workflow runs remain.
+- Exact-head Windows Setup and Android Debug/unsigned Release artifacts downloaded; outer/inner SHA-256 values recorded in TEST_EVIDENCE. Windows embedded checksum sidecar matched.
+- Provider-neutral conformance helper and SQLite test adapter are local; focused 60 passed / 6 skipped, broad 467 passed / 7 skipped. Production provider acceptance remains OPEN.

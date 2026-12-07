@@ -68,7 +68,7 @@ class WorkerRunReceiptConsumption:
 
 
 class WorkerRunReceiptAnchor(Protocol):
-    """Independent store with linearizable read and atomic insert-if-absent."""
+    """Independent store with linearizable reads and per-nonce atomic compare-and-set transitions."""
 
     def read(self, nonce_sha256: str) -> WorkerRunReceiptState | None: ...
 

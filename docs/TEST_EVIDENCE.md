@@ -833,3 +833,14 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - Android Debug artifact 16041640602: outer ZIP 6ca9b4eb4f198f2500d9f5411255e62e7cb0946caf2a18709c3015e3e30187c7; inner APK 7ed58dc8ddb97f20267e40109815dfd702223fd19829a32aa382522656765874.
 - Authenticode signing was skipped and Android Release remains unsigned; production signing is not claimed.
 - Follow-up archive-input preflight (reject wrong type/size/SHA-256 before root access/anchor reservation) is a local patch after c4307ef; focused tests **59 passed, 6 skipped**, broad selection **466 passed, 7 skipped**. Exact-head CI for this follow-up is pending.
+
+
+## 2026-12-07 — 192e2a2 exact-head artifacts and conformance harness local evidence
+
+- Windows/security [run 47780080540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080540): **1,632 passed, 15 skipped, 0 failed**; pip-audit no known vulnerabilities, Bandit no issues, actionlint passed, Windows Setup uploaded.
+- Android [run 47780080543](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080543) passed Gradle tests/lint/build and API 35 emulator startup. Bootstrap [run 47780072647](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780072647) passed. Cleanup retained six protected runs.
+- Windows Setup artifact 16042342051: outer ZIP d76f077c934467408395feedb5e06036d06d52a181aaadc903580e64d86d32b3; inner EXE bc9772126fb7dda684e9e10988ac84bcb9b7ec33fac3152ca5e6ad88dd64333b; embedded sidecar **matched**.
+- Android unsigned Release artifact 16042104222: outer ZIP c213d38ee1e8e0454f47fdb58fc7bb4c60cb9004632e797a63873dfd557a800b; APK 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+- Android Debug artifact 16041753219: outer ZIP 86f7550f8d51fb2da4196d1476ad56325b2d0c6e04ca28ca9df844a495e0ac2f; APK 19c7bd685fdcf4c6ef8939d6dfc7ef3958f7c97d6ac194fd78b036450a4a4185.
+- Authenticode signing skipped; Android Release unsigned.
+- Local provider-neutral conformance harness: focused **60 passed, 6 skipped**; broad **467 passed, 7 skipped**. SQLite adapter is test-only; hosted CI for the helper commit is pending.

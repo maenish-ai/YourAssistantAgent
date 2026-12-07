@@ -1205,3 +1205,12 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Downloaded and SHA-256 verified all three exact-head artifacts. Windows Setup sidecar matches the EXE digest; Android Debug and unsigned Release APK digests were independently calculated.
 - Safety review found the Windows writer should reject non-bytes, wrong-size or wrong-digest archive input before opening the quarantine directory or consuming the publication nonce. The local follow-up adds this preflight and a regression proving the anchor remains untouched.
 - Local focused worker/anchor/publisher/cleanup selection: **59 passed, 6 skipped**. Broad factory/worker/ZIP/file/backup selection: **466 passed, 7 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. Follow-up exact-head CI pending.
+
+
+## 2026-12-07 — 192e2a2 hosted acceptance and provider-conformance follow-up
+
+- Exact-head Windows/security: **1,632 passed, 15 skipped, 0 failed**; pip-audit no known vulnerabilities, Bandit no issues, actionlint passed, Windows Setup built and uploaded.
+- Exact-head Android tests/lint/Debug/unsigned Release/API 35 emulator and bootstrap passed. Workflow retention now leaves six protected runs.
+- Downloaded and verified Windows Setup, Android Debug and unsigned Release artifacts; Windows embedded checksum sidecar matches the actual EXE. Release signing remains intentionally skipped.
+- Local provider-neutral conformance helper covers fresh-client visibility, CAS races, stale-state rejection, lost-response reconciliation, exact retry and tampered identity-field rejection. SQLite adapter is test-only.
+- Local focused selection **60 passed, 6 skipped**; broad selection **467 passed, 7 skipped**. The conformance-helper commit requires exact-head CI.

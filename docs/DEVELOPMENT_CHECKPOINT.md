@@ -576,3 +576,11 @@ The POSIX quarantine publisher prototype and platform-specific test boundary are
 - Downloaded artifacts and verified outer/inner SHA-256 digests. The Windows Setup EXE's embedded sidecar matched the actual EXE digest. Android Debug and unsigned Release APK digests were calculated.
 - Follow-up safety correction: validate archive type/size/SHA-256 before root access and before publication-anchor reservation. Added a cross-platform regression for the Windows function's early rejection path.
 - Local focused selection: **59 passed, 6 skipped**; broad selection: **466 passed, 7 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The follow-up source SHA still requires exact-head hosted CI.
+
+
+## 2026-12-07 — 192e2a2 exact-head CI and artifact acceptance; anchor harness local
+
+- Windows/security run 47780080540: **1,632 passed, 15 skipped, 0 failed**; dependency audit, Bandit, actionlint, Windows EXE startup and installer packaging passed.
+- Android run 47780080543 passed Gradle tests/lint/Debug/unsigned Release/API 35 emulator. Bootstrap run 47780072647 passed. Cleanup retained six protected runs.
+- Downloaded and verified Windows Setup artifact 16042342051 and Android artifacts 16042104222/16041753219. Windows sidecar matched the Setup EXE digest. Authenticode and Android Release signing remain skipped.
+- Provider-neutral conformance helper and persistent SQLite test-only adapter pass locally: focused 60/6, broad 467/7. Exact-head CI for this helper is pending.

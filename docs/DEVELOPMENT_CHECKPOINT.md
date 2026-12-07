@@ -534,3 +534,8 @@ Local exact-checkout results with this prototype: **281 factory tests passed; 41
 ## F3 source measurement and worker-run replay checkpoint — 2026-12-07
 
 Windows backend source measurement now rejects reparse points, devices and hard links, denies concurrent writes/deletes during hashing, and rechecks file identity. Nested Windows paths fail closed. POSIX root and path traversal use O_NOFOLLOW. A new worker-run anchor interface atomically consumes the nonce only after authenticated receipt and archive validation, before any future publication. It has no production provider. No VM, transport adapter or artifact publication journal exists; F3 remains NOT ACCEPTED.
+
+
+## F3 worker publication state machine checkpoint — 2026-12-07
+
+The worker-run anchor protocol now models monotonic `consumed → publishing → published` transitions in the same injected CAS record used for one-use nonce consumption. It binds run/manifest/receipt/archive identity, deterministic artifact ID and verified published digest; exact retries and lost-CAS responses reconcile without duplicate publication. This is protocol/test code only. A production independent CAS provider, exclusive no-overwrite host writer, quarantine/export path, publication journal adapter, VM transport and worker runtime remain unimplemented. F3 remains NOT ACCEPTED.

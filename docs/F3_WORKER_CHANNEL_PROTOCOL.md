@@ -60,3 +60,10 @@ Use Hyper-V sockets for Windows and AF_VSOCK for Linux only after the transport 
 ## 9. One-use nonce consumption
 
 `src/yaa_lite/factory/worker_run_anchor.py` defines a provider-neutral atomic insert-if-absent protocol keyed by SHA-256 of the 256-bit nonce. It binds run ID, manifest digest, signed receipt digest and archive digest. The caller must invoke it only after the signature and archive have both been verified and before publishing the output. Exact replay returns `newly_consumed=False`; it must trigger reconciliation of the publication journal, not a second publication. A different receipt for the same nonce fails closed. No independent production provider or publication journal is implemented.
+
+
+## 10. Publication journal state machine
+
+The worker-run anchor record is also the publication journal; do not split replay protection and publication progress across a rollbackable local database. Its monotonic phases are `consumed` (nonce accepted after receipt/archive verification), `publishing` (a deterministic artifact ID is reserved), and `published` (the host has exclusively written the output and verified the final SHA-256 against the signed archive digest). All phases retain the same nonce/run/manifest/receipt/archive identity. Exact retries return the current phase; a different receipt, artifact ID or output digest fails closed. Lost CAS responses are reconciled by reading the exact expected state.
+
+The protocol does not create or write the artifact. The future host publisher must use a quarantine/export root, no-follow directory handles, exclusive no-overwrite creation, path/size/type validation and hash verification. If the process restarts in `publishing`, it must inspect the deterministic artifact ID: accept only an existing artifact whose bytes match the exact archive digest; if absent, create exclusively; if conflicting, stop. Mark `published` only after the verified artifact is durable. A production provider must be independently operated, durable, linearizable and rollback-resistant.

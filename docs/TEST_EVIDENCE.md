@@ -745,3 +745,20 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - `pip check`, `compileall`, launcher self-test, browser-extension Node syntax checks and `git diff --check` passed.
 - Full repository `pytest -q` exceeded the 300-second local limit at approximately 13%; it was terminated by the tool timeout, so no full-suite pass is claimed. Exact-head hosted CI on the parent SHA 5b282 is green but does not cover this dirty batch; new exact-head CI is mandatory after promotion.
 - Windows-specific CreateFileW behavior has not been run on this Linux host; it requires the exact-head Windows CI and later physical Windows acceptance. No production anchor adapter, VM transport or worker exists.
+
+
+## 2026-12-07 — F3 publication-state protocol local evidence
+
+- Extended `worker_run_anchor.py` with `consumed → publishing → published` monotonic transitions in the same injected CAS anchor, deterministic artifact identity, published SHA-256 binding, idempotent retries and lost-response/concurrent-advance reconciliation.
+- Added tests for exact reserve/complete retries, conflicting artifact IDs, wrong output digest, unreserved completion, concurrent completion, malformed phase/metadata and recovery after a lost CAS response.
+- Exact local checkout `289add44`: 63 focused security tests passed, 1 skipped; 287 factory tests passed, 1 skipped; 423 combined factory/ZIP/file-action/file-move/general-file/backup regressions passed, 1 skipped. `pip check`, `compileall`, launcher self-test, browser-extension Node syntax and `git diff --check` passed.
+- This remains protocol/test evidence. No production CAS service, host artifact publisher, quarantine/export implementation or actual worker exists.
+
+## 2026-12-07 — exact-head hosted evidence for 289add44
+
+- Windows run [47759603796](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603796): **1,593 passed, 3 skipped, 0 failed**; dependency/static-security checks, startup self-test, packaged EXE startup and installer succeeded. Authenticode signing skipped.
+- Windows Setup artifact [16034126610](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603796/artifacts/16034126610), outer SHA-256 `c4945d48f7f6a27e79c5abc651c2874e83fc2ce5ac86c1480c78d6f6845d3044`; downloaded/re-hashed. Inner installer SHA-256 `76bad37ebd4b63174a1c81f53ec1e3047c54a94fadad409dab64fc234d67c651` matched embedded checksum.
+- Android run [47759603791](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791): Gradle tests/lint/build and API 35 emulator startup passed; production signing skipped.
+- Android Debug artifact [16033559070](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791/artifacts/16033559070), outer SHA-256 `cff32723419d5b8a87d820e543475af59116afe9883035b50c9397eb1107c048`; inner APK SHA-256 `9addd6c51c3c9dc8eef5e8383f13fb4590603cce24101b40480a5844cc38acec`.
+- Android unsigned Release artifact [16033856111](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791/artifacts/16033856111), outer SHA-256 `d9c5a6b3c40c485cf28acf6667e3b0c12c390636fe1e34ab3e8f38b20bc1a29f`; inner APK SHA-256 `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- All outer artifacts were downloaded and re-hashed locally. This does not establish physical-device acceptance or production signing.

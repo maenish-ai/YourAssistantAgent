@@ -205,3 +205,10 @@ Keep the PyPI/OSV source parser non-executing and transport-injected. Do not tre
 - Windows source measurement uses CreateFileW with OPEN_REPARSE_POINT, no write/delete sharing during measurement, file identity recheck and hard-link/reparse/device rejection. Only top-level Windows source files are supported; nested paths fail closed. POSIX uses no-follow directory-relative opens.
 - A validated output receipt consumes a one-use nonce through an injected atomic compare-and-set protocol before publication. Exact replay is idempotently recognized but must not trigger a second publication; different receipts under the same nonce fail closed.
 - No production replay-anchor adapter or artifact-publication journal is implemented. The protocol and fake tests are not independent anti-replay protection.
+
+
+## 2026-12-07 — atomic worker publication journal
+
+**Decision:** Keep nonce consumption and publication progress in one independently operated linearizable CAS record keyed by the run nonce hash. The monotonic states are `consumed`, `publishing`, and `published`; each binds the same run, manifest, receipt and archive digests, plus a deterministic artifact ID and final verified SHA-256.
+
+Exact retries are idempotent; a different receipt, artifact ID or published digest fails closed. A publisher may move to `published` only after exclusive no-overwrite creation and independent byte-hash verification. Lost responses are reconciled from the exact CAS state. Do not treat a local SQLite/profile journal or test double as an independent anti-replay/publication anchor.

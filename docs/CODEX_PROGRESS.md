@@ -1138,3 +1138,12 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Added tests for exact replay, different receipts under the same nonce, unavailable/malformed anchors and lost-CAS reconciliation.
 - Local exact-checkout tests: 282 Factory passed, 1 skipped; 418 combined factory/ZIP/file/backup regressions passed, 1 skipped. Full repository pytest exceeded the 300-second local execution limit at 13% collection/execution progress; no failure result is inferred from that timeout. Hosted exact-head Windows/Android CI remains the release gate.
 - No production anchor provider, VM worker or transport adapter exists; F3 remains NOT ACCEPTED and generated-code/dependency execution remains disabled.
+
+
+## 2026-12-07 — F3 one-use output publication state machine
+
+- Extended the worker-run anchor record with monotonic `consumed → publishing → published` states, deterministic artifact ID binding and verified published SHA-256.
+- Added idempotent reserve/complete operations, exact replay handling, conflict rejection and lost-CAS/concurrent-completion reconciliation. The state machine uses the same independent atomic-CAS provider as nonce consumption; no separate local journal can override it.
+- Added adversarial tests for wrong artifact IDs/digests, unreserved completion, exact retries, malformed state and concurrent monotonic advancement.
+- Local exact-source results: 63 focused security tests passed, 1 skipped; 287 factory tests passed, 1 skipped; 423 combined factory/ZIP/file/backup regressions passed, 1 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- This is a protocol only: no production CAS adapter, host no-overwrite artifact writer, quarantine/export implementation, VM transport or worker runtime exists. F3 remains NOT ACCEPTED.

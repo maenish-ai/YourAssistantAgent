@@ -218,3 +218,8 @@ The actual Hyper-V socket/AF_VSOCK adapter, VMID/CID validation, session-secret 
 ## F3 source measurement and replay protection — 2026-12-07
 
 The backend source measurement prototype uses race-resistant no-follow reads (POSIX dir_fd/O_NOFOLLOW; Windows CreateFileW/FILE_FLAG_OPEN_REPARSE_POINT with restrictive sharing and identity recheck). Windows supports only top-level implementation files at this stage. A separate worker-run replay protocol consumes validated receipt nonces through an injected atomic CAS provider before publication. Neither protocol has a production provider; neither creates or launches a worker. F3 remains blocked on real VM isolation, authenticated transport, durable independent anchors, publication reconciliation and independent security review.
+
+
+## F3 output publication recovery protocol — 2026-12-07
+
+After receipt and archive validation, the same independent linearizable CAS anchor records the run lifecycle: `consumed`, `publishing`, then `published`. The record binds the nonce, run ID, manifest, receipt and archive digests, deterministic artifact ID and final verified artifact SHA-256. The future host publisher must use exclusive no-follow/no-overwrite creation, verify existing bytes during crash recovery, and only then commit `published`. Exact retries are idempotent; conflicting artifact identity or bytes fail closed. No production anchor provider or host artifact publisher exists yet.

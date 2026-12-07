@@ -919,3 +919,22 @@ The receipt verifier assumes the future transport adapter has already authentica
 | Output publication journal | durable idempotent publication/reconciliation after consumed nonce | NOT IMPLEMENTED |
 
 No real VM worker is registered. Host capability and cryptographic receipts do not establish runtime isolation.
+
+
+## 2026-12-07 — F3 worker publication journal protocol
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| One-use nonce consumption | Independent atomic insert-if-absent protocol binds nonce/run/manifest/receipt/archive | PROTOCOL / UNIT TESTED; no production provider |
+| Publication state | Monotonic consumed → publishing → published transitions on the same CAS anchor | PROTOCOL / UNIT TESTED; no production provider |
+| Crash/replay handling | Exact retries and lost CAS responses reconcile by immutable receipt/archive/artifact identity | PROTOCOL / UNIT TESTED |
+| Host artifact publication | Exclusive no-follow write, quarantine, output verification and publication journal adapter | NOT IMPLEMENTED |
+
+A test double does not establish durability, linearizability or rollback resistance. Do not publish artifacts through this protocol until a production independent anchor and host-side no-overwrite publisher are reviewed.
+
+## 2026-12-07 — exact-head CI for source measurement and worker replay batch
+
+- Windows workflow [47759603796](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603796): **1,593 passed, 3 skipped, 0 failed**; security checks, source startup, packaged EXE startup and installer passed. Windows artifact [16034126610](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603796/artifacts/16034126610) SHA-256 `c4945d48f7f6a27e79c5abc651c2874e83fc2ce5ac86c1480c78d6f6845d3044`.
+- Android workflow [47759603791](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791): Gradle tests/lint/build and API 35 emulator startup passed. Debug artifact [16033559070](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791/artifacts/16033559070), SHA-256 `cff32723419d5b8a87d820e543475af59116afe9883035b50c9397eb1107c048`; unsigned Release artifact [16033856111](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791/artifacts/16033856111), SHA-256 `d9c5a6b3c40c485cf28acf6667e3b0c12c390636fe1e34ab3e8f38b20bc1a29f`.
+- All three artifacts were downloaded and their outer SHA-256 digests rechecked locally. Windows installer inner SHA-256 `76bad37ebd4b63174a1c81f53ec1e3047c54a94fadad409dab64fc234d67c651` matched its embedded manifest; Android APK hashes: Debug `9addd6c51c3c9dc8eef5e8383f13fb4590603cce24101b40480a5844cc38acec`, unsigned Release `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- These are hosted CI/emulator and artifact-integrity results, not physical-device acceptance or production signing.

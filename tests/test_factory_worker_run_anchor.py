@@ -145,3 +145,84 @@ def test_worker_run_receipt_state_rejects_invalid_digest_and_run_id():
         WorkerRunReceiptState("bad", RUN_ID, MANIFEST, "a" * 64, "b" * 64)
     with pytest.raises(WorkerRunAnchorError, match="run ID"):
         WorkerRunReceiptState("a" * 64, "../run", MANIFEST, "a" * 64, "b" * 64)
+
+
+def test_worker_publication_journal_tracks_consumed_publishing_and_published_states():
+    from yaa_lite.factory.worker_run_anchor import begin_worker_output_publication, mark_worker_output_published
+    output = _verified_output()
+    anchor = FakeRunAnchor()
+    consumed = consume_verified_worker_output(output, anchor=anchor).state
+    assert consumed.phase == "consumed"
+    publishing = begin_worker_output_publication(output, anchor=anchor, artifact_id="export-001")
+    assert publishing.phase == "publishing"
+    assert publishing.artifact_id == "export-001"
+    assert begin_worker_output_publication(output, anchor=anchor, artifact_id="export-001") == publishing
+    with pytest.raises(WorkerRunAnchorError, match="differs from the validated"):
+        mark_worker_output_published(output, anchor=anchor, artifact_id="export-001", actual_sha256="f" * 64)
+    published = mark_worker_output_published(
+        output, anchor=anchor, artifact_id="export-001", actual_sha256=output.output.archive_sha256
+    )
+    assert published.phase == "published"
+    assert published.published_sha256 == output.output.archive_sha256
+    assert mark_worker_output_published(
+        output, anchor=anchor, artifact_id="export-001", actual_sha256=output.output.archive_sha256
+    ) == published
+    assert begin_worker_output_publication(output, anchor=anchor, artifact_id="export-001") == published
+
+
+def test_worker_publication_journal_rejects_wrong_artifact_and_unreserved_completion():
+    from yaa_lite.factory.worker_run_anchor import begin_worker_output_publication, mark_worker_output_published
+    output = _verified_output()
+    anchor = FakeRunAnchor()
+    consume_verified_worker_output(output, anchor=anchor)
+    with pytest.raises(WorkerRunAnchorError, match="reserved"):
+        mark_worker_output_published(output, anchor=anchor, artifact_id="export-001", actual_sha256=output.output.archive_sha256)
+    begin_worker_output_publication(output, anchor=anchor, artifact_id="export-001")
+    with pytest.raises(WorkerRunAnchorError, match="another artifact ID"):
+        begin_worker_output_publication(output, anchor=anchor, artifact_id="export-002")
+    with pytest.raises(WorkerRunAnchorError, match="reserved for this artifact"):
+        mark_worker_output_published(output, anchor=anchor, artifact_id="export-002", actual_sha256=output.output.archive_sha256)
+
+
+def test_worker_publication_journal_reconciles_lost_transition_response():
+    from yaa_lite.factory.worker_run_anchor import begin_worker_output_publication
+    output = _verified_output()
+    anchor = FakeRunAnchor()
+    consume_verified_worker_output(output, anchor=anchor)
+    anchor.commit_then_lose = True
+    state = begin_worker_output_publication(output, anchor=anchor, artifact_id="export-lost-response")
+    assert state.phase == "publishing"
+    assert state.artifact_id == "export-lost-response"
+
+
+def test_worker_publication_journal_accepts_concurrent_monotonic_completion():
+    from dataclasses import replace
+    from yaa_lite.factory.worker_run_anchor import begin_worker_output_publication
+    output = _verified_output()
+
+    class CompletedDuringCas(FakeRunAnchor):
+        def compare_and_set(self, nonce_sha256, expected, replacement):
+            if replacement.phase == "publishing":
+                self.states[nonce_sha256] = replace(
+                    replacement, phase="published", published_sha256=replacement.archive_sha256
+                )
+                return False
+            return super().compare_and_set(nonce_sha256, expected, replacement)
+
+    anchor = CompletedDuringCas()
+    consume_verified_worker_output(output, anchor=anchor)
+    state = begin_worker_output_publication(output, anchor=anchor, artifact_id="export-concurrent")
+    assert state.phase == "published"
+    assert state.published_sha256 == output.output.archive_sha256
+
+
+def test_worker_run_receipt_state_rejects_invalid_publication_metadata():
+    with pytest.raises(WorkerRunAnchorError, match="phase"):
+        WorkerRunReceiptState("a" * 64, RUN_ID, MANIFEST, "b" * 64, "c" * 64, phase=[])
+    with pytest.raises(WorkerRunAnchorError, match="artifact ID"):
+        WorkerRunReceiptState("a" * 64, RUN_ID, MANIFEST, "b" * 64, "c" * 64, phase="publishing", artifact_id="../escape")
+    with pytest.raises(WorkerRunAnchorError, match="must match"):
+        WorkerRunReceiptState(
+            "a" * 64, RUN_ID, MANIFEST, "b" * 64, "c" * 64,
+            phase="published", artifact_id="export-001", published_sha256="d" * 64,
+        )

@@ -118,10 +118,10 @@ def list_required_runs(repository: str, token: str):
 def promote_active_runs_with_green_required_jobs(runs, jobs_by_run):
     """Classify active runs as successful for retention when their required jobs passed.
 
-    This changes only the in-memory selection record. It does not modify GitHub's
-    workflow status. The cleanup job itself may still be running, but its build,
-    test and security evidence is already complete and can replace an older green
-    baseline without leaving an unnecessary duplicate run behind.
+    This adds an in-memory evidence marker only; it never rewrites the run's
+    actual status or conclusion. A run remains active and is therefore ineligible
+    for deletion even when its required build/test/security jobs have passed. Its
+    green evidence may replace an older successful baseline in the success slot.
     """
     for run in runs:
         if run.get("status") == "completed":
@@ -138,8 +138,7 @@ def promote_active_runs_with_green_required_jobs(runs, jobs_by_run):
             )
             for name in required_names
         ):
-            run["status"] = "completed"
-            run["conclusion"] = "success"
+            run["_required_jobs_green"] = True
     return runs
 
 
@@ -159,7 +158,8 @@ def select_runs_to_keep(runs):
         ]
         categories = (
             [run for run in matching
-             if run.get("status") == "completed" and run.get("conclusion") == "success"],
+             if (run.get("status") == "completed" and run.get("conclusion") == "success")
+             or run.get("_required_jobs_green") is True],
             [run for run in matching
              if run.get("status") == "completed" and run.get("conclusion") != "success"],
             [run for run in matching if run.get("status") != "completed"],

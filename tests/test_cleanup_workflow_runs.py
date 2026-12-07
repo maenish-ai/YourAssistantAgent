@@ -183,7 +183,8 @@ def test_active_platform_runs_with_green_required_jobs_replace_old_successes():
 
     promote_active_runs_with_green_required_jobs(runs, jobs)
 
-    assert {run["id"] for run in runs if run["conclusion"] == "success"} == {1, 2, 3, 4, 5, 6}
+    assert {run["id"] for run in runs if run.get("_required_jobs_green")} == {2, 4, 6}
+    assert all(run["status"] == "in_progress" and run["conclusion"] == "" for run in runs if run["id"] in {2, 4, 6})
     assert select_runs_to_keep(runs) == {2, 4, 6}
     assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 3, 5}
 
@@ -205,3 +206,27 @@ def test_active_windows_run_is_not_promoted_until_both_build_and_security_pass()
     assert runs[1]["status"] == "in_progress"
     assert select_runs_to_keep(runs) == {1, 2}
     assert select_runs_to_delete(runs) == []
+
+
+def test_green_active_run_on_another_branch_is_never_deleted():
+    runs = [
+        _run(1, "2026-12-07T07:00:00Z", path=WINDOWS, status="in_progress", conclusion="", branch="main"),
+        _run(2, "2026-12-07T08:00:00Z", path=WINDOWS, conclusion="success", branch="codex/cognitive-development"),
+        _run(3, "2026-12-07T08:00:01Z", path=ANDROID, conclusion="success"),
+        _run(4, "2026-12-07T08:00:02Z", path=BOOTSTRAP, conclusion="success"),
+    ]
+    jobs = {
+        1: [
+            {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
+            {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
+        ]
+    }
+
+    promote_active_runs_with_green_required_jobs(runs, jobs)
+
+    assert runs[0]["status"] == "in_progress"
+    assert runs[0]["conclusion"] == ""
+    assert runs[0]["_required_jobs_green"] is True
+    assert select_runs_to_keep(runs) == {1, 2, 3, 4}
+    assert select_runs_to_delete(runs) == []
+    assert runs[0] not in select_runs_to_delete(runs)

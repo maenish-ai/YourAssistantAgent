@@ -232,7 +232,7 @@ def test_worker_output_rejects_replay_receipt_and_hash_mismatch():
     wrong = WorkerOutputReceipt("run-001", "e" * 64, MANIFEST, receipt.archive_sha256, len(archive))
     with pytest.raises(WorkerOutputError, match="nonce"):
         verify_worker_output_archive(archive, request, wrong)
-    bad = WorkerOutputRequest("run-001", NONCE, MANIFEST, (_expected("app.bin", b"other"),))
+    bad = WorkerOutputRequest("run-001", NONCE, MANIFEST, (_expected("app.bin", b"not same"),))
     with pytest.raises(WorkerOutputError, match="SHA-256"):
         verify_worker_output_archive(archive, bad, receipt)
 

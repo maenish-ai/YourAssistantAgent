@@ -226,3 +226,77 @@ def test_worker_run_receipt_state_rejects_invalid_publication_metadata():
             "a" * 64, RUN_ID, MANIFEST, "b" * 64, "c" * 64,
             phase="published", artifact_id="export-001", published_sha256="d" * 64,
         )
+
+
+class LockedFakeRunAnchor(FakeRunAnchor):
+    """Thread-safe linearizable test double; never a production anchor."""
+    def __init__(self):
+        import threading
+        super().__init__()
+        self._lock = threading.Lock()
+
+    def read(self, nonce_sha256):
+        with self._lock:
+            if self.fail_read:
+                raise OSError("offline")
+            return self.states.get(nonce_sha256)
+
+    def compare_and_set(self, nonce_sha256, expected, replacement):
+        with self._lock:
+            if self.malformed_cas:
+                return 1
+            if self.states.get(nonce_sha256) != expected:
+                return False
+            self.states[nonce_sha256] = replacement
+            return not self.commit_then_lose
+
+
+def test_worker_run_anchor_concurrent_exact_replays_consume_nonce_once():
+    from concurrent.futures import ThreadPoolExecutor
+
+    output = _verified_output()
+    anchor = LockedFakeRunAnchor()
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(lambda _index: consume_verified_worker_output(output, anchor=anchor), range(32)))
+    assert sum(item.newly_consumed for item in results) == 1
+    assert all(item.state == results[0].state for item in results)
+    assert len(anchor.states) == 1
+
+
+def test_worker_run_anchor_concurrent_conflicting_receipts_have_one_winner():
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
+    outputs = (_verified_output(data=b"race-a"), _verified_output(data=b"race-b"))
+    anchor = LockedFakeRunAnchor()
+    barrier = threading.Barrier(2)
+
+    def consume(output):
+        barrier.wait(timeout=5)
+        try:
+            return consume_verified_worker_output(output, anchor=anchor)
+        except WorkerRunAnchorError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(consume, outputs))
+    assert sum(result is not None for result in results) == 1
+    assert len(anchor.states) == 1
+
+
+def test_worker_publication_reservation_is_idempotent_under_concurrency():
+    from concurrent.futures import ThreadPoolExecutor
+    from yaa_lite.factory.worker_run_anchor import begin_worker_output_publication
+
+    output = _verified_output()
+    anchor = LockedFakeRunAnchor()
+    artifact_id = "concurrent-artifact-001"
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        states = list(pool.map(
+            lambda _index: begin_worker_output_publication(output, anchor=anchor, artifact_id=artifact_id),
+            range(24),
+        ))
+    assert all(state == states[0] for state in states)
+    assert states[0].phase == "publishing"
+    assert states[0].artifact_id == artifact_id
+    assert len(anchor.states) == 1

@@ -117,8 +117,9 @@ def test_retention_preserves_success_failure_and_active_attempt_for_each_platfor
         _run(6, "2026-12-01T00:00:02Z", path=ANDROID, conclusion="cancelled"),
     ]
 
-    assert select_runs_to_keep(runs) == {1, 2, 3, 5, 6}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {4}
+    # The six-run evidence window retains all three newest diagnostics here.
+    assert select_runs_to_keep(runs) == {1, 2, 3, 4, 5, 6}
+    assert select_runs_to_delete(runs) == []
 
 
 def test_malformed_workflow_file_runs_are_deleted_not_retained_as_failures():

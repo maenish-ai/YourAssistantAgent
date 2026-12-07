@@ -955,3 +955,47 @@ Implement a native Windows handle-based no-overwrite quarantine publisher with o
 
 ### Bootstrap dispatch note — 2026-12-07
 The multi-file Git Data API checkpoint commit `b985e23420bc2bcdb832fa3ed759836fd1b206ff` did not produce a push-triggered bootstrap run. A follow-up documentation content commit is being used to trigger the existing push-based exact-checkout bootstrap. Windows and Android workflows ignore documentation-only changes; the exact-head bundle remains pending until the bootstrap run completes.
+
+
+
+## Live continuation checkpoint — 2026-12-07 21:15 Asia/Amman — source head `01b21a3215b660b263f31ee392753a62227fe33c`
+
+This section reconciles the older handoff entries above with the live GitHub state. Older records remain historical; this is the current authority for the next session.
+
+### Live repository and PR state
+
+- Repository remains public: https://github.com/maenish-ai/YourAssistantAgent
+- Development branch `codex/cognitive-development` exact HEAD: `01b21a3215b660b263f31ee392753a62227fe33c`.
+- `main` / PR #8 base SHA: `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; main was not modified.
+- PR #8 remains open and Draft, targeting main: https://github.com/maenish-ai/YourAssistantAgent/pull/8
+- Latest source commit message: `feat(f3): safely measure nested Windows source paths`; changed `src/yaa_lite/factory/backend_registry.py` and `tests/test_factory_f3_prototypes.py`.
+- The source measurement path now uses Windows handle-based no-follow traversal for each parent directory and final file, rejects reparse points/devices/hard links, holds directory handles while measuring, verifies file identity and bounded content, and still explicitly does not bind later code loading to the measured bytes.
+- Exact local checkout matching this SHA is not available in the current ChatGPT repository-connector environment. Per AGENTS.md, do not make further executable-source edits or claim local test execution until an authorized local checkout matches this exact SHA. Continue read-only repository review and documentation work meanwhile.
+
+### Exact-head CI and artifacts
+
+Both required platform workflows completed successfully on exact SHA `01b21a3215b660b263f31ee392753a62227fe33c`:
+
+- Windows/security workflow [47884410171](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47884410171): dependency/static-security job, Windows current-tests step, startup/UI/extension checks, lexical-memory synthetic probe, cloud-only payload verification, PyInstaller, packaged EXE startup, Inno Setup, checksum and artifact upload all succeeded. Authenticode signing was skipped. The cleanup job succeeded.
+- Windows Setup artifact [16090126736](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47884410171/artifacts/16090126736), 55,229,124 bytes; GitHub artifact digest `sha256:d1995d8986b5886ccd6e1868380b05e8b0cfb658cec37bba7a49224746e0be29`.
+- Android workflow [47884410134](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47884410134): Gradle unit tests, lint, Debug and unsigned Release builds, and API 35 emulator install/startup of MainActivity all succeeded. Production signing was skipped. The cleanup job succeeded.
+- Android Debug artifact [16088737496](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47884410134/artifacts/16088737496), 128,870,877 bytes; digest `sha256:2a54d3adfa9ed9dd550671eeb7e8ab20da9e3116dbd1677087173d4a5978046a`.
+- Android unsigned Release artifact [16089327061](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47884410134/artifacts/16089327061), 127,338,762 bytes; digest `sha256:e8291e2d3ecd62d60ab51cbdc98e3504422be8ecf8811f375e9961373318df93`.
+- The live Actions inventory returned four runs: the two successful exact-head required workflows above, one successful bootstrap run on previous source SHA `8e802dff3047d80b772da6a595df5e02033fd21b`, and one cancelled obsolete Windows run on that previous SHA. No active run was found. Do not delete the bootstrap or current evidence runs; no cleanup action is needed now. The exact-head workflow cleanup jobs both passed.
+
+### F3 security boundary and current decision
+
+- F3 signed backend attestations, code-owned empty registry, source measurement, worker channel, worker-output receipts/publication state machine, provider-neutral anchor contracts and pure VM lifecycle reducer are prototypes with regression coverage.
+- The native Windows source-measurement addition is not a VM sandbox and does not prove that subsequently loaded code is the measured code.
+- No production CAS/monotonic anchor provider, independent witness/rollback monitor, Hyper-V/VSOCK broker transport, VM lifecycle implementation, registered worker backend or independent F3 security review is accepted.
+- Keep `BUILTIN_BACKEND_REGISTRY` empty. Keep dependency installation and generated-code execution disabled. Keep PR #8 Draft.
+- Hosted CI and emulator checks do not replace physical Windows/Android acceptance, live-provider/network/browser/audio validation, independent security review or authorized production signing.
+
+### Next action — one precise unblock
+
+1. Obtain or open an authorized local checkout of `codex/cognitive-development` exactly at `01b21a3215b660b263f31ee392753a62227fe33c`; verify clean/dirty state and confirm the checkout SHA before touching executable files.
+2. In that exact checkout, review the full Windows handle-based source measurement implementation and adversarial tests, then run the focused F3 source-measurement suite and the prescribed factory/ZIP/file/backup regression selection. Run Windows-native tests on Windows; do not substitute Linux results for Windows semantics.
+3. Continue the F3 next slice only where the required environment exists: host-side Hyper-V/VSOCK broker lifecycle and production-anchor integration remain blocked on a supported Windows/Hyper-V environment, a separately operated anchor provider, and independent security review. Do not select/deploy a provider or incur cost without explicit owner approval.
+4. After a coherent verified batch, push only to `codex/cognitive-development`, refresh exact-head Windows/Android CI, retain the six-run evidence policy, and update the progress/acceptance/test-evidence records. Never merge partial work to main.
+
+**Owner action needed only for the local-environment gate:** make the exact development branch available as an active local/Codex workspace (or connect an existing exact-SHA checkout). No project requirements need to be repeated.

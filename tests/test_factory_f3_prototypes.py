@@ -355,3 +355,61 @@ def test_windows_backend_measurement_fails_closed_for_nested_paths(tmp_path):
     (nested / "worker.py").write_text("x = 1", encoding="utf-8")
     with pytest.raises(BackendRegistryError, match="top-level files only"):
         measure_backend_implementation(tmp_path, "sub/worker.py")
+
+
+class LockedBackendReviewAnchor(FakeAnchor):
+    """Thread-safe in-memory CAS test double, not a production anchor."""
+    def __init__(self):
+        import threading
+        super().__init__()
+        self._lock = threading.Lock()
+
+    def read(self, backend_id):
+        with self._lock:
+            if self.fail_read:
+                raise OSError("offline")
+            return self.state
+
+    def compare_and_set(self, backend_id, expected, replacement):
+        with self._lock:
+            if self.state != expected:
+                return False
+            self.state = replacement
+            return not self.commit_then_lose
+
+
+def test_backend_review_anchor_concurrent_exact_acceptance_is_linearizable(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    attestation = _verified(tmp_path)
+    anchor = LockedBackendReviewAnchor()
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        states = list(pool.map(
+            lambda _index: accept_backend_review_attestation(attestation, anchor=anchor),
+            range(32),
+        ))
+    assert all(state == states[0] for state in states)
+    assert states[0].epoch == attestation.review_epoch
+    assert anchor.state == states[0]
+
+
+def test_backend_review_anchor_concurrent_same_epoch_equivocation_has_one_winner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
+    first = _verified(tmp_path, epoch=5, review_id="F3-REVIEW-RACE-A")
+    second = _verified(tmp_path, epoch=5, review_id="F3-REVIEW-RACE-B")
+    anchor = LockedBackendReviewAnchor()
+    barrier = threading.Barrier(2)
+
+    def accept(attestation):
+        barrier.wait(timeout=5)
+        try:
+            return accept_backend_review_attestation(attestation, anchor=anchor)
+        except BackendReviewAnchorError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        states = list(pool.map(accept, (first, second)))
+    assert sum(state is not None for state in states) == 1
+    assert anchor.state in states

@@ -1045,3 +1045,15 @@ Local focused selection: 112 passed / 7 skipped; broad factory/worker/ZIP/file/b
 | Host VM lifecycle reducer | Closed event schemas, host-owned VM/overlay identity, policy/no-egress/resource gates, Hyper-V/VSOCK peer binding, separate agent/build identities, quarantine and cleanup | PURE REDUCER PROTOTYPE / LOCAL TESTED; no host adapter or VM |
 | Production VM isolation | Real disposable Hyper-V/VSOCK worker, measured agent, independent no-egress/resource enforcement and escape review | NOT IMPLEMENTED / NOT ACCEPTED |
 | Backend execution registration | Code-owned backend registry with independent attestation and runtime enforcement | DISABLED; registry remains empty |
+
+## 2026-12-07 — F3 receipt and VM lifecycle prototype status after exact-head CI
+
+| Capability | Current evidence | Acceptance boundary |
+| --- | --- | --- |
+| Provider-signed worker-run receipt verifier | Ed25519 signature, key/provider/namespace scope, revocation, strict JSON, record/transition digest and full three-phase chain; exact-head Windows/security CI passed | VERIFIER IMPLEMENTED / HOSTED-CI VERIFIED; no production provider or independent rollback witness |
+| Host VM lifecycle reducer | Pure fail-closed reducer, exact VM/overlay/transport identity, policy/output gates, quarantine and cleanup; exact-head Windows/security and Android CI passed | REDUCER IMPLEMENTED / HOSTED-CI VERIFIED; no host adapter, VM or runtime enforcement |
+| Signed provider adapter conformance helper | Test-only signed client contract, 32-client race, retry and timeout reconciliation | SOURCE PUBLISHED / EXACT-HEAD CI PENDING; SQLite is not a production anchor |
+| Production independent anchor | Real provider, signed mutation responses, durable linearizable CAS and independent witness/rollback recovery | OPEN / NOT ACCEPTED |
+| Real F3 isolation | Disposable measured VM, authenticated host broker, external no-egress/resource enforcement, guest-agent separation, escape tests and independent review | NOT IMPLEMENTED / NOT ACCEPTED |
+
+Physical Windows/Android acceptance and production signing remain open. Keep the built-in backend registry empty and dependency/generated-code execution disabled.

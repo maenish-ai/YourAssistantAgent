@@ -102,7 +102,7 @@ Treat VM ID and service GUID as **routing selectors, not cryptographic authentic
 6. Disable external networking by default; enforce no-egress and CPU/memory/disk/process/wall-clock limits outside the untrusted build process. A private VM network is not sufficient unless the host proves there is no external route or NAT.
 7. Stop the VM, revoke the one-use session and remove its differencing disk and temporary secrets after publication or failure.
 
-For Linux workers, use a pinned Linux guest with CONFIG_VSOCKET and CONFIG_HYPERV_VSOCKETS; the host-side service GUID maps to the AF_VSOCK port as described by Microsoft. For Windows workers, use AF_HYPERV on both sides. No adapter, broker, VM lifecycle or runtime enforcement is implemented yet; this is a design/acceptance boundary, not a claim of working transport.
+For Linux workers, use a pinned Linux guest with CONFIG_VSOCKET and CONFIG_HYPERV_VSOCKETS; the host-side service GUID maps to the AF_VSOCK port as described by Microsoft. For Windows workers, use AF_HYPERV on both sides. No host transport adapter, executable broker or runtime enforcement is implemented; only the pure lifecycle reducer in Section 16 exists. This remains a design/acceptance boundary, not a claim of working transport.
 
 
 ## 14. Signed provider anchor receipts — 2026-12-07
@@ -149,7 +149,7 @@ Any failure, timeout, cancellation, disconnect or host restart enters reconcilia
 
 Test duplicate start, lost create response, wrong VM ID/CID, wildcard listener rejection, stale/replayed nonce, wrong service GUID/port, guest-agent impersonation, build-to-agent IPC access, output mutation after freeze, cancel-vs-export races, VM crash, host restart, timeout, quota breach, attempted egress, disk/overlay cleanup, stale owned-VM cleanup and refusal to delete unmanaged VMs. Run adversarial escape and no-egress tests against the actual supported VM image/hypervisor; mocks cannot establish F3 acceptance.
 
-**Status:** this section is a design contract only. No VM lifecycle broker, Hyper-V socket/AF_VSOCK adapter, guest agent, VM image, network enforcement or real worker exists. Keep `BUILTIN_BACKEND_REGISTRY` empty and dependency installation/generated-code execution disabled.
+**Status:** this section is a design contract only. The pure reducer prototype is documented in Section 16; no VM lifecycle broker, Hyper-V socket/AF_VSOCK adapter, guest agent, VM image, network enforcement or real worker exists. Keep `BUILTIN_BACKEND_REGISTRY` empty and dependency installation/generated-code execution disabled.
 
 ## 16. Pure host VM lifecycle reducer prototype — 2026-12-07
 

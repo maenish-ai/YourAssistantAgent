@@ -600,3 +600,15 @@ The parent source head `2ee8a81` passed exact-head Windows/security (**1,632 pas
 - Local focused tests: 112 passed / 7 skipped. Broad factory/worker/ZIP/file/backup tests: 472 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
 - Parent `920ef86` Windows/security CI passed 1,632 / 17 skipped; Android Gradle/lint/build/API 35 emulator and bootstrap passed. Artifact outer/inner hashes and Windows sidecar match are recorded in `TEST_EVIDENCE.md`. These parent results do not test this patch.
 - Next: publish one fast-forward batch to `codex/cognitive-development`; require new exact-head Windows/security, Android and bootstrap CI; verify artifact hashes and six-run retention. Keep PR #8 Draft and `main` unchanged.
+
+## 2026-12-07 — F3 signed receipt and VM lifecycle reducer exact-head acceptance
+
+Development head `838ce7117c5c3040652c829673dc3139a263dd12` passed exact-head hosted acceptance. Windows/security run 47810908222: **1,680 passed, 17 skipped, 0 failed**; dependency audit, Bandit and actionlint passed; source tests, app-folder packaging, packaged EXE startup and installer passed. Android run 47810908195 passed Gradle tests/lint/build and API 35 emulator MainActivity startup. Bootstrap run 47810897722 passed. Artifact hashes and Windows sidecar match are in `TEST_EVIDENCE.md`; cleanup retained six protected runs.
+
+Local exact-checkout regression: focused worker/anchor/publisher/security **155 passed, 7 skipped**; broad factory/worker/ZIP/file/backup **502 passed, 7 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+
+The Ed25519 receipt verifier and pure VM lifecycle reducer are exact-head CI-verified prototypes, not production F3 acceptance. No production CAS provider, independent witness, Hyper-V/VSOCK adapter, real VM, enforced runtime isolation or independent security review exists. Authenticode and production Android signing remain skipped; physical-device checks remain open. Keep the backend registry empty and dependency/generated-code execution disabled.
+
+## 2026-12-07 — signed provider adapter conformance harness (published; exact-head CI pending)
+
+A test-only provider-neutral signed client protocol and persistent SQLite signer adapter now exercise exact signed reads/CAS, 32-client artifact reservation contention, complete receipt-chain continuity, idempotent retries and both lost-response timing cases. Local exact-base: focused **158 passed, 7 skipped**; broad factory/worker/ZIP/file/backup **505 passed, 7 skipped**; 10 isolated race repetitions passed. This is not production provider evidence. Exact-head Windows/security, Android and bootstrap CI is required.

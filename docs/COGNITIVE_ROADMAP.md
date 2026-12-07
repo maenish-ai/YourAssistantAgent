@@ -460,3 +460,9 @@ A provider-neutral Ed25519 verifier now checks provider-signed worker-run state 
 The Hyper-V/VSOCK lifecycle-broker contract now specifies fixed-profile requests, host-owned VM identity, per-run disposable overlays, authenticated output transfer, host/guest agent separation, external egress/resource enforcement, cancellation and host-restart reconciliation. It is design-only; no VM or worker backend is implemented.
 
 Next gates: exact-head CI for the verifier batch; then implement the host lifecycle broker in small fail-closed slices without registering or launching a worker; evaluate production CAS/witness options only after operational approval and independent security review. Keep package acquisition/installation and generated-code execution disabled; F3 remains NOT ACCEPTED.
+
+## 2026-12-07 — F3 signed receipt and lifecycle reducer checkpoint
+
+The provider-signed worker-run receipt verifier and pure VM lifecycle reducer are published and exact-head Windows/security and Android CI verified on 838ce711. This closes only the local cryptographic verifier and deterministic state-reducer prototype gates. It does not establish a production provider, independent monotonic witness, Hyper-V/VSOCK transport, actual VM isolation, resource/no-egress enforcement or independent F3 review.
+
+A reusable signed provider-adapter conformance helper with a test-only SQLite signer now covers exact signed reads/CAS, 32-client reservation races, idempotent retries and lost-response reconciliation; exact-head CI is the immediate gate. After that, host broker adapter work requires an available Windows/Hyper-V environment and separate security review. Provider selection/deployment remains a separately approved operational decision. Keep execution disabled.

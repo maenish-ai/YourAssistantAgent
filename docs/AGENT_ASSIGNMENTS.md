@@ -219,3 +219,14 @@ Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `
 | Central supervisor | Sequential ChatGPT/repository-tool supervision; no independent agent process claimed | Maintain one Draft PR #8, exact-SHA evidence and resumable handoff | No fabricated Codex credit use, parallel agents or production readiness |
 
 The SQLite adapter is test-only. The current read/CAS interface still lacks a signed provider receipt, independent monotonic witness and rollback-monitor proof. No provider is selected or deployed, and no paid infrastructure is authorized.
+
+## 2026-12-07 — F3 signed receipt and lifecycle reducer exact-head update
+
+| Workstream | Current verified state | Next bounded gate | Acceptance boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider/runtime/memory foundations retained; no new live-provider quality claim | Continue next unblocked cognitive milestone after F3 protocol work | No live credentials or real-model relevance acceptance claimed |
+| Autonomous Software Factory | Signed Ed25519 worker-run receipt verifier and pure VM lifecycle reducer published at 838ce711; Windows/security 1,680 passed / 17 skipped and Android CI passed | Verify exact-head CI for the signed-provider adapter conformance harness; then host broker adapter in a supported Windows/Hyper-V environment | No production CAS provider, independent witness, VM, backend registration or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows Setup and Android Debug/unsigned Release artifacts built and hashes verified; API 35 emulator MainActivity started | Physical Windows/Android, Hyper-V, live provider/network/browser/audio and production signing acceptance | CI/emulator is not physical-device or production-release acceptance |
+| Central supervisor | Exact source checkout and pinned wheelhouse verified; local 502-test broad regression and exact-head hosted CI recorded | Maintain one Draft PR #8, exact-SHA evidence, six-run retention and resumable handoff | No independent agents or Codex execution claimed |
+
+The signed SQLite adapter is test-only. Production provider selection, credentials, independent witness/monitor and paid infrastructure remain unapproved. Keep the built-in backend registry empty and execution disabled.

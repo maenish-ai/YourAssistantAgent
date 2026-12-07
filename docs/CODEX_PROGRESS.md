@@ -1257,3 +1257,15 @@ Added a provider-neutral Ed25519 worker-run anchor receipt verifier with strict 
 Added a pure worker VM lifecycle reducer that models host preflight, fresh VM provisioning, policy enforcement, exact transport peer binding, agent/build identity separation, build completion, frozen output verification, quarantine and cleanup. It is intentionally not connected to Hyper-V, VSOCK, process execution, filesystem operations, or the backend registry. Events must eventually come from trusted host adapters and an independent monotonic journal; the reducer itself is not an attestation source.
 
 F3 remains OPEN / NOT ACCEPTED. No provider, VM, guest agent, production credential or executable backend was created. Dependency installation and generated-code execution remain disabled.
+
+## 2026-12-07 — signed anchor receipts and VM lifecycle reducer exact-head accepted
+
+- Published `838ce7117c5c3040652c829673dc3139a263dd12` to `codex/cognitive-development`; PR #8 remains Draft and main unchanged.
+- Added provider-signed Ed25519 worker-run receipt verifier and pure VM lifecycle reducer. Exact-head Windows/security: **1,680 passed, 17 skipped, 0 failed**; pip-audit, Bandit and actionlint passed. Exact-head Android Gradle/lint/build and API 35 emulator startup passed. Bootstrap passed.
+- Verified Windows Setup and Android Debug/unsigned Release artifacts; Windows embedded SHA sidecar matched. Cleanup retained six protected workflow runs.
+- Local exact-checkout focused: 155 passed / 7 skipped; broad factory/worker/ZIP/file/backup: 502 passed / 7 skipped. See `TEST_EVIDENCE.md` for run IDs and hashes.
+- Production independent CAS, witness/monitor, Hyper-V/VSOCK adapter, measured no-egress/resource enforcement and independent F3 review remain open. Execution stays disabled.
+
+## 2026-12-07 — signed provider adapter conformance helper (published; exact-head CI pending)
+
+Added a test-only provider-neutral signed-anchor client protocol and reusable conformance helper, plus a persistent SQLite signer test double. It checks 32-client publication reservation races, full receipt-chain continuity, exact retry idempotency and timeout reconciliation before/after commit. Local focused 158 passed / 7 skipped; broad 505 passed / 7 skipped; ten isolated race repetitions passed. SQLite does not qualify a production provider. Verify exact-head CI for this batch.

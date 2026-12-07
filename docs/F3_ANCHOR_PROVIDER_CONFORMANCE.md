@@ -128,7 +128,7 @@ Do not infer these guarantees from product marketing or a successful demo. Revie
 - No Hyper-V/AF_VSOCK transport adapter, VM lifecycle broker, guest-agent separation, measured egress isolation or resource enforcement is implemented.
 - No independent F3 security review has been performed.
 
-**Decision:** keep the built-in backend registry empty, dependency acquisition/installation disabled, generated-code execution disabled, and PR #8 Draft. The next engineering slice is the host-side Hyper-V/VSOCK lifecycle-broker design and testable state-machine boundary; it must not create or launch a VM or register/execute a worker. Production anchor selection remains a separately approved operational decision.
+**Decision:** keep the built-in backend registry empty, dependency acquisition/installation disabled, generated-code execution disabled, and PR #8 Draft. The Hyper-V/VSOCK lifecycle contract and pure state reducer now exist, but no host transport adapter, broker, VM or worker exists. The next host-side implementation slice requires an available Windows/Hyper-V environment and independent security review; it must remain fail-closed and must not register or launch a worker before those gates. Production anchor selection remains a separately approved operational decision.
 
 
 ## 9. Repository-local concurrency probes (2026-12-07)
@@ -202,3 +202,16 @@ The current verifier is implemented in `src/yaa_lite/factory/worker_run_anchor_r
 ## 11. Provider adapter acceptance additions
 
 In addition to Section 6, the real provider adapter must prove that every successful mutation returns a signed receipt whose sequence and previous digest match the committed record; exact retries return the same committed receipt; conflicting concurrent writes cannot produce two valid successors; key rotation preserves historical verification; emergency revocation blocks the revoked key; and provider restore/failover cannot return an older receipt without an independently detected witness alarm. The 32-client race and signature-verifier tests in this repository remain local algorithm tests until run against a real, independently operated provider.
+
+## 12. Reusable signed-adapter conformance helper — 2026-12-07
+
+`tests/worker_run_anchor_signed_conformance.py` defines the provider-neutral test client contract:
+
+- `read_signed(nonce_sha256)` returns the latest immutable signed receipt or `None` when the nonce is absent.
+- `compare_and_set_signed(nonce_sha256, expected, replacement)` returns the exact committed signed receipt on success or exact idempotent retry, and `None` on a CAS conflict. It must not mint a new sequence for an exact retry.
+
+The helper verifies the initial consume receipt, exact cross-client read-after-write, stale expected-state rejection, 32 independently constructed clients competing to reserve distinct artifact identities, exactly one winning sequence-2 signed receipt, the final sequence-3 publish receipt, exact retry byte identity, conflicting reservation rejection, lost-response-after-commit reconciliation and timeout-before-commit non-success. It verifies the complete signed receipt chain with the pinned verifier.
+
+`tests/test_factory_worker_run_anchor_signed_conformance.py` supplies a persistent SQLite signer/adapter solely as a local test double. It does **not** establish independent administration, distributed linearizability, cross-region visibility, failover durability, anti-rollback, audit retention or protected key custody. A real provider-specific test must run the same helper against the actual service and separately pass every operational/recovery requirement in Sections 6–7 and 11.
+
+The helper is not connected to application runtime, does not select a vendor, create credentials or authorize worker dispatch/publication. Keep production provider selection and deployment separate, and keep F3 execution disabled.

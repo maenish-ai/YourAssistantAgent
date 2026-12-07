@@ -244,3 +244,11 @@ The Groq adapter must set `allow_redirects=False` and reject 3xx responses befor
 Adopt the provider-neutral contract in `docs/F3_ANCHOR_PROVIDER_CONFORMANCE.md`. A production anchor must provide globally linearizable exact-record CAS, durability before acknowledgement, strong read-after-write, non-expiring replay tombstones, anti-rollback-aware recovery, host-only authenticated access and auditable administrative changes. An in-memory fake or encrypted local SQLite database does not satisfy these requirements. No paid provider is selected or deployed without owner authorization.
 
 Concurrency tests now demonstrate that the local state-transition algorithms handle simultaneous exact retries and reject competing receipts/equivocating same-epoch attestations when backed by a thread-safe CAS test double. This is not provider durability or production linearizability evidence.
+
+
+## 2026-12-07 — Windows host quarantine and workflow-run retention
+
+- Add a native Windows quarantine publisher as a host-side, non-executing prototype. Require a local fixed drive, no-follow directory handles, protected owner-only DACLs, exact pending/final byte verification and atomic no-replace write-through rename. Do not treat it as a worker sandbox or F3 acceptance.
+- Keep dependency installation and generated-code execution disabled until a real VM isolation backend, authenticated transport, independent production CAS, measured network/resource controls and independent security review pass.
+- Extend workflow cleanup to the exact-development-checkout bootstrap workflow. Preserve the latest green evidence, latest completed non-success diagnostic and unfinished active runs for Windows, Android and development-branch bootstrap; delete older completed duplicates and retired security-workflow runs. Do not touch other branches/workflows or active runs.
+- For retention only, an in-progress run may replace the older green baseline after all required build/test/security jobs are complete and successful. This is an in-memory selection rule, not a change to GitHub's actual run conclusion.

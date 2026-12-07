@@ -790,3 +790,28 @@ Design the production CAS-provider conformance contract and Windows native handl
 
 ### Next unblocked implementation
 Implement a native Windows handle-based no-overwrite quarantine publisher with owner-only ACL/reparse-point/path checks and Windows-runner tests. Keep production worker registration and execution disabled until that publisher, a separately operated production CAS anchor, VM transport/lifecycle, egress/resource enforcement and independent review are accepted.
+
+
+## 2026-12-07 — native Windows quarantine publisher + workflow retention (local candidate; publication pending)
+
+- **Live base before this batch:** branch `codex/cognitive-development`, source/PR #8 head `77debbff3dbca59f9c9b518649ea7c3d75c56fb7`; PR #8 remains Draft; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`. No changes to `main`.
+- **Exact checkout restored:** bootstrap run [47770386136](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47770386136), checkout artifact `16038465516`, outer SHA-256 `c15d9814cf6ceab65674106cf6a8485d18eef6d6332f8512d120fbfea40c18b5`; embedded Git bundle SHA-256 `56ff3ae43661511a329f0205418084109b659052dcec480f53ed1e2752a6f6c1`. Pinned wheelhouse artifact `16037487534`, outer SHA-256 `e6b772eb8ca39c7040551440526735ba50ea028e638072f3abedc10670169b23`; all 39 wheel manifest entries verified. Python 3.13.5 development environment installed offline.
+- **Current base-head hosted evidence (before this patch):** Windows [47770391880](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47770391880) passed **1,610 tests, 15 skipped, 0 failed**, including dependency/static security, EXE startup, installer and checksum. Android [47770393026](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47770393026) passed Gradle tests/lint/build and API 35 emulator startup. These results belong to `77debbf`, not the local patch.
+- **Current workflow-run baseline:** 33 runs on the development branch: 27 successful bootstrap, 1 failed bootstrap, 2 successful Windows, 1 cancelled Windows, 1 successful Android and 1 cancelled Android. The existing cleanup script did not track bootstrap runs, which caused the accumulation.
+- **Changed files in this local batch:**
+  - `src/yaa_lite/factory/worker_artifact_publisher.py` — route Windows to native publisher; retain POSIX behavior.
+  - `src/yaa_lite/factory/worker_artifact_publisher_windows.py` — new Windows handle/DACL/reparse-aware, non-extracting quarantine writer; atomic no-replace write-through publication and recovery.
+  - `tests/test_factory_worker_artifact_publisher_platform.py` — Windows integration coverage plus portable path parser tests.
+  - `scripts/cleanup_workflow_runs.py` and `tests/test_cleanup_workflow_runs.py` — include development-branch bootstrap retention; inspect required job outcomes so a green in-progress run can replace the previous green baseline; preserve active/unrelated runs.
+  - `docs/F3_BACKEND_FEASIBILITY.md`, `docs/ACCEPTANCE_MATRIX.md`, `docs/TEST_EVIDENCE.md`, `docs/DEVELOPMENT_CHECKPOINT.md`, `docs/CODEX_PROGRESS.md`, `docs/DECISIONS_LOG.md`, `docs/SESSION_HANDOFF.md` — record implementation, limits and exact local evidence.
+- **Local tests on exact base + patch:** focused worker/anchor/publisher/cleanup selection **58 passed, 6 skipped**; broad factory/worker/ZIP/file/backup regression selection **464 passed, 7 skipped**. `compileall`, `launcher.py --self-test`, browser-extension `node --check`, `pip check`, all 39 wheelhouse checksums and `git diff --check` passed. Six Windows API integration cases are skipped in the Linux environment; no local Windows execution or full-repository test pass is claimed.
+- **Security boundary:** Windows publisher is a host quarantine writer only, not a sandbox. No production CAS provider, real Hyper-V/AF_VSOCK transport, VM lifecycle, no-egress/resource proof or independent security review exists. F3 remains NOT ACCEPTED; dependency installation and generated-code execution stay disabled.
+- **Workflow cleanup policy:** retain newest green evidence, newest completed non-success diagnostic and unfinished active runs for Windows, Android and bootstrap on `codex/cognitive-development`; older completed duplicates and retired security-workflow runs are deleted. In-progress runs count as green for retention only after their required jobs pass. Other branches/workflows and active runs are not deleted. The next exact-head CI cleanup must verify the current 33-run history is reduced to the intended small retained set.
+
+### Next action
+
+1. Review the local diff one final time and publish one expected-HEAD fast-forward commit to `codex/cognitive-development` from `77debbff3dbca59f9c9b518649ea7c3d75c56fb7`; never force-push.
+2. Require exact-head Windows/security and Android CI. Windows must execute the new native ACL/reparse/publish/recovery tests; do not reuse the parent `77debbf` test result.
+3. Inspect both cleanup job logs and the Actions run list. Confirm old completed bootstrap duplicates, cancelled platform duplicates and retired security runs are removed while the latest green evidence and latest diagnostic failures remain.
+4. Download and SHA-256 verify the new Windows Setup and Android Debug/unsigned Release artifacts. If Windows tests fail, fix only the failing issue on this branch and rerun exact-head CI.
+5. After this batch is green, continue the next F3 gate: production independent CAS adapter qualification and authenticated Hyper-V/VSOCK transport/lifecycle design. Keep the backend registry empty, PR #8 Draft and `main` unchanged.

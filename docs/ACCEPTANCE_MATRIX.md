@@ -928,7 +928,7 @@ No real VM worker is registered. Host capability and cryptographic receipts do n
 | One-use nonce consumption | Independent atomic insert-if-absent protocol binds nonce/run/manifest/receipt/archive | PROTOCOL / UNIT TESTED; no production provider |
 | Publication state | Monotonic consumed → publishing → published transitions on the same CAS anchor | PROTOCOL / UNIT TESTED; no production provider |
 | Crash/replay handling | Exact retries and lost CAS responses reconcile by immutable receipt/archive/artifact identity | PROTOCOL / UNIT TESTED |
-| Host artifact publication | Exclusive no-follow write, quarantine, output verification and publication journal adapter | NOT IMPLEMENTED |
+| Host artifact publication | POSIX no-follow writer plus Windows CreateFileW/owner-only DACL/no-replace quarantine writer; exact output verification and publication journal | IMPLEMENTED PROTOTYPES; exact-head Windows CI pending; production CAS and VM integration OPEN |
 
 A test double does not establish durability, linearizability or rollback resistance. Do not publish artifacts through this protocol until a production independent anchor and host-side no-overwrite publisher are reviewed.
 
@@ -977,3 +977,12 @@ A test double does not establish durability, linearizability or rollback resista
 - Groq bearer-token requests now disable redirects and reject 3xx. Five status-code tests cover 301/302/303/307/308.
 - Local exact-head regression: 305 factory passed / 2 skipped; 441 combined file/ZIP/backup regressions passed / 2 skipped. Exact-head Windows/Android CI passed on `c0c836d` (details in TEST_EVIDENCE).
 - Production provider selection, deployment, native Windows writer, VM lifecycle and independent review remain open. No worker execution is enabled.
+
+
+## 2026-12-07 — native Windows quarantine publisher and workflow-run cleanup candidate
+
+- Added a Windows-specific host publisher using local-fixed-volume path validation, no-follow directory handles, protected owner-only DACL checks, exclusive pending-file creation, write-through flush, exact SHA-256/file-identity verification and atomic no-replace `MoveFileExW` publication. It never extracts or executes the ZIP.
+- Added Windows-only integration coverage for successful publication/exact retry, conflicting final bytes, partial pending residue, broad ACL rejection, unavailable anchor and symlinked root. These Windows API tests are skipped on Linux and require exact-head Windows CI.
+- Extended workflow retention to include the exact-development-checkout bootstrap runs. It retains the latest green evidence, latest completed non-success diagnostic and unfinished active runs for Windows, Android and bootstrap; old completed duplicates and retired security-workflow runs are removed. Bootstrap cleanup is scoped to `codex/cognitive-development`; other branches/workflows and active runs are preserved.
+- Local exact-checkout regression: **464 passed, 7 skipped** across factory, worker-channel/anchor/publisher, cleanup, ZIP, file-action and backup suites. Compileall, launcher self-test, browser-extension Node syntax, pip check, wheelhouse checksums and diff checks passed.
+- This is not F3 acceptance: no production independent CAS provider, real Hyper-V/AF_VSOCK transport or VM lifecycle, enforced egress/resource quotas, independent security review or physical-device acceptance exists. Keep execution and dependency installation disabled.

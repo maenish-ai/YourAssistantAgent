@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Retain Windows/Android CI evidence and remove obsolete security workflow history.
+"""Retain required CI evidence and remove obsolete workflow-run history.
 
-For each required platform workflow, keep the newest successful run, newest
-valid completed non-success run, and newest active run. Workflow-parse failures
-are deleted. Completed runs from the retired standalone security workflow are
-also deleted now that its checks run inside the Windows workflow. Active runs
-are never deleted; unrelated workflows are untouched.
+For each current workflow (Windows, Android and exact-checkout bootstrap), keep
+the newest successful run, newest valid completed non-success run, and newest
+active run. An active run whose required build/test/security jobs have all passed
+is treated as the newest success for retention, even while its cleanup job is
+finishing. This avoids retaining the previous green run as an unnecessary duplicate.
+Workflow-parse failures and older completed duplicates are deleted. Completed runs
+from the retired standalone security workflow are also deleted now that its checks
+run inside the Windows workflow. Active runs are never deleted; unrelated workflows
+and bootstrap runs on other branches are untouched. The newest successful bootstrap
+is retained because it carries the exact Git bundle and pinned offline wheelhouse.
 """
 from __future__ import annotations
 
@@ -17,9 +22,12 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 EXPECTED_REPOSITORY = "maenish-ai/YourAssistantAgent"
+DEVELOPMENT_BRANCH = "codex/cognitive-development"
+BOOTSTRAP_WORKFLOW_PATH = ".github/workflows/bootstrap-development-checkout.yml"
 REQUIRED_WORKFLOW_PATHS = {
     ".github/workflows/build-windows.yml",
     ".github/workflows/build-android.yml",
+    BOOTSTRAP_WORKFLOW_PATH,
 }
 OBSOLETE_WORKFLOW_PATHS = {
     ".github/workflows/security-audit.yml",
@@ -28,6 +36,15 @@ TRACKED_WORKFLOW_PATHS = REQUIRED_WORKFLOW_PATHS | OBSOLETE_WORKFLOW_PATHS
 EXPECTED_WORKFLOW_NAMES = {
     ".github/workflows/build-windows.yml": "Build Windows Setup",
     ".github/workflows/build-android.yml": "Build Android Companion",
+    BOOTSTRAP_WORKFLOW_PATH: "Bootstrap exact development checkout",
+}
+REQUIRED_JOB_NAMES = {
+    ".github/workflows/build-windows.yml": (
+        "Build Windows v6.0.0",
+        "Dependency and static security checks",
+    ),
+    ".github/workflows/build-android.yml": ("Build Android companion",),
+    BOOTSTRAP_WORKFLOW_PATH: ("Export exact Git checkout bundle",),
 }
 API_ROOT = "https://api.github.com"
 
@@ -85,7 +102,12 @@ def list_required_runs(repository: str, token: str):
         batch = payload.get("workflow_runs", []) if isinstance(payload, dict) else []
         runs.extend(
             run for run in batch
-            if run.get("path") in TRACKED_WORKFLOW_PATHS and run.get("id") is not None
+            if run.get("path") in TRACKED_WORKFLOW_PATHS
+            and run.get("id") is not None
+            and not (
+                run.get("path") == BOOTSTRAP_WORKFLOW_PATH
+                and run.get("head_branch") != DEVELOPMENT_BRANCH
+            )
         )
         if len(batch) < 100:
             break
@@ -93,8 +115,36 @@ def list_required_runs(repository: str, token: str):
     return runs
 
 
+def promote_active_runs_with_green_required_jobs(runs, jobs_by_run):
+    """Classify active runs as successful for retention when their required jobs passed.
+
+    This changes only the in-memory selection record. It does not modify GitHub's
+    workflow status. The cleanup job itself may still be running, but its build,
+    test and security evidence is already complete and can replace an older green
+    baseline without leaving an unnecessary duplicate run behind.
+    """
+    for run in runs:
+        if run.get("status") == "completed":
+            continue
+        workflow_path = run.get("path")
+        required_names = REQUIRED_JOB_NAMES.get(workflow_path, ())
+        jobs = jobs_by_run.get(int(run["id"]), ())
+        if required_names and all(
+            any(
+                job.get("name") == name
+                and job.get("status") == "completed"
+                and job.get("conclusion") == "success"
+                for job in jobs
+            )
+            for name in required_names
+        ):
+            run["status"] = "completed"
+            run["conclusion"] = "success"
+    return runs
+
+
 def select_runs_to_keep(runs):
-    """Keep the latest green baseline, latest failure, and latest active attempt per workflow."""
+    """Keep the newest success, diagnostic failure and active attempt per current workflow."""
     keep_ids = set()
     for workflow_path in REQUIRED_WORKFLOW_PATHS:
         matching = [
@@ -102,6 +152,10 @@ def select_runs_to_keep(runs):
             if run.get("path") == workflow_path
             and run.get("name") == EXPECTED_WORKFLOW_NAMES[workflow_path]
             and run.get("id") is not None
+            and not (
+                workflow_path == BOOTSTRAP_WORKFLOW_PATH
+                and run.get("head_branch") != DEVELOPMENT_BRANCH
+            )
         ]
         categories = (
             [run for run in matching
@@ -121,7 +175,7 @@ def select_runs_to_keep(runs):
 
 
 def select_runs_to_delete(runs):
-    """Return every older completed run for the two required workflows."""
+    """Return older completed duplicates and every completed retired-security run."""
     keep_ids = select_runs_to_keep(runs)
     return [
         run for run in runs
@@ -131,6 +185,10 @@ def select_runs_to_delete(runs):
             or (
                 run.get("path") in REQUIRED_WORKFLOW_PATHS
                 and int(run["id"]) not in keep_ids
+                and not (
+                    run.get("path") == BOOTSTRAP_WORKFLOW_PATH
+                    and run.get("head_branch") != DEVELOPMENT_BRANCH
+                )
             )
         )
     ]
@@ -145,6 +203,19 @@ def main() -> int:
         raise SystemExit("GITHUB_TOKEN is required for workflow-run cleanup.")
 
     runs = list_required_runs(repository, token)
+    jobs_by_run = {}
+    for run in runs:
+        if run.get("status") == "completed":
+            continue
+        run_id = int(run["id"])
+        url = f"{API_ROOT}/repos/{repository}/actions/runs/{run_id}/jobs?per_page=100&filter=latest"
+        try:
+            payload = _request(url, token)
+            jobs_by_run[run_id] = payload.get("jobs", []) if isinstance(payload, dict) else []
+        except Exception as error:
+            # A run whose jobs cannot be inspected remains active and is never deleted.
+            print(f"Could not inspect active run {run_id}; preserving it: {error}")
+    promote_active_runs_with_green_required_jobs(runs, jobs_by_run)
     keep_ids = select_runs_to_keep(runs)
     obsolete = select_runs_to_delete(runs)
 
@@ -164,7 +235,7 @@ def main() -> int:
 
     print(
         f"Retention complete: {len(keep_ids)} protected run(s) retained "
-        f"(latest success, latest completed non-success, and latest active per workflow); "
+        f"(latest green evidence, latest completed non-success, and unfinished active runs); "
         f"{deleted} older completed run(s) deleted."
     )
     return 0

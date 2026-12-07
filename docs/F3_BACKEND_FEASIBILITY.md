@@ -1,7 +1,7 @@
 # F3 Backend Feasibility and Trust Gate
 
-**Status:** Design review only. No worker backend is implemented, enabled, selected for production, or security-accepted.
-**Reviewed source baseline:** `a26b51d3b1773a6f041b3ee8a17bba34021c9b05`.
+**Status:** No worker backend is implemented, enabled, selected for production, or security-accepted. Non-executing worker-channel and POSIX/Windows host-quarantine publisher prototypes exist; they do not satisfy F3 isolation acceptance.
+**Original review baseline:** `a26b51d3b1773a6f041b3ee8a17bba34021c9b05`. See `SESSION_HANDOFF.md` for the latest source checkpoint.
 **Related design:** [FACTORY_SANDBOX_DESIGN.md](FACTORY_SANDBOX_DESIGN.md).
 
 ## 1. Review finding: capability claims are not backend identity
@@ -175,3 +175,30 @@ The POSIX quarantine test module is skipped on non-POSIX hosts. A separate platf
 ## 12. Exact-head cross-platform evidence and remaining native boundary
 
 Exact-head `734e1c2` Windows CI passed 1,599 tests / 16 skipped, with dependency/static-security, packaged EXE and installer checks green. Android tests/lint/build/API 35 emulator passed. POSIX filesystem writer tests skip on Windows and a Windows-only test verifies fail-closed behavior. There is still no native Windows writer or production anchor provider. Hosted CI does not replace physical Windows/Android acceptance or independent security review.
+
+
+## 7. Host-side quarantine publication prototypes — 2026-12-07
+
+The host now has non-extracting publication prototypes for both POSIX and Windows. These accept only bytes from the authenticated worker-output verifier and the injected publication-anchor protocol. They do not launch, extract, install or execute worker output.
+
+### Windows implementation boundary
+
+`src/yaa_lite/factory/worker_artifact_publisher_windows.py` implements the Windows host writer using native APIs:
+
+- Accept only a canonical absolute local fixed-drive path. Reject UNC/device namespaces, drive-relative paths, traversal, alternate data streams, reserved device names, trailing-dot/space components and unsupported characters.
+- Open each directory component with `CreateFileW`, `FILE_FLAG_OPEN_REPARSE_POINT` and directory semantics. Keep directory handles open without delete sharing, reject reparse/device entries and volume changes, and fail closed on network/removable drives.
+- Require the quarantine root and artifact files to be owned by the current user, have a protected non-null DACL, and grant full access only to that user and LocalSystem.
+- Create a deterministic pending file with `CREATE_NEW` and an owner-only security descriptor. Existing pending bytes are never overwritten: exact size/SHA-256 must match or recovery stops for manual reconciliation.
+- Write bounded authenticated archive bytes, call `FlushFileBuffers`, verify the file identity/link count and re-hash through the open handle.
+- Publish with `MoveFileExW(MOVEFILE_WRITE_THROUGH)` without `MOVEFILE_REPLACE_EXISTING`; then reopen the final path, verify it is the same file identity and exact digest, and only then advance the publication anchor to `published`.
+- An existing final file is accepted only when its owner/DACL, file type, single-link identity, size and digest all match. Conflicts, reparse points, broad ACLs, missing final bytes after a published receipt and unavailable anchor state fail closed.
+
+Windows-only integration tests cover successful publication and exact retry, conflicting final bytes, partial pending residue, broad DACL rejection, unavailable anchor and symlinked quarantine roots. They are intentionally executed on the hosted Windows runner; Linux local runs skip those Windows API tests and still exercise the portable path parser.
+
+**Important limits:** this is a host quarantine writer, not a sandbox or worker backend. It does not authenticate a real Hyper-V/VSOCK peer, create or manage a VM, provide a production CAS anchor, enforce VM network/resource quotas, or receive independent security review. Keep the backend registry empty and all dependency installation/generated-code execution disabled.
+
+## 8. Workflow-run retention boundary — 2026-12-07
+
+The cleanup script now tracks the Windows build, Android build and exact-development-checkout bootstrap workflows. It retains the newest successful evidence, newest completed non-success diagnostic and unfinished active runs for each. A run still in progress is treated as the newest successful evidence for retention only when all of its required build/test/security jobs have completed successfully; this lets cleanup remove the previous green duplicate while the final cleanup job is running. This classification is in-memory only and does not alter GitHub's workflow status.
+
+Older completed duplicates and completed runs from the retired standalone security workflow are deleted. Bootstrap cleanup is restricted to `codex/cognitive-development`, so unrelated branches and workflows are not touched. Active runs are never deleted. The bootstrap's newest successful run is retained because it carries the exact Git bundle and pinned offline test wheelhouse.

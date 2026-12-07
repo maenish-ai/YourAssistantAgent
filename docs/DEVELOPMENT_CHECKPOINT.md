@@ -556,3 +556,13 @@ The POSIX no-follow/hard-link publisher suite is explicitly skipped on Windows, 
 ## 2026-12-07 — F3 quarantine publisher exact-head result
 
 The POSIX quarantine publisher prototype and platform-specific test boundary are on `734e1c2`. Exact-head Windows CI passed 1,599 tests / 16 skipped; Android Gradle/lint/build and API 35 emulator passed. Artifacts were downloaded and re-hashed. The POSIX filesystem tests now skip on Windows, where a separate test asserts the publisher fails closed. This does not mean a native Windows writer exists. Production CAS, real VM transport/lifecycle, network/resource proof and independent review remain blockers.
+
+
+## 2026-12-07 — native Windows quarantine publisher and workflow cleanup (local; exact-head CI pending)
+
+- Restored the exact `77debbff3dbca59f9c9b518649ea7c3d75c56fb7` checkout from bootstrap artifact `16038465516`; verified the outer ZIP and embedded Git bundle SHA-256. Restored wheelhouse artifact `16037487534`; all 39 pinned wheel hashes passed and the Python 3.13.5 environment installed offline.
+- Added a native Windows host quarantine publisher. It validates local fixed-drive paths, opens directory components without following reparse points, requires protected owner-only DACLs, creates an exclusive pending file, flushes and re-hashes exact archive bytes, and uses an atomic no-replace write-through rename before completing the publication journal.
+- Added Windows integration tests for publish/retry, conflicts, partial pending files, broad ACLs, unavailable anchor and symlinked roots. They are Windows-only and have not run locally in Linux.
+- Extended cleanup retention to include bootstrap runs and to promote in-progress runs to the current green evidence slot only after all required build/test/security jobs succeed. Older completed duplicates are deleted; bootstrap cleanup is limited to the development branch; active runs and unrelated branches/workflows are preserved.
+- Local broad regression: **464 passed, 7 skipped**. Compileall, launcher self-test, browser-extension syntax, pip check, wheelhouse checksums and diff checks passed. No full repository suite or Windows-native local execution is claimed.
+- Next: publish one coherent fast-forward batch to `codex/cognitive-development`, require exact-head Windows/security and Android CI, and verify the workflow cleanup actually reduces the 33-run history to the intended small retained set. Keep PR #8 Draft and `main` unchanged.

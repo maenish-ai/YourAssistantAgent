@@ -1,7 +1,8 @@
 """No-overwrite quarantine publication for authenticated worker ZIP outputs.
 
-POSIX prototype only. It never extracts or executes an archive. Windows fails
-closed until a native handle-based CreateFileW publisher is implemented.
+POSIX uses no-follow directory-relative operations. Windows uses a native
+CreateFileW/handle-based implementation with owner-only ACL checks and an
+atomic no-replace rename. Neither path extracts or executes an archive.
 """
 from __future__ import annotations
 
@@ -207,6 +208,15 @@ def publish_authenticated_worker_output(
         raise WorkerArtifactPublishError("Worker archive bytes differ from the authenticated receipt.")
 
     artifact_id = _artifact_id(output)
+    if os.name == "nt":
+        from .worker_artifact_publisher_windows import publish_windows_authenticated_worker_output
+
+        return publish_windows_authenticated_worker_output(
+            output, archive, quarantine_root=quarantine_root, anchor=anchor,
+            artifact_id=artifact_id,
+        )
+    if os.name != "posix":
+        raise WorkerArtifactPublishError("Native no-follow quarantine publication is unavailable on this platform.")
     final_name = artifact_id + ".zip"
     root_fd = _open_quarantine_root(quarantine_root)
     try:

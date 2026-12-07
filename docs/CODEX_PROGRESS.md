@@ -1104,8 +1104,8 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 
 ## 2026-12-07 — public refresh API correction exact-head CI green
 
-- Commit \`a26b51d\` exports \`acquire_and_prepare_catalog_v2_release\` from the public \`yaa_lite.factory\` package and adds package-level export/no-fetch-before-duplicate-rejection regressions.
-- Exact-head Windows/security CI: **1,534 passed, 3 skipped, 0 failed**; \`pip-audit --strict\` found no known vulnerabilities; Bandit found no issues; actionlint, startup and installer checks passed.
+- Commit `a26b51d` exports `acquire_and_prepare_catalog_v2_release` from the public `yaa_lite.factory` package and adds package-level export/no-fetch-before-duplicate-rejection regressions.
+- Exact-head Windows/security CI: **1,534 passed, 3 skipped, 0 failed**; `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; actionlint, startup and installer checks passed.
 - Exact-head Android CI passed Gradle tests/lint/build and API 35 emulator startup. Windows Setup and Android Debug/unsigned Release artifacts were produced; signing was skipped.
 - Exact local checkout and pinned wheelhouse verified; 124 focused and 360 combined regressions passed, with compileall, launcher self-test, Node syntax and diff checks.
 - Remaining: operational remote publisher/refresh, production key custody, genuine independent monotonic anchor, independent review and F3 OS isolation. Keep generated/package execution disabled.
@@ -1185,3 +1185,13 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Hardened Groq credential-bearing requests against automatic HTTP redirects; 301/302/303/307/308 are rejected without following or logging the redirect target.
 - Exact local: 305 factory / 2 skipped; 441 combined factory/ZIP/file/backup / 2 skipped; 43 anchor-focused / 1 skipped; 5 redirect tests passed. Exact Windows CI 1,609 passed / 16 skipped; Android CI passed. Artifact digests verified.
 - Next: native Windows quarantine writer; then independent production anchor adapter selection/qualification and real VM/transport/lifecycle. Execution remains disabled.
+
+
+## 2026-12-07 — native Windows quarantine publisher and workflow-run retention (local candidate)
+
+- Restored exact source base `77debbff3dbca59f9c9b518649ea7c3d75c56fb7` from the bootstrap bundle and verified the pinned wheelhouse (39/39 checksums); Python 3.13.5 dependencies installed offline.
+- Implemented a Windows-native no-follow/no-overwrite host quarantine writer with local fixed-drive path validation, protected owner-only DACL enforcement, `CREATE_NEW` pending output, `FlushFileBuffers`, exact SHA-256/file identity checks and `MoveFileExW` write-through rename without replacement. No extraction or execution is enabled.
+- Added Windows integration tests and portable Windows-path parser tests. The six Windows API integration cases require the hosted Windows runner.
+- Updated cleanup retention to include bootstrap runs on the development branch and to use completed required-job evidence when deciding which in-progress run replaces the previous green baseline. Older completed duplicates are eligible for deletion; active runs and unrelated branches/workflows remain protected.
+- Local regression: 464 passed / 7 skipped; compileall, launcher self-test, Node syntax, pip check, wheelhouse checksums and diff checks passed. Exact-head CI pending.
+- Remaining F3 blockers: production independent CAS, real Hyper-V/AF_VSOCK transport and VM lifecycle, runtime egress/resource enforcement, independent security review and physical acceptance.

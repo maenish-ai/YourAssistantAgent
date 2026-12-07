@@ -237,3 +237,10 @@ Keep POSIX directory-descriptor/hard-link publisher tests off Windows runners. A
 ## 2026-12-07 — no automatic redirect for credential-bearing Groq calls
 
 The Groq adapter must set `allow_redirects=False` and reject 3xx responses before parsing them. A bearer credential must never be automatically replayed to a redirect target, including a same-host path redirect. Logs must not include the Location header or secret. Keep this invariant covered by redirect-status tests.
+
+
+## 2026-12-07 — anchor conformance and CAS concurrency decision
+
+Adopt the provider-neutral contract in `docs/F3_ANCHOR_PROVIDER_CONFORMANCE.md`. A production anchor must provide globally linearizable exact-record CAS, durability before acknowledgement, strong read-after-write, non-expiring replay tombstones, anti-rollback-aware recovery, host-only authenticated access and auditable administrative changes. An in-memory fake or encrypted local SQLite database does not satisfy these requirements. No paid provider is selected or deployed without owner authorization.
+
+Concurrency tests now demonstrate that the local state-transition algorithms handle simultaneous exact retries and reject competing receipts/equivocating same-epoch attestations when backed by a thread-safe CAS test double. This is not provider durability or production linearizability evidence.

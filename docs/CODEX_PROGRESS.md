@@ -1177,3 +1177,11 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Disabled automatic redirects for Groq API calls and added explicit 3xx rejection before response parsing. This prevents credential-bearing requests from being replayed to a redirect destination.
 - Added five redirect tests (301/302/303/307/308). Local evidence: 67 provider/runtime tests passed; 300 factory passed / 2 skipped; 436 combined regressions passed / 2 skipped; compileall/startup/Node/pip checks passed.
 - Full local Linux suite timed out and is not claimed. Exact-head CI must run on the redirect patch.
+
+
+## 2026-12-07 — progress after exact-head c0c836d
+
+- Completed provider-neutral anchor CAS conformance contract and thread-safe concurrency tests for worker nonce and backend review state transitions.
+- Hardened Groq credential-bearing requests against automatic HTTP redirects; 301/302/303/307/308 are rejected without following or logging the redirect target.
+- Exact local: 305 factory / 2 skipped; 441 combined factory/ZIP/file/backup / 2 skipped; 43 anchor-focused / 1 skipped; 5 redirect tests passed. Exact Windows CI 1,609 passed / 16 skipped; Android CI passed. Artifact digests verified.
+- Next: native Windows quarantine writer; then independent production anchor adapter selection/qualification and real VM/transport/lifecycle. Execution remains disabled.

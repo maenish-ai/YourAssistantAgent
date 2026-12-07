@@ -968,3 +968,12 @@ A test double does not establish durability, linearizability or rollback resista
 - Groq credential-bearing requests now disable HTTP redirects and fail closed on 3xx responses. This aligns Groq with the already stricter OpenAI-compatible and Anthropic adapters.
 - Added 5 tests for redirect status codes 301, 302, 303, 307 and 308. Local provider/runtime selection: 67 passed; factory 300 passed / 2 skipped; combined ZIP/file/backup regression 436 passed / 2 skipped.
 - Exact-head CI for the provider patch remains pending; do not transfer the previous `734e1c2` green CI result to this new code.
+
+
+## 2026-12-07 — F3 anchor contract and concurrent CAS regression additions
+
+- Added `docs/F3_ANCHOR_PROVIDER_CONFORMANCE.md` defining linearizable atomic CAS, durable-before-acknowledgement writes, strong read-after-write, no-expiry nonce tombstones, anti-rollback/restore detection, authenticated host-only access, auditability and fail-closed lost-response reconciliation.
+- Added concurrent worker-run tests for 32 exact replays, conflicting receipts, and idempotent publication reservations; added concurrent backend-review tests for exact acceptance and same-epoch equivocation. The fake anchor is thread-safe but remains a test double.
+- Groq bearer-token requests now disable redirects and reject 3xx. Five status-code tests cover 301/302/303/307/308.
+- Local exact-head regression: 305 factory passed / 2 skipped; 441 combined file/ZIP/backup regressions passed / 2 skipped. Exact-head Windows/Android CI passed on `c0c836d` (details in TEST_EVIDENCE).
+- Production provider selection, deployment, native Windows writer, VM lifecycle and independent review remain open. No worker execution is enabled.

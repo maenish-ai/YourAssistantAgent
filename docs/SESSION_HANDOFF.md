@@ -778,3 +778,15 @@ Design the production CAS-provider conformance contract and Windows native handl
 - Local patch adds `allow_redirects=False`, rejects every 3xx before response parsing and logs only the status code. Five tests cover 301/302/303/307/308 and verify a single request/no secret or Location leakage.
 - Local exact-base-plus-patch results: 67 provider/runtime tests passed; 300 factory tests passed / 2 skipped; 436 combined regressions passed / 2 skipped; compileall/startup/Node/pip/diff checks passed. Full Linux suite attempt timed out and is not claimed.
 - Prior parent `734e1c2` Windows and Android hosted workflows passed. The redirect patch is not yet published and has no hosted CI evidence. Next action is publish to the development branch and require exact-head CI. Keep PR #8 Draft and main unchanged.
+
+
+## 2026-12-07 — current exact-head checkpoint c0c836d
+
+- Development branch and PR #8 head: `c0c836da3337a3eba22c92b8f4f055788839f506`. PR #8 remains Draft; `main` is unchanged at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Added provider-neutral anchor conformance requirements and concurrent in-memory CAS race tests for worker nonce consumption/publication and backend review epoch acceptance/equivocation. Added Groq redirect protection and five 3xx regression tests.
+- Local exact checkout: 305 factory tests passed / 2 skipped; 441 combined factory/ZIP/file/backup regressions passed / 2 skipped; 43 focused anchor tests passed / 1 skipped; 5 Groq redirect tests passed. Static/startup checks passed.
+- Exact-head hosted Windows/security: 1,609 passed / 16 skipped / 0 failed; Android Gradle/lint/build/API 35 emulator passed. All three Windows/Android artifacts were downloaded and SHA-256 verified. Authenticode/production Android signing were skipped.
+- No production CAS provider or native Windows quarantine publisher is present. POSIX writer remains the only filesystem publisher. No Hyper-V/AF_VSOCK worker, VM lifecycle, network/resource enforcement or independent F3 review exists.
+
+### Next unblocked implementation
+Implement a native Windows handle-based no-overwrite quarantine publisher with owner-only ACL/reparse-point/path checks and Windows-runner tests. Keep production worker registration and execution disabled until that publisher, a separately operated production CAS anchor, VM transport/lifecycle, egress/resource enforcement and independent review are accepted.

@@ -127,3 +127,8 @@ Do not infer these guarantees from product marketing or a successful demo. Revie
 - No independent F3 security review has been performed.
 
 **Decision:** keep the built-in backend registry empty, dependency acquisition/installation disabled, generated-code execution disabled, and PR #8 Draft. The next code task may implement the native Windows no-overwrite quarantine writer and its Windows-runner tests, but it must not register or execute a worker. Production anchor selection remains a separately approved operational decision.
+
+
+## 9. Repository-local concurrency probes (2026-12-07)
+
+The test suite now exercises simultaneous exact worker nonce replays, conflicting receipts sharing a nonce, concurrent artifact-publication reservations, concurrent exact backend-review acceptance, and concurrent same-epoch/different-digest review attestations. The tests use a thread-safe in-memory CAS implementation and establish state-machine race behavior only. They do not prove distributed linearizability, persistence, failover durability, retention or anti-rollback of a real provider. Production adapter acceptance must run the conformance suite against the real service as specified above.

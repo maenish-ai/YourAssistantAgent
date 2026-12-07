@@ -1227,3 +1227,9 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Exact-head Windows Setup and Android Debug/unsigned Release artifacts were downloaded; outer/inner SHA-256 values and Windows sidecar match are recorded in `TEST_EVIDENCE.md`. Cleanup left six protected runs.
 - Expanded the shared CAS conformance harness to 32 independently constructed clients, and added nonce-key/state binding checks. Local exact-base-plus-patch: **106 focused worker/anchor/publisher/cleanup passed, 7 skipped; 471 combined factory/worker/ZIP/file/backup passed, 7 skipped**. The 32-client test passed 10 consecutive isolated runs. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
 - The 32-client follow-up is not on GitHub yet and needs its own exact-head Windows/security and Android CI. SQLite remains a test-only adapter; production signed receipts, independent rollback witness/monitoring and process-restart provider tests remain open.
+## 2026-12-07 — workflow-run retention safety correction (54d1636)
+
+- Found that promoting a green active run by mutating its in-memory status to completed could make an older active run eligible for deletion when another branch had a newer successful run.
+- Changed the cleanup classifier to add a private green-evidence marker without changing GitHub status/conclusion. Active runs remain excluded by the completed-only deletion predicate.
+- Added a cross-branch regression. Local focused: 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup: 467 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Full repository pytest timed out at about 4% after 300 seconds; no full-suite result is claimed. Exact-head Windows/Android CI is pending for 54d1636.

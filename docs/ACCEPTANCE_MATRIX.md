@@ -1084,3 +1084,26 @@ The PR remains Draft and no merge to `main` is authorized by this checkpoint.
 - Exact-head Android CI: unit tests, lint, Debug/unsigned Release packaging and API 35 emulator startup succeeded.
 - Exact-checkout bootstrap now covers source/test/platform/build paths and produced a verified bundle for the current head.
 - Acceptance level: hosted CI verified. F3 production execution, Hyper-V integration, independent anchor/witness, independent security review and physical-device acceptance remain NOT ACCEPTED.
+
+## 2026-12-07 — T0–T5 and S0–S7 acceptance mapping
+
+Canonical requirements: CONTINUOUS_DEVELOPMENT_PROMPT.md sections 6.1 and 6.2. All rows below are **OPEN / NOT ACCEPTED**; existing partial components may be reused after code-level mapping and matching evidence. This table does not assert implementation.
+
+| Gate | Required evidence | Prerequisites |
+| --- | --- | --- |
+| T0 | Typed registry and cost-state contracts; reject unknown/paid costs and expired grants | Existing provider/tool contracts |
+| T1 | Read-only discovery, official provenance and terms validation; malicious-source rejection | T0 |
+| T2 | Quota/expiry accounting, ranking and bounded fallback tests | T0, T1 |
+| T3 | Reviewed API/browser adapters, scoped credentials, upload/approval checks | T2; existing security and browser contracts |
+| T4 | Authorized live zero-cost image, translation and one additional category; verified output delivery | T3 |
+| T5 | Adversarial, recovery and physical Windows/Android acceptance | T4; applicable F3 gates for code execution |
+| S0 | Unified task/goal contract and measured baseline evaluation | Existing workflow and receipt inventory |
+| S1 | Verified branching, bounded loops, interruption and recovery without replaying uncertain writes | S0; existing approval contracts |
+| S2 | Consent-scoped memory, correction/deletion and reviewed reusable skills without privilege escalation | S0, S1 |
+| S3 | Durable scheduler, restart/missed-run semantics, deduplication, cancellation and notifications | S1 |
+| S4 | Scoped service adapters and approved multi-service orchestration | S1, T3 |
+| S5 | Real Arabic/English multimodal quality, capture consent and physical-device continuity | S1; existing platform and privacy contracts |
+| S6 | Measured quality/cost routing, citations, independent checks and bounded worker coordination | S1, T2; actual isolated worker for agent delegation |
+| S7 | Integrated maintenance, backup/rollback, adversarial evaluation and owner acceptance | S1–S6, T5, applicable F0–F6 |
+
+Final acceptance scenarios must cover research/report, free image/translation, multi-service interrupted recovery, recurring monitoring cancellation, reviewed procedure learning and physical cross-device voice/file execution. Keep F3 production execution closed until its independent gates are accepted. Next safe implementation: inventory existing contracts and implement T0 and S0, then T1; no new provider/account or host execution is authorized by this mapping.

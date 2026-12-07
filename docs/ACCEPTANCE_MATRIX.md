@@ -872,3 +872,10 @@ Local source-refresh orchestration evidence on the `64aacf8` exact checkout plus
 - Windows Sandbox is only a prototype candidate, not accepted production isolation. Explicitly disable default networking/clipboard and other unnecessary redirection; do not use writable host folder mappings as an export channel. Windows Home is unsupported and only one Sandbox instance can run at a time.
 - Preferred Windows evaluation path: disposable versioned Hyper-V VM with isolated networking and a narrow authenticated export protocol. Android builds require a separate pinned Linux VM. No backend is implemented.
 - Detailed gates: [docs/F3_BACKEND_FEASIBILITY.md](F3_BACKEND_FEASIBILITY.md).
+
+
+## F3 attestation verifier prototype — acceptance 2026-12-07
+
+- Added non-executing `src/yaa_lite/factory/backend_attestation.py` with strict Ed25519 verification against an injected pinned review-key mapping and code-owned expected policy. It binds backend/version, implementation/image hashes, platform, isolation/network, resource/build profiles, review evidence, epoch and expiry.
+- Added `tests/test_factory_backend_attestation.py`: valid signature, unknown/wrong/revoked key, implementation/image mismatch, backend/profile/policy mismatch, epoch rollback, expiry/future/validity bounds, duplicate/extra JSON fields, payload tampering and malformed policy.
+- This is a verifier core only. It is not wired into `require_backend_ready()`, does not measure actual runtime state, does not supply a code-owned registry or persistent anti-rollback store, and does not authorize execution. F3 remains NOT ACCEPTED.

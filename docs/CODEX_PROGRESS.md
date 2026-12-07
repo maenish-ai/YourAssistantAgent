@@ -1233,3 +1233,10 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Changed the cleanup classifier to add a private green-evidence marker without changing GitHub status/conclusion. Active runs remain excluded by the completed-only deletion predicate.
 - Added a cross-branch regression. Local focused: 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup: 467 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
 - Full repository pytest timed out at about 4% after 300 seconds; no full-suite result is claimed. Exact-head Windows/Android CI is pending for 54d1636.
+## 2026-12-07 — workflow retention safety correction exact-head accepted (54d1636)
+
+- The cleanup helper no longer mutates active run status/conclusion when required jobs are green; it records `_required_jobs_green` only. The completed-only deletion predicate now guarantees that an active run cannot enter the deletion set.
+- Added cross-branch regression coverage. Local focused cleanup/worker/anchor/publisher selection: 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup selection: 467 passed / 7 skipped.
+- Exact-head Windows/security run 47786541971 passed 1,634 tests / 15 skipped / 0 failed. Exact-head Android run 47786541950 passed Gradle tests/lint/build and API 35 emulator startup. Artifact digests and the Windows embedded sidecar match are in TEST_EVIDENCE.md.
+- Cleanup removed five older completed runs across the two cleanup jobs and finished with six protected runs. No active run was deleted.
+- Full local repository pytest timed out at approximately 4% after 300 seconds; no local full-suite pass is claimed.

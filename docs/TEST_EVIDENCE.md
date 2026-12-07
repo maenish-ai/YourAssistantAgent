@@ -867,3 +867,13 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - compileall, launcher self-test, browser-extension Node syntax, pip check and git diff --check passed.
 - Full repository pytest exceeded the 300-second execution limit at approximately 4% progress; this is a timeout, not a reported test failure or a full-suite pass.
 - Exact-head CI for 54d1636: Windows run 47786367159 and Android run 47786366977 were pending at checkpoint time. Parent Windows run 47785321253 was cancelled by concurrency; parent Android run 47785321186 passed.
+## 2026-12-07 — active-run deletion guard exact-head evidence
+
+- Code commit: 54d16364d22b1c89f4af989740c8acd0f4a40ea0. Exact-head PR checkpoint: d6255d0c6587a304f79c4dfb833b95aa0dce3de0.
+- Local exact-source validation: focused cleanup/worker/anchor/publisher tests 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup selection 467 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Full local pytest timed out at approximately 4% after 300 seconds; this is not a test failure or a full-suite pass.
+- Windows/security run 47786541971: 1,634 passed / 15 skipped / 0 failed. pip-audit: no known vulnerabilities; Bandit: no issues; actionlint and packaging passed. Android run 47786541950: Gradle tests/lint/Debug/unsigned Release and API 35 emulator MainActivity startup passed.
+- Windows Setup artifact 16045921616: outer ZIP SHA-256 81fa16c0be21f14995b0ca975f836c4dcdfdc3e5e784897312bc0bdad2e925fc; inner Setup EXE SHA-256 3ef7b4a19f57521a2b4d68d36c12994815f3846d4158d1cdb902ed8c4b831c75; sidecar matched.
+- Android Debug artifact 16045177497: outer ZIP SHA-256 84a4a8f008da37ca0b2adeda0115c350febf43edb4387c659fa22b2e548469b1; inner APK SHA-256 6a06bfec0804f348368548355daf3cacf2ddbcfc6176a0b28a21e1064b675ade.
+- Android unsigned Release artifact 16045232311: outer ZIP SHA-256 068be9f15b6b4321b0ff64f4fc546bc5d1a5e0d9f05e12d9b778d26219489502; inner APK SHA-256 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+- Workflow cleanup deleted four older completed runs in the Android cleanup job and one in the Windows cleanup job; final result: six protected runs. Active runs were preserved. Authenticode and production Android signing were skipped.

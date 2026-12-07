@@ -1011,3 +1011,14 @@ A test double does not establish durability, linearizability or rollback resista
 | Nonce-key binding | Test adapter rejects a replacement/expected state stored under a different nonce key | LOCAL TESTED; provider-specific acceptance still open |
 
 The SQLite adapter is a persistent test double only. It does not establish independent rollback resistance, signed provider receipts or production durability.
+## 2026-12-07 — workflow retention safety correction
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Active-run preservation | Green in-progress runs retain their true GitHub status; only a separate in-memory marker participates in green-evidence selection | IMPLEMENTED / LOCAL TESTED |
+| Cross-branch active-run regression | An older active Windows run remains outside the deletion set even when a newer successful run exists on another branch | LOCAL TESTED |
+| Exact-head Windows/security | 1,634 passed, 15 skipped, 0 failed; pip-audit no known vulnerabilities; Bandit no issues; actionlint passed | HOSTED ACCEPTED on d6255d0 |
+| Exact-head Android | Gradle tests/lint/build and API 35 emulator startup passed | HOSTED ACCEPTED on d6255d0 |
+| Workflow retention | Five older completed runs removed; six protected runs remain | HOSTED ACCEPTED |
+
+Windows Setup and Android APK artifact hashes, and the Windows embedded sidecar match, are recorded in TEST_EVIDENCE.md. Production signing remains skipped. This correction does not change the F3 boundary: no production independent CAS provider, transparency witness/monitor, VM lifecycle or independent security review is accepted.

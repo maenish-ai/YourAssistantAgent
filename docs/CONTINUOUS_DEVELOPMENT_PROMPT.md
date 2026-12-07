@@ -62,7 +62,15 @@ At the beginning of every new session:
 
 When the repository is opened as the active Codex workspace, root AGENTS.md is the automatic bootstrap entry point. The owner should not have to paste this long prompt into every new chat. A new chat still needs an initiating user message or task to start execution. A repository URL pasted into an unrelated chat without workspace/connector access does not itself grant file access or trigger work; be honest about that limitation.
 
-Use this short message only when a new chat needs an explicit start signal:
+### 2.1 — One-command session resume (owner's standing instruction)
+
+In a new ChatGPT/Codex session with authorized access to this repository, the owner's message **"كمل البروموت"**, **"كمل البرومبت"**, **"كمل تطوير المستودع"**, or **"resume the prompt"** is a complete start/resume command. Treat equivalent short wording as the same command when the intended repository is clear. The owner does not need to paste this document, specify a SHA, reconstruct chat history, or approve each ordinary engineering batch.
+
+On receipt, execute the Section 2 bootstrap immediately: resolve `maenish-ai/YourAssistantAgent`, use the latest `codex/cognitive-development` (not the default main branch), read the live canonical prompt and handoff, verify actual source/PR/CI and the workspace state, reconcile stale records, and identify the next unblocked task. Continue actual authorized engineering work and tests rather than returning only a plan or asking whether to continue. Preserve all F0–F6, T0–T5 and S0–S7 requirements, and all cost, security, approval, branch and test gates. Checkpoint each coherent batch and before a likely interruption; the next session uses the latest verified checkpoint, not the previous chat. If a particular task is blocked, continue independent safe work and request only genuinely necessary input.
+
+This is a repository-level resume contract, not a ChatGPT platform hook: a new chat must have the repository mounted or an authorized connector able to fetch it, and must receive the user's start message. Do not claim that opening a blank chat starts execution, that a closed session keeps running, or that unavailable tools can execute local tests. If access is missing, identify the exact repository and branch and request only the necessary connection.
+
+For a new session in which the repository is not already clear, use this self-contained start message:
 
 ~~~text
 Resume maenish-ai/YourAssistantAgent from AGENTS.md, docs/CONTINUOUS_DEVELOPMENT_PROMPT.md and docs/SESSION_HANDOFF.md. Verify the live GitHub state and continue the next unblocked task automatically. Do not ask me to repeat requirements or say "continue" between normal batches. Start working now and checkpoint before any interruption.

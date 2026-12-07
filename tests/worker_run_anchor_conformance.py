@@ -7,8 +7,9 @@ is intentionally independent of a particular vendor or transport.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
 from dataclasses import replace
+from hashlib import sha256
+import threading
 from typing import Callable
 
 from yaa_lite.factory.worker_run_anchor import WorkerRunReceiptState
@@ -47,37 +48,62 @@ def assert_worker_run_anchor_conformance(anchor_factory: Callable[[], object], *
         archive_sha256=_digest(prefix + ":archive"),
     )
     publishing = replace(consumed, phase="publishing", artifact_id="artifact-" + _digest(prefix + ":artifact-a")[:24])
-    published_a = replace(publishing, phase="published", published_sha256=consumed.archive_sha256)
-    published_b = replace(
-        publishing,
-        artifact_id="artifact-" + _digest(prefix + ":artifact-b")[:24],
-        phase="published",
-        published_sha256=consumed.archive_sha256,
-    )
-
     first = anchor_factory()
     second = anchor_factory()
+    if first is second:
+        raise AssertionError("anchor_factory must return independently constructed clients")
     assert first.read(nonce) is None
+    wrong_nonce = _digest(prefix + ":wrong-key")
+    try:
+        wrong_key_result = first.compare_and_set(wrong_nonce, None, consumed)
+    except (TypeError, ValueError):
+        pass
+    else:
+        if wrong_key_result is not False:
+            raise AssertionError("anchor accepted a state under a different nonce key")
+    wrong_expected = replace(consumed, nonce_sha256=wrong_nonce)
+    try:
+        wrong_expected_result = first.compare_and_set(nonce, wrong_expected, publishing)
+    except (TypeError, ValueError):
+        pass
+    else:
+        if wrong_expected_result is not False:
+            raise AssertionError("anchor accepted an expected state bound to a different nonce key")
+    assert first.read(wrong_nonce) is None
     assert first.compare_and_set(nonce, None, consumed) is True
     assert second.read(nonce) == consumed
     assert second.compare_and_set(nonce, None, publishing) is False
     assert first.compare_and_set(nonce, consumed, publishing) is True
     assert anchor_factory().read(nonce) == publishing
 
-    # Two independent clients race to complete the same reserved nonce with
-    # different artifact identities. Exactly one may become authoritative.
-    def race(client, replacement):
-        return client.compare_and_set(nonce, publishing, replacement)
+    # Thirty-two independently constructed clients race to complete the same
+    # reserved nonce with different artifact identities. Exactly one may win.
+    candidates = tuple(
+        replace(
+            publishing,
+            artifact_id="artifact-" + _digest(prefix + f":artifact-{index}")[:24],
+            phase="published",
+            published_sha256=consumed.archive_sha256,
+        )
+        for index in range(32)
+    )
+    clients = [anchor_factory() for _ in candidates]
+    assert len({id(client) for client in clients}) == 32
+    barrier = threading.Barrier(32)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(
-            lambda pair: race(pair[0], pair[1]),
-            ((anchor_factory(), published_a), (anchor_factory(), published_b)),
-        ))
+    def race(pair):
+        client, replacement = pair
+        barrier.wait(timeout=20)
+        result = client.compare_and_set(nonce, publishing, replacement)
+        assert type(result) is bool
+        return result
+
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        results = list(pool.map(race, zip(clients, candidates)))
     assert sum(result is True for result in results) == 1
     winner = anchor_factory().read(nonce)
-    assert winner in {published_a, published_b}
-    loser = published_b if winner == published_a else published_a
+    assert winner in candidates
+    loser = next(candidate for candidate in candidates if candidate != winner)
     assert anchor_factory().compare_and_set(nonce, publishing, loser) is False
     assert anchor_factory().read(nonce) == winner
 

@@ -1214,3 +1214,16 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Downloaded and verified Windows Setup, Android Debug and unsigned Release artifacts; Windows embedded checksum sidecar matches the actual EXE. Release signing remains intentionally skipped.
 - Local provider-neutral conformance helper covers fresh-client visibility, CAS races, stale-state rejection, lost-response reconciliation, exact retry and tampered identity-field rejection. SQLite adapter is test-only.
 - Local focused selection **60 passed, 6 skipped**; broad selection **467 passed, 7 skipped**. The conformance-helper commit requires exact-head CI.
+## 2026-12-07 — anchor conformance stress-test follow-up (local; CI pending)
+
+- Expanded the provider-neutral conformance helper from a two-client race to **32 independently constructed clients** competing on the same per-nonce state transition; exactly one terminal state may win.
+- Added explicit nonce-key/state binding rejection to the SQLite test adapter and conformance helper.
+- Local exact-base-plus-patch: focused worker/anchor/publisher/cleanup **106 passed, 7 skipped**; broad factory/worker/ZIP/file/backup **471 passed, 7 skipped**. The 32-client SQLite conformance test passed 10 consecutive isolated runs. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- This patch is not on GitHub and has no exact-head hosted CI yet. The parent `2ee8a81` Windows/Android workflows are still the acceptance gate for the preceding harness; this follow-up needs its own exact-head run.
+## 2026-12-07 — `2ee8a81` exact-head CI accepted; 32-client anchor stress follow-up local
+
+- Exact-head Windows/security [run 47781983335](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983335): **1,632 passed, 16 skipped, 0 failed**. Dependency/static-security, Windows app-folder packaging, installer and artifact upload passed.
+- Exact-head Android [run 47781983344](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983344): Gradle tests/lint, Debug/unsigned Release builds and API 35 emulator startup passed. Bootstrap [run 47781975540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781975540) passed.
+- Exact-head Windows Setup and Android Debug/unsigned Release artifacts were downloaded; outer/inner SHA-256 values and Windows sidecar match are recorded in `TEST_EVIDENCE.md`. Cleanup left six protected runs.
+- Expanded the shared CAS conformance harness to 32 independently constructed clients, and added nonce-key/state binding checks. Local exact-base-plus-patch: **106 focused worker/anchor/publisher/cleanup passed, 7 skipped; 471 combined factory/worker/ZIP/file/backup passed, 7 skipped**. The 32-client test passed 10 consecutive isolated runs. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- The 32-client follow-up is not on GitHub yet and needs its own exact-head Windows/security and Android CI. SQLite remains a test-only adapter; production signed receipts, independent rollback witness/monitoring and process-restart provider tests remain open.

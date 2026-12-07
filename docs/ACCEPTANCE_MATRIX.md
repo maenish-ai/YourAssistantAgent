@@ -928,7 +928,7 @@ No real VM worker is registered. Host capability and cryptographic receipts do n
 | One-use nonce consumption | Independent atomic insert-if-absent protocol binds nonce/run/manifest/receipt/archive | PROTOCOL / UNIT TESTED; no production provider |
 | Publication state | Monotonic consumed → publishing → published transitions on the same CAS anchor | PROTOCOL / UNIT TESTED; no production provider |
 | Crash/replay handling | Exact retries and lost CAS responses reconcile by immutable receipt/archive/artifact identity | PROTOCOL / UNIT TESTED |
-| Host artifact publication | POSIX no-follow writer plus Windows CreateFileW/owner-only DACL/no-replace quarantine writer; exact output verification and publication journal | IMPLEMENTED PROTOTYPES; exact-head Windows CI pending; production CAS and VM integration OPEN |
+| Host artifact publication | POSIX no-follow writer plus Windows CreateFileW/owner-only DACL/no-replace quarantine writer; exact output type/size/SHA-256 preflight and publication journal | IMPLEMENTED PROTOTYPES; exact-head Windows CI accepted on `192e2a2`; production CAS and VM integration OPEN |
 
 A test double does not establish durability, linearizability or rollback resistance. Do not publish artifacts through this protocol until a production independent anchor and host-side no-overwrite publisher are reviewed.
 
@@ -1003,3 +1003,11 @@ A test double does not establish durability, linearizability or rollback resista
 - Windows/security [run 47780080540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080540): **1,632 passed, 15 skipped, 0 failed**. Android [run 47780080543](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080543) and bootstrap [run 47780072647](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780072647) passed. Six protected workflow runs remain.
 - Exact-head Windows Setup and Android Debug/unsigned Release artifacts downloaded; outer/inner SHA-256 values recorded in TEST_EVIDENCE. Windows embedded checksum sidecar matched.
 - Provider-neutral conformance helper and SQLite test adapter are local; focused 60 passed / 6 skipped, broad 467 passed / 7 skipped. Production provider acceptance remains OPEN.
+## 2026-12-07 — 32-client worker-run anchor conformance hardening (local follow-up)
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Concurrent CAS conformance | 32 separately constructed SQLite test clients race conflicting terminal states; exactly one CAS wins | LOCAL TESTED; exact-head hosted CI pending |
+| Nonce-key binding | Test adapter rejects a replacement/expected state stored under a different nonce key | LOCAL TESTED; provider-specific acceptance still open |
+
+The SQLite adapter is a persistent test double only. It does not establish independent rollback resistance, signed provider receipts or production durability.

@@ -208,3 +208,14 @@ Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `
 | Autonomous Software Factory | \`a26b51d\` public refresh API export; exact-head Windows 1,534 passed / 3 skipped and Android CI passed | Remote publisher/refresh, root/signer custody, genuine independent anchor and F3 security review | No package installation or generated-code execution |
 | Platforms, Cloud and Infrastructure | Windows installer and Android Debug/unsigned Release built; Android API 35 emulator launched MainActivity | Physical Windows/Android and live provider/network/browser/audio acceptance | CI artifacts unsigned; emulator is not physical-device acceptance |
 | Central supervisor | Exact-head local checkout and wheelhouse verified; 124 focused / 360 combined tests passed | Maintain current handoff and continue remaining acceptance gates | No independent agent/Codex execution claimed |
+
+## 2026-12-07 — current F3 continuation after anchor conformance
+
+| Workstream | Current verified state | Next bounded gate | Acceptance boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider/runtime/memory foundations retained; no new live-provider quality claim in this batch | Continue the highest-value unblocked cognitive task after the F3 protocol checkpoint | No live credentials or real-model relevance acceptance claimed |
+| Autonomous Software Factory | F0–F2.1 inert/trusted-catalog foundations retained; F3 includes authenticated worker channel, publication journal, POSIX/Windows host quarantine and a provider-neutral anchor conformance harness | Complete exact-head CI for the 32-client conformance stress follow-up, then define the Hyper-V/VSOCK lifecycle broker contract | No production CAS provider, worker registration, dependency install or generated-code execution |
+| Platforms, Cloud and Infrastructure | Exact-head Android CI passed; Windows/security CI for the anchor harness passed on parent `2ee8a81`; 32-client follow-up remains local | Verify exact-head Windows/security for the follow-up, physical Windows/Android, Hyper-V availability, browser/network/voice and signing acceptance | Hosted CI/emulator is not physical-device or production-release acceptance |
+| Central supervisor | Sequential ChatGPT/repository-tool supervision; no independent agent process claimed | Maintain one Draft PR #8, exact-SHA evidence and resumable handoff | No fabricated Codex credit use, parallel agents or production readiness |
+
+The SQLite adapter is test-only. The current read/CAS interface still lacks a signed provider receipt, independent monotonic witness and rollback-monitor proof. No provider is selected or deployed, and no paid infrastructure is authorized.

@@ -262,3 +262,6 @@ The Windows publisher must verify that the supplied archive is a bytes object wh
 ## 2026-12-07 — keep production anchor approval separate from test conformance
 
 The reusable provider-neutral conformance harness and persistent SQLite test adapter improve repeatable protocol testing, but do not qualify a production anchor. Require provider-specific signed receipts, independent monotonic witness, monitoring and rollback-recovery evidence. Do not select or deploy a vendor, create credentials or enable billing without owner approval and independent review.
+## 2026-12-07 — require 32 independent clients in anchor CAS conformance
+
+The provider-neutral harness must test at least 32 independently constructed clients racing conflicting state replacements for one nonce, not merely 32 threads sharing one client object or a two-client race. The SQLite test adapter must also reject any mismatch between the CAS key and the nonce embedded in the expected/replacement state. This remains test-protocol evidence only; production signatures, sequence receipts, independent witness and rollback/monitor tests are separate gates.

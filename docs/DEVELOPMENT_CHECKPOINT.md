@@ -584,3 +584,9 @@ The POSIX quarantine publisher prototype and platform-specific test boundary are
 - Android run 47780080543 passed Gradle tests/lint/Debug/unsigned Release/API 35 emulator. Bootstrap run 47780072647 passed. Cleanup retained six protected runs.
 - Downloaded and verified Windows Setup artifact 16042342051 and Android artifacts 16042104222/16041753219. Windows sidecar matched the Setup EXE digest. Authenticode and Android Release signing remain skipped.
 - Provider-neutral conformance helper and persistent SQLite test-only adapter pass locally: focused 60/6, broad 467/7. Exact-head CI for this helper is pending.
+## 2026-12-07 — anchor conformance stress follow-up (local)
+
+Expanded the reusable worker-run anchor conformance suite to 32 independent SQLite clients racing conflicting publication states and added nonce-key/state binding checks. Local exact-base-plus-patch results: 106 focused worker/anchor/publisher/cleanup tests passed / 7 skipped; 471 broad factory/worker/ZIP/file/backup tests passed / 7 skipped. The stress test passed 10 consecutive runs. This patch requires exact-head Windows/security and Android CI; the SQLite adapter remains test-only and is not an independent production anchor.
+## 2026-12-07 — 32-client anchor conformance stress follow-up (local)
+
+The parent source head `2ee8a81` passed exact-head Windows/security (**1,632 passed, 16 skipped**) and Android Gradle/lint/build/API 35 emulator startup; bootstrap passed. Exact artifact hashes are in `TEST_EVIDENCE.md`. The local follow-up expands anchor conformance to 32 independent clients and adds nonce-key/state binding rejection. Local exact-base-plus-patch: 106 focused worker/anchor/publisher/cleanup passed / 7 skipped; 471 broad factory/worker/ZIP/file/backup passed / 7 skipped. Ten repeated stress runs passed. This patch requires its own exact-head CI; SQLite remains test-only.

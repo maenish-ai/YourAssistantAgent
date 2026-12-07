@@ -13,7 +13,7 @@ class SQLiteTestAnchor:
 
     def __init__(self, path):
         self.path = str(path)
-        with sqlite3.connect(self.path, timeout=10) as connection:
+        with sqlite3.connect(self.path, timeout=30) as connection:
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS worker_anchor ("
                 "nonce_sha256 TEXT PRIMARY KEY, state_json TEXT NOT NULL)"
@@ -28,17 +28,24 @@ class SQLiteTestAnchor:
         return WorkerRunReceiptState(**json.loads(value))
 
     def read(self, nonce_sha256):
-        with sqlite3.connect(self.path, timeout=10) as connection:
+        with sqlite3.connect(self.path, timeout=30) as connection:
             row = connection.execute(
                 "SELECT state_json FROM worker_anchor WHERE nonce_sha256 = ?",
                 (nonce_sha256,),
             ).fetchone()
-        return self._decode(row[0]) if row else None
+        state = self._decode(row[0]) if row else None
+        if state is not None and state.nonce_sha256 != nonce_sha256:
+            raise ValueError("Stored worker-run state is bound to a different nonce key.")
+        return state
 
     def compare_and_set(self, nonce_sha256, expected, replacement):
+        if replacement.nonce_sha256 != nonce_sha256:
+            raise ValueError("Replacement state is bound to a different nonce key.")
+        if expected is not None and expected.nonce_sha256 != nonce_sha256:
+            raise ValueError("Expected state is bound to a different nonce key.")
         expected_json = self._encode(expected) if expected is not None else None
         replacement_json = self._encode(replacement)
-        with sqlite3.connect(self.path, timeout=10, isolation_level=None) as connection:
+        with sqlite3.connect(self.path, timeout=30, isolation_level=None) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT state_json FROM worker_anchor WHERE nonce_sha256 = ?",

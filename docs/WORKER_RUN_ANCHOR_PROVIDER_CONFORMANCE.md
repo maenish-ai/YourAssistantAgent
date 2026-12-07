@@ -27,7 +27,7 @@ A provider-specific test module must run the shared conformance cases against tw
 2. First insert-if-absent succeeds; a second insert with the same empty expectation fails.
 3. Exact read-after-write returns the committed state from a different client.
 4. A stale expected state cannot overwrite a newer state.
-5. Two concurrent clients racing different replacements from the same expected state produce exactly one successful CAS.
+5. At least 32 independently constructed clients racing different replacements from the same expected state produce exactly one successful CAS.
 6. Exact idempotent retry returns the same state/receipt; changed run, manifest, receipt or archive digest is rejected.
 7. A simulated lost response after commit is reconciled by reading the committed state; no duplicate transition is created.
 8. Restarting the adapter process does not lose or regress the state.
@@ -49,6 +49,6 @@ Do not deploy, create provider credentials, enable billing, choose a paid plan o
 
 ## 6. Repository conformance harness
 
-The repository includes a reusable helper at tests/worker_run_anchor_conformance.py. Provider-specific tests can call it with a factory that creates fresh clients for the same authoritative store. It checks insert-if-absent, cross-client read-after-write, stale CAS rejection, concurrent single-winner transitions, lost-response reconciliation, exact retry and rejection of tampered run/manifest/receipt/archive identity fields.
+The repository includes a reusable helper at tests/worker_run_anchor_conformance.py. Provider-specific tests can call it with a factory that creates fresh clients for the same authoritative store. It checks insert-if-absent, cross-client read-after-write, stale CAS rejection, 32-client concurrent single-winner transitions, nonce-key binding, lost-response reconciliation, exact retry and rejection of tampered run/manifest/receipt/archive identity fields.
 
 The helper is exercised by tests/test_factory_worker_run_anchor_conformance.py against a persistent SQLite test adapter that opens a new connection for each operation. This verifies the harness and state contract across independent client objects. **The SQLite adapter is test-only and is not an independent production anchor.** It does not prove external rollback resistance, signed provider receipts, witness independence or monitor recovery; those remain mandatory provider-specific acceptance tests.

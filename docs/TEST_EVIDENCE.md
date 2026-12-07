@@ -844,3 +844,18 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - Android Debug artifact 16041753219: outer ZIP 86f7550f8d51fb2da4196d1476ad56325b2d0c6e04ca28ca9df844a495e0ac2f; APK 19c7bd685fdcf4c6ef8939d6dfc7ef3958f7c97d6ac194fd78b036450a4a4185.
 - Authenticode signing skipped; Android Release unsigned.
 - Local provider-neutral conformance harness: focused **60 passed, 6 skipped**; broad **467 passed, 7 skipped**. SQLite adapter is test-only; hosted CI for the helper commit is pending.
+## 2026-12-07 — worker-run anchor 32-client conformance stress (local; CI pending)
+
+- Base: exact checkout `2ee8a81b32dbaf2b0e2ae78755730e56b5788862`, restored from verified bootstrap bundle and pinned wheelhouse; all 39 wheel hashes passed.
+- Expanded the reusable provider-neutral conformance helper to 32 separately constructed clients racing conflicting terminal states for one nonce; exactly one winner is required. Added rejection of a CAS key that differs from the embedded state nonce.
+- Local focused worker/anchor/publisher/cleanup selection: **106 passed, 7 skipped**. Broad factory/worker/ZIP/file/backup selection: **471 passed, 7 skipped**. The standalone 32-client SQLite test passed 10 consecutive isolated runs.
+- Compileall, launcher self-test, browser-extension Node syntax, pip check and `git diff --check` passed.
+- This is a local patch after `2ee8a81`; it has not been published or hosted-tested. SQLite remains a test-only adapter and cannot satisfy production anchor acceptance.
+## 2026-12-07 — `2ee8a81` exact-head Windows/Android/bootstrap evidence
+
+- Exact checkout restored from bootstrap artifact 16043391503; outer ZIP SHA-256 `5fbb01bfdee5955bb0fa8c8a027f6ba2c82c64a1be6a494dce1287f628ecefb1`. Pinned wheelhouse artifact 16043176246 outer SHA-256 `983dd11ecb5d4f86df5c7e2fd5c956453d127db8b0857d7f1501476145f33935`; all 39 wheel-manifest entries passed and Python 3.13.5 dependencies installed offline.
+- Windows/security [run 47781983335](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983335): **1,632 passed, 16 skipped, 0 failed**. Dependency/static security job, Windows app-folder, installer and upload passed. Artifact 16043752480 outer ZIP SHA-256 `fb787b80ea028d2767223dc502751c8d55a60c10203d9f1bf5bf39ee4d17f8ec`; inner Setup EXE SHA-256 `50bf3bf497c125e67ac4adb667f5ae86fd3a1a7821446922e4a97e758dd5a089`; embedded sidecar matched.
+- Android [run 47781983344](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983344): Gradle tests/lint, Debug/unsigned Release builds and API 35 emulator startup passed. Debug artifact 16042798477 outer ZIP SHA-256 `85fe0f75d88859349b9b8bf2c448cd24c6ced2ebda116ac0a509c325f29e0263`; APK SHA-256 `d310908c102bf433a9c0c9a48da7b4b0e8b805d7ccda342d77c71a1f00fd5181`. Unsigned Release artifact 16043147613 outer ZIP SHA-256 `22a48c17b353c40d0cde4ce5b275de6fcb103a0e620666a50726db5bc126ec35`; APK SHA-256 `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- Bootstrap [run 47781975540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781975540) passed. Authenticode and Android production signing were skipped.
+- Workflow cleanup deleted 2 older completed runs in Android and 1 more in Windows; the live Actions list contains exactly six protected runs (latest green Windows/Android/bootstrap plus latest diagnostic cancelled Windows/Android and failed bootstrap).
+- The local 32-client conformance patch is after this exact head: focused **106 passed, 7 skipped**; broad **471 passed, 7 skipped**; ten repeated 32-client stress runs passed. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The follow-up needs new exact-head CI.

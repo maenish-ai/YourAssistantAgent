@@ -551,3 +551,8 @@ This is not a production publisher: it fails closed on Windows, uses a fake anch
 ## 2026-12-07 — publisher platform-conditional test correction
 
 The POSIX no-follow/hard-link publisher suite is explicitly skipped on Windows, and a separate Windows-only test asserts fail-closed behavior until a native handle-based implementation exists. Linux exact-source regression after the correction: 300 factory tests passed / 2 skipped; 436 combined file/ZIP/backup tests passed / 2 skipped. Exact-head Windows/Android CI for the follow-up remains required.
+
+
+## 2026-12-07 — F3 quarantine publisher exact-head result
+
+The POSIX quarantine publisher prototype and platform-specific test boundary are on `734e1c2`. Exact-head Windows CI passed 1,599 tests / 16 skipped; Android Gradle/lint/build and API 35 emulator passed. Artifacts were downloaded and re-hashed. The POSIX filesystem tests now skip on Windows, where a separate test asserts the publisher fails closed. This does not mean a native Windows writer exists. Production CAS, real VM transport/lifecycle, network/resource proof and independent review remain blockers.

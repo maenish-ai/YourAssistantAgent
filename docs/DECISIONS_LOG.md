@@ -225,3 +225,10 @@ Exact retries are idempotent; a different receipt, artifact ID or published dige
 ## 2026-12-07 — quarantine publisher platform-specific tests
 
 Keep POSIX directory-descriptor/hard-link publisher tests off Windows runners. A dedicated Windows-only regression verifies the current implementation refuses use until a native reviewed CreateFileW implementation exists. This is fail-closed guard coverage, not Windows publisher acceptance.
+
+
+## 2026-12-07 — POSIX quarantine prototype exact-head validation
+
+- The POSIX no-follow/no-overwrite writer remains a prototype and fails closed on Windows. POSIX tests skip on Windows; a dedicated Windows-only guard test verifies this boundary.
+- Exact-head Windows/Android CI for `734e1c2` passed; artifact hashes are recorded in `docs/TEST_EVIDENCE.md`.
+- This does not authorize execution or mark F3 accepted. Production independent CAS, native Windows publisher, real VM/transport and independent review remain required.

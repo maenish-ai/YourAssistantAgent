@@ -170,3 +170,8 @@ The pending filename is deterministic. A fully written pending file left by a cr
 ## 11. Cross-platform test boundary
 
 The POSIX quarantine test module is skipped on non-POSIX hosts. A separate platform test asserts the current Windows entry point rejects publication until the native CreateFileW implementation is ready. This is a fail-closed assertion, not Windows publication acceptance.
+
+
+## 12. Exact-head cross-platform evidence and remaining native boundary
+
+Exact-head `734e1c2` Windows CI passed 1,599 tests / 16 skipped, with dependency/static-security, packaged EXE and installer checks green. Android tests/lint/build/API 35 emulator passed. POSIX filesystem writer tests skip on Windows and a Windows-only test verifies fail-closed behavior. There is still no native Windows writer or production anchor provider. Hosted CI does not replace physical Windows/Android acceptance or independent security review.

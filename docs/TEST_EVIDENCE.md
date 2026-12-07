@@ -780,3 +780,14 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - The POSIX-only quarantine test module is now skipped on Windows. Added a separate Windows-only regression that directly asserts the publisher refuses operation with the explicit unsupported-platform error until a native handle-based implementation exists.
 - Exact published source head for this test correction: follow-up commit to `e6fe031`. Local exact-source results after correction: **32 focused worker tests passed, 1 skipped; 300 factory tests passed, 2 skipped; 436 combined regressions passed, 2 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
 - The parent `e6fe031` Android CI passed; parent Windows run was still in progress when this test correction was prepared. Parent CI is not used as evidence for the follow-up head; exact-head CI must pass.
+
+
+## 2026-12-07 — exact-head publisher test portability and CI evidence
+
+- Parent `e6fe031` Windows CI failed: **12 failed, 1,599 passed, 3 skipped**. Failure cause was confirmed from the job log: the POSIX-specific no-follow/hard-link tests ran on Windows and expected filesystem operations that the prototype explicitly refuses. No application or existing ZIP/file regression failed. Android parent CI passed.
+- Fixed in `734e1c2`: skip POSIX-only publisher filesystem tests on non-POSIX systems and add a Windows-only test that explicitly asserts fail-closed behavior. The test suite no longer treats an unsupported Windows prototype as a Windows regression.
+- Exact-head Windows/security run [47766934027](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47766934027): **1,599 passed, 16 skipped, 0 failed**; pip-audit no known vulnerabilities; Bandit/actionlint passed; startup, lexical probe, cloud-only payload, EXE, installer and checksum succeeded.
+- Exact-head Android run [47766934119](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47766934119): Gradle tests/lint/Debug/unsigned Release and API 35 emulator startup passed.
+- Re-downloaded and re-hashed all exact-head artifacts. Windows outer/inner hashes: `0f314d3ffbdd000cf80fd239de0d5534a5413bf43369095a8a88247a9c7c2bc5` / `1852009ae3401697ecd7e3f8421110f43dd0ddf8a54f3db48e197d6038b0a96e`. Android Debug outer/inner: `a48113ec1f4e0d9438d6b1f820ce0acb2ec4f5671f9306ef0506620c1df8381c` / `ef66eb1c8c467ba1dc654de27c8c03353e6575a4fe409a064d330954d9e413ab`. Android unsigned Release outer/inner: `ef482ec2a5ab1061a36bb4ae93c19b279700f94add9e91c39de7f9fa12114029` / `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- Local exact-source regression: 32 focused worker tests passed / 1 skipped; 300 factory passed / 2 skipped; 436 combined regressions passed / 2 skipped. Static/startup checks passed.
+- No physical-device acceptance, production signing, native Windows publisher, production CAS provider, actual VM runtime or independent security review is implied.

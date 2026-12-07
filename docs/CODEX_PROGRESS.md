@@ -1162,3 +1162,11 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Added a POSIX-only skip marker to filesystem-specific publisher tests and a Windows-only fail-closed guard test.
 - Linux exact-source results: 32 focused worker tests passed / 1 skipped; 300 factory tests passed / 2 skipped; 436 combined regressions passed / 2 skipped. Static/startup checks passed.
 - Parent Windows CI was still running; parent Android CI passed. Exact-head CI must run on the follow-up commit.
+
+
+## 2026-12-07 — quarantine writer cross-platform correction and green exact-head CI
+
+- The first writer candidate `e6fe031` exposed a Windows test-scope defect: POSIX filesystem tests were running on Windows. Exact Windows job reported 12 test failures, all because the publisher correctly failed closed before those POSIX expectations. The Android run passed.
+- Corrected in `734e1c2` by marking the POSIX test module as POSIX-only and adding a Windows-only explicit fail-closed test.
+- Exact-head Windows/security is now green: **1,599 passed, 16 skipped, 0 failed**. Exact-head Android Gradle/lint/build/API 35 emulator is green. All artifacts were downloaded and SHA-256 rechecked; details in TEST_EVIDENCE.
+- Keep PR #8 Draft and `main` unchanged. F3 is not production accepted: no Windows writer, independent CAS provider, real VM transport/lifecycle or independent security review.

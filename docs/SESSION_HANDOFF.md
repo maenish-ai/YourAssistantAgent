@@ -756,3 +756,17 @@ Continue the separate production publisher/refresh service and anchor-feasibilit
 
 ### Next action
 Publish the POSIX-test skip marker and Windows fail-closed guard with the updated evidence as one expected-head fast-forward from `e6fe031eaae773f520995813a0174e11ba0cebfc`; then verify exact-head Windows/security and Android CI. Do not merge PR #8 or change `main`.
+
+
+## 2026-12-07 — POSIX quarantine writer exact-head acceptance (734e1c2)
+
+- Current development head: `734e1c23d159d34ba192f7e6aa627f418bd4af2a`. PR #8 remains Draft; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Correction history: parent `e6fe031` Windows CI failed because POSIX-only publisher tests ran on Windows (12 failures). Follow-up `734e1c2` gates those tests to POSIX and adds a Windows-only fail-closed guard. Do not reuse the parent Windows result.
+- Exact-head Windows/security [47766934027](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47766934027): **1,599 passed, 16 skipped, 0 failed**. pip-audit reported no known vulnerabilities; Bandit/actionlint passed; source startup, bilingual lexical probe, cloud-only payload, PyInstaller, packaged EXE startup, installer, checksum and upload passed. Authenticode signing skipped.
+- Exact-head Android [47766934119](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47766934119): Gradle tests/lint/Debug and unsigned Release builds plus API 35 emulator MainActivity startup passed. Production signing skipped.
+- Downloaded/re-hashed exact-head artifacts: Windows outer `0f314d3ffbdd000cf80fd239de0d5534a5413bf43369095a8a88247a9c7c2bc5`; inner Setup EXE `1852009ae3401697ecd7e3f8421110f43dd0ddf8a54f3db48e197d6038b0a96e` matched embedded SHA sidecar. Android Debug outer `a48113ec1f4e0d9438d6b1f820ce0acb2ec4f5671f9306ef0506620c1df8381c`, inner APK `ef66eb1c8c467ba1dc654de27c8c03353e6575a4fe409a064d330954d9e413ab`; unsigned Release outer `ef482ec2a5ab1061a36bb4ae93c19b279700f94add9e91c39de7f9fa12114029`, inner APK `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- Local exact-checkout results: 32 focused worker tests passed / 1 skipped; 300 factory tests passed / 2 skipped; 436 combined factory/ZIP/file/backup regressions passed / 2 skipped. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- F3 boundary remains: POSIX writer prototype only; Windows deliberately fails closed. No production independent CAS provider, native Windows writer, Hyper-V/VSOCK adapter, VM lifecycle/resource/network enforcement or independent security review. F3 NOT ACCEPTED; execution/install remains disabled.
+
+### Next unblocked engineering gate
+Design the production CAS-provider conformance contract and Windows native handle-based quarantine writer. Do not select/deploy paid infrastructure or claim production anti-rollback without owner authorization and independent review. Continue other unblocked cognitive/platform tasks in parallel only when they preserve existing APIs and features.

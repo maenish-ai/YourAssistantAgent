@@ -952,3 +952,12 @@ A test double does not establish durability, linearizability or rollback resista
 
 - POSIX-only publication tests now skip on Windows; a dedicated Windows-only test asserts fail-closed behavior until native handle-based publication exists.
 - Exact Linux local results after this correction: 300 factory tests passed, 2 skipped; 436 combined factory/ZIP/file/backup regressions passed, 2 skipped. Windows CI must still verify the fail-closed platform test on the exact new head.
+
+
+## 2026-12-07 — F3 quarantine writer exact-head result
+
+- `734e1c2` resolves the Windows test-scope issue from `e6fe031`: POSIX writer tests skip on Windows; a separate Windows-only test asserts fail-closed behavior.
+- Exact-head Windows/security: **1,599 passed, 16 skipped, 0 failed**; pip-audit, Bandit, actionlint, source startup, lexical probe, packaged EXE, installer and SHA sidecar passed.
+- Exact-head Android: Gradle tests/lint/Debug/unsigned Release and API 35 emulator startup passed.
+- Windows/Android artifact SHA-256 values and local exact-source regression are recorded in `docs/TEST_EVIDENCE.md`.
+- This is still a POSIX prototype only. Native Windows writer, independent production CAS, real VM, egress/resource enforcement and independent review remain open; F3 NOT ACCEPTED.

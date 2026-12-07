@@ -81,3 +81,8 @@ The module **does not extract the ZIP**, execute anything, create the quarantine
 ## Windows CI test-scope correction — 2026-12-07
 
 The POSIX quarantine-writer tests are now explicitly skipped on non-POSIX hosts, and `tests/test_factory_worker_artifact_publisher_platform.py` asserts that Windows fails closed until a native handle-based writer is implemented. This avoids treating a deliberately unsupported Windows prototype as a Windows build regression while retaining an explicit platform-boundary test.
+
+
+## 12. Exact-head cross-platform test evidence
+
+The POSIX-only quarantine test module is skipped on non-POSIX hosts; a separate Windows-only test checks the current unsupported-platform failure. Exact-head Windows run `47766934027` passed 1,599 tests with 16 skips and zero failures. Exact-head Android run `47766934119` passed Gradle tests/lint/Debug/unsigned Release and API 35 emulator startup. This verifies the guard, not a native Windows publisher.

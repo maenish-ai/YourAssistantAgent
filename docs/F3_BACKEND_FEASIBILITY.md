@@ -143,3 +143,14 @@ Microsoft references: [IsProcessorFeaturePresent](https://learn.microsoft.com/en
 Implemented/unit-tested prototypes: signed scoped review attestations, empty code-owned registry and source measurement, external review-epoch CAS protocol, read-only host preflight and non-extracting output ZIP validation.
 
 Still **NOT IMPLEMENTED / NOT ACCEPTED**: a real independently reviewed VM backend; proof that loaded code and actual VM image/runtime match the approved digests; production registry/root custody and revocation distribution; production independent CAS witness; authenticated host/guest channel; worker lifecycle broker; source import/export; measured no-egress/resource enforcement; adversarial escape tests; independent security review. Keep dependency installation and generated-code execution disabled.
+
+
+## 14. Authenticated worker-channel receipt verifier prototype — 2026-12-07
+
+`src/yaa_lite/factory/worker_channel.py` adds a strict per-run receipt verifier. A host-generated challenge binds run ID, 256-bit nonce, project manifest digest, approved worker-image digest, backend-policy digest, transport kind, transport-binding digest and exact output-file list. A guest ephemeral Ed25519 public key must first prove possession of the one-time host session secret using HMAC-SHA-256 over the complete challenge transcript. The guest then signs the final receipt with Ed25519; the host verifies the signature, exact run/challenge/file metadata and archive digest/size before invoking `worker_output.py`.
+
+The module does not open a Hyper-V socket or AF_VSOCK, verify VMID/CID against the hypervisor, deliver or store session secrets, persist one-use nonces, isolate the guest agent from build code, launch/destroy VMs or publish artifacts. The transport adapter must cross-check the exact VM identity from the hypervisor, deliver the secret only to the dedicated agent over the targeted channel, compute the channel-binding digest from the authenticated handshake and keep the agent key/IPC inaccessible to the build identity. Nonces must be atomically consumed before output publication.
+
+Protocol and threat model: [F3_WORKER_CHANNEL_PROTOCOL.md](F3_WORKER_CHANNEL_PROTOCOL.md). Hyper-V sockets use VM ID/Service ID addressing without the networking stack; AF_VSOCK uses CID/port addressing independently of VM network configuration. Neither address should be treated as cryptographic peer identity without application-level authentication and host-side hypervisor identity checks.
+
+F3 remains **NOT ACCEPTED**. No transport adapter or production worker is implemented; no generated-code execution is enabled.

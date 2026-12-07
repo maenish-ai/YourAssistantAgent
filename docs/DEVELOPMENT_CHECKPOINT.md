@@ -522,3 +522,10 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 Added non-executing prototypes for envelope-bound scoped Ed25519 attestations, an empty code-owned backend registry with no-follow source measurement, an injected external review-epoch CAS protocol, read-only Windows Hyper-V/Linux KVM host preflight, and bounded non-extracting worker-output ZIP verification. The verifier does not authenticate transport or publish/extract output.
 
 Exact local offline regression: **267 factory tests passed; 403 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. Full Linux suite timed out; no full-suite pass is claimed. F3 remains OPEN / NOT ACCEPTED; no backend is registered and execution remains disabled.
+
+
+## F3 authenticated worker-channel checkpoint — 2026-12-07
+
+Added a per-run HMAC guest-key binding proof and Ed25519-signed output receipt verifier, bound to run ID, nonce, project manifest, worker image/policy, transport transcript and exact output file list. Added protocol/threat-model documentation for Hyper-V sockets and AF_VSOCK.
+
+Local exact-checkout results with this prototype: **281 factory tests passed; 417 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The transport adapter, VM identity verification, session-secret delivery, durable one-use nonce store and VM lifecycle broker remain unimplemented; F3 is not accepted.

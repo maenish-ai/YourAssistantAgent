@@ -189,3 +189,12 @@ Keep the PyPI/OSV source parser non-executing and transport-injected. Do not tre
 - Validate worker output without extraction; receipt authentication must come from a separately authenticated host/guest channel. Nonce/SHA-256 alone do not authenticate the sender. Validated output remains untrusted and is never executed by the validator.
 - Add read-only Windows Hyper-V/Linux KVM host preflight. Unknown facts fail closed; host capability never implies sandbox availability.
 - Keep dependency installation and generated-code execution disabled until VM isolation, authenticated transport, runtime/resource/network enforcement, adversarial tests and independent review pass.
+
+
+## 2026-12-07 — worker-channel authentication decision
+
+- Use Hyper-V sockets (exact VM ID + dedicated Service ID) for Windows and AF_VSOCK (exact CID + dedicated port) for Linux only as transports; never infer cryptographic peer identity from an address alone.
+- Before accepting a guest public key, require an application-level HMAC-SHA-256 proof using a host-generated one-time 256-bit session secret delivered only to the dedicated guest agent over the targeted channel. Bind the proof to run ID, nonce, manifest, image/policy, transport and channel transcript.
+- The guest agent uses an ephemeral Ed25519 key to sign the final output receipt. The build process runs as a separate identity and cannot access the agent key, memory or IPC.
+- The host atomically consumes the nonce before output publication and validates the signed receipt plus archive. No replay ledger, transport adapter or VM lifecycle broker is implemented yet.
+- Keep all secrets memory-only; Python-level reference deletion is not a guarantee of secure zeroization. Use platform-backed key handles/zeroization where available.

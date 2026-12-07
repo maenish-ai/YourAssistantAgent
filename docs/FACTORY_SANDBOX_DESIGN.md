@@ -206,3 +206,10 @@ See [F3_BACKEND_FEASIBILITY.md](F3_BACKEND_FEASIBILITY.md) for the implementatio
 Added non-executing prototypes for scoped Ed25519 review attestations, an intentionally empty code-owned backend registry with no-follow source measurement, an injected external CAS review-epoch protocol, a read-only Windows Hyper-V/Linux KVM host preflight, and a bounded non-extracting worker-output ZIP validator. The output validator assumes a separately authenticated receipt transport; it does not create one.
 
 None of these components is wired to `DEFAULT_BUILD_BACKEND` or `require_backend_ready()`. No worker, dependency installation, package download, extraction, artifact publication or generated-code execution is enabled. F3 remains OPEN / NOT ACCEPTED until real VM isolation, authenticated transport, runtime measurement, resource/network enforcement, adversarial tests and independent review pass.
+
+
+## F3 authenticated worker-channel receipt checkpoint — 2026-12-07
+
+Added `worker_channel.py`: a host challenge binds the run, nonce, manifest, worker image/policy, transport binding and exact output manifest. The guest agent proves possession of a one-time HMAC session secret for its ephemeral Ed25519 key, then signs the output receipt. The host verifies the receipt before the existing non-extracting archive validator checks archive bytes.
+
+The actual Hyper-V socket/AF_VSOCK adapter, VMID/CID validation, session-secret delivery, agent/build identity separation, one-use nonce store and VM lifecycle broker are not implemented. See `F3_WORKER_CHANNEL_PROTOCOL.md`. This is protocol-verifier code only; no worker is registered or executed.

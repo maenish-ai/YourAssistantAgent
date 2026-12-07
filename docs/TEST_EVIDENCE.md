@@ -729,3 +729,10 @@ Restored the exact development checkout and pinned wheelhouse from bootstrap run
 - Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
 - Full Linux pytest suite exceeded the available command timeout; no full-suite pass is claimed.
 - Existing hosted evidence on pre-batch SHA `9fef872`: Windows run [47746547693](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746547693) passed 1,545 tests / 2 skipped, packaging and installer; Android run [47746547685](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746547685) passed Gradle tests/lint, Debug/unsigned Release and API 35 emulator startup. These results are not evidence for the new code SHA. Production signing and physical-device acceptance remain open.
+
+
+## 2026-12-07 — worker-channel verifier local regression
+
+Added `worker_channel.py` and `tests/test_factory_worker_channel.py`. Tests cover per-run HMAC key binding, wrong session secret, challenge/nonce/manifest/image/policy/transport-binding mismatches, wrong guest key, signature tampering, duplicate/extra JSON fields, malformed output metadata, request/challenge mismatch and archive tampering.
+
+Updated local exact-checkout results with the channel prototype: **281 factory tests passed; 417 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. These tests are local to the child batch; hosted Windows/Android results for `3bed862` do not cover the channel module.

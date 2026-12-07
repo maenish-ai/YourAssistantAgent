@@ -894,3 +894,16 @@ Local source-refresh orchestration evidence on the `64aacf8` exact checkout plus
 | Independent review | Exact backend/image/protocol review by independent reviewer | NOT STARTED |
 
 A host candidate being suitable does not mean a sandbox is available. No backend is registered.
+
+
+## 2026-12-07 — worker-channel receipt verifier prototype (not transport acceptance)
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Guest key binding | One-time session-secret HMAC proof binds ephemeral Ed25519 key to run and transport transcript | IMPLEMENTED / UNIT TESTED |
+| Signed output receipt | Ed25519 signature binds run, nonce, manifest, image/policy, transport binding, archive and exact files | IMPLEMENTED / UNIT TESTED |
+| Hypervisor transport | Exact VMID/CID peer validation, Hyper-V socket/AF_VSOCK adapter, secret delivery and channel lifecycle | NOT IMPLEMENTED |
+| Agent/build separation | Dedicated agent identity, key/IPC protection, immutable output staging | NOT IMPLEMENTED |
+| Replay/publish control | Durable one-use nonce consumption and safe quarantine/no-overwrite publication | NOT IMPLEMENTED |
+
+The receipt verifier assumes the future transport adapter has already authenticated the exact VM endpoint. It is not a substitute for that adapter.

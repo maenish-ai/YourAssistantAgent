@@ -104,3 +104,12 @@ Do not treat WSL2 alone, a child process, a Job Object, or an ordinary container
 ## 8. Decision
 
 Keep F3 **NOT IMPLEMENTED / NOT ACCEPTED**. The current F0 backend protocol and capability-shape validator remain non-executing design contracts only. Do not register a production backend, enable dependency installation, or execute generated/package code until the approval registry, measured identity, actual VM controls, export protocol, adversarial tests and independent security review all pass.
+
+
+## 9. F3 signed review-attestation verifier prototype — 2026-12-07
+
+A non-executing verifier core now exists at `src/yaa_lite/factory/backend_attestation.py`. It verifies a strict, bounded Ed25519-signed review statement against an explicitly supplied `BackendApprovalPolicy` and pinned review public keys. The statement binds backend ID/version, implementation and worker-image SHA-256 digests, supported host platforms, isolation/network settings, resource policies, build profiles, review report digest/ID, review epoch and validity window.
+
+The verifier rejects duplicate JSON keys, unknown/missing fields, noncanonical signatures, unknown/revoked keys, wrong implementation/image measurements, profile/policy mismatches, expired/future/overlong attestations and review epochs below the supplied floor. The verifier is intentionally not exported as a production backend or wired into `require_backend_ready()`.
+
+**Important limitation:** callers must supply the expected digests from a trusted host measurement path and the approval policy/key set from a code-owned, independently provisioned registry. The integer epoch floor is only as trustworthy as its storage; it is not a durable monotonic anchor. The returned verified object is not an execution token. Runtime VM/network/resource measurements, production registry/trust-root lifecycle, durable anti-rollback, broker integration, safe output transfer and independent security review remain open. Keep F3 NOT ACCEPTED and execution disabled.

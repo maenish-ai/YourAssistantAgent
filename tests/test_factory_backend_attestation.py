@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import base64
-from datetime import datetime, timezone
+from datetime import datetime, timezone, tzinfo
 import json
 
 import pytest
@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from yaa_lite.factory.backend_attestation import (
     BackendApprovalPolicy,
     BackendAttestationError,
+    BackendReviewKey,
     is_verified_backend_attestation,
     verify_signed_backend_attestation,
 )
@@ -64,16 +65,22 @@ def _payload(**changes):
 def _signed(payload=None, *, key=None):
     key = key or Ed25519PrivateKey.generate()
     payload = _payload() if payload is None else payload
-    signed = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    signed_statement = {"schema_version": 1, "key_id": KEY_ID, "payload": payload}
+    signed = json.dumps(signed_statement, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     envelope = {
-        "schema_version": 1,
-        "key_id": KEY_ID,
-        "payload": payload,
+        **signed_statement,
         "signature": base64.b64encode(key.sign(signed)).decode("ascii"),
     }
     raw = json.dumps(envelope, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    return raw, {KEY_ID: public}
+    record = BackendReviewKey(
+        key_id=KEY_ID,
+        public_key=public,
+        not_before="2026-01-01T00:00:00Z",
+        not_after="2027-01-01T00:00:00Z",
+        backend_ids=("hyperv-windows",),
+    )
+    return raw, {KEY_ID: record}
 
 
 def _verify(raw, keys, **kwargs):
@@ -100,8 +107,14 @@ def test_fabricated_capability_claims_without_trusted_signature_are_rejected():
 
 def test_unknown_revoked_and_wrong_review_keys_are_rejected():
     raw, keys = _signed()
-    other_key = Ed25519PrivateKey.generate().public_key().public_bytes(
-        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    other_key = BackendReviewKey(
+        key_id=KEY_ID,
+        public_key=Ed25519PrivateKey.generate().public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        ),
+        not_before="2026-01-01T00:00:00Z",
+        not_after="2027-01-01T00:00:00Z",
+        backend_ids=("hyperv-windows",),
     )
     with pytest.raises(BackendAttestationError, match="not present"):
         _verify(raw, {"other": other_key})
@@ -198,3 +211,84 @@ def test_malformed_code_owned_policy_fails_closed():
     for policy in invalid_policies:
         with pytest.raises(BackendAttestationError, match="policy is malformed"):
             verify_signed_backend_attestation(raw, keys, approval_policy=policy, now=NOW)
+
+
+def test_envelope_key_id_is_covered_by_the_signature():
+    raw, keys = _signed()
+    envelope = json.loads(raw)
+    envelope["key_id"] = "f3-review-alias"
+    alias = BackendReviewKey(
+        key_id="f3-review-alias",
+        public_key=keys[KEY_ID].public_key,
+        not_before=keys[KEY_ID].not_before,
+        not_after=keys[KEY_ID].not_after,
+        backend_ids=keys[KEY_ID].backend_ids,
+    )
+    with pytest.raises(BackendAttestationError, match="signature verification failed"):
+        _verify(json.dumps(envelope), {"f3-review-alias": alias})
+
+
+def test_review_key_validity_and_backend_scope_are_enforced():
+    raw, keys = _signed()
+    key = keys[KEY_ID]
+    expired = BackendReviewKey(
+        key_id=KEY_ID, public_key=key.public_key,
+        not_before="2026-01-01T00:00:00Z", not_after="2026-12-07T05:59:59Z",
+        backend_ids=key.backend_ids,
+    )
+    with pytest.raises(BackendAttestationError, match="outside its validity window"):
+        _verify(raw, {KEY_ID: expired})
+    wrong_scope = BackendReviewKey(
+        key_id=KEY_ID, public_key=key.public_key,
+        not_before=key.not_before, not_after=key.not_after,
+        backend_ids=("linux-container",),
+    )
+    with pytest.raises(BackendAttestationError, match="not authorized"):
+        _verify(raw, {KEY_ID: wrong_scope})
+
+
+def test_timezone_without_utc_offset_is_rejected():
+    class InvalidTZ(tzinfo):
+        def utcoffset(self, dt):
+            return None
+
+    raw, keys = _signed()
+    invalid_now = datetime(2026, 12, 7, 6, 0, tzinfo=InvalidTZ())
+    with pytest.raises(BackendAttestationError, match="timezone-aware"):
+        verify_signed_backend_attestation(raw, keys, approval_policy=_policy(), now=invalid_now)
+
+
+def test_review_epoch_is_bounded_to_signed_64_bit_storage_range():
+    raw, keys = _signed(_payload(review_epoch=(1 << 63)))
+    with pytest.raises(BackendAttestationError, match="out of range"):
+        _verify(raw, keys)
+
+
+def test_invalid_review_key_record_is_rejected():
+    raw, keys = _signed()
+    key = keys[KEY_ID]
+    malformed = BackendReviewKey(
+        key_id="different-key-id", public_key=key.public_key,
+        not_before=key.not_before, not_after=key.not_after,
+        backend_ids=key.backend_ids,
+    )
+    with pytest.raises(BackendAttestationError, match="record is malformed"):
+        _verify(raw, {KEY_ID: malformed})
+
+
+def test_review_key_validity_window_is_bounded_to_one_year():
+    raw, keys = _signed()
+    key = keys[KEY_ID]
+    long_lived = BackendReviewKey(
+        key_id=KEY_ID, public_key=key.public_key,
+        not_before="2025-01-01T00:00:00Z", not_after="2027-01-01T00:00:00Z",
+        backend_ids=key.backend_ids,
+    )
+    with pytest.raises(BackendAttestationError, match="exceeds one year"):
+        _verify(raw, {KEY_ID: long_lived})
+
+
+def test_falsey_non_datetime_verification_time_is_not_replaced_with_system_clock():
+    raw, keys = _signed()
+    with pytest.raises(BackendAttestationError, match="timezone-aware"):
+        verify_signed_backend_attestation(raw, keys, approval_policy=_policy(), now=0)

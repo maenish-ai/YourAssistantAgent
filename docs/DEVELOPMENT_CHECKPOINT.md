@@ -546,3 +546,8 @@ The worker-run anchor protocol now models monotonic `consumed → publishing →
 A POSIX-only prototype now publishes authenticated worker ZIP bytes as inert data to an existing owner-only quarantine directory. It validates the exact archive digest, reserves the deterministic artifact ID through the injected worker-run CAS protocol, uses no-follow directory-relative operations and atomic no-overwrite hard-link publication, fsyncs, verifies final bytes and only then marks the journal published. Pending-file/hard-link crash recovery and conflict rejection have 13 focused tests. Local exact-base-plus-patch regression: 300 factory tests (1 skipped), 436 combined file/ZIP/backup tests (1 skipped), plus compileall/startup/Node/pip checks.
 
 This is not a production publisher: it fails closed on Windows, uses a fake anchor in tests, is not connected to the application, and does not extract or execute output. A native Windows writer, production independent CAS provider, real VM transport/lifecycle, resource/network enforcement and independent review remain required.
+
+
+## 2026-12-07 — publisher platform-conditional test correction
+
+The POSIX no-follow/hard-link publisher suite is explicitly skipped on Windows, and a separate Windows-only test asserts fail-closed behavior until a native handle-based implementation exists. Linux exact-source regression after the correction: 300 factory tests passed / 2 skipped; 436 combined file/ZIP/backup tests passed / 2 skipped. Exact-head Windows/Android CI for the follow-up remains required.

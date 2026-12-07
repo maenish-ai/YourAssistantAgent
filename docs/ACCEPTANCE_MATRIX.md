@@ -946,3 +946,9 @@ A test double does not establish durability, linearizability or rollback resista
 - Crash recovery covers complete pending files and the hard-link-before-unlink window; partial pending files, symlinks, unexplained hard links, conflicts and unavailable anchors fail closed. No extraction or execution occurs.
 - Local exact-checkout results after the prototype: 13 publisher-specific tests; 32 focused worker-channel/anchor/publisher tests; 300 factory tests (1 skipped); 436 combined factory/ZIP/file/backup regressions (1 skipped). Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
 - The writer deliberately rejects Windows pending a native reviewed handle-based implementation. The injected test anchor is not production durability or anti-rollback. Actual Hyper-V/AF_VSOCK adapter, VM lifecycle, independent CAS provider, network/resource enforcement, production registry and independent review remain open. F3 NOT ACCEPTED; execution stays disabled.
+
+
+## 2026-12-07 — POSIX writer platform test correction
+
+- POSIX-only publication tests now skip on Windows; a dedicated Windows-only test asserts fail-closed behavior until native handle-based publication exists.
+- Exact Linux local results after this correction: 300 factory tests passed, 2 skipped; 436 combined factory/ZIP/file/backup regressions passed, 2 skipped. Windows CI must still verify the fail-closed platform test on the exact new head.

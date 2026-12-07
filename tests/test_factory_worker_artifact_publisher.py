@@ -9,6 +9,8 @@ import stat
 import zipfile
 
 import pytest
+
+pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX no-follow publisher tests; Windows has a separate fail-closed test")
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 

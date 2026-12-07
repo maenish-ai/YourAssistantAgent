@@ -1155,3 +1155,10 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Added 13 tests for success, exact retry, conflicting files, symlink root/final, wrong bytes before nonce consumption, unavailable anchor, lost completion response, missing published artifact, insecure permissions, hard-link crash recovery, partial pending residue, unexplained hard links and intermediate symlink rejection.
 - Local exact-base-plus-patch validation: 13 publisher tests, 32 focused worker tests, 300 factory tests (1 skipped), 436 combined regressions (1 skipped); compileall, launcher self-test, Node syntax, pip check and diff checks passed.
 - Windows intentionally fails closed pending native handle-based implementation. Fake CAS tests are not production durability. No extraction, execution, real VM, production anchor or app integration. F3 remains NOT ACCEPTED.
+
+
+## 2026-12-07 — POSIX publisher test portability
+
+- Added a POSIX-only skip marker to filesystem-specific publisher tests and a Windows-only fail-closed guard test.
+- Linux exact-source results: 32 focused worker tests passed / 1 skipped; 300 factory tests passed / 2 skipped; 436 combined regressions passed / 2 skipped. Static/startup checks passed.
+- Parent Windows CI was still running; parent Android CI passed. Exact-head CI must run on the follow-up commit.

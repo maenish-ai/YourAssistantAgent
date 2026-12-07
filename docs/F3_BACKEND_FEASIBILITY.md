@@ -165,3 +165,8 @@ The pending filename is deterministic. A fully written pending file left by a cr
 **Platform boundary:** the implementation deliberately fails closed on Windows and on POSIX systems without `O_NOFOLLOW`, `O_DIRECTORY`, and directory-relative `open`/`link`. It requires an existing path whose every component is opened without following symlinks, and whose final directory is owned by the current user with no group/other permissions. A native Windows handle-based publisher is still required.
 
 **Trust boundary:** tests inject an in-memory fake anchor. There is still no production independently operated linearizable CAS provider, no actual VM transport/lifecycle, no worker backend, and no production registry. The writer is not connected to the application or any user-facing build flow. It does not change the empty backend registry or enable dependency installation/code execution. F3 remains NOT IMPLEMENTED / NOT ACCEPTED.
+
+
+## 11. Cross-platform test boundary
+
+The POSIX quarantine test module is skipped on non-POSIX hosts. A separate platform test asserts the current Windows entry point rejects publication until the native CreateFileW implementation is ready. This is a fail-closed assertion, not Windows publication acceptance.

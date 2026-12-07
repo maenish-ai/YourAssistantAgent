@@ -220,3 +220,8 @@ Exact retries are idempotent; a different receipt, artifact ID or published dige
 - Require an existing current-user-owned directory with group/other permissions removed; open every path component with `O_NOFOLLOW` and directory-relative APIs. Require exclusive pending-file creation, fsync, atomic no-overwrite publication, final no-follow re-open/hash, and journal completion only after verification.
 - Exact retries reconcile bytes; conflicts, symlinks, unexplained hard links and partial pending files fail closed. A fully written pending file and the hard-link-before-unlink crash window can be reconciled.
 - This prototype deliberately rejects Windows until a native `CreateFileW` handle-based implementation is reviewed. The injected CAS anchor remains a protocol, not a production independent store. Do not enable worker execution, dependency installation or app delivery integration until F3 acceptance.
+
+
+## 2026-12-07 — quarantine publisher platform-specific tests
+
+Keep POSIX directory-descriptor/hard-link publisher tests off Windows runners. A dedicated Windows-only regression verifies the current implementation refuses use until a native reviewed CreateFileW implementation exists. This is fail-closed guard coverage, not Windows publisher acceptance.

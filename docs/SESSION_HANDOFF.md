@@ -745,3 +745,14 @@ Continue the separate production publisher/refresh service and anchor-feasibilit
 2. Publish the code/tests/docs as one coherent fast-forward commit to `codex/cognitive-development`, using expected head `1caacb086ab38955539e02778fd77ac3906abba6`; never force-push.
 3. Require exact-head Windows/security and Android CI; if green, re-download/re-hash artifacts. If any fail, fix on this branch and rerun.
 4. Next engineering batch: design the production independent CAS adapter contract and native Windows quarantine writer. Do not choose/deploy paid infrastructure or enable execution without required approvals and independent security review.
+
+
+## 2026-12-07 — POSIX publisher test portability correction (local patch; awaiting publication)
+
+- The 13 filesystem-specific quarantine tests are now skipped on Windows; a dedicated Windows-only test asserts the publisher fails closed until native handle-based support exists.
+- Exact Linux source-plus-test results: 32 focused worker tests passed, 1 skipped; 300 factory tests passed, 2 skipped; 436 combined factory/ZIP/file/backup tests passed, 2 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Parent `e6fe031` Android CI passed. Windows exact-head CI for that parent was still running; its result is not transferable to the test-correction follow-up. New exact-head Windows/security and Android CI required after publication.
+- No production CAS anchor, Windows publisher, VM transport/lifecycle or worker exists. Keep F3 NOT ACCEPTED and execution disabled.
+
+### Next action
+Publish the POSIX-test skip marker and Windows fail-closed guard with the updated evidence as one expected-head fast-forward from `e6fe031eaae773f520995813a0174e11ba0cebfc`; then verify exact-head Windows/security and Android CI. Do not merge PR #8 or change `main`.

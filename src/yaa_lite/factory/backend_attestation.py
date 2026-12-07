@@ -20,6 +20,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 MAX_BACKEND_ATTESTATION_BYTES = 32 * 1024
 MAX_BACKEND_ATTESTATION_VALIDITY = timedelta(days=90)
+MAX_BACKEND_REVIEW_KEY_VALIDITY = timedelta(days=365)
+MAX_BACKEND_REVIEW_EPOCH = (1 << 63) - 1
 _CLOCK_SKEW = timedelta(minutes=5)
 _KEY_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
 _BACKEND_ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
@@ -49,6 +51,16 @@ class BackendApprovalPolicy:
     resource_policy_ids: tuple[str, ...]
     build_profile_ids: tuple[str, ...]
     minimum_review_epoch: int
+
+
+@dataclass(frozen=True)
+class BackendReviewKey:
+    """Pinned review key with explicit validity and backend scope."""
+    key_id: str
+    public_key: bytes
+    not_before: str
+    not_after: str
+    backend_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -151,13 +163,14 @@ def _validate_policy(policy: BackendApprovalPolicy) -> None:
             or not isinstance(policy.build_profile_ids, tuple) or not policy.build_profile_ids
             or any(not isinstance(item, str) or not _PROFILE_ID.fullmatch(item) for item in policy.build_profile_ids)
             or tuple(sorted(set(policy.build_profile_ids))) != policy.build_profile_ids
-            or type(policy.minimum_review_epoch) is not int or policy.minimum_review_epoch < 1):
+            or type(policy.minimum_review_epoch) is not int
+            or not 1 <= policy.minimum_review_epoch <= MAX_BACKEND_REVIEW_EPOCH):
         raise BackendAttestationError("Code-owned backend approval policy is malformed or unsupported.")
 
 
 def verify_signed_backend_attestation(
     raw: bytes | str,
-    trusted_review_keys: Mapping[str, bytes],
+    trusted_review_keys: Mapping[str, BackendReviewKey],
     *,
     approval_policy: BackendApprovalPolicy,
     revoked_key_ids: set[str] | frozenset[str] = frozenset(),
@@ -167,8 +180,9 @@ def verify_signed_backend_attestation(
     if not isinstance(trusted_review_keys, Mapping) or not isinstance(revoked_key_ids, (set, frozenset)):
         raise BackendAttestationError("Pinned review keys and a revocation set are required.")
     _validate_policy(approval_policy)
-    current = now or datetime.now(timezone.utc)
-    if not isinstance(current, datetime) or current.tzinfo is None:
+    current = datetime.now(timezone.utc) if now is None else now
+    if (not isinstance(current, datetime) or current.tzinfo is None
+            or current.utcoffset() is None):
         raise BackendAttestationError("Current verification time must be timezone-aware.")
     current = current.astimezone(timezone.utc)
 
@@ -182,9 +196,21 @@ def verify_signed_backend_attestation(
         raise BackendAttestationError("Backend attestation review key ID is invalid.")
     if key_id in revoked_key_ids:
         raise BackendAttestationError("Backend attestation review key has been revoked.")
-    public_bytes = trusted_review_keys.get(key_id)
-    if not isinstance(public_bytes, bytes) or len(public_bytes) != 32:
+    review_key = trusted_review_keys.get(key_id)
+    if not isinstance(review_key, BackendReviewKey):
         raise BackendAttestationError("Backend attestation review key is not present in the pinned trust store.")
+    if (review_key.key_id != key_id or not isinstance(review_key.public_key, bytes)
+            or len(review_key.public_key) != 32):
+        raise BackendAttestationError("Pinned backend review-key record is malformed.")
+    if (not isinstance(review_key.backend_ids, tuple) or not review_key.backend_ids
+            or any(not isinstance(item, str) or not _BACKEND_ID.fullmatch(item) for item in review_key.backend_ids)
+            or tuple(sorted(set(review_key.backend_ids))) != review_key.backend_ids):
+        raise BackendAttestationError("Pinned backend review-key scope is malformed.")
+    key_not_before = _parse_utc(review_key.not_before, "review key not_before")
+    key_not_after = _parse_utc(review_key.not_after, "review key not_after")
+    if (key_not_before >= key_not_after
+            or key_not_after - key_not_before > MAX_BACKEND_REVIEW_KEY_VALIDITY):
+        raise BackendAttestationError("Pinned backend review-key validity window is invalid or exceeds one year.")
     signature_text = envelope["signature"]
     if not isinstance(signature_text, str) or len(signature_text) > 128:
         raise BackendAttestationError("Backend attestation signature encoding is invalid.")
@@ -222,8 +248,11 @@ def verify_signed_backend_attestation(
     if not isinstance(review_id, str) or not _REVIEW_ID.fullmatch(review_id) or not isinstance(report_digest, str) or not _SHA256.fullmatch(report_digest):
         raise BackendAttestationError("Backend attestation review evidence is invalid.")
     epoch = payload["review_epoch"]
-    if type(epoch) is not int or epoch < approval_policy.minimum_review_epoch:
-        raise BackendAttestationError("Backend attestation review epoch is below the trusted anti-rollback floor.")
+    if (type(epoch) is not int or not 1 <= epoch <= MAX_BACKEND_REVIEW_EPOCH
+            or epoch < approval_policy.minimum_review_epoch):
+        raise BackendAttestationError(
+            "Backend attestation review epoch is below the trusted anti-rollback floor or out of range."
+        )
 
     issued = _parse_utc(payload["issued_at"], "issued_at")
     expires = _parse_utc(payload["expires_at"], "expires_at")
@@ -233,6 +262,10 @@ def verify_signed_backend_attestation(
         raise BackendAttestationError("Backend attestation is not currently valid.")
     if expires - issued > MAX_BACKEND_ATTESTATION_VALIDITY:
         raise BackendAttestationError("Backend attestation validity exceeds 90 days.")
+    if current < key_not_before or current >= key_not_after or issued < key_not_before or issued >= key_not_after:
+        raise BackendAttestationError("Backend attestation review key is outside its validity window.")
+    if payload["backend_id"] not in review_key.backend_ids:
+        raise BackendAttestationError("Backend attestation review key is not authorized for this backend.")
 
     comparisons = (
         (payload["backend_id"], approval_policy.backend_id, "backend ID"),
@@ -250,7 +283,12 @@ def verify_signed_backend_attestation(
             raise BackendAttestationError(f"Backend attestation {label} does not match the code-owned approval policy.")
 
     try:
-        Ed25519PublicKey.from_public_bytes(public_bytes).verify(signature, _canonical_json(payload))
+        signed_statement = _canonical_json({
+            "schema_version": envelope["schema_version"],
+            "key_id": key_id,
+            "payload": payload,
+        })
+        Ed25519PublicKey.from_public_bytes(review_key.public_key).verify(signature, signed_statement)
     except (InvalidSignature, ValueError) as exc:
         raise BackendAttestationError("Backend attestation signature verification failed.") from exc
 

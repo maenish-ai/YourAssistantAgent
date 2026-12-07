@@ -612,3 +612,13 @@ The Ed25519 receipt verifier and pure VM lifecycle reducer are exact-head CI-ver
 ## 2026-12-07 — signed provider adapter conformance harness (published; exact-head CI pending)
 
 A test-only provider-neutral signed client protocol and persistent SQLite signer adapter now exercise exact signed reads/CAS, 32-client artifact reservation contention, complete receipt-chain continuity, idempotent retries and both lost-response timing cases. Local exact-base: focused **158 passed, 7 skipped**; broad factory/worker/ZIP/file/backup **505 passed, 7 skipped**; 10 isolated race repetitions passed. This is not production provider evidence. Exact-head Windows/security, Android and bootstrap CI is required.
+
+## Checkpoint — 2026-12-07 (commit 4d627b6)
+
+**Verified state:** PR #8 is still Draft on `codex/cognitive-development`; `main` remains unchanged at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+
+**CI:** Windows full suite 1,686 passed / 17 skipped; installer and packaged startup passed. Security gates passed. Android Gradle tests/lint/build and API 35 emulator startup passed. Artifact digests and Windows EXE sidecar were independently verified.
+
+**Current blockers:** Android signing requires an owner-provided signing key/secret. F3 host broker requires an actual Windows/Hyper-V environment and independent review. Production CAS/witness selection and deployment require explicit owner approval.
+
+**Next checkpoint:** this docs update triggers the exact Git checkout bootstrap. Restore the resulting bundle/wheelhouse at the new commit, verify manifests, then continue Windows nested source-path measurement with no-follow directory traversal and dedicated Windows tests. Worker execution remains disabled.

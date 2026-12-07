@@ -1269,3 +1269,14 @@ F3 remains OPEN / NOT ACCEPTED. No provider, VM, guest agent, production credent
 ## 2026-12-07 — signed provider adapter conformance helper (published; exact-head CI pending)
 
 Added a test-only provider-neutral signed-anchor client protocol and reusable conformance helper, plus a persistent SQLite signer test double. It checks 32-client publication reservation races, full receipt-chain continuity, exact retry idempotency and timeout reconciliation before/after commit. Local focused 158 passed / 7 skipped; broad 505 passed / 7 skipped; ten isolated race repetitions passed. SQLite does not qualify a production provider. Verify exact-head CI for this batch.
+
+## 2026-12-07 — CI retention regression corrected; Windows/Android green
+
+- Corrected the stale retention-suite assertion to reflect the six-run evidence-window policy. No application feature or retention implementation was weakened.
+- Exact-head commit: `4d627b66d15ce4235fef1c57e28bc4c88e0154c8`.
+- Windows: 1,686 passed / 17 skipped; startup checks, packaged EXE, installer and checksum sidecar passed.
+- Security: pip-audit no known vulnerabilities; Bandit blocking threshold clear; actionlint and compileall passed.
+- Android: Gradle tests/lint/build and Android 35 emulator smoke test passed; unsigned Release and Debug artifacts produced.
+- Artifact ZIPs and inner binaries were downloaded and SHA-256 verified.
+- CI cleanup preserved the latest green evidence and recent Windows diagnostics while deleting only superseded completed duplicates.
+- Next: bootstrap the exact documentation-checkpoint checkout, then continue the F3 Windows nested-source measurement slice. Hyper-V broker and production anchor provider remain gated on host testing/review and owner approval.

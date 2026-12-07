@@ -922,3 +922,32 @@ Implement a native Windows handle-based no-overwrite quarantine publisher with o
 - Added a persistent SQLite signing adapter solely as a test double. It is not a production independent anchor and proves no distributed linearizability, failover durability or rollback resistance.
 - Local exact-base validation on 838ce711: focused **158 passed / 7 skipped**; broad factory/worker/ZIP/file/backup **505 passed / 7 skipped**. The signed 32-client race passed 10 isolated repetitions. Compileall, pip check, launcher self-test, Node syntax and diff checks passed.
 - Next: verify exact-head Windows/security, Android and bootstrap CI for this published batch, re-hash artifacts and confirm six-run retention. Host broker implementation still requires a Windows/Hyper-V test environment and independent review. Provider selection, credentials and paid infrastructure require owner approval. Keep PR #8 Draft, main unchanged and execution disabled.
+
+## 2026-12-07 — Exact-head CI acceptance and retention-policy test correction
+
+**Verified source commit:** `4d627b66d15ce4235fef1c57e28bc4c88e0154c8`  
+**PR:** #8 remains open and Draft on `codex/cognitive-development`.  
+**Main:** unchanged at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+
+### What changed
+- The prior Windows run on `1aee2a7052768af58277614c6cc090e8c16392ee` exposed one stale unit-test expectation in the workflow-run retention suite.
+- The production retention algorithm was not changed in the fix. The test now matches the documented six-run evidence window: keep the newest green run per required workflow, preserve every active run, then fill remaining slots with the newest completed non-success runs across required workflows. Six is a maximum for completed evidence, not a target that requires retaining duplicates.
+- Fix commit: `4d627b66d15ce4235fef1c57e28bc4c88e0154c8`.
+
+### Exact-head CI evidence
+- Windows workflow run **47880733835**: success. Full suite on Python 3.11.9: **1,686 passed, 17 skipped, 0 failed** in 409.32 seconds. Startup self-test, PyInstaller app-folder build, packaged EXE startup self-test, Inno Setup installer build, SHA-256 sidecar creation and artifact upload all passed.
+- Security job **146844432088**: pip-audit reported no known vulnerabilities; Bandit high-severity/high-confidence gate reported no issues; actionlint v1.7.12 passed; Python compileall passed. Lower-severity/medium-confidence Bandit findings remain outside the configured blocking threshold.
+- Android workflow run **47880733831**: success. Gradle unit tests, lint, Debug and unsigned Release builds passed; Android 35 emulator startup smoke test passed. Signed Release upload was skipped because no signing key/secret is configured.
+- Workflow cleanup jobs **146850913389** and **146847533637** succeeded. They removed only older completed duplicates. The final retained evidence set contains the latest Windows, Android and bootstrap green runs plus the two most recent Windows diagnostic runs; no active run was deleted.
+
+### Artifact verification
+- Windows Setup v6.0.0 artifact ZIP SHA-256: `697863588d5ec7993c9890e4183a6d608a104dea376b6b972fe5918c4dd897a5`.
+- Windows installer EXE SHA-256: `cc3f3e7b3fe299e29da1e67d301d8cfecf488027069f3d4a197cab31984e3877`; the uploaded sidecar matched.
+- Android Debug v1.8.10 artifact ZIP SHA-256: `5f0ae23392f06f3498400761e47408d26e01b1cc2ca3466a1d21161f8ff8ee15`; inner APK SHA-256: `814a13435597c0df9df5559b3998ce64d010ecc491497c14c686bb9ddbb9c044`.
+- Android Unsigned Release v1.8.10 artifact ZIP SHA-256: `54d123b6647d91113e7e57b849a9b8e0c739945dbb2573413fed23f9e6e54082`; inner APK SHA-256: `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+
+### Current gates and next action
+1. This documentation checkpoint triggers the exact-checkout bootstrap workflow. Download its Git bundle and pinned wheelhouse, verify their SHA-256 manifests, and restore a Git checkout at the new checkpoint commit before making further executable changes.
+2. Next unblocked F3 slice: extend Windows backend-source measurement from top-level files to nested relative paths, opening and holding each directory component with `FILE_FLAG_OPEN_REPARSE_POINT`, rejecting reparse points at every level, and adding nested-path plus directory/file reparse-point tests. Do not enable worker execution.
+3. The real Hyper-V host broker remains blocked on an actual Windows/Hyper-V test host and independent review. Production CAS/witness provider selection, credentials and deployment remain blocked on explicit owner approval.
+4. Keep PR #8 Draft, keep `main` unchanged, preserve ZIP open/edit/repack and all existing Windows/Android functionality, and continue deleting only unneeded completed workflow runs.

@@ -276,3 +276,14 @@ This provider receipt is distinct from the guest's signed output receipt. It aut
 ## 2026-12-07 — provider-signed adapter conformance semantics
 
 A production worker-run anchor client must return the exact provider-signed immutable receipt for every successful CAS mutation and for an exact idempotent retry; a conflicting CAS returns no success receipt. The reusable test helper verifies the complete per-nonce receipt chain, 32-client reservation contention and lost-response reconciliation. Its SQLite signer is test-only and cannot qualify production independence, durability or anti-rollback. Keep provider selection/deployment separate and do not enable worker execution until a real service passes operational conformance and an independent witness/recovery review.
+
+## 2026-12-07 — CI run retention semantics
+
+The workflow cleanup policy is a **six-run completed-evidence window**, not a requirement to retain exactly six runs:
+- Keep the newest green run for each required workflow (Windows, Android and exact-checkout bootstrap).
+- Never delete an active run; active runs may temporarily make the retained total exceed six.
+- Fill remaining slots up to six with the newest completed non-success runs across the required workflows.
+- Scope cleanup strictly to this repository's `codex/cognitive-development` runs. Fork runs, other branches and unrelated workflows are outside its ownership.
+- If fewer than six useful runs exist, retain fewer rather than preserving unnecessary duplicates.
+
+The Windows test failure on commit `1aee2a7` was a stale assertion that expected only one diagnostic per platform. Commit `4d627b6` corrected that expectation; the production retention behavior was not relaxed.

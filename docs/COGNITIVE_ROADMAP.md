@@ -466,3 +466,10 @@ Next gates: exact-head CI for the verifier batch; then implement the host lifecy
 The provider-signed worker-run receipt verifier and pure VM lifecycle reducer are published and exact-head Windows/security and Android CI verified on 838ce711. This closes only the local cryptographic verifier and deterministic state-reducer prototype gates. It does not establish a production provider, independent monotonic witness, Hyper-V/VSOCK transport, actual VM isolation, resource/no-egress enforcement or independent F3 review.
 
 A reusable signed provider-adapter conformance helper with a test-only SQLite signer now covers exact signed reads/CAS, 32-client reservation races, idempotent retries and lost-response reconciliation; exact-head CI is the immediate gate. After that, host broker adapter work requires an available Windows/Hyper-V environment and separate security review. Provider selection/deployment remains a separately approved operational decision. Keep execution disabled.
+
+## 2026-12-07 — F3 readiness checkpoint
+
+- The provider-neutral signed-anchor conformance harness and VM lifecycle reducer remain implemented and are covered by the exact-head Windows test suite.
+- The exact-head Windows/Android CI and artifact verification passed on commit `4d627b6`.
+- F3 is **not accepted for execution**: a real Hyper-V host broker has not been validated on a Windows/Hyper-V host, and a production independent CAS/witness provider has not been selected or approved.
+- Next unblocked implementation slice after exact-checkout bootstrap: extend Windows backend-source measurement to nested relative paths using no-follow opens for every directory component; reject directory and file reparse points; add Windows-specific tests. Keep worker execution disabled until host broker, independent witness and review gates are complete.

@@ -1057,3 +1057,20 @@ Local focused selection: 112 passed / 7 skipped; broad factory/worker/ZIP/file/b
 | Real F3 isolation | Disposable measured VM, authenticated host broker, external no-egress/resource enforcement, guest-agent separation, escape tests and independent review | NOT IMPLEMENTED / NOT ACCEPTED |
 
 Physical Windows/Android acceptance and production signing remain open. Keep the built-in backend registry empty and dependency/generated-code execution disabled.
+
+## 2026-12-07 — CI and artifact acceptance checkpoint
+
+| Area | Result | Evidence / remaining boundary |
+|---|---|---|
+| Windows full test suite | PASS | 1,686 passed, 17 skipped, 0 failed on commit 4d627b6 |
+| Windows packaged startup | PASS | Source and packaged EXE self-tests passed |
+| Windows installer | PASS | v6.0.0 installer built; SHA-256 sidecar matched |
+| Python dependency/security gate | PASS | pip-audit no known vulnerabilities; Bandit high/high blocking threshold clear |
+| GitHub Actions validation | PASS | actionlint v1.7.12 |
+| Android build and tests | PASS | Gradle tests, lint, Debug and unsigned Release builds |
+| Android emulator smoke test | PASS | Android 35 startup smoke test |
+| Android signed distribution | NOT CONFIGURED | Requires owner-provided signing key/secret |
+| F3 Hyper-V worker broker | NOT ACCEPTED | Requires real Windows/Hyper-V host testing and independent review |
+| Production CAS/witness provider | NOT ACCEPTED | Provider, credentials and deployment require explicit owner approval |
+
+The PR remains Draft and no merge to `main` is authorized by this checkpoint.

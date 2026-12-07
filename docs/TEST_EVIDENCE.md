@@ -910,3 +910,29 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 
 - Test-only signed client protocol and reusable helper cover exact signed read-after-write, stale CAS, 32-client artifact reservation races, full receipt chain, exact retry bytes, lost-response-after-commit reconciliation and timeout-before-commit.
 - SQLite signer is a test double only. Local exact-base: focused **158 passed / 7 skipped**; broad factory/worker/ZIP/file/backup **505 passed / 7 skipped**; 10 isolated concurrency repetitions passed. Exact-head hosted CI is required after publication.
+
+## 2026-12-07 — Exact-head Windows and Android acceptance (commit 4d627b6)
+
+- Windows run: [47880733835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733835) — success.
+  - Python 3.11.9 full test suite: **1,686 passed, 17 skipped, 0 failed** (409.32 s).
+  - Source startup self-test and packaged EXE `--self-test`: passed.
+  - PyInstaller app-folder build and Inno Setup v6.0.0 installer: passed.
+  - Installer SHA-256 sidecar created and verified against the EXE.
+- Security job in the same run: pip-audit no known vulnerabilities; Bandit configured high-severity/high-confidence gate no issues; actionlint v1.7.12 passed; compileall passed. The Bandit report still contains lower-severity/medium-confidence findings below the blocking threshold.
+- Android run: [47880733831](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733831) — success.
+  - Gradle unit tests, lint, Debug APK and unsigned Release APK: passed.
+  - Android 35 emulator startup smoke test: passed.
+  - Signed Release artifact intentionally skipped because no signing key/secret is configured.
+- Retention cleanup jobs [146850913389](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733835) and [146847533637](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733831) succeeded; only superseded completed duplicates were deleted. Active runs and the latest required green evidence were preserved.
+
+### Verified artifact hashes
+| Artifact | SHA-256 |
+|---|---|
+| Windows Setup v6.0.0 ZIP | `697863588d5ec7993c9890e4183a6d608a104dea376b6b972fe5918c4dd897a5` |
+| Windows Setup EXE (inner file) | `cc3f3e7b3fe299e29da1e67d301d8cfecf488027069f3d4a197cab31984e3877` |
+| Android Debug v1.8.10 ZIP | `5f0ae23392f06f3498400761e47408d26e01b1cc2ca3466a1d21161f8ff8ee15` |
+| Android Debug APK (inner file) | `814a13435597c0df9df5559b3998ce64d010ecc491497c14c686bb9ddbb9c044` |
+| Android Unsigned Release v1.8.10 ZIP | `54d123b6647d91113e7e57b849a9b8e0c739945dbb2573413fed23f9e6e54082` |
+| Android Unsigned Release APK (inner file) | `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1` |
+
+The earlier Windows failure on commit `1aee2a7` was one stale assertion about the six-run evidence window. Commit `4d627b6` corrected the test expectation; the retention implementation itself was not weakened or changed by that fix.

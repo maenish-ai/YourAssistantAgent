@@ -999,3 +999,52 @@ Both required platform workflows completed successfully on exact SHA `01b21a3215
 4. After a coherent verified batch, push only to `codex/cognitive-development`, refresh exact-head Windows/Android CI, retain the six-run evidence policy, and update the progress/acceptance/test-evidence records. Never merge partial work to main.
 
 **Owner action needed only for the local-environment gate:** make the exact development branch available as an active local/Codex workspace (or connect an existing exact-SHA checkout). No project requirements need to be repeated.
+
+
+
+## Exact-head F3 test-hardening and checkout-bootstrap checkpoint — 2026-12-07 — latest branch `ecc22a019dfa0308b8d77b66b69e3974e614c2db`
+
+This entry supersedes the preceding "one precise unblock" item where it says an exact local checkout is unavailable: an exact checkout of `8019e73` was recovered, and the following test-only commit has now passed hosted CI.
+
+### Live branch and PR
+
+- Development branch HEAD: `ecc22a019dfa0308b8d77b66b69e3974e614c2db`.
+- Parent test-hardening commit: `370ddc68fac4ab826646b16eb48ddb641fc9c9cc`.
+- PR #8 remains open and Draft, targeting `main`; do not merge partial work.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Test-only change in `tests/test_factory_f3_prototypes.py`: one portable caller-supplied source-size-limit regression and one Windows-only hard-link rejection regression. No runtime code was changed in this batch.
+- Workflow change in `.github/workflows/bootstrap-development-checkout.yml`: exact checkout bundles now trigger on source, test, platform, tooling, build/configuration changes as well as the handoff/workflow itself. This closes the gap where test-only/source-only commits did not automatically export an exact checkout bundle.
+
+### Exact-head CI for test-hardening commit `370ddc68fac4ab826646b16eb48ddb641fc9c9cc`
+
+- Windows/security [47889732815](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47889732815): **1,693 passed, 16 skipped, 0 failed**. Both new regressions executed successfully on Windows (the skip count remained unchanged from the prior run). Dependency audit, Bandit, compileall, actionlint, startup/UI/extension checks, synthetic lexical probe, cloud-only payload, PyInstaller, packaged EXE startup, Inno Setup, SHA-256 and artifact upload all passed. Authenticode signing skipped. The workflow cleanup job passed.
+- Windows Setup artifact [16091272666](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47889732815/artifacts/16091272666), 55,236,991 bytes; digest `sha256:e7d2e082c9dc41affc45685793aa63828a5449902689f7f7bc68aff8dcdd6815`.
+- Android [47889732802](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47889732802): Gradle unit tests/lint, Debug and unsigned Release builds, and API 35 emulator startup passed; production signing skipped. Cleanup job passed.
+- Android Debug artifact [16090273298](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47889732802/artifacts/16090273298), 128,870,877 bytes; digest `sha256:cb4b6510985303ae8780ec494280baf45b97f329bc96dac924d35dec701fe84a`.
+- Android unsigned Release artifact [16092071915](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47889732802/artifacts/16092071915), 127,338,762 bytes; digest `sha256:59f377d4565205d8238845eeb97e1d02311cf6730a74baf00cf89b70f47f3602`.
+
+### Local test evidence on recovered checkout
+
+- Recovered Git bundle `8019e73dcc32759b6ce0b341c27b608cdd8861ae`, verified bundle SHA-256 and full history, clean local branch before the test-only change; Python 3.13.5.
+- Pinned offline Python wheelhouse checksum verification passed; isolated venv installation and `pip check` passed.
+- Local F3 focused tests after adding the two tests: **32 passed, 4 skipped**.
+- Local factory/ZIP/file/backup regression selection: **508 passed, 10 skipped**.
+- Workflow retention tests: **16 passed**.
+- `compileall`, launcher self-test, browser-extension Node syntax, `pip check`, `git diff --check` passed.
+- Synthetic bilingual lexical probe: **12/12** (10 positive Top-1 and 2 correct abstentions); this remains a synthetic lexical probe, not real embedding-model quality evidence.
+- The full local Linux suite attempt exceeded the 300-second execution limit at approximately 13% and returned no final summary. Do not report it as a pass or failure. Hosted Windows exact-head full suite is the authoritative full-suite result for `370ddc`.
+
+### Workflow-run retention and bootstrap
+
+- The exact-head Windows and Android cleanup jobs both succeeded. The completed run inventory remained within the six-run evidence policy; no additional manual deletion was required.
+- The updated bootstrap workflow should now export an exact Git bundle and pinned offline wheelhouse for the current workflow/handoff commit. Verify the new bootstrap run and download its artifact before further local executable changes.
+- The previous successful bundle artifact was `16091251859` for `8019e73`; it does not contain commits `370ddc` or `ecc22a0`, so do not treat it as the latest checkout.
+
+### Remaining F3 gate and next action
+
+1. Verify the live PR head and exact-head Windows/Android CI after the workflow/handoff updates.
+2. Download and verify the new bootstrap bundle for the latest branch SHA, restore the exact local branch, verify clean state and pinned wheelhouse, then run the focused F3 and factory/ZIP/file/backup regressions on that exact checkout.
+3. Continue only safe F3 work. The real Hyper-V/VSOCK broker/VM lifecycle, production independent CAS anchor and witness/rollback monitor, native host integration and independent F3 security review are still not implemented/accepted. A Linux container cannot supply the required Windows/Hyper-V evidence. Keep the backend registry empty and dependency installation/generated-code execution disabled.
+4. Do not select/deploy a paid or account-backed anchor provider without explicit owner approval. Do not merge PR #8 or change `main`.
+
+**External acceptance still required:** supported Windows/Hyper-V host for broker integration; independently operated production anchor provider and witness with explicit provider/cost approval; independent security reviewer; physical Windows and Android acceptance; live provider/network/browser/voice validation; authorized production signing. Hosted CI/emulator evidence does not satisfy these gates.

@@ -7,6 +7,22 @@ on:
     paths:
       - '.github/workflows/bootstrap-development-checkout.yml'
       - 'docs/SESSION_HANDOFF.md'
+      - 'src/**'
+      - 'tests/**'
+      - 'android/**'
+      - 'browser_extension/**'
+      - 'relay_server/**'
+      - 'scripts/**'
+      - 'tools/**'
+      - 'assets/**'
+      - 'installer/**'
+      - 'launcher.py'
+      - 'build_app.spec'
+      - 'pyproject.toml'
+      - 'requirements*.txt'
+      - 'models.manifest.json'
+      - 'render.yaml'
+      - 'version_info.txt'
 
 permissions:
   contents: read

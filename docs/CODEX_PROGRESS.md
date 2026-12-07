@@ -1147,3 +1147,11 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Added adversarial tests for wrong artifact IDs/digests, unreserved completion, exact retries, malformed state and concurrent monotonic advancement.
 - Local exact-source results: 63 focused security tests passed, 1 skipped; 287 factory tests passed, 1 skipped; 423 combined factory/ZIP/file/backup regressions passed, 1 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
 - This is a protocol only: no production CAS adapter, host no-overwrite artifact writer, quarantine/export implementation, VM transport or worker runtime exists. F3 remains NOT ACCEPTED.
+
+
+## 2026-12-07 — POSIX worker artifact quarantine publisher prototype
+
+- Added `worker_artifact_publisher.py`, a non-extracting POSIX quarantine writer for verifier-marked worker output. It verifies archive bytes, uses the existing injected CAS publication journal, opens root path components with no-follow directory-relative APIs, requires an owner-only root, writes an exclusive pending file, fsyncs, hard-links to a deterministic final name without overwrite, verifies the final inode/hash and only then marks the journal published.
+- Added 13 tests for success, exact retry, conflicting files, symlink root/final, wrong bytes before nonce consumption, unavailable anchor, lost completion response, missing published artifact, insecure permissions, hard-link crash recovery, partial pending residue, unexplained hard links and intermediate symlink rejection.
+- Local exact-base-plus-patch validation: 13 publisher tests, 32 focused worker tests, 300 factory tests (1 skipped), 436 combined regressions (1 skipped); compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Windows intentionally fails closed pending native handle-based implementation. Fake CAS tests are not production durability. No extraction, execution, real VM, production anchor or app integration. F3 remains NOT ACCEPTED.

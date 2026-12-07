@@ -154,3 +154,14 @@ The module does not open a Hyper-V socket or AF_VSOCK, verify VMID/CID against t
 Protocol and threat model: [F3_WORKER_CHANNEL_PROTOCOL.md](F3_WORKER_CHANNEL_PROTOCOL.md). Hyper-V sockets use VM ID/Service ID addressing without the networking stack; AF_VSOCK uses CID/port addressing independently of VM network configuration. Neither address should be treated as cryptographic peer identity without application-level authentication and host-side hypervisor identity checks.
 
 F3 remains **NOT ACCEPTED**. No transport adapter or production worker is implemented; no generated-code execution is enabled.
+
+
+## 10. POSIX host artifact quarantine writer prototype — 2026-12-07
+
+A narrow host-side prototype now exists in `src/yaa_lite/factory/worker_artifact_publisher.py`. It accepts only the verifier-marked authenticated output object plus the exact archive bytes; verifies size and SHA-256 before touching the anchor; reserves the deterministic artifact ID in the same injected CAS journal; writes the archive as inert bytes to an existing owner-only quarantine directory; and uses no-follow directory-relative operations, exclusive pending-file creation, same-directory hard-link publication, fsync and final no-follow hash verification.
+
+The pending filename is deterministic. A fully written pending file left by a crash is verified and reused; if a crash occurs after final hard-link creation but before pending-link removal, the retry verifies that both names refer to the same inode, removes only the pending link, fsyncs the directory and continues. Partial/stale pending files and unexplained hard links are not overwritten or auto-deleted. An already-published anchor with missing/changed bytes is a hard error.
+
+**Platform boundary:** the implementation deliberately fails closed on Windows and on POSIX systems without `O_NOFOLLOW`, `O_DIRECTORY`, and directory-relative `open`/`link`. It requires an existing path whose every component is opened without following symlinks, and whose final directory is owned by the current user with no group/other permissions. A native Windows handle-based publisher is still required.
+
+**Trust boundary:** tests inject an in-memory fake anchor. There is still no production independently operated linearizable CAS provider, no actual VM transport/lifecycle, no worker backend, and no production registry. The writer is not connected to the application or any user-facing build flow. It does not change the empty backend registry or enable dependency installation/code execution. F3 remains NOT IMPLEMENTED / NOT ACCEPTED.

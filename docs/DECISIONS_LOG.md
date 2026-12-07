@@ -212,3 +212,11 @@ Keep the PyPI/OSV source parser non-executing and transport-injected. Do not tre
 **Decision:** Keep nonce consumption and publication progress in one independently operated linearizable CAS record keyed by the run nonce hash. The monotonic states are `consumed`, `publishing`, and `published`; each binds the same run, manifest, receipt and archive digests, plus a deterministic artifact ID and final verified SHA-256.
 
 Exact retries are idempotent; a different receipt, artifact ID or published digest fails closed. A publisher may move to `published` only after exclusive no-overwrite creation and independent byte-hash verification. Lost responses are reconciled from the exact CAS state. Do not treat a local SQLite/profile journal or test double as an independent anti-replay/publication anchor.
+
+
+## 2026-12-07 — inert worker-output quarantine publication
+
+- Add a POSIX-only host publisher prototype for authenticated worker ZIP bytes. It must never extract or execute the archive. The final artifact name is deterministic from the one-use nonce and signed archive digest.
+- Require an existing current-user-owned directory with group/other permissions removed; open every path component with `O_NOFOLLOW` and directory-relative APIs. Require exclusive pending-file creation, fsync, atomic no-overwrite publication, final no-follow re-open/hash, and journal completion only after verification.
+- Exact retries reconcile bytes; conflicts, symlinks, unexplained hard links and partial pending files fail closed. A fully written pending file and the hard-link-before-unlink crash window can be reconciled.
+- This prototype deliberately rejects Windows until a native `CreateFileW` handle-based implementation is reviewed. The injected CAS anchor remains a protocol, not a production independent store. Do not enable worker execution, dependency installation or app delivery integration until F3 acceptance.

@@ -539,3 +539,10 @@ Windows backend source measurement now rejects reparse points, devices and hard 
 ## F3 worker publication state machine checkpoint — 2026-12-07
 
 The worker-run anchor protocol now models monotonic `consumed → publishing → published` transitions in the same injected CAS record used for one-use nonce consumption. It binds run/manifest/receipt/archive identity, deterministic artifact ID and verified published digest; exact retries and lost-CAS responses reconcile without duplicate publication. This is protocol/test code only. A production independent CAS provider, exclusive no-overwrite host writer, quarantine/export path, publication journal adapter, VM transport and worker runtime remain unimplemented. F3 remains NOT ACCEPTED.
+
+
+## 2026-12-07 — host-side worker artifact quarantine prototype
+
+A POSIX-only prototype now publishes authenticated worker ZIP bytes as inert data to an existing owner-only quarantine directory. It validates the exact archive digest, reserves the deterministic artifact ID through the injected worker-run CAS protocol, uses no-follow directory-relative operations and atomic no-overwrite hard-link publication, fsyncs, verifies final bytes and only then marks the journal published. Pending-file/hard-link crash recovery and conflict rejection have 13 focused tests. Local exact-base-plus-patch regression: 300 factory tests (1 skipped), 436 combined file/ZIP/backup tests (1 skipped), plus compileall/startup/Node/pip checks.
+
+This is not a production publisher: it fails closed on Windows, uses a fake anchor in tests, is not connected to the application, and does not extract or execute output. A native Windows writer, production independent CAS provider, real VM transport/lifecycle, resource/network enforcement and independent review remain required.

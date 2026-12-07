@@ -133,3 +133,22 @@ Official references:
 ### Evaluation decision
 
 Cloudflare Durable Objects + Rekor is the strongest concrete low-cost candidate found in this research pass, but it is not yet approved. Before implementation/deployment, verify account ownership, current free-tier quotas, data location, restore/rollback controls, authentication, signing model, Rekor query strategy, monitor independence, outage policy and security review. No Cloudflare account was accessed and no service was deployed.
+
+
+## 2026-12-07 — current provider-evidence review and acceptance boundary
+
+The Cloudflare Durable Objects + Rekor pairing remains an **evaluation candidate only**; no account was accessed, provider selected, service deployed, or paid infrastructure authorized.
+
+Current official documentation reviewed:
+
+- Cloudflare's Durable Objects pricing page lists Free-plan limits including 100,000 requests/day and 13,000 GB-seconds/day, with SQLite-backed DO read/write/storage quotas. Free-plan overages fail requests rather than silently converting to paid usage; account plan and billing controls must still be verified before any deployment. See [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+- Cloudflare documents point-in-time recovery for SQLite-backed Durable Objects over a 30-day window. This is useful operational recovery, but it means a DO's own storage history is not a sufficient independent monotonic anti-rollback anchor. See [Durable Objects storage and recovery](https://developers.cloudflare.com/durable-objects/platform/storage-options/).
+- Sigstore's security model says Rekor's append-only log needs monitoring; without third-party monitors, log misbehavior may go undetected. The public Rekor service documents 99.5% availability SLO and provides monitoring/auditing guidance. See [Sigstore security model](https://docs.sigstore.dev/about/security/) and [Rekor overview](https://docs.sigstore.dev/logging/overview/).
+
+A viable candidate would therefore need more than a Durable Object row: an independently operated, linearizable CAS witness; append-only signed transition evidence; at least two independently operated consistency monitors/witnesses; pinned trust roots and rotation/revocation; and fail-closed reconciliation after rollback, equivocation, outage or lost responses. Rekor's public log alone is not the CAS witness, and a Durable Object restored from PITR alone is not the monotonic anchor.
+
+### Next provider-neutral engineering gate
+
+Before choosing a vendor, define and run a reusable conformance suite against any proposed adapter: linearizable read/CAS, concurrent single-winner transitions, persistence across client/process restart, exact idempotent retry, stale-state rejection, lost-response reconciliation, equivocation rejection, signed receipts, independent rollback witness and monitor recovery. The current in-memory anchor tests are protocol tests only; they do not qualify a production provider.
+
+No provider should be selected or deployed until the owner approves the operational model/cost and an independent security review accepts the full trust and recovery design.

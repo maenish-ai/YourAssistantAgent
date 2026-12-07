@@ -566,3 +566,13 @@ The POSIX quarantine publisher prototype and platform-specific test boundary are
 - Extended cleanup retention to include bootstrap runs and to promote in-progress runs to the current green evidence slot only after all required build/test/security jobs succeed. Older completed duplicates are deleted; bootstrap cleanup is limited to the development branch; active runs and unrelated branches/workflows are preserved.
 - Local broad regression: **464 passed, 7 skipped**. Compileall, launcher self-test, browser-extension syntax, pip check, wheelhouse checksums and diff checks passed. No full repository suite or Windows-native local execution is claimed.
 - Next: publish one coherent fast-forward batch to `codex/cognitive-development`, require exact-head Windows/security and Android CI, and verify the workflow cleanup actually reduces the 33-run history to the intended small retained set. Keep PR #8 Draft and `main` unchanged.
+
+
+## 2026-12-07 — Windows publisher exact-head CI and archive-input preflight follow-up
+
+- Parent source c4307ef644401f8105c53563d380ccbf5d3d3ad7 passed exact-head Windows/security CI: **1,630 passed, 16 skipped, 0 failed**. Native Windows quarantine writer integration tests ran on Windows and passed. pip-audit: no known vulnerabilities; Bandit: no issues; actionlint passed.
+- Exact-head Android CI passed Gradle tests/lint, Debug/unsigned Release builds and API 35 emulator startup. Bootstrap run succeeded.
+- Cleanup removed 30 old completed workflow runs in total and left six protected runs. No active runs or unrelated branches/workflows were deleted.
+- Downloaded artifacts and verified outer/inner SHA-256 digests. The Windows Setup EXE's embedded sidecar matched the actual EXE digest. Android Debug and unsigned Release APK digests were calculated.
+- Follow-up safety correction: validate archive type/size/SHA-256 before root access and before publication-anchor reservation. Added a cross-platform regression for the Windows function's early rejection path.
+- Local focused selection: **59 passed, 6 skipped**; broad selection: **466 passed, 7 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The follow-up source SHA still requires exact-head hosted CI.

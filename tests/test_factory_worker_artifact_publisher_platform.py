@@ -18,6 +18,7 @@ from yaa_lite.factory.worker_artifact_publisher import (
 from yaa_lite.factory.worker_artifact_publisher_windows import (
     _parse_windows_quarantine_root,
     _open_windows_quarantine_root,
+    publish_windows_authenticated_worker_output,
 )
 from yaa_lite.factory.worker_channel import (
     WorkerChannelChallenge,
@@ -211,6 +212,17 @@ def test_windows_quarantine_path_parser_accepts_canonical_local_drive_path():
     path, parts = _parse_windows_quarantine_root("C:\\ProgramData\\YAA\\Quarantine\\")
     assert path == "\\\\?\\C:\\ProgramData\\YAA\\Quarantine"
     assert parts == ("ProgramData", "YAA", "Quarantine")
+
+
+def test_windows_publisher_rejects_wrong_archive_before_anchor_or_platform_api():
+    output, archive = _verified_output()
+    anchor = FakeRunAnchor()
+    with pytest.raises(WorkerArtifactPublishError, match="authenticated output receipt"):
+        publish_windows_authenticated_worker_output(
+            output, archive + b"tampered", quarantine_root="C:\\unused\\quarantine",
+            anchor=anchor, artifact_id=_artifact_id(output),
+        )
+    assert anchor.states == {}
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Native CreateFileW quarantine integration tests run on Windows CI")

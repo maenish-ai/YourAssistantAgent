@@ -202,3 +202,10 @@ Windows-only integration tests cover successful publication and exact retry, con
 The cleanup script now tracks the Windows build, Android build and exact-development-checkout bootstrap workflows. It retains the newest successful evidence, newest completed non-success diagnostic and unfinished active runs for each. A run still in progress is treated as the newest successful evidence for retention only when all of its required build/test/security jobs have completed successfully; this lets cleanup remove the previous green duplicate while the final cleanup job is running. This classification is in-memory only and does not alter GitHub's workflow status.
 
 Older completed duplicates and completed runs from the retired standalone security workflow are deleted. Bootstrap cleanup is restricted to `codex/cognitive-development`, so unrelated branches and workflows are not touched. Active runs are never deleted. The bootstrap's newest successful run is retained because it carries the exact Git bundle and pinned offline test wheelhouse.
+
+
+## 9. Windows publisher preflight and hosted acceptance — 2026-12-07
+
+The Windows host writer now checks that the caller-supplied archive is a bytes object whose exact length and SHA-256 match the authenticated output receipt before opening the quarantine directory or reserving the one-use publication anchor. A mismatched input therefore cannot consume the nonce or create a pending file. A cross-platform regression calls the Windows implementation directly and proves early rejection without invoking Windows APIs.
+
+The Windows implementation passed exact-head hosted integration tests on c4307ef (Windows/security run 47777463829: 1,630 passed, 16 skipped, 0 failed). The preflight follow-up is a separate local patch and still requires exact-head CI. This evidence does not change the F3 boundary: no VM is launched, no dependency is installed, and no generated code is executed.

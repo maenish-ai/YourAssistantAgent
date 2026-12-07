@@ -252,3 +252,8 @@ Concurrency tests now demonstrate that the local state-transition algorithms han
 - Keep dependency installation and generated-code execution disabled until a real VM isolation backend, authenticated transport, independent production CAS, measured network/resource controls and independent security review pass.
 - Extend workflow cleanup to the exact-development-checkout bootstrap workflow. Preserve the latest green evidence, latest completed non-success diagnostic and unfinished active runs for Windows, Android and development-branch bootstrap; delete older completed duplicates and retired security-workflow runs. Do not touch other branches/workflows or active runs.
 - For retention only, an in-progress run may replace the older green baseline after all required build/test/security jobs are complete and successful. This is an in-memory selection rule, not a change to GitHub's actual run conclusion.
+
+
+## 2026-12-07 — validate worker archive bytes before reserving publication
+
+The Windows publisher must verify that the supplied archive is a bytes object whose exact length and SHA-256 match the authenticated output receipt before opening the quarantine root or calling the publication anchor. A bad caller-supplied buffer must not consume a one-use nonce or leave a pending artifact. Add a regression that calls the Windows implementation directly on non-Windows and proves the anchor remains empty; keep all actual Windows API integration tests on the Windows runner.

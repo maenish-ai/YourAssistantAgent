@@ -69,20 +69,37 @@ The worker-run anchor record is also the publication journal; do not split repla
 The protocol does not create or write the artifact. The future host publisher must use a quarantine/export root, no-follow directory handles, exclusive no-overwrite creation, path/size/type validation and hash verification. If the process restarts in `publishing`, it must inspect the deterministic artifact ID: accept only an existing artifact whose bytes match the exact archive digest; if absent, create exclusively; if conflicting, stop. Mark `published` only after the verified artifact is durable. A production provider must be independently operated, durable, linearizable and rollback-resistant.
 
 
-## 11. Host-side quarantine publisher prototype — 2026-12-07
+## 11. Host-side quarantine publisher prototypes — 2026-12-07
 
-`src/yaa_lite/factory/worker_artifact_publisher.py` now provides a **POSIX-only, non-extracting quarantine writer prototype** for a verifier-produced `AuthenticatedVerifiedWorkerOutput`. It rechecks the exact received archive bytes against the signed size/SHA-256, derives a deterministic artifact ID from the nonce/archive digests, opens every quarantine-root path component relative to a directory descriptor with `O_NOFOLLOW`, and requires an owner-only (0700 or stricter) directory.
+The shared publisher now dispatches to platform-specific, non-extracting quarantine writers:
 
-The writer reserves the existing one-use publication journal before writing. It stages bytes into a deterministic 0600 pending file, fsyncs and hashes the file, uses same-directory hard-link creation for atomic no-overwrite publication, removes the pending link, fsyncs the directory, reopens the final name without following links, verifies regular-file identity/size/hash, and only then advances the independent anchor to `published`. Exact retries reconcile by digest; mismatched existing files, symlinks, unexplained hard links, stale partial pending files, unavailable anchors and unsupported filesystem/platform APIs fail closed. Crash recovery covers a completed pending file and the hard-link-before-unlink window.
+- **POSIX:** directory-relative no-follow operations, owner-only directory/file modes, fsync, same-directory hard-link no-overwrite publication and exact inode/size/hash verification.
+- **Windows:** CreateFileW directory/file handles with OPEN_REPARSE_POINT, local fixed-drive and volume checks, protected owner-only DACL validation, exclusive CREATE_NEW pending file, FlushFileBuffers, exact file identity/size/SHA-256 checks and MoveFileExW write-through rename without replacement.
 
-The module **does not extract the ZIP**, execute anything, create the quarantine root, launch a VM, or provide an anchor. It intentionally rejects Windows until a reviewed native `CreateFileW`/reparse-point/no-overwrite implementation exists. Its tests use a fake in-memory anchor and prove writer state-machine behavior only; they do not prove independent durability, linearizability or anti-rollback. The actual Hyper-V/AF_VSOCK transport, VM lifecycle broker, production anchor provider, Windows writer, guest agent, resource/network enforcement and independent security review remain open. Keep F3 NOT ACCEPTED and dependency installation/generated-code execution disabled.
+Both paths accept only authenticated worker output and never extract or execute the ZIP. They require an already-created owner-controlled quarantine root and an injected publication-anchor adapter. Exact retries reconcile by digest; conflicting final files, stale or mismatched pending bytes, reparse points, broad ACLs and unavailable anchors fail closed.
 
+The Windows implementation passed exact-head hosted integration tests on c4307ef. A follow-up now rejects non-bytes/wrong-size/wrong-digest archive input before root access or anchor reservation; that follow-up has local regression evidence and is awaiting its own exact-head CI.
 
-## Windows CI test-scope correction — 2026-12-07
-
-The POSIX quarantine-writer tests are now explicitly skipped on non-POSIX hosts, and `tests/test_factory_worker_artifact_publisher_platform.py` asserts that Windows fails closed until a native handle-based writer is implemented. This avoids treating a deliberately unsupported Windows prototype as a Windows build regression while retaining an explicit platform-boundary test.
-
+**Important limits:** these are host-side quarantine publishers, not sandboxes or worker backends. They do not create/manage VMs, authenticate a real Hyper-V/VSOCK peer, provide a production independent CAS anchor, enforce guest network/resource quotas or receive independent security review. Keep the backend registry empty and dependency installation/generated-code execution disabled.
 
 ## 12. Exact-head cross-platform test evidence
 
-The POSIX-only quarantine test module is skipped on non-POSIX hosts; a separate Windows-only test checks the current unsupported-platform failure. Exact-head Windows run `47766934027` passed 1,599 tests with 16 skips and zero failures. Exact-head Android run `47766934119` passed Gradle tests/lint/Debug/unsigned Release and API 35 emulator startup. This verifies the guard, not a native Windows publisher.
+Parent commit c4307ef644401f8105c53563d380ccbf5d3d3ad7 passed Windows/security [run 47777463829](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463829): **1,630 passed, 16 skipped, 0 failed**. Native Windows ACL/reparse/publish/retry/conflict/pending-recovery tests ran on the Windows runner. pip-audit found no known vulnerabilities; Bandit found no issues; actionlint and Windows packaging passed.
+
+Android [run 47777463818](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463818) passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. Bootstrap [run 47777453729](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777453729) passed. The separate archive-preflight follow-up still requires exact-head CI.
+
+## 13. Hyper-V/VSOCK transport security decision — 2026-12-07
+
+Microsoft documents Hyper-V sockets as a host/guest stream that does not use the IP networking stack. The Windows host endpoint is selected by a VM ID plus a registered service GUID; a Linux guest uses AF_VSOCK with the mapped port. Registering the service requires administrator privileges. The API also documents wildcard VM IDs that accept connections from all partitions. See [Microsoft Learn: Make your own integration services](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/make-integration-service).
+
+Treat VM ID and service GUID as **routing selectors, not cryptographic authentication**. The production design must:
+
+1. Have a privileged, narrowly scoped host broker create the disposable VM and obtain its VM ID from the Hyper-V management plane.
+2. Have the host initiate a connection to that exact VM ID and one registered service GUID. Do not bind a host listener to wildcard/all-partitions VM IDs, and do not permit guest-initiated host control connections.
+3. Recheck the VM ID, image digest, lifecycle state and expected service binding before and after the session. Do not infer authenticated peer identity merely from a socket address.
+4. Run the guest agent under a distinct service identity from the untrusted build account. Keep the per-run session secret and ephemeral Ed25519 key inaccessible to build processes; deliver only a one-use, run-bound challenge to the agent.
+5. Require the existing HMAC key-binding proof and Ed25519-signed output receipt to bind the run ID, nonce, manifest, worker image/policy digests, transport binding, archive digest and exact output file list.
+6. Disable external networking by default; enforce no-egress and CPU/memory/disk/process/wall-clock limits outside the untrusted build process. A private VM network is not sufficient unless the host proves there is no external route or NAT.
+7. Stop the VM, revoke the one-use session and remove its differencing disk and temporary secrets after publication or failure.
+
+For Linux workers, use a pinned Linux guest with CONFIG_VSOCKET and CONFIG_HYPERV_VSOCKETS; the host-side service GUID maps to the AF_VSOCK port as described by Microsoft. For Windows workers, use AF_HYPERV on both sides. No adapter, broker, VM lifecycle or runtime enforcement is implemented yet; this is a design/acceptance boundary, not a claim of working transport.

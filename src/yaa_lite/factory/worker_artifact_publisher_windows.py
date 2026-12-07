@@ -588,6 +588,9 @@ def publish_windows_authenticated_worker_output(
         raise WorkerArtifactPublishError("Artifact identifier does not match the verified worker output.")
     expected_size = output.output.archive_size_bytes
     expected_digest = output.output.archive_sha256
+    if (not isinstance(archive, bytes) or len(archive) != expected_size
+            or hashlib.sha256(archive).hexdigest() != expected_digest):
+        raise WorkerArtifactPublishError("Worker archive bytes do not match the authenticated output receipt.")
     final_name = artifact_id + ".zip"
     pending_name = f".pending-{artifact_id}.part"
     ctx = _open_windows_quarantine_root(quarantine_root)

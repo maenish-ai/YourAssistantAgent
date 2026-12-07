@@ -815,3 +815,19 @@ Implement a native Windows handle-based no-overwrite quarantine publisher with o
 3. Inspect both cleanup job logs and the Actions run list. Confirm old completed bootstrap duplicates, cancelled platform duplicates and retired security runs are removed while the latest green evidence and latest diagnostic failures remain.
 4. Download and SHA-256 verify the new Windows Setup and Android Debug/unsigned Release artifacts. If Windows tests fail, fix only the failing issue on this branch and rerun exact-head CI.
 5. After this batch is green, continue the next F3 gate: production independent CAS adapter qualification and authenticated Hyper-V/VSOCK transport/lifecycle design. Keep the backend registry empty, PR #8 Draft and `main` unchanged.
+
+
+## 2026-12-07 — c4307ef exact-head CI accepted; archive preflight follow-up
+
+- **Hosted parent head:** c4307ef644401f8105c53563d380ccbf5d3d3ad7 on codex/cognitive-development. PR #8 remains Draft; main unchanged.
+- **Windows/security:** [run 47777463829](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463829) passed **1,630 tests, 16 skipped, 0 failed**. Native Windows quarantine publisher integration tests passed. [Security job 146488053792](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463829): pip-audit no known vulnerabilities, Bandit no issues, actionlint passed. EXE startup, installer and upload passed.
+- **Android:** [run 47777463818](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463818) passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. **Bootstrap:** [run 47777453729](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777453729) passed.
+- **Workflow cleanup:** started with 36 development-branch runs. Android cleanup deleted 29 old completed duplicates/retired-security runs; Windows cleanup deleted the previous green Windows run. Final history: **6 protected runs** (latest success and latest diagnostic non-success for Windows, Android and bootstrap). No active run or unrelated branch/workflow was deleted.
+- **Verified artifacts:**
+  - Windows Setup artifact 16042091033: outer ZIP SHA-256 22b9d89c3cd47a4ddf085a938478b596d2ac487c93c6de55dd95976f0cc930c5; Setup EXE SHA-256 672667f2c0c487acbc50a231c58fbe62c5ed6e45e410301481821231b39fcabe. Embedded sidecar matched the actual EXE digest.
+  - Android unsigned Release artifact 16041770322: outer ZIP SHA-256 9d4d3831bbd5c9344c1338180f4ddfd9b4af3f19ff90f508487416fab99f7756; APK SHA-256 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+  - Android Debug artifact 16041640602: outer ZIP SHA-256 6ca9b4eb4f198f2500d9f5411255e62e7cb0946caf2a18709c3015e3e30187c7; APK SHA-256 7ed58dc8ddb97f20267e40109815dfd702223fd19829a32aa382522656765874.
+  - Authenticode signing was skipped; Android Release is unsigned. No production signing is claimed.
+- **Local follow-up safety correction:** Windows publication now validates archive type, exact size and SHA-256 before root access and before the publication anchor is reserved. A cross-platform regression proves a tampered archive leaves the anchor empty and creates no files.
+- **Local verification after the correction:** focused worker/anchor/publisher/cleanup tests **59 passed, 6 skipped**; broad factory/worker/ZIP/file/backup selection **466 passed, 7 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. This follow-up is not included in the parent CI result and requires a new exact-head Windows/security and Android run.
+- **Next:** publish the archive-preflight correction and refreshed evidence as one fast-forward commit, run exact-head CI, then continue the provider-neutral CAS conformance and Hyper-V/VSOCK broker design. Keep backend registry empty, dependency installation/generated-code execution disabled, PR #8 Draft and main unchanged.

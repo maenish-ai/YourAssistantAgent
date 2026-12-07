@@ -821,3 +821,15 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 - Focused worker/anchor/publisher/cleanup selection: **58 passed, 6 skipped**. Broader factory + worker + ZIP/file/backup regression selection: **464 passed, 7 skipped**.
 - `python -m compileall -q src relay_server`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js`, `pip check`, pinned wheelhouse `sha256sum -c`, and `git diff --check` all passed.
 - Six Windows-native integration cases are intentionally skipped in the Linux container; no local Windows execution is claimed. Full repository pytest was not run on this candidate. Exact-head Windows/security and Android CI must run after publication.
+
+
+## 2026-12-07 — c4307ef exact-head Windows/Android CI and verified artifacts
+
+- Windows/security [run 47777463829](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463829): **1,630 passed, 16 skipped, 0 failed**. Native Windows quarantine publication, retry, conflict, pending-file and ACL/reparse tests passed. Security job: pip-audit no known vulnerabilities; Bandit no issues; actionlint passed.
+- Android [run 47777463818](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463818): Gradle tests/lint, Debug and unsigned Release builds, API 35 emulator startup passed. Bootstrap [run 47777453729](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777453729) passed.
+- Cleanup: 36 initial runs → 7 after Android cleanup (29 deleted) → 6 after Windows cleanup (one previous green Windows run deleted). Active runs and unrelated workflows/branches were preserved.
+- Windows Setup artifact 16042091033: outer ZIP 22b9d89c3cd47a4ddf085a938478b596d2ac487c93c6de55dd95976f0cc930c5; inner Setup EXE 672667f2c0c487acbc50a231c58fbe62c5ed6e45e410301481821231b39fcabe; embedded SHA-256 sidecar **matched**.
+- Android unsigned Release artifact 16041770322: outer ZIP 9d4d3831bbd5c9344c1338180f4ddfd9b4af3f19ff90f508487416fab99f7756; inner APK 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+- Android Debug artifact 16041640602: outer ZIP 6ca9b4eb4f198f2500d9f5411255e62e7cb0946caf2a18709c3015e3e30187c7; inner APK 7ed58dc8ddb97f20267e40109815dfd702223fd19829a32aa382522656765874.
+- Authenticode signing was skipped and Android Release remains unsigned; production signing is not claimed.
+- Follow-up archive-input preflight (reject wrong type/size/SHA-256 before root access/anchor reservation) is a local patch after c4307ef; focused tests **59 passed, 6 skipped**, broad selection **466 passed, 7 skipped**. Exact-head CI for this follow-up is pending.

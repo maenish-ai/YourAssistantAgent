@@ -1195,3 +1195,13 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Updated cleanup retention to include bootstrap runs on the development branch and to use completed required-job evidence when deciding which in-progress run replaces the previous green baseline. Older completed duplicates are eligible for deletion; active runs and unrelated branches/workflows remain protected.
 - Local regression: 464 passed / 7 skipped; compileall, launcher self-test, Node syntax, pip check, wheelhouse checksums and diff checks passed. Exact-head CI pending.
 - Remaining F3 blockers: production independent CAS, real Hyper-V/AF_VSOCK transport and VM lifecycle, runtime egress/resource enforcement, independent security review and physical acceptance.
+
+
+## 2026-12-07 — exact-head Windows publisher CI and archive preflight hardening
+
+- Hosted parent commit c4307ef: Windows/security **1,630 passed, 16 skipped, 0 failed**; pip-audit found no known vulnerabilities, Bandit found no issues, actionlint passed, and Windows EXE/installer packaging and upload succeeded.
+- Hosted Android CI passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. Bootstrap succeeded.
+- Workflow retention deleted 29 old runs in the Android cleanup and one more in the Windows cleanup; the branch now retains six protected runs (latest success and diagnostic non-success per required workflow). Other branches and active runs were not deleted.
+- Downloaded and SHA-256 verified all three exact-head artifacts. Windows Setup sidecar matches the EXE digest; Android Debug and unsigned Release APK digests were independently calculated.
+- Safety review found the Windows writer should reject non-bytes, wrong-size or wrong-digest archive input before opening the quarantine directory or consuming the publication nonce. The local follow-up adds this preflight and a regression proving the anchor remains untouched.
+- Local focused worker/anchor/publisher/cleanup selection: **59 passed, 6 skipped**. Broad factory/worker/ZIP/file/backup selection: **466 passed, 7 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. Follow-up exact-head CI pending.

@@ -175,15 +175,16 @@ def _read_posix_no_follow(root: Path, parts: tuple[str, ...], maximum_bytes: int
 
 
 def _read_windows_no_follow(root: Path, parts: tuple[str, ...], maximum_bytes: int) -> bytes:
-    """Open a top-level package file without following a final reparse point.
+    """Measure a nested source file while holding every parent directory open.
 
-    Windows does not expose dir_fd/O_NOFOLLOW through os.open. Use CreateFileW
-    with FILE_FLAG_OPEN_REPARSE_POINT and deny write/delete sharing while the
-    file is measured. Nested paths fail closed until a handle-relative NT open
-    implementation is available.
+    Windows has no Python dir_fd/O_NOFOLLOW equivalent. Open the root and each
+    directory component separately with OPEN_REPARSE_POINT, deny write/delete
+    sharing while the chain is held, and reject reparse points at every level.
+    Then open the final file with the same no-follow/share policy and verify its
+    file ID again after reading. This prevents a junction/symlink or path swap
+    from being followed during measurement; it still does not bind later code
+    loading to these bytes, which remains the broker's responsibility.
     """
-    if len(parts) != 1:
-        raise BackendRegistryError("Windows backend measurement currently supports top-level files only.")
     try:
         import ctypes
         import msvcrt
@@ -229,71 +230,123 @@ def _read_windows_no_follow(root: Path, parts: tuple[str, ...], maximum_bytes: i
         open_existing = 3
         open_reparse_point = 0x00200000
         sequential_scan = 0x08000000
+        backup_semantics = 0x02000000
         attribute_directory = 0x00000010
         attribute_device = 0x00000040
         attribute_reparse_point = _FILE_ATTRIBUTE_REPARSE_POINT
         file_type_disk = 1
 
-        candidate = root / parts[0]
-        path_text = str(candidate.absolute())
-        if path_text.startswith("\\\\"):
-            path_text = "\\\\?\\UNC\\" + path_text.lstrip("\\")
-        elif not path_text.startswith("\\\\?\\"):
-            path_text = "\\\\?\\" + path_text
+        def _extended_path(path: Path) -> str:
+            path_text = str(path.absolute())
+            if path_text.startswith("\\\\?\\"):
+                return path_text
+            if path_text.startswith("\\\\"):
+                return "\\\\?\\UNC\\" + path_text.lstrip("\\\\")
+            return "\\\\?\\" + path_text
 
-        def _open_handle():
+        def _open_path(path: Path, *, directory: bool) -> int:
+            flags = open_reparse_point | sequential_scan
+            if directory:
+                flags |= backup_semantics
             handle = create_file(
-                path_text, generic_read, share_read_only, None, open_existing,
-                open_reparse_point | sequential_scan, None,
+                _extended_path(path), generic_read, share_read_only, None,
+                open_existing, flags, None,
             )
             value = handle if isinstance(handle, int) else handle.value
             if value is None or value == invalid_handle:
                 raise OSError(ctypes.get_last_error(), "CreateFileW failed")
             return value
 
-        def _identity(handle_value: int) -> tuple[int, int, int, int, int]:
+        def _identity(handle_value: int, *, directory: bool) -> tuple[int, int, int, int, int, int]:
             info = _ByHandleFileInformation()
             if not get_info(handle_value, ctypes.byref(info)):
                 raise OSError(ctypes.get_last_error(), "GetFileInformationByHandle failed")
             if get_type(handle_value) != file_type_disk:
                 raise BackendRegistryError("Backend implementation is not a regular disk file.")
-            if info.attributes & (attribute_reparse_point | attribute_directory | attribute_device):
-                raise BackendRegistryError("Backend implementation must not be a reparse point, directory or device.")
-            if info.link_count != 1:
-                raise BackendRegistryError("Backend implementation hard links are not accepted on Windows.")
-            size = (info.size_high << 32) | info.size_low
-            if size > maximum_bytes:
+            attributes = int(info.attributes)
+            if attributes & (attribute_reparse_point | attribute_device):
+                raise BackendRegistryError("Backend implementation must not be a reparse point or device.")
+            if directory:
+                if not attributes & attribute_directory:
+                    raise BackendRegistryError("Backend implementation parent component is not a directory.")
+            else:
+                if attributes & attribute_directory:
+                    raise BackendRegistryError("Backend implementation target is a directory, not a file.")
+                if info.link_count != 1:
+                    raise BackendRegistryError("Backend implementation hard links are not accepted on Windows.")
+            size = (int(info.size_high) << 32) | int(info.size_low)
+            if not directory and size > maximum_bytes:
                 raise BackendRegistryError("Backend implementation exceeds the configured size limit.")
-            file_index = (info.file_index_high << 32) | info.file_index_low
-            last_write = (info.last_write_time.high << 32) | info.last_write_time.low
-            return info.volume_serial, file_index, size, last_write, info.attributes
+            file_index = (int(info.file_index_high) << 32) | int(info.file_index_low)
+            creation = (int(info.creation_time.high) << 32) | int(info.creation_time.low)
+            last_write = (int(info.last_write_time.high) << 32) | int(info.last_write_time.low)
+            return int(info.volume_serial), file_index, size, creation, last_write, attributes
 
-        first_handle = _open_handle()
-        first_fd = None
-        second_handle = None
+        root_path = Path(root)
+        directory_handles: list[tuple[Path, int, tuple[int, int, int, int, int, int]]] = []
+        file_handle = None
+        file_fd = None
         try:
-            before_identity = _identity(first_handle)
-            first_fd = msvcrt.open_osfhandle(
-                first_handle, os.O_RDONLY | os.O_BINARY | getattr(os, "O_NOINHERIT", 0)
+            root_handle = _open_path(root_path, directory=True)
+            try:
+                root_identity = _identity(root_handle, directory=True)
+            except Exception:
+                close_handle(root_handle)
+                raise
+            directory_handles.append((root_path, root_handle, root_identity))
+
+            current_path = root_path
+            for part in parts[:-1]:
+                current_path = current_path / part
+                directory_handle = _open_path(current_path, directory=True)
+                try:
+                    directory_identity = _identity(directory_handle, directory=True)
+                    if directory_identity[0] != root_identity[0]:
+                        raise BackendRegistryError("Backend implementation path crosses a volume boundary.")
+                except Exception:
+                    close_handle(directory_handle)
+                    raise
+                directory_handles.append((current_path, directory_handle, directory_identity))
+
+            file_path = current_path / parts[-1]
+            file_handle = _open_path(file_path, directory=False)
+            before_identity = _identity(file_handle, directory=False)
+            if before_identity[0] != root_identity[0]:
+                raise BackendRegistryError("Backend implementation path crosses a volume boundary.")
+            file_fd = msvcrt.open_osfhandle(
+                file_handle, os.O_RDONLY | os.O_BINARY | getattr(os, "O_NOINHERIT", 0)
             )
-            first_handle = None
-            content, _stat_info = _read_bounded_fd(first_fd, maximum_bytes=maximum_bytes)
-            current_handle = msvcrt.get_osfhandle(first_fd)
-            after_identity = _identity(current_handle)
+            file_handle = None  # The file descriptor now owns the native handle.
+            content, _stat_info = _read_bounded_fd(file_fd, maximum_bytes=maximum_bytes)
+            current_handle = msvcrt.get_osfhandle(file_fd)
+            after_identity = _identity(current_handle, directory=False)
             if after_identity != before_identity or len(content) != before_identity[2]:
                 raise BackendRegistryError("Backend implementation changed while it was being measured.")
-            second_handle = _open_handle()
-            path_identity = _identity(second_handle)
-            if path_identity != before_identity:
-                raise BackendRegistryError("Backend implementation path changed during measurement.")
+
+            second_handle = _open_path(file_path, directory=False)
+            try:
+                if _identity(second_handle, directory=False) != before_identity:
+                    raise BackendRegistryError("Backend implementation path changed during measurement.")
+            finally:
+                close_handle(second_handle)
+
+            # Re-resolve each held directory path and prove it still names the
+            # same non-reparse directory before returning the measured bytes.
+            for directory_path, _held_handle, expected_identity in directory_handles:
+                check_handle = _open_path(directory_path, directory=True)
+                try:
+                    if _identity(check_handle, directory=True) != expected_identity:
+                        raise BackendRegistryError("Backend implementation parent path changed during measurement.")
+                finally:
+                    close_handle(check_handle)
             return content
         finally:
-            if first_fd is not None:
-                os.close(first_fd)
-            if second_handle is not None:
-                close_handle(second_handle)
-            if first_handle is not None:
-                close_handle(first_handle)
+            if file_fd is not None:
+                os.close(file_fd)
+            if file_handle is not None:
+                close_handle(file_handle)
+            for _path, handle, _identity_value in reversed(directory_handles):
+                close_handle(handle)
     except BackendRegistryError:
         raise
     except (AttributeError, OSError, TypeError, ValueError) as exc:

@@ -114,7 +114,10 @@ def test_backend_source_measurement_and_registry_digest_binding(tmp_path):
     assert approved.measurement.sha256 == approved.attestation.implementation_sha256
 
 
-@pytest.mark.parametrize("path", ["../escape.py", "/absolute.py", "C:/ads.py", "folder\\escape.py", "CON.txt", "folder/NUL.bin"])
+@pytest.mark.parametrize("path", [
+    "../escape.py", "/absolute.py", "C:/ads.py", "folder\\escape.py",
+    "CON.txt", "COM1.txt", "folder/LPT9.bin", "folder/NUL.bin",
+])
 def test_backend_registry_rejects_unsafe_source_paths(tmp_path, path):
     with pytest.raises(BackendRegistryError):
         measure_backend_implementation(tmp_path, path)
@@ -346,14 +349,49 @@ def test_backend_registry_rejects_symlinked_package_root(tmp_path):
         measure_backend_implementation(linked_root, "worker.py")
 
 
-def test_windows_backend_measurement_fails_closed_for_nested_paths(tmp_path):
+def test_windows_backend_measurement_supports_nested_paths(tmp_path):
+    import os
+    if os.name != "nt":
+        pytest.skip("Windows-specific no-follow path policy.")
+    nested = tmp_path / "sub" / "deep"
+    nested.mkdir(parents=True)
+    source = b"nested reviewed worker source"
+    (nested / "worker.py").write_bytes(source)
+    measured = measure_backend_implementation(tmp_path, "sub/deep/worker.py")
+    assert measured.sha256 == sha256(source).hexdigest()
+    assert measured.size_bytes == len(source)
+
+
+def test_windows_backend_measurement_rejects_nested_reparse_directory(tmp_path):
+    import os
+    if os.name != "nt":
+        pytest.skip("Windows-specific no-follow path policy.")
+    target = tmp_path / "outside"
+    target.mkdir()
+    (target / "worker.py").write_bytes(b"must not follow a junction")
+    linked = tmp_path / "linked"
+    try:
+        linked.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Windows directory symlink privilege is unavailable: {exc}")
+    with pytest.raises(BackendRegistryError, match="reparse point"):
+        measure_backend_implementation(tmp_path, "linked/worker.py")
+
+
+def test_windows_backend_measurement_rejects_nested_reparse_file(tmp_path):
     import os
     if os.name != "nt":
         pytest.skip("Windows-specific no-follow path policy.")
     nested = tmp_path / "sub"
     nested.mkdir()
-    (nested / "worker.py").write_text("x = 1", encoding="utf-8")
-    with pytest.raises(BackendRegistryError, match="top-level files only"):
+    target = tmp_path / "outside.py"
+    target.write_bytes(b"must not follow a file symlink")
+    linked = nested / "worker.py"
+    try:
+        linked.symlink_to(target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Windows file symlink privilege is unavailable: {exc}")
+    with pytest.raises(BackendRegistryError, match="reparse point"):
         measure_backend_implementation(tmp_path, "sub/worker.py")
 
 

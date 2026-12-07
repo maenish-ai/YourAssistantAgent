@@ -349,6 +349,28 @@ def test_backend_registry_rejects_symlinked_package_root(tmp_path):
         measure_backend_implementation(linked_root, "worker.py")
 
 
+def test_backend_source_measurement_enforces_caller_size_limit(tmp_path):
+    source = tmp_path / "worker.py"
+    source.write_bytes(b"12345")
+    with pytest.raises(BackendRegistryError, match="size limit"):
+        measure_backend_implementation(tmp_path, "worker.py", maximum_bytes=4)
+
+
+def test_windows_backend_measurement_rejects_hard_linked_source(tmp_path):
+    import os
+    if os.name != "nt":
+        pytest.skip("Windows-specific hard-link policy.")
+    source = tmp_path / "worker.py"
+    source.write_bytes(b"reviewed source")
+    linked = tmp_path / "worker-copy.py"
+    try:
+        os.link(source, linked)
+    except OSError as exc:
+        pytest.skip(f"Windows hard-link creation is unavailable: {exc}")
+    with pytest.raises(BackendRegistryError, match="hard links"):
+        measure_backend_implementation(tmp_path, "worker-copy.py")
+
+
 def test_windows_backend_measurement_supports_nested_paths(tmp_path):
     import os
     if os.name != "nt":

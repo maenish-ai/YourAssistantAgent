@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+import base64
+from hashlib import sha256
+import io
+import json
+import zipfile
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from yaa_lite.factory.worker_channel import (
+    WorkerChannelChallenge,
+    create_guest_key_binding_proof,
+    verify_authenticated_worker_output_archive,
+    verify_guest_key_binding,
+)
+from yaa_lite.factory.worker_output import ExpectedOutputFile, WorkerOutputRequest
+from yaa_lite.factory.worker_run_anchor import (
+    WorkerRunAnchorError,
+    WorkerRunReceiptState,
+    consume_verified_worker_output,
+)
+
+RUN_ID = "anchored-run-001"
+NONCE = "a" * 64
+MANIFEST = "b" * 64
+IMAGE = "c" * 64
+POLICY = "d" * 64
+BINDING = "e" * 64
+
+
+class FakeRunAnchor:
+    def __init__(self):
+        self.states = {}
+        self.fail_read = False
+        self.commit_then_lose = False
+        self.malformed_cas = False
+
+    def read(self, nonce_sha256):
+        if self.fail_read:
+            raise OSError("offline")
+        return self.states.get(nonce_sha256)
+
+    def compare_and_set(self, nonce_sha256, expected, replacement):
+        if self.malformed_cas:
+            return 1
+        if self.states.get(nonce_sha256) != expected:
+            return False
+        self.states[nonce_sha256] = replacement
+        return not self.commit_then_lose
+
+
+def _verified_output(*, data=b"anchor output", run_id=RUN_ID, nonce=NONCE, manifest=MANIFEST):
+    file_entry = ExpectedOutputFile("app.bin", sha256(data).hexdigest(), len(data))
+    challenge = WorkerChannelChallenge(
+        run_id=run_id, nonce=nonce, manifest_sha256=manifest,
+        worker_image_sha256=IMAGE, worker_policy_sha256=POLICY,
+        transport_kind="vsock", transport_binding_sha256=BINDING,
+        expected_files=(file_entry,),
+    )
+    archive_buffer = io.BytesIO()
+    with zipfile.ZipFile(archive_buffer, "w", compression=zipfile.ZIP_STORED) as bundle:
+        bundle.writestr("app.bin", data)
+    archive = archive_buffer.getvalue()
+    request = WorkerOutputRequest(run_id, nonce, manifest, (file_entry,))
+    private = Ed25519PrivateKey.generate()
+    public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    payload = {
+        "schema_version": 1, "run_id": run_id, "nonce": nonce,
+        "manifest_sha256": manifest, "worker_image_sha256": IMAGE,
+        "worker_policy_sha256": POLICY, "transport_kind": "vsock",
+        "transport_binding_sha256": BINDING,
+        "archive_sha256": sha256(archive).hexdigest(), "archive_size_bytes": len(archive),
+        "files": [{"path": "app.bin", "sha256": file_entry.sha256, "size_bytes": file_entry.size_bytes}],
+        "result": "success",
+    }
+    key_id = sha256(public).hexdigest()
+    statement = {"schema_version": 1, "key_id": key_id, "payload": payload}
+    signature = private.sign(json.dumps(statement, sort_keys=True, separators=(",", ":")).encode())
+    raw = json.dumps({**statement, "signature": base64.b64encode(signature).decode()}, sort_keys=True, separators=(",", ":"))
+    secret = b"s" * 32
+    proof = create_guest_key_binding_proof(public, session_secret=secret, challenge=challenge)
+    session = verify_guest_key_binding(public, proof, session_secret=secret, challenge=challenge)
+    return verify_authenticated_worker_output_archive(
+        archive, raw, session=session, challenge=challenge, request=request
+    )
+
+
+def test_worker_run_anchor_consumes_once_and_marks_exact_replay_idempotent():
+    output = _verified_output()
+    anchor = FakeRunAnchor()
+    first = consume_verified_worker_output(output, anchor=anchor)
+    assert first.newly_consumed is True
+    assert first.state.run_id == RUN_ID
+    assert first.state.nonce_sha256 == sha256(NONCE.encode("ascii")).hexdigest()
+    second = consume_verified_worker_output(output, anchor=anchor)
+    assert second.newly_consumed is False
+    assert second.state == first.state
+
+
+def test_worker_run_anchor_rejects_same_nonce_with_different_receipt_or_manifest():
+    anchor = FakeRunAnchor()
+    first = _verified_output(data=b"first")
+    second = _verified_output(data=b"second")
+    consume_verified_worker_output(first, anchor=anchor)
+    with pytest.raises(WorkerRunAnchorError, match="different receipt"):
+        consume_verified_worker_output(second, anchor=anchor)
+
+
+def test_worker_run_anchor_fails_closed_when_unavailable_or_cas_is_malformed():
+    output = _verified_output()
+    offline = FakeRunAnchor()
+    offline.fail_read = True
+    with pytest.raises(WorkerRunAnchorError, match="unavailable"):
+        consume_verified_worker_output(output, anchor=offline)
+    malformed = FakeRunAnchor()
+    malformed.malformed_cas = True
+    with pytest.raises(WorkerRunAnchorError, match="malformed CAS"):
+        consume_verified_worker_output(output, anchor=malformed)
+
+
+def test_worker_run_anchor_reconciles_lost_cas_response_without_republishing():
+    output = _verified_output()
+    anchor = FakeRunAnchor()
+    anchor.commit_then_lose = True
+    result = consume_verified_worker_output(output, anchor=anchor)
+    assert result.newly_consumed is False
+    assert anchor.states[result.state.nonce_sha256] == result.state
+
+
+def test_worker_run_anchor_rejects_forged_or_unvalidated_output_objects():
+    from yaa_lite.factory.worker_channel import AuthenticatedVerifiedWorkerOutput
+    forged = AuthenticatedVerifiedWorkerOutput(
+        output=None, guest_key_sha256="f" * 64, transport_kind="vsock",
+        transport_binding_sha256=BINDING, receipt_sha256="a" * 64, nonce_sha256="b" * 64,
+    )
+    with pytest.raises(WorkerRunAnchorError, match="verifier-produced"):
+        consume_verified_worker_output(forged, anchor=FakeRunAnchor())
+
+
+def test_worker_run_receipt_state_rejects_invalid_digest_and_run_id():
+    with pytest.raises(WorkerRunAnchorError, match="digest"):
+        WorkerRunReceiptState("bad", RUN_ID, MANIFEST, "a" * 64, "b" * 64)
+    with pytest.raises(WorkerRunAnchorError, match="run ID"):
+        WorkerRunReceiptState("a" * 64, "../run", MANIFEST, "a" * 64, "b" * 64)

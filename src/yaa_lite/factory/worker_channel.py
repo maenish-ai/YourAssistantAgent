@@ -43,6 +43,8 @@ class WorkerChannelReceiptError(RuntimeError):
 
 
 _SESSION_MARKER = object()
+_VERIFIED_RECEIPT_MARKER = object()
+_VERIFIED_OUTPUT_MARKER = object()
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,8 @@ class AuthenticatedWorkerOutputReceipt:
     guest_key_sha256: str
     transport_kind: str
     transport_binding_sha256: str
+    receipt_sha256: str
+    _verification_marker: object = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +105,9 @@ class AuthenticatedVerifiedWorkerOutput:
     guest_key_sha256: str
     transport_kind: str
     transport_binding_sha256: str
+    receipt_sha256: str
+    nonce_sha256: str
+    _verification_marker: object = None
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -322,6 +329,8 @@ def verify_signed_worker_output_receipt(
         guest_key_sha256=key_id,
         transport_kind=challenge.transport_kind,
         transport_binding_sha256=challenge.transport_binding_sha256,
+        receipt_sha256=sha256(_canonical_json(envelope)).hexdigest(),
+        _verification_marker=_VERIFIED_RECEIPT_MARKER,
     )
 
 
@@ -352,4 +361,7 @@ def verify_authenticated_worker_output_archive(
         guest_key_sha256=authenticated.guest_key_sha256,
         transport_kind=authenticated.transport_kind,
         transport_binding_sha256=authenticated.transport_binding_sha256,
+        receipt_sha256=authenticated.receipt_sha256,
+        nonce_sha256=sha256(challenge.nonce.encode("ascii")).hexdigest(),
+        _verification_marker=_VERIFIED_OUTPUT_MARKER,
     )

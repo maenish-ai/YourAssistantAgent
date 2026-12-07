@@ -907,3 +907,15 @@ A host candidate being suitable does not mean a sandbox is available. No backend
 | Replay/publish control | Durable one-use nonce consumption and safe quarantine/no-overwrite publication | NOT IMPLEMENTED |
 
 The receipt verifier assumes the future transport adapter has already authenticated the exact VM endpoint. It is not a substitute for that adapter.
+
+
+## 2026-12-07 — F3 source measurement and run-replay prototype
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Windows source measurement | CreateFileW open-reparse-point, deny write/delete sharing, identity recheck, top-level-only path policy | IMPLEMENTED / WINDOWS CI PENDING FOR THIS NEW PATCH |
+| POSIX source measurement | directory-relative openat/O_NOFOLLOW traversal | IMPLEMENTED / UNIT TESTED |
+| One-use run nonce | atomic insert-if-absent protocol binds nonce hash, run, manifest, receipt and archive digests | PROTOCOL / UNIT TESTED; no production provider |
+| Output publication journal | durable idempotent publication/reconciliation after consumed nonce | NOT IMPLEMENTED |
+
+No real VM worker is registered. Host capability and cryptographic receipts do not establish runtime isolation.

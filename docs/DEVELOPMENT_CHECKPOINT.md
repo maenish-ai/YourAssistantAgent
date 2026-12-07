@@ -529,3 +529,8 @@ Exact local offline regression: **267 factory tests passed; 403 combined factory
 Added a per-run HMAC guest-key binding proof and Ed25519-signed output receipt verifier, bound to run ID, nonce, project manifest, worker image/policy, transport transcript and exact output file list. Added protocol/threat-model documentation for Hyper-V sockets and AF_VSOCK.
 
 Local exact-checkout results with this prototype: **281 factory tests passed; 417 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The transport adapter, VM identity verification, session-secret delivery, durable one-use nonce store and VM lifecycle broker remain unimplemented; F3 is not accepted.
+
+
+## F3 source measurement and worker-run replay checkpoint — 2026-12-07
+
+Windows backend source measurement now rejects reparse points, devices and hard links, denies concurrent writes/deletes during hashing, and rechecks file identity. Nested Windows paths fail closed. POSIX root and path traversal use O_NOFOLLOW. A new worker-run anchor interface atomically consumes the nonce only after authenticated receipt and archive validation, before any future publication. It has no production provider. No VM, transport adapter or artifact publication journal exists; F3 remains NOT ACCEPTED.

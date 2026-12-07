@@ -331,3 +331,27 @@ def test_host_probe_rejects_low_resources_and_unknown_platform():
     snapshot, decision = probe_sandbox_availability()
     assert snapshot.platform_id
     assert decision.status == "sandbox_unavailable"
+
+
+def test_backend_registry_rejects_symlinked_package_root(tmp_path):
+    real_root = tmp_path / "real-root"
+    real_root.mkdir()
+    (real_root / "worker.py").write_text("x = 1", encoding="utf-8")
+    linked_root = tmp_path / "linked-root"
+    try:
+        linked_root.symlink_to(real_root, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Directory symlink creation is unavailable.")
+    with pytest.raises(BackendRegistryError, match="package root"):
+        measure_backend_implementation(linked_root, "worker.py")
+
+
+def test_windows_backend_measurement_fails_closed_for_nested_paths(tmp_path):
+    import os
+    if os.name != "nt":
+        pytest.skip("Windows-specific no-follow path policy.")
+    nested = tmp_path / "sub"
+    nested.mkdir()
+    (nested / "worker.py").write_text("x = 1", encoding="utf-8")
+    with pytest.raises(BackendRegistryError, match="top-level files only"):
+        measure_backend_implementation(tmp_path, "sub/worker.py")

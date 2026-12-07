@@ -213,3 +213,8 @@ None of these components is wired to `DEFAULT_BUILD_BACKEND` or `require_backend
 Added `worker_channel.py`: a host challenge binds the run, nonce, manifest, worker image/policy, transport binding and exact output manifest. The guest agent proves possession of a one-time HMAC session secret for its ephemeral Ed25519 key, then signs the output receipt. The host verifies the receipt before the existing non-extracting archive validator checks archive bytes.
 
 The actual Hyper-V socket/AF_VSOCK adapter, VMID/CID validation, session-secret delivery, agent/build identity separation, one-use nonce store and VM lifecycle broker are not implemented. See `F3_WORKER_CHANNEL_PROTOCOL.md`. This is protocol-verifier code only; no worker is registered or executed.
+
+
+## F3 source measurement and replay protection — 2026-12-07
+
+The backend source measurement prototype uses race-resistant no-follow reads (POSIX dir_fd/O_NOFOLLOW; Windows CreateFileW/FILE_FLAG_OPEN_REPARSE_POINT with restrictive sharing and identity recheck). Windows supports only top-level implementation files at this stage. A separate worker-run replay protocol consumes validated receipt nonces through an injected atomic CAS provider before publication. Neither protocol has a production provider; neither creates or launches a worker. F3 remains blocked on real VM isolation, authenticated transport, durable independent anchors, publication reconciliation and independent security review.

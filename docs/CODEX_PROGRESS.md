@@ -1129,3 +1129,12 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - وثّقت بروتوكول Hyper-V Sockets وVSOCK وفصل هوية وكيل النظام عن عملية البناء.
 - الاختبارات المحلية المحدّثة: 281 Factory و417 اختباراً مجمعاً للملفات وZIP والاستعادة.
 - لا يوجد بعد Adapter فعلي للاتصال أو VMID/CID verification أو nonce store أو VM lifecycle broker. لا يوجد تشغيل كود مولّد.
+
+
+## 2026-12-07 — F3 source measurement and replay protection
+
+- Windows backend-source measurement now uses CreateFileW with FILE_FLAG_OPEN_REPARSE_POINT, denies write/delete sharing, checks regular-file/reparse/device/hardlink state, performs bounded reads and rechecks volume/file identity. Nested Windows paths fail closed; POSIX root and child traversal use O_NOFOLLOW.
+- Added worker_run_anchor.py as an injected atomic insert-if-absent protocol for consuming a verified output nonce before publication.
+- Added tests for exact replay, different receipts under the same nonce, unavailable/malformed anchors and lost-CAS reconciliation.
+- Local exact-checkout tests: 282 Factory passed, 1 skipped; 418 combined factory/ZIP/file/backup regressions passed, 1 skipped. Full repository pytest exceeded the 300-second local execution limit at 13% collection/execution progress; no failure result is inferred from that timeout. Hosted exact-head Windows/Android CI remains the release gate.
+- No production anchor provider, VM worker or transport adapter exists; F3 remains NOT ACCEPTED and generated-code/dependency execution remains disabled.

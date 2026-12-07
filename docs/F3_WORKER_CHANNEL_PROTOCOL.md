@@ -55,3 +55,8 @@ This code does **not** create the socket, authenticate VMID/CID, perform the act
 ## 7. Decision
 
 Use Hyper-V sockets for Windows and AF_VSOCK for Linux only after the transport adapter, exact VM identity cross-check, HMAC handshake, agent/build identity separation, one-use nonce store, safe output quarantine, no-egress/resource enforcement and independent security review are implemented. Until then, F3 remains **NOT ACCEPTED**, no backend is registered and generated-code execution remains disabled.
+
+
+## 9. One-use nonce consumption
+
+`src/yaa_lite/factory/worker_run_anchor.py` defines a provider-neutral atomic insert-if-absent protocol keyed by SHA-256 of the 256-bit nonce. It binds run ID, manifest digest, signed receipt digest and archive digest. The caller must invoke it only after the signature and archive have both been verified and before publishing the output. Exact replay returns `newly_consumed=False`; it must trigger reconciliation of the publication journal, not a second publication. A different receipt for the same nonce fails closed. No independent production provider or publication journal is implemented.

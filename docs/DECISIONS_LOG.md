@@ -198,3 +198,10 @@ Keep the PyPI/OSV source parser non-executing and transport-injected. Do not tre
 - The guest agent uses an ephemeral Ed25519 key to sign the final output receipt. The build process runs as a separate identity and cannot access the agent key, memory or IPC.
 - The host atomically consumes the nonce before output publication and validates the signed receipt plus archive. No replay ledger, transport adapter or VM lifecycle broker is implemented yet.
 - Keep all secrets memory-only; Python-level reference deletion is not a guarantee of secure zeroization. Use platform-backed key handles/zeroization where available.
+
+
+## 2026-12-07 — F3 source measurement and worker-run replay
+
+- Windows source measurement uses CreateFileW with OPEN_REPARSE_POINT, no write/delete sharing during measurement, file identity recheck and hard-link/reparse/device rejection. Only top-level Windows source files are supported; nested paths fail closed. POSIX uses no-follow directory-relative opens.
+- A validated output receipt consumes a one-use nonce through an injected atomic compare-and-set protocol before publication. Exact replay is idempotently recognized but must not trigger a second publication; different receipts under the same nonce fail closed.
+- No production replay-anchor adapter or artifact-publication journal is implemented. The protocol and fake tests are not independent anti-replay protection.

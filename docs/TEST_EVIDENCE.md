@@ -736,3 +736,12 @@ Restored the exact development checkout and pinned wheelhouse from bootstrap run
 Added `worker_channel.py` and `tests/test_factory_worker_channel.py`. Tests cover per-run HMAC key binding, wrong session secret, challenge/nonce/manifest/image/policy/transport-binding mismatches, wrong guest key, signature tampering, duplicate/extra JSON fields, malformed output metadata, request/challenge mismatch and archive tampering.
 
 Updated local exact-checkout results with the channel prototype: **281 factory tests passed; 417 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. These tests are local to the child batch; hosted Windows/Android results for `3bed862` do not cover the channel module.
+
+
+## 2026-12-07 — F3 source measurement and worker-run anchor (local only)
+
+- Exact checkout baseline: `5b2821953c81436f6bf5cebbd0f5d899fa37937d`; local dirty batch adds Windows CreateFileW no-follow measurement, POSIX root O_NOFOLLOW, receipt/output verifier markers and `worker_run_anchor.py`.
+- Focused security prototypes: 58 passed, 1 skipped. Factory suite: 282 passed, 1 skipped. Combined factory/ZIP/file-action/file-move/general-file/backup regression: 418 passed, 1 skipped.
+- `pip check`, `compileall`, launcher self-test, browser-extension Node syntax checks and `git diff --check` passed.
+- Full repository `pytest -q` exceeded the 300-second local limit at approximately 13%; it was terminated by the tool timeout, so no full-suite pass is claimed. Exact-head hosted CI on the parent SHA 5b282 is green but does not cover this dirty batch; new exact-head CI is mandatory after promotion.
+- Windows-specific CreateFileW behavior has not been run on this Linux host; it requires the exact-head Windows CI and later physical Windows acceptance. No production anchor adapter, VM transport or worker exists.

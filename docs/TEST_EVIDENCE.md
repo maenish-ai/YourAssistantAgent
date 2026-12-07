@@ -936,3 +936,19 @@ Updated local exact-checkout results with the channel prototype: **281 factory t
 | Android Unsigned Release APK (inner file) | `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1` |
 
 The earlier Windows failure on commit `1aee2a7` was one stale assertion about the six-run evidence window. Commit `4d627b6` corrected the test expectation; the retention implementation itself was not weakened or changed by that fix.
+
+
+## 2026-12-07 — Exact-head local and hosted test evidence — `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`
+
+| Scope | Result | Evidence boundary |
+| --- | --- | --- |
+| F3 source/anchor/lifecycle focused tests | 32 passed, 4 skipped | Exact clean checkout `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`; Python 3.13.5 |
+| Factory, dependency catalog, worker, ZIP, file and backup regressions | 508 passed, 10 skipped | Exact clean checkout; Linux environment |
+| Workflow cleanup retention tests | 16 passed | Exact clean checkout |
+| Python compileall, launcher self-test, browser-extension JS syntax, pip check, diff check | Passed | Local container; no Windows GUI/Hyper-V claims |
+| Synthetic bilingual lexical-memory probe | 12/12 | Synthetic lexical cases only; not real model or embedding quality acceptance |
+| Full local Linux test suite | Timed out after 300s at ~13%, no final summary | Inconclusive; do not count as pass/fail |
+| Hosted Windows full suite | 1,694 passed, 15 skipped, 0 failed | Run 47891912676, source-equivalent commit 370ddc |
+| Hosted Android tests/lint/build/emulator | Passed | Run 47891912618; Debug and unsigned Release; signing skipped |
+
+Windows Setup artifact 16090569869: 55,224,167 bytes, SHA-256 digest `3bdd8054d916b11cee8c476957d9a7e982500211c76d58529c7b2ae183599595`. Android Debug artifact 16091714780 digest `42f4e125c1b21c5cb2090de5ff2ba9677f4b86772799fbba27c1ccee253eafa4`; unsigned Release artifact 16091809685 digest `117b4121710e35c2db58be9928e25eaf0afb55fe82b10f4b085615ae807eb7af`. Artifacts are unsigned; no production signing acceptance.

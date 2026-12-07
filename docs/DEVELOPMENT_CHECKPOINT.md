@@ -622,3 +622,10 @@ A test-only provider-neutral signed client protocol and persistent SQLite signer
 **Current blockers:** Android signing requires an owner-provided signing key/secret. F3 host broker requires an actual Windows/Hyper-V environment and independent review. Production CAS/witness selection and deployment require explicit owner approval.
 
 **Next checkpoint:** this docs update triggers the exact Git checkout bootstrap. Restore the resulting bundle/wheelhouse at the new commit, verify manifests, then continue Windows nested source-path measurement with no-follow directory traversal and dedicated Windows tests. Worker execution remains disabled.
+
+
+## 2026-12-07 — F3 exact-head checkpoint — `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`
+
+The latest development head contains a test-only F3 source-measurement hardening batch plus checkout-bootstrap workflow and continuity updates. Exact local F3 tests are 32 passed/4 skipped; factory/ZIP/file/backup regressions 508 passed/10 skipped; cleanup tests 16 passed. Hosted Windows full suite is 1,694 passed/15 skipped with package/installer success; Android unit/lint/build/API 35 emulator is green. No source-runtime code changed after test commit 370ddc.
+
+The measurement code remains a pre-execution integrity check only. It does not bind later code loading to the exact measured bytes and does not provide an execution sandbox. Keep F3 unaccepted and the backend registry empty until real Windows Hyper-V/VSOCK broker lifecycle, independent anchor/witness/rollback recovery, worker conformance and independent security review pass. Physical device and production signing gates remain open.

@@ -1280,3 +1280,12 @@ Added a test-only provider-neutral signed-anchor client protocol and reusable co
 - Artifact ZIPs and inner binaries were downloaded and SHA-256 verified.
 - CI cleanup preserved the latest green evidence and recent Windows diagnostics while deleting only superseded completed duplicates.
 - Next: bootstrap the exact documentation-checkpoint checkout, then continue the F3 Windows nested-source measurement slice. Hyper-V broker and production anchor provider remain gated on host testing/review and owner approval.
+
+
+## 2026-12-07 — Exact-head progress checkpoint — `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`
+
+- Recovered the exact branch checkout from the GitHub bootstrap artifact and verified the bundle checksum, clean working tree and pinned wheelhouse checksums.
+- Hardened F3 source-measurement regression coverage with a caller size-limit test and Windows hard-link rejection test. Both ran successfully in hosted Windows CI; the broader factory/ZIP/file/backup set passed locally.
+- Expanded the bootstrap workflow path filter so source/test/platform/tool/build changes create an exact checkout and offline wheelhouse artifact, avoiding stale local snapshots after code-only commits.
+- Exact-head hosted Windows: 1,694 passed / 15 skipped; Android build/test/lint/emulator passed; static security and cleanup jobs passed.
+- F3 remains blocked at real host execution: no Hyper-V/VSOCK broker, production independent anchor/witness or independent security acceptance. Do not activate execution or dependency installation.

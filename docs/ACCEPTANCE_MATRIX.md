@@ -1074,3 +1074,13 @@ Physical Windows/Android acceptance and production signing remain open. Keep the
 | Production CAS/witness provider | NOT ACCEPTED | Provider, credentials and deployment require explicit owner approval |
 
 The PR remains Draft and no merge to `main` is authorized by this checkpoint.
+
+
+## 2026-12-07 — F3 source measurement and CI bootstrap acceptance update
+
+- Source-size ceiling regression: passed locally and in hosted Windows full suite.
+- Windows hard-link rejection regression: passed in hosted Windows full suite (Windows test skip count did not increase).
+- Exact-head hosted Windows full suite: 1,694 passed, 15 skipped, 0 failed; Windows packaging, EXE self-test, installer and checksum succeeded.
+- Exact-head Android CI: unit tests, lint, Debug/unsigned Release packaging and API 35 emulator startup succeeded.
+- Exact-checkout bootstrap now covers source/test/platform/build paths and produced a verified bundle for the current head.
+- Acceptance level: hosted CI verified. F3 production execution, Hyper-V integration, independent anchor/witness, independent security review and physical-device acceptance remain NOT ACCEPTED.

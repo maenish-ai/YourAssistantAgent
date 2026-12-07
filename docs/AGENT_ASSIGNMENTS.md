@@ -230,3 +230,15 @@ The SQLite adapter is test-only. The current read/CAS interface still lacks a si
 | Central supervisor | Exact source checkout and pinned wheelhouse verified; local 502-test broad regression and exact-head hosted CI recorded | Maintain one Draft PR #8, exact-SHA evidence, six-run retention and resumable handoff | No independent agents or Codex execution claimed |
 
 The signed SQLite adapter is test-only. Production provider selection, credentials, independent witness/monitor and paid infrastructure remain unapproved. Keep the built-in backend registry empty and execution disabled.
+
+
+## 2026-12-07 — Supervisor checkpoint after exact-head CI
+
+| Workstream | Verified state | Next gate |
+| --- | --- | --- |
+| Intelligence/cognitive | Existing provider, memory and lexical retrieval foundations retained; synthetic lexical probe 12/12 only | Real multilingual model/embedding evaluation with authorized provider/model and reproducible dataset |
+| Autonomous factory | F0–F2.1 foundations retained; F3 measurement, worker receipt, anchor protocol and lifecycle reducer remain prototypes | Real Windows Hyper-V/VSOCK broker, independently operated monotonic anchor/witness and rollback recovery, independent security review |
+| Windows/Android | Windows full CI 1,694 passed/15 skipped and setup artifact; Android tests/lint/debug/unsigned release/API 35 emulator passed | Physical Windows/Android acceptance, live relay/network/browser/audio and authorized signing |
+| Supervisor | Exact branch checkout and pinned wheelhouse restored; local F3 32/4, factory+ZIP+file+backup 508/10, cleanup 16 passed | Keep PR #8 Draft; continue only tasks that do not require unavailable host/provider/reviewer |
+
+No independent agent process, paid provider, production anchor, Hyper-V VM or physical-device acceptance is claimed.

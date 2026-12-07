@@ -287,3 +287,11 @@ The workflow cleanup policy is a **six-run completed-evidence window**, not a re
 - If fewer than six useful runs exist, retain fewer rather than preserving unnecessary duplicates.
 
 The Windows test failure on commit `1aee2a7` was a stale assertion that expected only one diagnostic per platform. Commit `4d627b6` corrected that expectation; the production retention behavior was not relaxed.
+
+
+## 2026-12-07 — F3 source measurement test hardening and bootstrap trigger scope
+
+- Added a deterministic test that caller-supplied maximum source size is enforced before backend acceptance.
+- Added a Windows-specific regression that rejects a hard-linked source file. Hosted Windows full suite passed with the additional tests; no skip-count increase.
+- Expanded bootstrap trigger paths to include source, tests, Android, browser extension, relay, scripts/tools, installer and project build/dependency configuration. This is required so the exact local checkout can be recreated after code-only commits, not only after handoff edits.
+- No runtime backend activation or production provider selection was authorized. Keep the existing fail-closed F3 boundary.

@@ -717,3 +717,15 @@ No production monotonic anchor adapter (TPM/secure hardware/independent witness)
 - Local results on the new source plus exact branch baseline: **10 focused attestation tests passed; 234 factory tests passed; 370 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax and diff checks passed.
 - Scope limitation: the verifier is not wired into the backend contract and is not an execution authorization. The expected digests/policy/trust store must be supplied by a future code-owned measured registry. Epoch persistence is not solved by this module. No VM, worker broker, safe export channel or independent review is implemented.
 - Exact-head Windows/security and Android CI are required on the newly published code head. No `main` merge, signing or physical-device acceptance is implied.
+
+
+## 2026-12-07 — F3 trust, output and host-preflight local regression
+
+Restored the exact development checkout and pinned wheelhouse from bootstrap run [47746544174](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746544174); archive digests and wheelhouse manifest verified; fresh Python 3.13.5 offline environment and `pip check` passed.
+
+- Added signed review-key scope/validity and envelope key-ID binding, empty code-owned registry/source measurement, external review-epoch CAS protocol, read-only host capability probe, and bounded non-extracting ZIP output validator.
+- Added `tests/test_factory_f3_prototypes.py` and expanded `tests/test_factory_backend_attestation.py`.
+- Exact local regression on the matching source: **267 factory tests passed; 403 combined factory/ZIP/file/backup tests passed**.
+- Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- Full Linux pytest suite exceeded the available command timeout; no full-suite pass is claimed.
+- Existing hosted evidence on pre-batch SHA `9fef872`: Windows run [47746547693](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746547693) passed 1,545 tests / 2 skipped, packaging and installer; Android run [47746547685](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746547685) passed Gradle tests/lint, Debug/unsigned Release and API 35 emulator startup. These results are not evidence for the new code SHA. Production signing and physical-device acceptance remain open.

@@ -879,3 +879,18 @@ Local source-refresh orchestration evidence on the `64aacf8` exact checkout plus
 - Added non-executing `src/yaa_lite/factory/backend_attestation.py` with strict Ed25519 verification against an injected pinned review-key mapping and code-owned expected policy. It binds backend/version, implementation/image hashes, platform, isolation/network, resource/build profiles, review evidence, epoch and expiry.
 - Added `tests/test_factory_backend_attestation.py`: valid signature, unknown/wrong/revoked key, implementation/image mismatch, backend/profile/policy mismatch, epoch rollback, expiry/future/validity bounds, duplicate/extra JSON fields, payload tampering and malformed policy.
 - This is a verifier core only. It is not wired into `require_backend_ready()`, does not measure actual runtime state, does not supply a code-owned registry or persistent anti-rollback store, and does not authorize execution. F3 remains NOT ACCEPTED.
+
+
+## 2026-12-07 — F3 prototype status (not production acceptance)
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Signed backend review | Envelope-bound Ed25519, scoped/expiring review keys, bounded epoch | IMPLEMENTED / UNIT TESTED |
+| Code-owned backend registry | Immutable registry, no-follow source measurement; registry intentionally empty | PROTOTYPE / FAIL-CLOSED |
+| Review epoch anti-rollback | Injected atomic-CAS protocol rejects rollback/equivocation | PROTOCOL TESTED; no production anchor |
+| Worker output boundary | Non-extracting ZIP validator checks run/nonce/manifest, paths, local/central records, links, sizes and hashes | IMPLEMENTED / UNIT TESTED; no transport authentication |
+| Host capability preflight | Windows Hyper-V and Linux KVM facts; unknown values fail closed | IMPLEMENTED / UNIT TESTED; no VM created |
+| F3 OS isolation | Real disposable VM, authenticated broker, no-egress/resource proof, adversarial escape tests | NOT IMPLEMENTED / NOT ACCEPTED |
+| Independent review | Exact backend/image/protocol review by independent reviewer | NOT STARTED |
+
+A host candidate being suitable does not mean a sandbox is available. No backend is registered.

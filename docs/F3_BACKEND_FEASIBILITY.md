@@ -113,3 +113,33 @@ A non-executing verifier core now exists at `src/yaa_lite/factory/backend_attest
 The verifier rejects duplicate JSON keys, unknown/missing fields, noncanonical signatures, unknown/revoked keys, wrong implementation/image measurements, profile/policy mismatches, expired/future/overlong attestations and review epochs below the supplied floor. The verifier is intentionally not exported as a production backend or wired into `require_backend_ready()`.
 
 **Important limitation:** callers must supply the expected digests from a trusted host measurement path and the approval policy/key set from a code-owned, independently provisioned registry. The integer epoch floor is only as trustworthy as its storage; it is not a durable monotonic anchor. The returned verified object is not an execution token. Runtime VM/network/resource measurements, production registry/trust-root lifecycle, durable anti-rollback, broker integration, safe output transfer and independent security review remain open. Keep F3 NOT ACCEPTED and execution disabled.
+
+
+## 10. F3 trust-registry and monotonic review-epoch prototypes — 2026-12-07
+
+- `backend_attestation.py` now signs/verifies the complete envelope statement (`schema_version`, `key_id`, payload). Review-key records include Ed25519 public key, backend-ID scope and a maximum one-year validity window. Attestation validity is bounded to 90 days and review epochs to signed 64-bit range.
+- `backend_registry.py` defines immutable code-owned registry entries and `BUILTIN_BACKEND_REGISTRY`. The built-in registry is deliberately **empty**. A future entry binds an implementation path/digest, worker-image digest, exact policy, pinned review keys and revocations. Source measurement rejects traversal, symlinks/reparse points, non-regular/oversized files and changes during read. It does not prove loaded-code identity or VM-image/runtime identity.
+- `backend_review_anchor.py` defines an injected atomic-CAS protocol for review epoch plus attestation digest. It rejects lower epochs and same-epoch/different-digest equivocation, and reconciles a lost CAS response only if a fresh read returns the exact replacement. No production adapter exists; local profile/database storage is not an independent anchor.
+- `verify_and_accept_builtin_backend_attestation` requires both a compiled-in registry entry and the external anchor. Because the registry is empty, it fails closed for every backend.
+
+## 11. Bounded worker-output archive validator prototype — 2026-12-07
+
+`worker_output.py` validates result ZIP structure without extracting or writing files. It binds a receipt to run ID, 256-bit host nonce and project-manifest digest; checks archive SHA-256/size; requires the exact declared output-file set and per-file SHA-256/size; and streams decompression in bounded chunks.
+
+It rejects traversal/absolute/ADS/device-name/non-NFC/control-character paths, case-fold collisions, duplicates, undeclared entries, file/directory prefix conflicts, symlinks, special files, reparse points, known Unix link metadata, unsupported ZIP extras/compression, encrypted entries, malformed/mismatched local and central headers, overlapping/unreferenced records, self-extracting prefixes, trailing polyglot bytes, multi-disk/ZIP64 metadata, ZIP bombs, excessive counts/sizes, and CRC/hash/size mismatches.
+
+**Transport boundary:** the receipt must arrive through a separately authenticated host/guest channel. This validator does not authenticate the sender or implement that channel. Nonce and digest alone are not sender authentication. Validated output remains untrusted, must not be executed, and any nested archive needs its own format-specific validation before publication.
+
+## 12. Read-only host capability preflight prototype — 2026-12-07
+
+`host_capabilities.py` checks Windows edition/build, SLAT and firmware-virtualization flags, Hyper-V optional-feature/hypervisor state through a fixed bounded read-only PowerShell query, CPU and available memory. The executable path comes from `GetWindowsDirectoryW`; the query is non-interactive, uses `shell=False`, has a timeout and accepts no user/project command input. On Linux it checks accessible `/dev/kvm`, WSL, CPU and available memory. Unknown facts fail closed.
+
+The evaluator separates `host_candidate_ready` from `sandbox_available`. It always reports `sandbox_unavailable` while no reviewed backend/runtime exists. It does not enable features, create VMs or launch project code.
+
+Microsoft references: [IsProcessorFeaturePresent](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent), [Hyper-V overview and edition availability](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/overview), [Hyper-V installation requirements](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/install-hyper-v).
+
+## 13. Current F3 status
+
+Implemented/unit-tested prototypes: signed scoped review attestations, empty code-owned registry and source measurement, external review-epoch CAS protocol, read-only host preflight and non-extracting output ZIP validation.
+
+Still **NOT IMPLEMENTED / NOT ACCEPTED**: a real independently reviewed VM backend; proof that loaded code and actual VM image/runtime match the approved digests; production registry/root custody and revocation distribution; production independent CAS witness; authenticated host/guest channel; worker lifecycle broker; source import/export; measured no-egress/resource enforcement; adversarial escape tests; independent security review. Keep dependency installation and generated-code execution disabled.

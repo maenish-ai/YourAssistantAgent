@@ -1109,3 +1109,14 @@ ChatGPT/repository-supervised batch added the encrypted local catalog sequence/d
 - Exact-head Android CI passed Gradle tests/lint/build and API 35 emulator startup. Windows Setup and Android Debug/unsigned Release artifacts were produced; signing was skipped.
 - Exact local checkout and pinned wheelhouse verified; 124 focused and 360 combined regressions passed, with compileall, launcher self-test, Node syntax and diff checks.
 - Remaining: operational remote publisher/refresh, production key custody, genuine independent monotonic anchor, independent review and F3 OS isolation. Keep generated/package execution disabled.
+
+
+## 2026-12-07 — F3 security prototypes
+
+- شدّدت توقيع اعتماد Backend وربطته بهوية المفتاح ونطاقه وفترة صلاحيته.
+- أضفت سجل اعتماد مدمجاً وفارغاً حالياً، وقياساً آمناً لبصمة ملف المصدر.
+- أضفت بروتوكول CAS لمنع الرجوع إلى شهادات مراجعة أقدم أو قبول شهادتين متعارضتين.
+- أضفت فحص جاهزية Hyper-V على Windows وKVM على Linux، دون تفعيل ميزات النظام أو تشغيل مشاريع المستخدم.
+- أضفت مدقق ZIP للمخرجات دون فك ضغط أو كتابة ملفات، مع ربط المخرجات بالمهمة والـnonce والـmanifest.
+- الاختبارات المحلية: 267 Factory و403 اختباراً مجمعاً للملفات وZIP والاستعادة؛ compileall وlauncher وNode وpip check ناجحة.
+- لا يوجد Worker معتمد أو قناة نقل موثقة أو مرساة إنتاجية حتى الآن؛ F3 غير مقبول والتنفيذ ما زال معطلاً.

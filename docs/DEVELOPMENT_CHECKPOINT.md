@@ -515,3 +515,10 @@ Live development head `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` unchang
 - Added docs/ANCHOR_FEASIBILITY.md with current Windows TPM/TBS, Android Keystore/StrongBox and Sigstore Rekor findings.
 - Do not claim TBS/TPM or StrongBox provides a portable application monotonic counter. Rekor is a transparency/audit log and requires independent monitoring; it is not an atomic CAS database.
 - Keep the injected anchor protocol. Further evaluate a separate remote atomic-CAS witness and transparency audit only after owner provider selection. No production anchor adapter is implemented or accepted.
+
+
+## F3 trust and host-preflight checkpoint — 2026-12-07
+
+Added non-executing prototypes for envelope-bound scoped Ed25519 attestations, an empty code-owned backend registry with no-follow source measurement, an injected external review-epoch CAS protocol, read-only Windows Hyper-V/Linux KVM host preflight, and bounded non-extracting worker-output ZIP verification. The verifier does not authenticate transport or publish/extract output.
+
+Exact local offline regression: **267 factory tests passed; 403 combined factory/ZIP/file/backup tests passed**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. Full Linux suite timed out; no full-suite pass is claimed. F3 remains OPEN / NOT ACCEPTED; no backend is registered and execution remains disabled.

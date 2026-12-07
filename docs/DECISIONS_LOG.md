@@ -178,3 +178,14 @@ Keep the PyPI/OSV source parser non-executing and transport-injected. Do not tre
 ## 2026-12-07 — Cloudflare Durable Objects + Rekor evaluated as an anchor candidate
 
 **Research result:** Cloudflare SQLite-backed Durable Objects offer a plausible atomic-CAS coordination layer and have a documented Free plan. However, their documented 30-day point-in-time recovery means their database alone is not a monotonic anchor. A viable candidate would pair per-identity Durable Object CAS with independent Rekor inclusion/consistency evidence and external monitors, using a pending/outbox reconciliation protocol. This is not selected or deployed; verify provider/account ownership, free-tier limits, data location, log query/monitoring and security controls first. See docs/ANCHOR_FEASIBILITY.md.
+
+
+## 2026-12-07 — F3 trust, host preflight and output decisions
+
+- Keep the built-in backend registry empty until a real worker has passed independent review. No project/profile/environment/model-supplied registration.
+- Sign envelope schema and key ID with the backend-review payload. Review keys have explicit backend scopes and bounded validity windows.
+- Treat source hashing as preflight only; it does not prove loaded-code or VM-image/runtime identity.
+- Use a separately operated atomic-CAS anchor for review epochs. A local encrypted database/profile backup is not independent rollback protection.
+- Validate worker output without extraction; receipt authentication must come from a separately authenticated host/guest channel. Nonce/SHA-256 alone do not authenticate the sender. Validated output remains untrusted and is never executed by the validator.
+- Add read-only Windows Hyper-V/Linux KVM host preflight. Unknown facts fail closed; host capability never implies sandbox availability.
+- Keep dependency installation and generated-code execution disabled until VM isolation, authenticated transport, runtime/resource/network enforcement, adversarial tests and independent review pass.

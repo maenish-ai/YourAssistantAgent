@@ -199,3 +199,10 @@ A source review of `src/yaa_lite/factory/contract.py` found that `require_backen
 No F3 execution path is currently enabled: `DEFAULT_BUILD_BACKEND` remains `UnavailableBuildBackend`. Before registering any real backend, require a code-owned backend registry, measured implementation and worker-image digests, a separately signed review attestation rooted outside ordinary profile backups, runtime verification of actual isolation/network/resource settings, a bounded export protocol, and independent adversarial review.
 
 See [F3_BACKEND_FEASIBILITY.md](F3_BACKEND_FEASIBILITY.md) for the implementation sequence and acceptance tests. Windows Sandbox is a prototype candidate only: networking and clipboard are enabled by default, mapped writable folders persist and expose host risk, it is unavailable on Windows Home, and it permits only one concurrent instance. A disposable versioned Hyper-V VM with a reviewed host/guest export channel is the preferred production direction for Windows evaluation; Android builds need a separate pinned Linux VM. Neither backend is implemented or accepted.
+
+
+## F3 implementation checkpoint — 2026-12-07
+
+Added non-executing prototypes for scoped Ed25519 review attestations, an intentionally empty code-owned backend registry with no-follow source measurement, an injected external CAS review-epoch protocol, a read-only Windows Hyper-V/Linux KVM host preflight, and a bounded non-extracting worker-output ZIP validator. The output validator assumes a separately authenticated receipt transport; it does not create one.
+
+None of these components is wired to `DEFAULT_BUILD_BACKEND` or `require_backend_ready()`. No worker, dependency installation, package download, extraction, artifact publication or generated-code execution is enabled. F3 remains OPEN / NOT ACCEPTED until real VM isolation, authenticated transport, runtime measurement, resource/network enforcement, adversarial tests and independent review pass.

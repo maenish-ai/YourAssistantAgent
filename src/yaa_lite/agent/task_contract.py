@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import hashlib
 import json
 import re
 
@@ -152,6 +153,64 @@ def _text(value: object, *, label: str, limit: int) -> None:
     if (not isinstance(value, str) or not value.strip() or len(value) > limit
             or "\x00" in value):
         raise ValueError(f"Invalid {label}")
+
+
+def goal_contract_for_steps(
+    outcome: str,
+    step_ids: tuple[str, ...] | list[str],
+    *,
+    constraints: tuple[str, ...] = (),
+    privacy_scope: str = "session",
+) -> GoalContract:
+    """Create a deterministic, bounded goal envelope for an existing workflow plan."""
+    if isinstance(step_ids, str):
+        raise ValueError("Workflow step IDs must be a sequence")
+    try:
+        ids = tuple(step_ids)
+    except TypeError as exc:
+        raise ValueError("Workflow step IDs must be a sequence") from exc
+    if (not 1 <= len(ids) <= _MAX_STEPS
+            or any(not isinstance(item, str) or not _ID.fullmatch(item) for item in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("Workflow goal needs 1 to 8 unique valid step IDs")
+    if not isinstance(constraints, tuple) or len(constraints) > _MAX_CONSTRAINTS:
+        raise ValueError("Workflow goal constraints must be a bounded tuple")
+    _text(outcome, label="goal outcome", limit=500)
+    for constraint in constraints:
+        _text(constraint, label="goal constraint", limit=300)
+    if len(set(constraints)) != len(constraints):
+        raise ValueError("Workflow goal constraints must be unique")
+    if (not isinstance(privacy_scope, str)
+            or privacy_scope not in {"private", "session", "project", "public"}):
+        raise ValueError("Unsupported goal privacy scope")
+    criteria = tuple(f"step_{step_id}_receipt_returned" for step_id in ids)
+    identity = json.dumps(
+        {
+            "outcome": outcome.strip(),
+            "steps": ids,
+            "constraints": constraints,
+            "privacy_scope": privacy_scope,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    digest = hashlib.sha256(identity).hexdigest()[:24]
+    return GoalContract(
+        goal_id=f"goal-{digest}",
+        outcome=outcome.strip(),
+        success_criteria=criteria,
+        constraints=constraints,
+        privacy_scope=privacy_scope,
+    )
+
+
+def task_id_for_goal(goal: GoalContract) -> str:
+    """Derive a stable task ID for an ephemeral contract projection."""
+    if (not isinstance(goal, GoalContract) or not isinstance(goal.goal_id, str)
+            or not re.fullmatch(r"goal-[0-9a-f]{24}", goal.goal_id)):
+        raise ValueError("Invalid goal contract identity")
+    return "task-" + goal.goal_id[5:]
 
 
 def validate_task_contract(contract: TaskContract) -> TaskContract:
@@ -326,7 +385,11 @@ def task_contract_from_workflow(
             action_kind=ActionKind.READ if node.kind == "read" else ActionKind.WRITE,
             dependencies=node.dependencies,
             approval_required=node.kind == "file_write",
-            verification_method="observed_result" if node.kind == "read" else "artifact_sha256",
+            verification_method=(
+                "observed_result" if node.kind == "read"
+                else "tool_receipt" if node.tool == "create_folder"
+                else "artifact_sha256"
+            ),
             retry_policy="idempotent_only" if node.kind == "read" else "manual_reconcile",
         ) for node in ordered),
         state=TaskState.AWAITING_APPROVAL,
@@ -404,6 +467,10 @@ def _stored_step_metadata(run: dict, stored_steps: list[dict]) -> list[dict]:
             if item.get("tool") not in allowed_tools:
                 raise ValueError("Stored graph tool is not allowlisted")
         tool = item.get("tool")
+        if run_kind == "mixed_workflow" and kind == "read" and isinstance(tool, str):
+            # The encrypted graph stores the stable read alias; the existing
+            # SQLite ledger stores the concrete allowlisted tool name.
+            tool = READ_TOOLS[tool]
         if (not isinstance(step_id, str) or not isinstance(tool, str)
                 or tool != receipt.get("tool") or not isinstance(dependencies, list)
                 or not all(isinstance(dep, str) for dep in dependencies)):

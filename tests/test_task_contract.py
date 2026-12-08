@@ -13,9 +13,11 @@ from yaa_lite.agent.task_contract import (
     TaskReceipt,
     TaskState,
     TaskStepContract,
+    goal_contract_for_steps,
     task_contract_from_desktop_run,
     task_contract_from_read_workflow,
     task_contract_from_workflow,
+    task_id_for_goal,
     validate_task_contract,
 )
 from yaa_lite.agent.workflow_graph import WorkflowNode
@@ -37,6 +39,32 @@ def _write_step(*, approval_required=True, dependencies=()):
         dependencies=dependencies, approval_required=approval_required,
         verification_method="artifact_sha256", retry_policy="manual_reconcile",
     )
+
+
+def test_workflow_goal_identity_and_receipt_criteria_are_bounded_and_deterministic():
+    constraints = ("read results remain opaque", "writes require fresh approval")
+    first = goal_contract_for_steps(
+        "Complete the approved workflow", ("observe", "copy"),
+        constraints=constraints, privacy_scope="session",
+    )
+    second = goal_contract_for_steps(
+        "Complete the approved workflow", ("observe", "copy"),
+        constraints=constraints, privacy_scope="session",
+    )
+    assert first == second
+    assert first.goal_id.startswith("goal-")
+    assert first.success_criteria == (
+        "step_observe_receipt_returned", "step_copy_receipt_returned"
+    )
+    assert task_id_for_goal(first) == "task-" + first.goal_id[5:]
+    with pytest.raises(ValueError):
+        goal_contract_for_steps("Outcome", ("duplicate", "duplicate"))
+    with pytest.raises(ValueError):
+        goal_contract_for_steps("Outcome", tuple(f"s{i}" for i in range(9)))
+    with pytest.raises(ValueError):
+        goal_contract_for_steps("Outcome", ("bad id",))
+    with pytest.raises(ValueError):
+        task_id_for_goal(GoalContract("goal-nothex", "Outcome", ("criterion",)))
 
 
 def test_read_workflow_adapter_reuses_existing_validation_and_preserves_dependencies():
@@ -63,8 +91,21 @@ def test_mixed_workflow_adapter_requires_approval_for_file_writes():
     assert contract.steps[0].action_kind is ActionKind.READ
     assert contract.steps[1].action_kind is ActionKind.WRITE
     assert contract.steps[1].approval_required is True
+    assert contract.steps[1].verification_method == "artifact_sha256"
     assert contract.steps[1].dependencies == ("observe",)
     assert contract.approval_state is ApprovalState.PENDING
+
+
+def test_create_folder_contract_uses_directory_receipt_not_file_hash():
+    nodes = (
+        WorkflowNode("folder", "file_write", "create_folder", {
+            "parent": "", "name": "archive"
+        }, ()),
+    )
+    contract = task_contract_from_workflow(_goal(), "task-folder", nodes)
+    assert contract.steps[0].verification_method == "tool_receipt"
+    assert contract.steps[0].retry_policy == "manual_reconcile"
+    assert contract.steps[0].approval_required is True
 
 
 def test_desktop_run_adapter_preserves_mixed_graph_dependencies_and_receipts():
@@ -78,7 +119,7 @@ def test_desktop_run_adapter_preserves_mixed_graph_dependencies_and_receipts():
             {"key": "copy", "kind": "file_write", "tool": "copy_file", "dependencies": ["observe"]},
         ]),
         "steps": [
-            {"step": 1, "tool": "files", "state": "returned"},
+            {"step": 1, "tool": "list_files", "state": "returned"},
             {"step": 2, "tool": "copy_file", "state": "planned"},
         ],
     }
@@ -86,6 +127,7 @@ def test_desktop_run_adapter_preserves_mixed_graph_dependencies_and_receipts():
     assert contract.task_id == "desktop-42"
     assert contract.source_id == 42
     assert contract.parent_source_id == 17
+    assert contract.steps[0].tool == "list_files"
     assert contract.steps[1].dependencies == ("observe",)
     assert contract.receipts[0].state is ReceiptState.RETURNED
     assert contract.approval_state is ApprovalState.APPROVED

@@ -112,6 +112,46 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
         facebook.shutdown()
 
 
+def test_read_workflow_runtime_uses_typed_contract_before_and_after_execution(tmp_path, monkeypatch):
+    from yaa_lite.agent.task_contract import task_contract_from_desktop_run, goal_contract_for_steps
+
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "status", "tool": "app_status", "arguments": {}},
+        {"id": "backup", "tool": "backup_status", "arguments": {}, "depends_on": ["status"]},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    original = controller._read_workflow_contract
+
+    def record_contract(plan):
+        calls.append(plan)
+        return original(plan)
+
+    monkeypatch.setattr(controller, "_read_workflow_contract", record_contract)
+    monkeypatch.setattr(controller.tools, "execute", lambda name, args: ToolExecution(True, name))
+    try:
+        preview = controller.handle(HAMMER, [], "افحص حالة التطبيق والنسخ الاحتياطي", session, 128, 10)
+        assert preview.used_tools and controller._read_workflow_contract is record_contract
+        approved = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        run = db.latest_desktop_run(session)
+        assert approved.used_tools and run["state"] == "done"
+        assert len(calls) >= 2
+        goal = goal_contract_for_steps(
+            "Complete the approved read-only workflow",
+            ("status", "backup"),
+            constraints=(
+                "read-only observations only",
+                "read results remain transient and opaque",
+                "interrupted reads require fresh owner approval",
+            ),
+        )
+        contract = task_contract_from_desktop_run(goal, run)
+        assert all(step.action_kind.value == "read" for step in contract.steps)
+        assert [receipt.state.value for receipt in contract.receipts] == ["returned", "returned"]
+    finally:
+        facebook.shutdown()
+
 def test_read_workflow_can_be_cancelled_without_running_any_tool(tmp_path, monkeypatch):
     decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
         {"id": "backup", "tool": "backup_status", "arguments": {}},

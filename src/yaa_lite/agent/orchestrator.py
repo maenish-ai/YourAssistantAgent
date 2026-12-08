@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ..ai.engine import ChatEngine
@@ -85,6 +85,30 @@ class SmartAgentController:
         result = self.chat_engine.reply(HAMMER, [self._preference_context()] + history, prompt, max_tokens, timeout, status=status)
         return result.text
 
+    def _read_workflow_contract(self, plan: dict):
+        from .read_workflow import validate_read_workflow
+        from .task_contract import (
+            goal_contract_for_steps,
+            task_contract_from_read_workflow,
+            task_id_for_goal,
+        )
+
+        steps = validate_read_workflow(plan)
+        goal = goal_contract_for_steps(
+            "Complete the approved read-only workflow",
+            tuple(step["id"] for step in steps),
+            constraints=(
+                "read-only observations only",
+                "read results remain transient and opaque",
+                "interrupted reads require fresh owner approval",
+            ),
+            privacy_scope="session",
+        )
+        contract = task_contract_from_read_workflow(
+            goal, task_id_for_goal(goal), plan
+        )
+        return goal, contract
+
     def handle(self, profile: AgentProfile, history: list[dict], user_text: str, session_id: int,
                max_tokens: int, timeout: int, status=None) -> AgentResponse:
         text = (user_text or "").strip()
@@ -107,22 +131,45 @@ class SmartAgentController:
                 run_id = None
                 try:
                     plan = pending.get("arguments") or {}
+                    goal, contract = self._read_workflow_contract(plan)
+                    from .task_contract import (
+                        ApprovalState,
+                        TaskState,
+                        task_contract_from_desktop_run,
+                        validate_task_contract,
+                    )
+                    approved_contract = replace(
+                        contract,
+                        state=TaskState.RUNNING,
+                        approval_state=ApprovalState.APPROVED,
+                    )
+                    validate_task_contract(approved_contract)
                     run_id = self.db.start_app_read_workflow_run(session_id, plan.get("steps", []))
                     if run_id is None:
                         raise ValueError("An incompatible app read workflow is already running")
                     run = self.db.get_desktop_run(session_id, run_id)
+                    if run is None:
+                        raise ValueError("The read-workflow receipt ledger is missing")
+                    stored_contract = task_contract_from_desktop_run(goal, run)
+                    if any(step.action_kind.value != "read" for step in stored_contract.steps):
+                        raise ValueError("The stored read workflow contains a side effect")
                     ordered_steps = validate_read_workflow(plan)
                     completed = {step["id"] for step, stored in zip(ordered_steps, run["steps"]) if stored["state"] == "returned"}
                     ok, detail = execute_read_workflow(
                         plan, self.tools.execute, completed_steps=completed,
                         checkpoint=lambda ordinal, tool, state: self.db.checkpoint_desktop_step(run_id, ordinal, tool, state),
                     )
+                    final_snapshot = self.db.get_desktop_run(session_id, run_id)
+                    if final_snapshot is None:
+                        raise ValueError("The read-workflow receipt ledger disappeared")
+                    final_snapshot["state"] = "done" if ok else "failed"
+                    task_contract_from_desktop_run(goal, final_snapshot)
                     self.db.finish_desktop_run(run_id, "done" if ok else "failed")
                     result = ToolExecution(ok, detail)
                 except (TypeError, ValueError):
                     if run_id is not None:
-                        self.db.finish_desktop_run(run_id, "failed")
-                    result = ToolExecution(False, "تعذر التحقق من خطة القراءة المحفوظة؛ لم تُنفّذ أي خطوة.")
+                        self.db.finish_desktop_run(run_id, "unverified")
+                    result = ToolExecution(False, "تعذر التحقق من خطة القراءة أو سجل إيصالاتها؛ لم أبدأ أي خطوة جديدة.")
                 self._activity("agent_read_workflow", f"run_id={run_id}; steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
             else:
                 result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})
@@ -168,6 +215,7 @@ class SmartAgentController:
             from .read_workflow import READ_TOOL_LABELS, validate_read_workflow
             try:
                 steps = validate_read_workflow(args)
+                self._read_workflow_contract(args)
             except (TypeError, ValueError):
                 return AgentResponse(self.t(
                     "لم أستطع إعداد خطة قراءة صالحة. لم أنفّذ أي إجراء؛ يمكنني فحص حالة التطبيق أو المهام أو النسخ الاحتياطي بخطوات محددة.",

@@ -14,6 +14,7 @@ from .registry import (
     evaluate_zero_cost,
     validate_capability_provider,
 )
+from .read_only_fetcher import ReadOnlySourceFetcher, SourceFetchError
 from .source_validation import (
     ProviderProvenanceError,
     PublisherTrust,
@@ -26,6 +27,7 @@ from .source_validation import (
     SourceRejection,
     SourceValidation,
     validate_provider_provenance,
+    validate_publisher_trust,
     validate_repository_observation,
     validate_source_observation,
 )
@@ -43,6 +45,8 @@ __all__ = [
     "UsageGrant",
     "evaluate_zero_cost",
     "validate_capability_provider",
+    "ReadOnlySourceFetcher",
+    "SourceFetchError",
     "ProviderProvenanceError",
     "PublisherTrust",
     "RepositoryObservation",
@@ -54,6 +58,7 @@ __all__ = [
     "SourceRejection",
     "SourceValidation",
     "validate_provider_provenance",
+    "validate_publisher_trust",
     "validate_repository_observation",
     "validate_source_observation",
 ]

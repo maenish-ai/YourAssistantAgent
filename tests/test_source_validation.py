@@ -77,7 +77,7 @@ def _provider(**changes):
 def test_official_source_and_same_domain_redirect_are_verified():
     observation = _observation(
         final_url="https://provider.example.test/docs/current",
-        redirect_chain=("https://docs.provider.example.test/docs/current",),
+        redirect_chain=("https://provider.example.test/docs/current",),
     )
     result = validate_source_observation(observation, TRUST, now=NOW)
     assert result.trusted is True
@@ -95,7 +95,9 @@ def test_unapproved_lookalike_domain_is_rejected():
 def test_cross_domain_redirect_is_rejected():
     observation = _observation(
         final_url="https://attacker.invalid/collect",
-        redirect_chain=("https://provider.example.test/redirect",),
+        redirect_chain=(
+            "https://provider.example.test/redirect", "https://attacker.invalid/collect"
+        ),
     )
     assert validate_source_observation(observation, TRUST, now=NOW).reason is SourceRejection.CROSS_DOMAIN_REDIRECT
 
@@ -262,11 +264,12 @@ def _repository(**changes):
         "revision_sha": "b" * 40,
         "license_expression": "MIT",
         "dependency_lock_sha256": "c" * 64,
+        "dependency_lock_revision_sha": "b" * 40,
         "resource_bytes": 5_000_000,
         "retrieved_at": NOW - timedelta(days=1),
         "owner_verified": True,
         "revision_verified": True,
-        "dependencies_verified": True,
+        "dependency_lock_verified": True,
     }
     values.update(changes)
     return RepositoryObservation(**values)
@@ -304,7 +307,8 @@ def test_pinned_repository_with_verified_owner_license_and_dependency_hash_is_ac
         ({"revision_verified": False}, RepositoryRejection.REVISION_NOT_PINNED),
         ({"license_expression": "UNKNOWN"}, RepositoryRejection.LICENSE_NOT_APPROVED),
         ({"dependency_lock_sha256": "bad"}, RepositoryRejection.DEPENDENCY_INTEGRITY_MISSING),
-        ({"dependencies_verified": False}, RepositoryRejection.DEPENDENCY_INTEGRITY_MISSING),
+        ({"dependency_lock_revision_sha": "d" * 40}, RepositoryRejection.DEPENDENCY_INTEGRITY_MISSING),
+        ({"dependency_lock_verified": False}, RepositoryRejection.DEPENDENCY_INTEGRITY_MISSING),
         ({"resource_bytes": 10_000_001}, RepositoryRejection.RESOURCE_LIMIT),
         ({"retrieved_at": NOW - timedelta(days=31)}, RepositoryRejection.STALE_OBSERVATION),
         ({"retrieved_at": NOW + timedelta(minutes=1)}, RepositoryRejection.FUTURE_OBSERVATION),
@@ -326,3 +330,26 @@ def test_repository_url_and_metadata_must_match_exact_allowlisted_identity():
         _repository_trust(), now=NOW,
     )
     assert result.reason is RepositoryRejection.REPOSITORY_NOT_ALLOWLISTED
+
+
+def test_repository_observation_hashes_lockfile_bytes_without_retaining_them():
+    lockfile = b"package==1.2.3\n"
+    observation = RepositoryObservation.from_lockfile_bytes(
+        publisher_id="sample-publisher",
+        repository_url="https://github.com/sample-owner/sample-tool",
+        full_name="sample-owner/sample-tool", revision_sha="b" * 40,
+        license_expression="MIT", lockfile_bytes=lockfile, resource_bytes=5_000_000,
+        retrieved_at=NOW, owner_verified=True, revision_verified=True,
+    )
+    assert observation.dependency_lock_sha256 == hashlib.sha256(lockfile).hexdigest()
+    assert observation.dependency_lock_verified is True
+    assert not hasattr(observation, "lockfile_bytes")
+    with pytest.raises(ValueError, match="size bound"):
+        RepositoryObservation.from_lockfile_bytes(
+            publisher_id="sample-publisher",
+            repository_url="https://github.com/sample-owner/sample-tool",
+            full_name="sample-owner/sample-tool", revision_sha="b" * 40,
+            license_expression="MIT", lockfile_bytes=b"x" * 2_000_001,
+            resource_bytes=5_000_000, retrieved_at=NOW,
+            owner_verified=True, revision_verified=True,
+        )

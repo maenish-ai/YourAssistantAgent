@@ -137,17 +137,10 @@ def _within(host: str, domains: tuple[str, ...]) -> bool:
     return host in domains
 
 
-def validate_source_observation(
-    observation: SourceObservation,
-    publisher: PublisherTrust,
-    *,
-    now: datetime | None = None,
-    max_age: timedelta = timedelta(days=7),
-    max_content_bytes: int = _MAX_CONTENT_BYTES,
-) -> SourceValidation:
-    """Validate source identity, redirects, MIME, size, digest and freshness."""
-    if not isinstance(observation, SourceObservation) or not isinstance(publisher, PublisherTrust):
-        raise ValueError("Expected typed source observation and publisher trust records")
+def validate_publisher_trust(publisher: PublisherTrust) -> PublisherTrust:
+    """Validate an exact-host trust anchor before it is used for network access."""
+    if not isinstance(publisher, PublisherTrust):
+        raise ValueError("Expected a typed publisher trust record")
     if (not isinstance(publisher.publisher_id, str) or not _PUBLISHER_ID.fullmatch(publisher.publisher_id)
             or not isinstance(publisher.publisher_name, str) or not publisher.publisher_name.strip()
             or len(publisher.publisher_name) > 160 or "\x00" in publisher.publisher_name
@@ -157,6 +150,24 @@ def validate_source_observation(
             or len(set(publisher.official_domains)) != len(publisher.official_domains)
             or len(set(publisher.terms_domains)) != len(publisher.terms_domains)):
         raise ValueError("Publisher trust record is malformed")
+    return publisher
+
+
+def validate_source_observation(
+    observation: SourceObservation,
+    publisher: PublisherTrust,
+    *,
+    now: datetime | None = None,
+    max_age: timedelta = timedelta(days=7),
+    max_content_bytes: int = _MAX_CONTENT_BYTES,
+) -> SourceValidation:
+    """Validate source identity, redirects, MIME, size, digest and freshness.
+
+    ``redirect_chain`` records every redirect destination, including the final URL.
+    """
+    if not isinstance(observation, SourceObservation) or not isinstance(publisher, PublisherTrust):
+        raise ValueError("Expected typed source observation and publisher trust records")
+    validate_publisher_trust(publisher)
     if not isinstance(observation.kind, SourceKind):
         raise ValueError("Unsupported source observation kind")
     now = datetime.now(timezone.utc) if now is None else now
@@ -181,11 +192,13 @@ def validate_source_observation(
     redirect_urls = [_safe_url(url) for url in redirects]
     if any(item is None for item in redirect_urls):
         return SourceValidation(False, SourceRejection.INSECURE_URL, final[0])
-    all_urls = [requested, *redirect_urls, final]
-    canonical_urls = [item[0] for item in all_urls]
-    if not redirects and requested[0] != final[0]:
+    all_urls = [requested, *redirect_urls]
+    if redirects and redirects[-1] != final[0]:
+        all_urls.append(final)
+    elif not redirects and requested[0] != final[0]:
         return SourceValidation(False, SourceRejection.CROSS_DOMAIN_REDIRECT, final[0])
-    if redirects and len(set(canonical_urls)) != len(canonical_urls):
+    canonical_urls = [item[0] for item in all_urls]
+    if len(set(canonical_urls)) != len(canonical_urls):
         return SourceValidation(False, SourceRejection.REDIRECT_LOOP, final[0])
     if observation.kind in {SourceKind.TERMS, SourceKind.LICENSE, SourceKind.PRIVACY}:
         domains = publisher.terms_domains or publisher.official_domains
@@ -290,11 +303,40 @@ class RepositoryObservation:
     revision_sha: str
     license_expression: str
     dependency_lock_sha256: str
+    dependency_lock_revision_sha: str
     resource_bytes: int
     retrieved_at: datetime
     owner_verified: bool
     revision_verified: bool
-    dependencies_verified: bool
+    dependency_lock_verified: bool
+
+    @classmethod
+    def from_lockfile_bytes(
+        cls,
+        *,
+        publisher_id: str,
+        repository_url: str,
+        full_name: str,
+        revision_sha: str,
+        license_expression: str,
+        lockfile_bytes: bytes,
+        resource_bytes: int,
+        retrieved_at: datetime,
+        owner_verified: bool,
+        revision_verified: bool,
+    ) -> "RepositoryObservation":
+        """Hash a bounded lockfile without retaining dependency or source contents."""
+        if not isinstance(lockfile_bytes, bytes) or not 1 <= len(lockfile_bytes) <= 2_000_000:
+            raise ValueError("Dependency lockfile bytes are outside the safe size bound")
+        return cls(
+            publisher_id=publisher_id, repository_url=repository_url, full_name=full_name,
+            revision_sha=revision_sha, license_expression=license_expression,
+            dependency_lock_sha256=hashlib.sha256(lockfile_bytes).hexdigest(),
+            dependency_lock_revision_sha=revision_sha,
+            resource_bytes=resource_bytes, retrieved_at=retrieved_at,
+            owner_verified=owner_verified, revision_verified=revision_verified,
+            dependency_lock_verified=True,
+        )
 
 
 @dataclass(frozen=True)
@@ -358,8 +400,9 @@ def validate_repository_observation(
         return rejected(RepositoryRejection.LICENSE_NOT_APPROVED)
     if (not isinstance(observation.dependency_lock_sha256, str)
             or not _SHA256.fullmatch(observation.dependency_lock_sha256)
-            or type(observation.dependencies_verified) is not bool
-            or not observation.dependencies_verified):
+            or observation.dependency_lock_revision_sha != observation.revision_sha
+            or type(observation.dependency_lock_verified) is not bool
+            or not observation.dependency_lock_verified):
         return rejected(RepositoryRejection.DEPENDENCY_INTEGRITY_MISSING)
     if type(observation.resource_bytes) is not int or not 1 <= observation.resource_bytes <= trust.max_resource_bytes:
         return rejected(RepositoryRejection.RESOURCE_LIMIT)

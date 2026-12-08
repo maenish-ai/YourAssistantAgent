@@ -14,7 +14,13 @@ from .registry import (
     evaluate_zero_cost,
     validate_capability_provider,
 )
-from .read_only_fetcher import ReadOnlySourceFetcher, SourceFetchError
+from .read_only_fetcher import (
+    DiscoveryReport,
+    ReadOnlySourceDiscovery,
+    ReadOnlySourceFetcher,
+    SearchURLProvider,
+    SourceFetchError,
+)
 from .source_validation import (
     ProviderProvenanceError,
     PublisherTrust,
@@ -45,7 +51,10 @@ __all__ = [
     "UsageGrant",
     "evaluate_zero_cost",
     "validate_capability_provider",
+    "DiscoveryReport",
+    "ReadOnlySourceDiscovery",
     "ReadOnlySourceFetcher",
+    "SearchURLProvider",
     "SourceFetchError",
     "ProviderProvenanceError",
     "PublisherTrust",

@@ -1,8 +1,9 @@
 """Bounded GET-only source fetcher for allowlisted provider documentation."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Callable
+from typing import Callable, Protocol, Sequence
 from urllib.parse import urljoin
 
 import requests
@@ -177,3 +178,67 @@ class ReadOnlySourceFetcher:
                         session.cookies.clear()
         finally:
             session.close()
+
+
+class SearchURLProvider(Protocol):
+    """Read-only search adapter contract; results contain URLs only, never snippets."""
+
+    def search_urls(self, query: str, *, limit: int) -> Sequence[str]: ...
+
+
+@dataclass(frozen=True)
+class DiscoveryReport:
+    observations: tuple[SourceObservation, ...]
+    rejected: tuple[tuple[str, SourceRejection], ...]
+
+
+class ReadOnlySourceDiscovery:
+    """Filter URL-only search candidates through publisher trust and the GET fetcher."""
+
+    def __init__(self, searcher: SearchURLProvider, fetcher: ReadOnlySourceFetcher | None = None):
+        self._searcher = searcher
+        self._fetcher = fetcher or ReadOnlySourceFetcher()
+
+    def discover(
+        self,
+        query: str,
+        publisher: PublisherTrust,
+        kind: SourceKind,
+        *,
+        limit: int = 5,
+        now: datetime | None = None,
+    ) -> DiscoveryReport:
+        validate_publisher_trust(publisher)
+        if (not isinstance(query, str) or not 3 <= len(query.strip()) <= 300
+                or "\x00" in query or not isinstance(kind, SourceKind)):
+            raise ValueError("Read-only discovery query or source kind is invalid")
+        if type(limit) is not int or not 1 <= limit <= 10:
+            raise ValueError("Read-only discovery limit is outside the safe bound")
+        candidates = self._searcher.search_urls(query.strip(), limit=limit)
+        if not isinstance(candidates, (tuple, list)) or len(candidates) > limit:
+            raise ValueError("Search backend returned an invalid candidate list")
+        allowed = (publisher.terms_domains or publisher.official_domains) if kind in {
+            SourceKind.TERMS, SourceKind.LICENSE, SourceKind.PRIVACY
+        } else publisher.official_domains
+        observations: list[SourceObservation] = []
+        rejected: list[tuple[str, SourceRejection]] = []
+        seen: set[str] = set()
+        for candidate in candidates:
+            if not isinstance(candidate, str):
+                rejected.append(("<invalid-candidate>", SourceRejection.INSECURE_URL))
+                continue
+            if candidate in seen:
+                continue
+            seen.add(candidate)
+            parsed = _safe_url(candidate)
+            if parsed is None:
+                rejected.append((candidate, SourceRejection.INSECURE_URL))
+                continue
+            if not _within(parsed[1], allowed):
+                rejected.append((candidate, SourceRejection.UNAPPROVED_DOMAIN))
+                continue
+            try:
+                observations.append(self._fetcher.fetch(candidate, publisher, kind, now=now))
+            except SourceFetchError as exc:
+                rejected.append((candidate, exc.reason))
+        return DiscoveryReport(tuple(observations), tuple(rejected))

@@ -5,7 +5,9 @@ import requests
 
 from yaa_lite.capabilities import (
     PublisherTrust,
+    ReadOnlySourceDiscovery,
     ReadOnlySourceFetcher,
+    SourceObservation,
     SourceFetchError,
     SourceKind,
     SourceRejection,
@@ -189,3 +191,52 @@ def test_fetcher_rejects_mismatched_content_length():
             "https://provider.example.test/docs", TRUST, SourceKind.DOCUMENTATION, now=NOW
         )
     assert exc.value.reason is SourceRejection.MISSING_EVIDENCE
+
+
+class _Searcher:
+    def __init__(self, candidates):
+        self.candidates = candidates
+        self.calls = []
+
+    def search_urls(self, query, *, limit):
+        self.calls.append((query, limit))
+        return self.candidates
+
+
+class _RecordingFetcher:
+    def __init__(self):
+        self.calls = []
+
+    def fetch(self, url, publisher, kind, *, now=None):
+        self.calls.append(url)
+        return SourceObservation.from_bytes(
+            publisher_id=publisher.publisher_id, kind=kind,
+            requested_url=url, final_url=url, redirect_chain=(),
+            content_type="text/plain", content=b"verified source", retrieved_at=now,
+        )
+
+
+def test_discovery_uses_url_only_candidates_and_filters_untrusted_hosts_before_fetch():
+    approved = "https://provider.example.test/pricing"
+    searcher = _Searcher((approved, "https://attacker.invalid/source", "http://provider.example.test/x", approved))
+    fetcher = _RecordingFetcher()
+    discovery = ReadOnlySourceDiscovery(searcher, fetcher)
+    report = discovery.discover("  official pricing  ", TRUST, SourceKind.PRICING, limit=4, now=NOW)
+    assert searcher.calls == [("official pricing", 4)]
+    assert fetcher.calls == [approved]
+    assert len(report.observations) == 1
+    assert [reason for _, reason in report.rejected] == [
+        SourceRejection.UNAPPROVED_DOMAIN, SourceRejection.INSECURE_URL
+    ]
+
+
+def test_discovery_rejects_invalid_query_limit_and_overfull_search_results():
+    fetcher = _RecordingFetcher()
+    with pytest.raises(ValueError, match="query or source kind"):
+        ReadOnlySourceDiscovery(_Searcher([]), fetcher).discover("  ", TRUST, SourceKind.DOCUMENTATION)
+    with pytest.raises(ValueError, match="limit"):
+        ReadOnlySourceDiscovery(_Searcher([]), fetcher).discover("docs", TRUST, SourceKind.DOCUMENTATION, limit=11)
+    with pytest.raises(ValueError, match="candidate list"):
+        ReadOnlySourceDiscovery(_Searcher(["https://provider.example.test/1"] * 3), fetcher).discover(
+            "docs", TRUST, SourceKind.DOCUMENTATION, limit=2
+        )

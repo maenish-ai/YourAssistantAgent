@@ -101,6 +101,8 @@ class CapabilityProvider:
     cost: CostEvidence = field(default_factory=CostEvidence)
     terms_url: str | None = None
     license_expression: str | None = None
+    license_url: str | None = None
+    privacy_url: str | None = None
     privacy_impact: PrivacyImpact = PrivacyImpact.UNKNOWN
     reliability_score: float | None = None
     reliability_observations: int = 0
@@ -145,7 +147,7 @@ def _valid_https_url(value: object) -> bool:
         return (
             parts.scheme == "https"
             and bool(parts.hostname)
-            and (port is None or 1 <= port <= 65535)
+            and (port is None or port == 443)
             and parts.username is None
             and parts.password is None
             and not parts.query
@@ -172,6 +174,10 @@ def validate_capability_provider(provider: CapabilityProvider) -> CapabilityProv
         raise ValueError("Provider official source must be an HTTPS URL")
     if provider.terms_url is not None and not _valid_https_url(provider.terms_url):
         raise ValueError("Provider terms URL must be HTTPS")
+    if provider.license_url is not None and not _valid_https_url(provider.license_url):
+        raise ValueError("Provider license URL must be HTTPS")
+    if provider.privacy_url is not None and not _valid_https_url(provider.privacy_url):
+        raise ValueError("Provider privacy URL must be HTTPS")
     if provider.license_expression is not None and (
         not isinstance(provider.license_expression, str)
         or not provider.license_expression.strip()
@@ -179,6 +185,8 @@ def validate_capability_provider(provider: CapabilityProvider) -> CapabilityProv
         or "\x00" in provider.license_expression
     ):
         raise ValueError("Provider license expression is invalid")
+    if provider.license_expression is not None and provider.license_url is None:
+        raise ValueError("Provider license expression needs a license source URL")
     if provider.terms_url is None and provider.license_expression is None:
         raise ValueError("Provider must declare a license expression or terms URL")
     if not isinstance(provider.privacy_impact, PrivacyImpact):

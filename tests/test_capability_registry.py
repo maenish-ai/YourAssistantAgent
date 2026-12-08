@@ -45,6 +45,7 @@ def _provider(**changes):
         "supported_inputs": ("text/plain",),
         "supported_outputs": ("text/plain",),
         "terms_url": "https://provider.example.test/terms",
+        "privacy_url": "https://provider.example.test/privacy",
         "privacy_impact": PrivacyImpact.PROVIDER_PROCESSING,
         "cost": CostEvidence(
             state=CostState.VERIFIED_ZERO,
@@ -183,7 +184,8 @@ def test_require_zero_cost_raises_a_machine_readable_rejection():
         {"supported_inputs": ("text/plain", "text/plain")},
         {"automatic_paid_fallback": 1},
         {"reliability_score": 1.1, "reliability_observations": 5},
-        {"terms_url": None},
+        {"terms_url": None, "license_expression": None},
+        {"license_expression": "MIT", "license_url": None},
         {"cost": CostEvidence(state=CostState.VERIFIED_ZERO)},
     ],
 )
@@ -200,6 +202,7 @@ def test_naive_evaluation_time_is_rejected():
 def test_provider_registry_records_privacy_license_terms_and_measured_reliability():
     provider = _provider(
         terms_url=None, license_expression="MIT",
+        license_url="https://provider.example.test/license",
         privacy_impact=PrivacyImpact.LOCAL_ONLY,
         reliability_score=0.97, reliability_observations=120,
     )

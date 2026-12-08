@@ -1,4 +1,4 @@
-"""Typed, fail-closed capability discovery and zero-cost eligibility contracts."""
+"""Typed, fail-closed capability metadata, cost and provenance contracts."""
 
 from .registry import (
     CapabilityInterface,
@@ -14,6 +14,21 @@ from .registry import (
     evaluate_zero_cost,
     validate_capability_provider,
 )
+from .source_validation import (
+    ProviderProvenanceError,
+    PublisherTrust,
+    RepositoryObservation,
+    RepositoryRejection,
+    RepositoryTrust,
+    RepositoryValidation,
+    SourceKind,
+    SourceObservation,
+    SourceRejection,
+    SourceValidation,
+    validate_provider_provenance,
+    validate_repository_observation,
+    validate_source_observation,
+)
 
 __all__ = [
     "CapabilityInterface",
@@ -28,4 +43,17 @@ __all__ = [
     "UsageGrant",
     "evaluate_zero_cost",
     "validate_capability_provider",
+    "ProviderProvenanceError",
+    "PublisherTrust",
+    "RepositoryObservation",
+    "RepositoryRejection",
+    "RepositoryTrust",
+    "RepositoryValidation",
+    "SourceKind",
+    "SourceObservation",
+    "SourceRejection",
+    "SourceValidation",
+    "validate_provider_provenance",
+    "validate_repository_observation",
+    "validate_source_observation",
 ]

@@ -629,3 +629,36 @@ A test-only provider-neutral signed client protocol and persistent SQLite signer
 The latest development head contains a test-only F3 source-measurement hardening batch plus checkout-bootstrap workflow and continuity updates. Exact local F3 tests are 32 passed/4 skipped; factory/ZIP/file/backup regressions 508 passed/10 skipped; cleanup tests 16 passed. Hosted Windows full suite is 1,694 passed/15 skipped with package/installer success; Android unit/lint/build/API 35 emulator is green. No source-runtime code changed after test commit 370ddc.
 
 The measurement code remains a pre-execution integrity check only. It does not bind later code loading to the exact measured bytes and does not provide an execution sandbox. Keep F3 unaccepted and the backend registry empty until real Windows Hyper-V/VSOCK broker lifecycle, independent anchor/witness/rollback recovery, worker conformance and independent security review pass. Physical device and production signing gates remain open.
+
+
+## 2026-12-08 — T0/S0 implementation checkpoint
+
+- Recovered exact development checkout from the pinned bootstrap artifact for base `9985881935d822f37ac7247546df20b0c1a23ebd`; checksum, clean tree and wheelhouse checksums verified.
+- Implemented and published the T0 capability registry/zero-cost contract and S0 unified goal/task/receipt contract plus deterministic baseline on `codex/cognitive-development`. Source candidate: `e6bed6a8ddeaecebec95b7631c70cafce202dc95`.
+- Local focused integration selection: 265 passed / 1 skipped. S0 baseline: 13/13. Compileall, pip check, launcher self-test and diff checks passed. Full Linux suite did not finish within 300 seconds (12%, no final summary); inconclusive.
+- T0/S0 exact-head Windows, Android and bootstrap CI passed on `e6bed6a`. T1 provenance/fetch/discovery-boundary commit `1480cec` has fresh exact-head CI pending. T1 dynamic discovery and S1–S7 remain open. T0 does not yet discover or execute providers; S0 is a contract/adapter layer and does not replace the current planner/executor.
+- Keep PR #8 Draft, `main` unchanged, no provider/account/paid fallback, no third-party/generated-code execution, and no F3 worker activation.
+
+
+## 2026-12-08 — T1 provenance-validation checkpoint
+
+- Published `1d3600d3a30a60c241deaa5104392d3c777e7931` after the T0/S0 source commit `e6bed6a8ddeaecebec95b7631c70cafce202dc95`.
+- T1 source-validation foundation: exact publisher-domain allowlists, bounded redirects, HTTPS/no credentials or query parameters, safe content type/size/hash/freshness, docs/pricing/terms/license/privacy evidence binding, exact GitHub repository allowlists, pinned revision, approved license, dependency-lock hash and resource limits. Metadata-only; no fetcher, installation or execution.
+- Focused local regression: 295 passed / 1 skipped; S0 baseline 13/13; compileall, pip check, launcher self-test and diff checks passed. Full Linux suite remains inconclusive after the 300-second limit at 12%.
+- T0/S0 hosted Windows, Android and bootstrap passed. T1 exact-head Windows/Android/bootstrap workflows are pending. Keep PR #8 Draft, main unchanged, no provider/account/paid fallback, and F3 execution disabled.
+
+
+## 2026-12-08 — T1 read-only fetch boundary
+
+- Current source head: `7d6df627a2979656263f5c09b53c04f2ee357973`.
+- Added exact-host provider provenance validation, terms/privacy/pricing/license evidence, exact GitHub repository allowlists, pinned revisions, approved licenses, dependency-lock SHA-256 bound to the revision, owner/revision verification and resource/freshness limits.
+- Added anonymous GET-only fetcher for known URLs; TLS verification is enabled, environment credentials/proxies, auth, cookies and client certificates are disabled, redirects are manual and bounded, MIME/size/content length are checked, and response bodies are not retained.
+- Focused tests: 307 passed / 1 skipped; S0 baseline 13/13. T0/S0 hosted Windows/Android/bootstrap passed on `e6bed6a`; current T1 head CI runs `47999051633`, `47999051590`, `47999044194` are pending/in progress.
+- T1 has a URL-only candidate discovery boundary but no concrete search backend; dynamic candidate search remains open. No provider/account/paid fallback, no code install/execution, and F3 remains closed.
+
+
+## 2026-12-08 — URL-only discovery boundary checkpoint
+
+- Current source head: `1480cec8f882c9c386bd1f465f71aafbc4a690e3`.
+- `ReadOnlySourceDiscovery` accepts URL-only results from an injected search adapter, bounds candidate count, deduplicates and filters exact publisher hosts before fetching. Search titles/snippets are not accepted; no concrete search backend is wired.
+- Local focused regression: 307 passed / 1 skipped; S0 baseline 13/13. Current exact-head CI runs: Windows `47999488033`, Android `47999488006`, bootstrap `47999483216` pending/in progress.

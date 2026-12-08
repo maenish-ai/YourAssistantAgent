@@ -295,3 +295,30 @@ The Windows test failure on commit `1aee2a7` was a stale assertion that expected
 - Added a Windows-specific regression that rejects a hard-linked source file. Hosted Windows full suite passed with the additional tests; no skip-count increase.
 - Expanded bootstrap trigger paths to include source, tests, Android, browser extension, relay, scripts/tools, installer and project build/dependency configuration. This is required so the exact local checkout can be recreated after code-only commits, not only after handoff edits.
 - No runtime backend activation or production provider selection was authorized. Keep the existing fail-closed F3 boundary.
+
+
+## 2026-12-08 — T0/S0 contract boundaries
+
+- T0 provider records and zero-cost eligibility remain offline and non-executing. A capability is eligible only with explicit `verified_zero` state, current bounded cost evidence and any required active, matching, unexpired, non-trial, non-promotional, non-card-required quota grant. Unknown/paid cost, stale evidence and automatic paid fallback are rejected. T1 must verify official provenance/terms before any provider is considered for live use; T2 owns ranking/quota accounting.
+- S0 is a typed adapter/validation layer over existing read-workflow, mixed-DAG and SQLite desktop-run receipts, not a second orchestrator. It never stores raw tool arguments/results. Side-effect steps require approval and receipt/artifact verification; missing or uncertain write receipts block safe recovery; unverified runs require reconciliation; a completed task needs terminal receipts; goal success needs digest-bound evidence for every success criterion. Any continuation still uses existing recovery and fresh-approval paths.
+- The 13-case baseline measures contract-safety semantics only, not natural-language or model reasoning quality. Runtime wiring and live provider discovery are separate future gates.
+
+
+## 2026-12-08 — T1 provenance and repository trust boundary
+
+- Provider source trust is anchored to an explicit exact-host allowlist; subdomains must be listed individually. Source URLs must be HTTPS, credential/query/fragment-free, use the standard HTTPS port, remain within the approved host set across at most five redirects, and have a supported MIME type, bounded size, valid SHA-256 metadata and fresh retrieval timestamp. No page body is treated as instructions or executed.
+- Provider provenance requires official documentation, privacy, terms/license and pricing/quota observations as applicable. A zero-cost price claim remains ineligible until T0's fresh verified-zero cost evidence and grant policy pass.
+- GitHub repository metadata is accepted only for an exact allowlisted owner/repository, pinned immutable revision, approved license, verified owner/revision, dependency-lock hash and resource/freshness bounds. This does not authorize code download, installation or execution; F3 remains independent and closed.
+- T1 validation is only a trust-boundary foundation. Dynamic read-only discovery/fetching and provider search remain open; do not mark T1 accepted.
+
+
+## 2026-12-08 — Read-only fetcher boundary
+
+- A source fetch is a known-URL, anonymous HTTPS GET only. The fetcher disables environment proxy/netrc use, auth, cookies and client certificates; keeps TLS verification enabled; disables automatic redirects; validates each redirect against the exact publisher host allowlist; limits redirects to five; bounds MIME and response bytes; checks declared versus streamed length; and stores only response metadata plus SHA-256. It never parses page text as instructions or executes it.
+- Repository provenance is metadata-only: exact owner/repository allowlist, pinned commit SHA, approved license, owner/revision verification, bounded resource size/freshness and dependency-lock SHA-256 tied to the same revision. No source repository is cloned, installed or executed.
+- This is not dynamic search. A future read-only search adapter must return candidate URLs that pass the same trust gate; do not broaden host trust or follow arbitrary redirects.
+
+
+## 2026-12-08 — URL-only search result boundary
+
+- Discovery adapters may return candidate URLs only. Search titles, snippets, page bodies and model-generated instructions are not accepted by `ReadOnlySourceDiscovery`; candidates are deduplicated and checked against exact publisher host allowlists before any fetch. A concrete search backend must itself be read-only and is not yet wired.

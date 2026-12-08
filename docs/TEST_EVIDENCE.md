@@ -952,3 +952,34 @@ The earlier Windows failure on commit `1aee2a7` was one stale assertion about th
 | Hosted Android tests/lint/build/emulator | Passed | Run 47891912618; Debug and unsigned Release; signing skipped |
 
 Windows Setup artifact 16090569869: 55,224,167 bytes, SHA-256 digest `3bdd8054d916b11cee8c476957d9a7e982500211c76d58529c7b2ae183599595`. Android Debug artifact 16091714780 digest `42f4e125c1b21c5cb2090de5ff2ba9677f4b86772799fbba27c1ccee253eafa4`; unsigned Release artifact 16091809685 digest `117b4121710e35c2db58be9928e25eaf0afb55fe82b10f4b085615ae807eb7af`. Artifacts are unsigned; no production signing acceptance.
+
+
+## 2026-12-08 — T0/S0 local exact-checkout regression (hosted CI subsequently passed)
+
+- Source base: `9985881935d822f37ac7247546df20b0c1a23ebd`; published source candidate: `e6bed6a8ddeaecebec95b7631c70cafce202dc95` on `codex/cognitive-development`.
+- Focused T0/S0 plus existing provider-routing, workflow-graph, read-workflow, desktop receipt, factory receipt and recovery selection: **265 passed, 1 skipped, 0 failed** (10.45 seconds).
+- Deterministic S0 baseline: **13 total / 13 passed / 0 failed**. It accepted 7 valid contracts and rejected 6 invalid contracts; blocked uncertain writes and missing write receipts; allowed uncertain read-only replanning; rejected completion without all terminal step receipts or without complete receipt-digest-bound goal evidence.
+- `compileall`: passed for all changed Python modules/tests/tool. `pip check`: no broken requirements. `launcher.py --self-test`: passed. `git diff --check`: passed. Pinned wheelhouse SHA-256 verification: passed before installation.
+- Full Linux suite attempt: did not complete within the 300-second local execution limit and showed 12% progress without a final summary. No full-suite result is claimed.
+- Hosted Windows/security and Android exact-head workflows for `e6bed6a` were launched and pending at this checkpoint. No Windows-specific, Android physical-device, live provider, paid-service or F3 worker acceptance is claimed.
+
+
+## 2026-12-08 — T1 source and repository provenance tests
+
+- Added exact-host publisher allowlists, HTTPS URL constraints, bounded same-trust redirects, MIME/size/SHA-256/freshness checks, publisher identity, and provider source binding for docs, pricing/quota, terms, license and privacy. Source observations retain only metadata and a digest; raw response bytes are not stored or executed.
+- Added GitHub repository trust checks for exact owner/repository allowlists, pinned commit revision, approved license, owner/revision verification, dependency-lock hash and resource/freshness limits. No source repository was downloaded or installed.
+- Current focused regression selection: **307 passed, 1 skipped, 0 failed**. S0 deterministic baseline: **13/13**. Compileall, `pip check`, launcher self-test and diff checks passed.
+- T1 source commit: `1480cec8f882c9c386bd1f465f71aafbc4a690e3`. It includes the bounded anonymous GET-only fetcher, repository lockfile digest bound to the pinned revision, and URL-only candidate-discovery boundary. Hosted exact-head runs are pending. Dynamic candidate discovery/search remains unimplemented and T1 is not accepted.
+
+
+## 2026-12-08 — bounded GET-only source fetcher
+
+- Mocked HTTP tests verify anonymous GET only, no auth/cookies/environment proxies/client certificate, TLS verification enabled, manual exact-host redirect validation, redirect-loop/count bounds, safe MIME, response-size and Content-Length checks, error closure and no raw-body retention. No live external request was made.
+- Repository lockfile helper computes SHA-256 from bounded bytes and binds the digest to the pinned revision SHA; tests reject unapproved owners/repos, branch names instead of immutable revisions, unapproved licenses, missing/mismatched dependency lock hashes and oversized/stale observations.
+- Final local selection: **304 passed, 1 skipped**; deterministic S0 baseline **13/13**.
+
+
+## 2026-12-08 — URL-only discovery tests
+
+- Mock search adapter returns only candidate URLs. Tests verify query/limit bounds, overfull result rejection, duplicate suppression, exact publisher-domain filtering before fetch, and that no title/snippet content is passed into the source pipeline. No concrete search backend or live search request is enabled.
+- Current local regression: **307 passed, 1 skipped**; S0 baseline **13/13**. T1 exact-head Windows/Android/bootstrap runs: `47999488033`, `47999488006`, `47999483216` pending/in progress.

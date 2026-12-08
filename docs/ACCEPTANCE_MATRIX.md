@@ -997,3 +997,122 @@ A test double does not establish durability, linearizability or rollback resista
 - A local follow-up now validates archive type, exact size and SHA-256 **before** opening the quarantine root or reserving the publication anchor; a regression proves a tampered archive cannot consume the nonce or create files. This is a safety correction beyond the c4307ef hosted result and requires its own exact-head CI.
 - F3 remains NOT ACCEPTED: production independent CAS, real Hyper-V/AF_VSOCK transport and VM lifecycle, enforced egress/resource quotas and independent security review remain open. Dependency installation and generated-code execution stay disabled.
 
+
+## 2026-12-07 — 192e2a2 exact-head acceptance and provider conformance follow-up
+
+- Windows/security [run 47780080540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080540): **1,632 passed, 15 skipped, 0 failed**. Android [run 47780080543](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080543) and bootstrap [run 47780072647](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780072647) passed. Six protected workflow runs remain.
+- Exact-head Windows Setup and Android Debug/unsigned Release artifacts downloaded; outer/inner SHA-256 values recorded in TEST_EVIDENCE. Windows embedded checksum sidecar matched.
+- Provider-neutral conformance helper and SQLite test adapter are local; focused 60 passed / 6 skipped, broad 467 passed / 7 skipped. Production provider acceptance remains OPEN.
+## 2026-12-07 — 32-client worker-run anchor conformance hardening (local follow-up)
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Concurrent CAS conformance | 32 separately constructed SQLite test clients race conflicting terminal states; exactly one CAS wins | LOCAL TESTED; exact-head hosted CI pending |
+| Nonce-key binding | Test adapter rejects a replacement/expected state stored under a different nonce key | LOCAL TESTED; provider-specific acceptance still open |
+
+The SQLite adapter is a persistent test double only. It does not establish independent rollback resistance, signed provider receipts or production durability.
+## 2026-12-07 — workflow retention safety correction
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Active-run preservation | Green in-progress runs retain their true GitHub status; only a separate in-memory marker participates in green-evidence selection | IMPLEMENTED / LOCAL TESTED |
+| Cross-branch active-run regression | An older active Windows run remains outside the deletion set even when a newer successful run exists on another branch | LOCAL TESTED |
+| Exact-head Windows/security | 1,634 passed, 15 skipped, 0 failed; pip-audit no known vulnerabilities; Bandit no issues; actionlint passed | HOSTED ACCEPTED on d6255d0 |
+| Exact-head Android | Gradle tests/lint/build and API 35 emulator startup passed | HOSTED ACCEPTED on d6255d0 |
+| Workflow retention | Five older completed runs removed; six protected runs remain | HOSTED ACCEPTED |
+
+Windows Setup and Android APK artifact hashes, and the Windows embedded sidecar match, are recorded in TEST_EVIDENCE.md. Production signing remains skipped. This correction does not change the F3 boundary: no production independent CAS provider, transparency witness/monitor, VM lifecycle or independent security review is accepted.
+
+
+## 2026-12-07 — provider-signed worker-run anchor receipt verifier (local; exact-head CI pending)
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Provider receipt signature | Pinned Ed25519 key, provider ID/namespace scope, revocation and issue-time key validity | IMPLEMENTED / 17 UNIT TESTS |
+| Record and transition binding | Canonical record SHA-256, transition digest, exact predecessor digest and per-nonce sequence | IMPLEMENTED / UNIT TESTED |
+| Lifecycle chain | Requires `consumed → publishing → published`, immutable run/manifest/receipt/archive identity and fixed artifact ID | IMPLEMENTED / UNIT TESTED |
+| Production anchor | Real remote provider, signed response integration, linearizable CAS, durable tombstones and independent rollback witness/monitor | OPEN / NOT ACCEPTED |
+| Hyper-V/VSOCK broker | Fixed-profile lifecycle contract, host-owned VM identity, bounded authenticated channel, cancellation and cleanup design | DESIGN ONLY |
+| Real F3 isolation | Disposable measured VM, enforced no-egress/resource controls, guest-agent separation, adversarial escape tests and independent review | NOT IMPLEMENTED / NOT ACCEPTED |
+
+Local focused selection: 112 passed / 7 skipped; broad factory/worker/ZIP/file/backup selection: 472 passed / 7 skipped. Parent `920ef86` hosted Windows/security and Android results are recorded in TEST_EVIDENCE; this follow-up still requires exact-head CI. The provider verifier is not a provider or anti-rollback witness. Do not register a worker or enable dependency/generated-code execution.
+
+## 2026-12-07 — host VM lifecycle reducer prototype
+
+| Slice | Evidence | Status |
+| --- | --- | --- |
+| Provider-signed anchor receipts | Ed25519 key/provider/namespace scope, revocation, signed state/transition digest and monotonic three-phase chain | VERIFIER PROTOTYPE / LOCAL TESTED; no provider or independent witness |
+| Host VM lifecycle reducer | Closed event schemas, host-owned VM/overlay identity, policy/no-egress/resource gates, Hyper-V/VSOCK peer binding, separate agent/build identities, quarantine and cleanup | PURE REDUCER PROTOTYPE / LOCAL TESTED; no host adapter or VM |
+| Production VM isolation | Real disposable Hyper-V/VSOCK worker, measured agent, independent no-egress/resource enforcement and escape review | NOT IMPLEMENTED / NOT ACCEPTED |
+| Backend execution registration | Code-owned backend registry with independent attestation and runtime enforcement | DISABLED; registry remains empty |
+
+## 2026-12-07 — F3 receipt and VM lifecycle prototype status after exact-head CI
+
+| Capability | Current evidence | Acceptance boundary |
+| --- | --- | --- |
+| Provider-signed worker-run receipt verifier | Ed25519 signature, key/provider/namespace scope, revocation, strict JSON, record/transition digest and full three-phase chain; exact-head Windows/security CI passed | VERIFIER IMPLEMENTED / HOSTED-CI VERIFIED; no production provider or independent rollback witness |
+| Host VM lifecycle reducer | Pure fail-closed reducer, exact VM/overlay/transport identity, policy/output gates, quarantine and cleanup; exact-head Windows/security and Android CI passed | REDUCER IMPLEMENTED / HOSTED-CI VERIFIED; no host adapter, VM or runtime enforcement |
+| Signed provider adapter conformance helper | Test-only signed client contract, 32-client race, retry and timeout reconciliation | SOURCE PUBLISHED / EXACT-HEAD CI PENDING; SQLite is not a production anchor |
+| Production independent anchor | Real provider, signed mutation responses, durable linearizable CAS and independent witness/rollback recovery | OPEN / NOT ACCEPTED |
+| Real F3 isolation | Disposable measured VM, authenticated host broker, external no-egress/resource enforcement, guest-agent separation, escape tests and independent review | NOT IMPLEMENTED / NOT ACCEPTED |
+
+Physical Windows/Android acceptance and production signing remain open. Keep the built-in backend registry empty and dependency/generated-code execution disabled.
+
+## 2026-12-07 — CI and artifact acceptance checkpoint
+
+| Area | Result | Evidence / remaining boundary |
+|---|---|---|
+| Windows full test suite | PASS | 1,686 passed, 17 skipped, 0 failed on commit 4d627b6 |
+| Windows packaged startup | PASS | Source and packaged EXE self-tests passed |
+| Windows installer | PASS | v6.0.0 installer built; SHA-256 sidecar matched |
+| Python dependency/security gate | PASS | pip-audit no known vulnerabilities; Bandit high/high blocking threshold clear |
+| GitHub Actions validation | PASS | actionlint v1.7.12 |
+| Android build and tests | PASS | Gradle tests, lint, Debug and unsigned Release builds |
+| Android emulator smoke test | PASS | Android 35 startup smoke test |
+| Android signed distribution | NOT CONFIGURED | Requires owner-provided signing key/secret |
+| F3 Hyper-V worker broker | NOT ACCEPTED | Requires real Windows/Hyper-V host testing and independent review |
+| Production CAS/witness provider | NOT ACCEPTED | Provider, credentials and deployment require explicit owner approval |
+
+The PR remains Draft and no merge to `main` is authorized by this checkpoint.
+
+
+## 2026-12-07 — F3 source measurement and CI bootstrap acceptance update
+
+- Source-size ceiling regression: passed locally and in hosted Windows full suite.
+- Windows hard-link rejection regression: passed in hosted Windows full suite (Windows test skip count did not increase).
+- Exact-head hosted Windows full suite: 1,694 passed, 15 skipped, 0 failed; Windows packaging, EXE self-test, installer and checksum succeeded.
+- Exact-head Android CI: unit tests, lint, Debug/unsigned Release packaging and API 35 emulator startup succeeded.
+- Exact-checkout bootstrap now covers source/test/platform/build paths and produced a verified bundle for the current head.
+- Acceptance level: hosted CI verified. F3 production execution, Hyper-V integration, independent anchor/witness, independent security review and physical-device acceptance remain NOT ACCEPTED.
+
+## 2026-12-08 — T0–T5 and S0–S7 acceptance mapping
+
+Canonical requirements: CONTINUOUS_DEVELOPMENT_PROMPT.md sections 6.1 and 6.2. T0/S0 passed exact-head hosted CI on `e6bed6a`; T1 now has locally tested provenance validation and a bounded anonymous GET-only fetcher for known official URLs; the URL-only discovery boundary and known-URL fetcher are present, but no concrete search backend is wired. Current T1 head CI is pending. Existing components are reused; no duplicate orchestration engine is introduced.
+
+| Gate | Required evidence | Prerequisites | Current state |
+| --- | --- | --- | --- |
+| T0 | Typed registry and cost-state contracts; reject unknown/paid costs and expired grants | Existing provider/tool contracts | IMPLEMENTED / TESTED; Windows, Android and bootstrap CI passed on `e6bed6a` |
+| T1 | Read-only discovery, official provenance and terms validation; malicious-source rejection | T0 | PROVENANCE + URL-ONLY DISCOVERY / GET-ONLY FETCH FOUNDATION IMPLEMENTED / TESTED; concrete search backend and current-head CI pending |
+| T2 | Quota/expiry accounting, ranking and bounded fallback tests | T0, T1 | OPEN / NOT ACCEPTED |
+| T3 | Reviewed API/browser adapters, scoped credentials, upload/approval checks | T2; existing security and browser contracts | OPEN / NOT ACCEPTED |
+| T4 | Authorized live zero-cost image, translation and one additional category; verified output delivery | T3 | OPEN / NOT ACCEPTED |
+| T5 | Adversarial, recovery and physical Windows/Android acceptance | T4; applicable F3 gates for code execution | OPEN / NOT ACCEPTED |
+| S0 | Unified task/goal contract and measured baseline evaluation | Existing workflow and receipt inventory | IMPLEMENTED / TESTED; baseline 13/13; Windows, Android and bootstrap CI passed on `e6bed6a` |
+| S1 | Verified branching, bounded loops, interruption and recovery without replaying uncertain writes | S0; existing approval contracts | OPEN / NOT ACCEPTED |
+| S2 | Consent-scoped memory, correction/deletion and reviewed reusable skills without privilege escalation | S0, S1 | OPEN / NOT ACCEPTED |
+| S3 | Durable scheduler, restart/missed-run semantics, deduplication, cancellation and notifications | S1 | OPEN / NOT ACCEPTED |
+| S4 | Scoped service adapters and approved multi-service orchestration | S1, T3 | OPEN / NOT ACCEPTED |
+| S5 | Real Arabic/English multimodal quality, capture consent and physical-device continuity | S1; existing platform and privacy contracts | OPEN / NOT ACCEPTED |
+| S6 | Measured quality/cost routing, citations, independent checks and bounded worker coordination | S1, T2; actual isolated worker for agent delegation | OPEN / NOT ACCEPTED |
+| S7 | Integrated maintenance, backup/rollback, adversarial evaluation and owner acceptance | S1–S6, T5, applicable F0–F6 | OPEN / NOT ACCEPTED |
+
+### 2026-12-08 — T0/S0 hosted acceptance and T1 provenance-validation foundation
+
+- **T0:** Added an offline typed capability registry with provider/publisher/source, interface, supported I/O, terms or license expression, privacy impact, optional measured reliability, explicit cost state, verification window and bounded usage grant. Zero-cost eligibility rejects unknown/paid pricing, stale/future evidence, missing account/quota grants, mismatched/expired/exhausted grants, trials, promotional credits, card requirements and automatic paid fallback. No provider discovery, account creation, credential acquisition, network call or execution is part of this slice.
+- **S0:** Added typed goal/task/step/approval/receipt/evidence contracts and adapters for existing read workflows, mixed DAGs and SQLite desktop-run receipts. Existing validators and ledgers remain authoritative. Unknown tools fail closed as side-effecting; missing/uncertain write receipts block recovery; unverified runs are never considered recovery-safe; completion requires terminal receipts; goal success requires receipt-digest-bound evidence for every criterion.
+- **Measured baseline:** 13/13 deterministic contract cases passed: 7 valid cases accepted, 6 invalid cases rejected, uncertain and missing write receipts blocked, uncertain read-only work allowed for replanning, and completion without full evidence rejected. This is a contract-safety baseline, not a language-model reasoning-quality score.
+- **T1 provenance/fetch foundation:** added read-only metadata/hash observations, exact host allowlists, bounded same-trust redirects, HTTPS-only URLs, MIME/size/digest/freshness checks, provider docs/pricing/terms/license/privacy evidence binding, exact GitHub repository allowlists with pinned revision, approved license, dependency-lock hash bound to that revision, owner/revision verification and resource limits. Added an anonymous GET-only fetcher for known allowlisted URLs: TLS verification stays enabled, environment proxies/netrc, auth and cookies are disabled, redirects are checked manually, response size/type are bounded, and raw bodies are not retained or interpreted as instructions. The URL-only `ReadOnlySourceDiscovery` filters candidates from an injected search adapter and fetches only allowlisted URLs; no concrete search backend is wired, so T1 remains open.
+- **Local regression:** 307 passed, 1 skipped across T0/T1/S0 and existing provider/workflow/receipt/recovery integration selections. The S0 baseline remains 13/13. Compileall, `pip check`, launcher self-test and `git diff --check` passed. The full Linux suite did not finish within the 300-second local limit (stopped at 12%, no final summary); this is inconclusive, not a pass or failure.
+- **Hosted CI:** Windows, Android and exact-checkout bootstrap all passed on T0/S0 source commit `e6bed6a`. The current T1 source commit `1480cec` has new Windows, Android and bootstrap runs pending/in progress. T1 dynamic discovery, T2–T5 and S1–S7 remain open. No provider/account/paid service, third-party code execution, generated-code installation or F3 worker execution was enabled. PR #8 remains Draft and `main` is unchanged.
+
+Final acceptance scenarios must cover research/report, free image/translation, multi-service interrupted recovery, recurring monitoring cancellation, reviewed procedure learning and physical cross-device voice/file execution. Keep F3 production execution closed until its independent gates are accepted. Next safe implementation: finish T1 read-only discovery/source acquisition and verify the current T1 head CI, then S1 integration of the unified contract with existing orchestration; no new provider/account or host execution is authorized by this mapping.

@@ -196,6 +196,8 @@ def test_url_credentials_and_query_parameters_are_rejected():
     for url in (
         "https://user:pass@provider.example.test/docs",
         "https://provider.example.test/docs?token=secret",
+        "https://provider.example.test/docs\x7f",
+        "https://provider.example.test/docs\x01",
     ):
         result = validate_source_observation(_observation(url=url), TRUST, now=NOW)
         assert result.reason is SourceRejection.INSECURE_URL

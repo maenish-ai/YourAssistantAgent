@@ -21,6 +21,11 @@ from .read_only_fetcher import (
     SearchURLProvider,
     SourceFetchError,
 )
+from .searxng_search import (
+    SearchBackendError,
+    SearchBackendRejection,
+    SearXNGSearchURLProvider,
+)
 from .source_validation import (
     ProviderProvenanceError,
     PublisherTrust,
@@ -56,6 +61,9 @@ __all__ = [
     "ReadOnlySourceFetcher",
     "SearchURLProvider",
     "SourceFetchError",
+    "SearchBackendError",
+    "SearchBackendRejection",
+    "SearXNGSearchURLProvider",
     "ProviderProvenanceError",
     "PublisherTrust",
     "RepositoryObservation",

@@ -114,7 +114,7 @@ class ProviderProvenanceError(ValueError):
 
 
 def _safe_url(value: object) -> tuple[str, str] | None:
-    if not isinstance(value, str) or not value or len(value) > 2048 or any(c.isspace() for c in value):
+    if not isinstance(value, str) or not value or len(value) > 2048 or any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in value):
         return None
     try:
         parts = urlsplit(value)

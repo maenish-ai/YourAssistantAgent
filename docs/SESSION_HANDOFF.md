@@ -1136,8 +1136,8 @@ This is the newest handoff reconciliation. The preceding d94 checkpoint remains 
 
 ## 2026-12-08 — Current handoff after URL-only discovery boundary
 
-- Current branch head: `codex/cognitive-development` at `1480cec8f882c9c386bd1f465f71aafbc4a690e3`; parent `7d6df627a2979656263f5c09b53c04f2ee357973`. PR #8 remains open/Draft; `main` unchanged.
-- T0/S0 hosted Windows, Android and bootstrap checks passed on `e6bed6a`. Current T1 head runs: Windows `47999488033`, Android `47999488006`, bootstrap `47999483216` pending/in progress.
+- Before this handoff update, branch head was `25ef485dad19d175856b9fa42710c12756b7abb1` (docs-only); latest code-bearing source is `1480cec8f882c9c386bd1f465f71aafbc4a690e3`, parent `7d6df627a2979656263f5c09b53c04f2ee357973`. This handoff commit advances the branch again; fetch the live branch head on resume. PR #8 remains open/Draft; `main` unchanged.
+- T0/S0 hosted Windows, Android and bootstrap checks passed on `e6bed6a`. At pre-handoff branch head `25ef485`, Windows `47999921174`, Android `47999921226` and bootstrap `47999912471` were pending/in progress.
 - T1 now includes exact-host provenance checks, a bounded anonymous GET-only fetcher, pinned GitHub repository/lockfile metadata checks, and `ReadOnlySourceDiscovery` which accepts URL-only candidates from an injected search adapter and rejects untrusted candidates before fetching. No title/snippet/page text is passed through.
 - Local focused regression: **307 passed / 1 skipped**; S0 baseline **13/13**; compileall, pip check, launcher self-test and diff checks passed. Full local Linux suite remains inconclusive (300-second limit, 12%, no final summary).
 - T1 remains **OPEN**: no concrete search backend is wired, so live candidate discovery is not yet available. Next: verify exact-head CI, then implement one reviewed read-only search backend and test its official-source provenance/terms behavior. No provider account, paid fallback, code installation/execution or F3 worker activation.

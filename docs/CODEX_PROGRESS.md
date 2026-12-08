@@ -1327,6 +1327,6 @@ Added a test-only provider-neutral signed-anchor client protocol and reusable co
 
 - Current source head: `1480cec8f882c9c386bd1f465f71aafbc4a690e3` (parent `7d6df627a2979656263f5c09b53c04f2ee357973`).
 - Added `ReadOnlySourceDiscovery` and a `SearchURLProvider` contract. Search adapters return URL strings only; titles/snippets are not accepted or forwarded. Candidate count is bounded, duplicate URLs are deduplicated, and invalid/unapproved hosts are rejected before the GET fetcher is called. No concrete search backend is wired yet.
-- Local focused regression: **307 passed, 1 skipped**; S0 baseline **13/13**. Current head hosted runs: Windows `47999488033`, Android `47999488006`, bootstrap `47999483216` (pending/in progress).
+- Local focused regression: **307 passed, 1 skipped**; S0 baseline **13/13**. At the pre-handoff branch head `25ef485`, docs-only descendant of source `1480cec`, Windows `47999921174`, Android `47999921226` and bootstrap `47999912471` were pending/in progress.
 
 - Workstream coordination: T0, S0 and T1 were executed sequentially; no isolated parallel subagent execution was available in this environment.

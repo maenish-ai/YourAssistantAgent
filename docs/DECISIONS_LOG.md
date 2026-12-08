@@ -322,3 +322,9 @@ The Windows test failure on commit `1aee2a7` was a stale assertion that expected
 ## 2026-12-08 — URL-only search result boundary
 
 - Discovery adapters may return candidate URLs only. Search titles, snippets, page bodies and model-generated instructions are not accepted by `ReadOnlySourceDiscovery`; candidates are deduplicated and checked against exact publisher host allowlists before any fetch. A concrete search backend must itself be read-only and is not yet wired.
+
+## 2026-12-08 — Owner-configured SearXNG adapter and S1 task-contract binding
+
+- SearXNG is implemented as a URL-only read-only search adapter, not as an approved public search service. The endpoint and exact hostname must be supplied by owner-controlled configuration; no public instance or paid fallback is selected. Queries may be forwarded to upstream engines, so private/credential-bearing text is out of scope. JSON disabled, redirects, unexpected hosts, malformed/oversized responses and unsafe content types fail closed.
+- Search output is untrusted candidate URLs only. `ReadOnlySourceDiscovery` still performs publisher/terms-domain checks before the existing bounded fetcher retrieves a source. Titles, snippets and page bodies never become planner instructions.
+- The S1 contract is a validation projection over existing read and mixed-DAG workflows. SQLite receipts and encrypted resume payloads remain authoritative; no second executor or parallel persistence system is introduced. Unverified runs and pending/unknown write receipts block replanning. Goal completion is not claimed from receipt state alone; durable digest-bound criterion evidence remains an open gate.

@@ -983,3 +983,12 @@ Windows Setup artifact 16090569869: 55,224,167 bytes, SHA-256 digest `3bdd8054d9
 
 - Mock search adapter returns only candidate URLs. Tests verify query/limit bounds, overfull result rejection, duplicate suppression, exact publisher-domain filtering before fetch, and that no title/snippet content is passed into the source pipeline. No concrete search backend or live search request is enabled.
 - Current local regression: **307 passed, 1 skipped**; S0 baseline **13/13**. T1 exact-head Windows/Android/bootstrap runs: `47999488033`, `47999488006`, `47999483216` pending/in progress.
+
+## 2026-12-08 — SearXNG search adapter and S1 runtime-contract integration
+
+- Exact source head: `8d85d7c9ffebc77b4f78f0f96d1d8da16868ab19` on `codex/cognitive-development`.
+- T1 tests cover owner-configured exact-host HTTPS endpoint validation, strict SafeSearch GET parameters, redirect rejection, JSON-only content type, content-length and streamed-byte bounds, malformed JSON, excessive result counts, query/limit bounds, privacy-safe exception messages, response/session cleanup, URL-only extraction and exact publisher/terms-domain filtering before fetch.
+- S1 tests cover deterministic goal/task IDs, bounded receipt criteria, read-workflow contract projection before and after execution, mixed-DAG contract projection, concrete read-tool receipt-name mapping, create-folder tool-receipt verification, and refusal to resume an `unverified` run even when no write receipt is pending.
+- Focused regression selection on the exact checkout: **425 passed**. The final S0/S1-focused subset also passed. Deterministic S0 contract baseline: **13/13**. `compileall`, `pip check`, `launcher.py --self-test` and `git diff --check` passed.
+- Hosted CI for `8d85d7c`: Windows full test suite, packaged EXE self-test, installer build and dependency/static-security audit passed; Android build/smoke passed; exact-checkout bootstrap bundle and pinned wheelhouse checksums passed; retention cleanup passed. Windows artifact ZIP SHA-256 `359705c3a2b594d0ffd85f33229c497b1ab3de47950c2e796d6246d5bca27e3f` matched the artifact digest; embedded EXE SHA-256 `659ca73fef9242dc72044bd1e755a818252229e232f56ae1a405fae4286650b2` matched its sidecar.
+- All SearXNG transport tests use mocked HTTP responses. No external search query was sent, no endpoint was configured, and no provider account, paid fallback or third-party code was activated.

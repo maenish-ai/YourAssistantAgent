@@ -242,3 +242,6 @@ The signed SQLite adapter is test-only. Production provider selection, credentia
 | Supervisor | Exact branch checkout and pinned wheelhouse restored; local F3 32/4, factory+ZIP+file+backup 508/10, cleanup 16 passed | Keep PR #8 Draft; continue only tasks that do not require unavailable host/provider/reviewer |
 
 No independent agent process, paid provider, production anchor, Hyper-V VM or physical-device acceptance is claimed.
+
+## 2026-12-10 — Sequential S1 batch
+Intelligence: fixed-count read iteration and receipt fail-closure implemented/tested. Platform: exact base hosted CI verified; new CI required. Factory: F3 execution remains disabled. Central supervisor coordinated sequentially; no independent agents or Codex execution claimed.

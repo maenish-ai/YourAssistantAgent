@@ -169,7 +169,7 @@ class SmartAgentController:
                 except (TypeError, ValueError):
                     if run_id is not None:
                         self.db.finish_desktop_run(run_id, "unverified")
-                    result = ToolExecution(False, "تعذر التحقق من خطة القراءة أو سجل إيصالاتها؛ لم أبدأ أي خطوة جديدة.")
+                    result = ToolExecution(False, "تعذر التحقق من خطة القراءة أو سجل إيصالاتها؛ أوقفت التنفيذ ولم أؤكد اكتمال المهمة.")
                 self._activity("agent_read_workflow", f"run_id={run_id}; steps={len((pending.get('arguments') or {}).get('steps', []))}; ok={result.ok}")
             else:
                 result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})

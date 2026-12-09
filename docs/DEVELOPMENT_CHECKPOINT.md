@@ -662,3 +662,6 @@ The measurement code remains a pre-execution integrity check only. It does not b
 - Current source head: `1480cec8f882c9c386bd1f465f71aafbc4a690e3`.
 - `ReadOnlySourceDiscovery` accepts URL-only results from an injected search adapter, bounds candidate count, deduplicates and filters exact publisher hosts before fetching. Search titles/snippets are not accepted; no concrete search backend is wired.
 - Local focused regression: 307 passed / 1 skipped; S0 baseline 13/13. At pre-handoff docs-only branch head `25ef485` (code-bearing source `1480cec`), exact-head CI runs Windows `47999921174`, Android `47999921226`, bootstrap `47999912471` were pending/in progress.
+
+## 2026-12-10 — S1 iteration checkpoint
+Base `2771e1a4ff3369dc4c9fd17f63aefc0ad35049aa` CI green, restored exact checkout. Fixed-count read iteration and receipt checkpoint checks implemented and tested: 493 passed, 1 skipped; S0 13/13. New exact-head CI pending. Next: explicit conditional branching and durable goal evidence; keep PR #8 Draft, T1 live discovery disabled and F3 closed.

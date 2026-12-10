@@ -1,5 +1,7 @@
 # SESSION HANDOFF — authoritative cross-chat state
 
+# SESSION HANDOFF — authoritative cross-chat state
+
 **Last verified:** 2026-12-06 (UTC)  
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
@@ -1167,3 +1169,12 @@ The T0, S0 and T1 workstreams were executed sequentially in this environment; no
 - Local focused selection 305 passed; final cross-workstream selection 493 passed, 1 skipped, 0 failed. S0 baseline 13/13; compileall, launcher self-test, pip check, git diff --check passed. Full local suite not run. Tests include actual controller/SQLite interruption + reapproval and lost-return-checkpoint handling; mocked tools, not live provider evidence.
 - PR #8 stays Draft; main unchanged. Fresh CI for this new commit must be checked; base results cannot qualify this patch. No paid service, provider endpoint, third-party code execution, F3 worker activation or independent parallel agents.
 - Next action: implement explicit conditional predicates (including deterministic non-success outcomes) with durable distinction between intentionally skipped and dependency-blocked steps; preserve owner approval, receipt consistency and resume behavior. Then implement digest-bound criterion evidence without persisting raw private results. S1 remains OPEN: fixed-count app reads only, no general conditional loops, full branching or durable goal evidence. T1 endpoint and terms review still open; F3 remains closed.
+
+## 2026-12-10 — S1 conditional-branch design checkpoint
+
+- Added `docs/S1_CONDITIONAL_BRANCH_DESIGN.md` as a design-only specification for the next S1 increment: closed typed predicates, explicit `skipped_condition` versus `blocked_dependency` outcomes, safe branch joins, digest-bound receipt/recovery semantics and adversarial acceptance cases.
+- The design preserves the existing DAG, SQLite ledger, owner-approval gates and read-only boundary; it explicitly excludes writes/external actions, arbitrary expressions, result-text parsing, new executors and generated-code/dependency execution.
+- Commit `be2a368953773eee22e23b03788bf942468b5aaf` contains the design document. The GitHub connector returned no workflow runs for that SHA at checkpoint time; do not treat CI as green.
+- The current runtime files were inspected through GitHub, but this session has no exact local checkout or verified bootstrap bundle mounted. Per local-first policy, no executable source was changed and no local tests/builds are claimed. Existing hosted evidence belongs to its recorded historical SHAs only.
+- PR #8 remains the single Draft integration candidate; `main` must remain unchanged. No provider endpoint, paid service, production key, anchor service, dependency install or worker execution was enabled.
+- **Next action:** restore the exact `codex/cognitive-development` checkout from the current bootstrap artifact and verify its checksum; implement the predicate/outcome types and validator in the existing `read_workflow.py` / `task_contract.py` path, then adapt the existing executor and SQLite checkpoint flow. Run the focused read-workflow/task-contract/orchestrator recovery tests first, then the bounded cross-workstream suite and exact-head Windows/security + Android CI. Keep S1 open until the acceptance matrix in the design document passes; keep F3 closed.

@@ -2223,7 +2223,6 @@ def test_file_action_graph_rejects_a_move_when_owner_requested_copy(conversation
     assert "لم أنفذ أي تغيير" in conversation.events[-1]["text"]
 
 
-
 def test_file_action_resume_previews_only_remaining_steps_and_cleans_payload_on_success(
     conversation, tmp_path
 ):
@@ -2524,6 +2523,35 @@ def test_mixed_workflow_resume_reconciles_completed_write_and_runs_only_remainin
     assert conversation.db.get_mixed_workflow_resume(session_id, child["id"]) is None
 
 
+def test_mixed_workflow_resume_rejects_unverified_task_contract_without_pending_writes(
+    conversation, tmp_path
+):
+    from yaa_lite.agent.workflow_graph import parse_workflow_graph
+    from yaa_lite.security.manager import SecurityManager
+
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    security = SecurityManager(tmp_path / "mixed-unverified-security")
+    security.setup("synthetic unverified workflow passphrase")
+    conversation.db.attach_security(security)
+
+    nodes = parse_workflow_graph({"nodes": [
+        {"key": "inventory", "kind": "read", "tool": "files", "arguments": {}},
+    ]})
+    source_id = conversation.db.start_mixed_workflow_run(assistant.session_id, nodes)
+    assert source_id is not None
+    assert conversation.db.checkpoint_desktop_step(source_id, 1, "list_files", "pending")
+    assert conversation.db.checkpoint_desktop_step(source_id, 1, "list_files", "returned")
+    conversation.db.finish_desktop_run(source_id, "unverified")
+    assert conversation.db.unresolved_desktop_mutation(assistant.session_id) is None
+
+    assistant.text(f"/resume_mixed {source_id}")
+
+    assert assistant._approval is None
+    assert conversation.db.latest_desktop_run(assistant.session_id)["id"] == source_id
+    assert "لم أستأنف الخطة" in conversation.events[-1]["text"]
+
 def test_mixed_workflow_cancellation_prevents_next_step_after_current_checkpoint(
     conversation, tmp_path
 ):
@@ -2622,7 +2650,6 @@ def test_mixed_workflow_hides_read_results_if_access_is_revoked_mid_run(conversa
 
 
 
-
 def test_named_procedure_persists_exact_steps_and_requires_fresh_approval(conversation, monkeypatch):
     assistant = conversation.assistant
     conversation.settings.remote_desktop_enabled = True
@@ -2651,7 +2678,6 @@ def test_named_procedure_persists_exact_steps_and_requires_fresh_approval(conver
     assert new['version'] == 2 and new['revision'] != saved['revision'] and new['successful_runs'] == 0
     assistant.text('/forget_procedure morning')
     assert not conversation.db.reviewed_procedures(sid)
-
 
 
 
@@ -2733,7 +2759,6 @@ def test_named_read_graph_procedure_blocks_dependents_after_failed_read_but_runs
     run = conversation.db.latest_desktop_run(sid)
     assert run['state'] == 'failed'
     assert [step['state'] for step in run['steps']] == ['rejected', 'skipped', 'returned']
-
 
 
 def test_running_saved_procedure_does_not_clear_an_active_task_cancellation(conversation):
@@ -3041,7 +3066,16 @@ def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(
     assert [run['uncertain_step'] for run in runs] == [1, None]
     details = assistant.recovery_task_snapshot(parent)
     assert details['continuation_id'] == str(child)
-    assert assistant.recovery_task_snapshot(child)['steps'][0]['tool'] == 'list_windows'
+    child_snapshot = assistant.recovery_task_snapshot(child)
+    assert child_snapshot['steps'][0]['tool'] == 'list_windows'
+    assert child_snapshot['resume_kind'] == 'inventory'
+    assert details['resume_kind'] is None
+    assert assistant.recovery_task_snapshot(uncertain)['resume_kind'] is None
+    assistant._active_inventory_runs.add(child)
+    try:
+        assert assistant.recovery_task_snapshot(child)['resume_kind'] is None
+    finally:
+        assistant._active_inventory_runs.remove(child)
     assert [item['id'] for item in assistant.recovery_queue_snapshot()['items']] == [str(uncertain), str(child)]
     assert assistant.recovery_task_snapshot(db.latest_desktop_run(other)['id']) is None
     assistant.text('/task_queue')
@@ -3053,3 +3087,41 @@ def test_task_queue_prioritizes_uncertain_writes_and_shows_only_current_lineage(
     assert report not in repr(db.recent_messages('hammer', session_id=session))
     reopened.update_session(session, is_private=True)
     assert reopened.desktop_recovery_queue(session) == []
+
+
+@pytest.mark.parametrize("encrypted", [False, True])
+def test_recovery_checkpoint_keeps_earliest_uncertain_write_outside_recent_steps(tmp_path, encrypted):
+    from yaa_lite.security.manager import SecurityManager
+
+    security = None
+    if encrypted:
+        security = SecurityManager(tmp_path / 'security')
+        security.setup('', mode='none')
+    path = tmp_path / 'checkpoint.sqlite3'
+    store = ChatDB(path, memory_security=security)
+    session = store.create_session('hammer')
+    run = store.start_desktop_run(session)
+    assert store.checkpoint_desktop_step(run, 1, 'list_windows', 'pending')
+    assert store.checkpoint_desktop_step(run, 2, 'type_text', 'unknown')
+    for step in range(3, 13):
+        assert store.checkpoint_desktop_step(run, step, 'list_windows', 'returned')
+    store.close()
+
+    reopened = ChatDB(path, memory_security=security)
+    try:
+        checkpoint = reopened.desktop_run_checkpoint(session, run)
+        assert checkpoint['uncertain_step'] == 2
+        assert checkpoint['step_count'] == 12
+        assert checkpoint['returned_count'] == 10
+        assert [step['step'] for step in checkpoint['steps']] == list(range(5, 13))
+        assert checkpoint['before'] == 5
+        older = reopened.desktop_run_checkpoint(session, run, before=checkpoint['before'])
+        assert [step['step'] for step in older['steps']] == list(range(1, 5))
+        assert older['before'] is None
+        assert older['uncertain_step'] == checkpoint['uncertain_step']
+        other = reopened.create_session('hammer')
+        assert reopened.desktop_run_checkpoint(other, run) is None
+        reopened.update_session(session, is_private=True)
+        assert reopened.desktop_run_checkpoint(session, run) is None
+    finally:
+        reopened.close()

@@ -88,10 +88,10 @@ Ownership is scoped to this integration batch. Shared contracts are reviewed bef
 | --- | --- | --- | --- |
 | Agent 1 — Intelligence and Cognitive Architecture | Provider contracts, reasoning, context, semantic/episodic memory, planning, tool selection and continuity | Audit provider abstraction and obtain a real trusted local embedding/model evaluation path | Assigned as a workstream; no independent agent process is claimed in this session |
 | Agent 2 — Autonomous Software Factory | Requirements-to-plan, project scaffolding, code generation, test/debug loop, build/package and documentation | Audit existing workflow/task graph and identify sandboxed build/packaging gaps | Assigned as a workstream; no independent agent process is claimed in this session |
-| Agent 3 — Platforms, Cloud and Infrastructure | Windows, Android, relay/cloud, secure transfer, deployment, monitoring and CI | Audit post-merge Windows/Android evidence and external device/relay acceptance gaps | Assigned as a workstream; no independent agent process is claimed in this session |
+| Agent 3 — Platforms, Cloud and Infrastructure | Windows, Android, relay/cloud, secure transfer, deployment, monitoring and CI | Track exact-head Windows/Android CI, physical-device/relay acceptance gaps and the single final post-merge verification | Assigned as a workstream; no independent agent process is claimed in this session |
 | Central supervisor — ChatGPT | Shared contracts, dependency ordering, review, integration, regressions, evidence and publication | Maintain one checkpoint and prevent overlapping implementation | Active supervisory role; no claim of three parallel native workers |
 
-Publication policy: develop on `codex/cognitive-development`; publish coherent verified batches to `main` through reviewed PRs, normally every 20 minutes (15–30 minute allowed window). No force-push or unverified source publication.
+Publication policy (latest owner instruction): keep all code, tests, fixes and documentation on `codex/cognitive-development`; push coherent verified checkpoints to that branch only. Do not merge individual milestones or create intermediate PRs to `main`. Keep PR #8 Draft as the candidate for one final reviewed integration PR. Merge to `main` once only after the entire project meets F0–F6 and every required platform, physical-device, independent security, exact-head CI, review and branch-protection gate. Never push directly to `main` or force-push. The 20-minute cadence is for development-branch checkpoints, never partial main merges.
 
 ## الدفعة المحلية الأولى من d99809d
 
@@ -183,3 +183,65 @@ The signed-catalog verifier and caller-supplied SPDX LicensePolicy are now merge
 
 
 Strict SPDX parser follow-up: verify the pinned `license-expression==30.4.4` / `boolean.py==5.0` integration against SPDX List 3.26, exception-aware allowlisting, unknown-ID rejection, pip-audit and exact-head Windows/Android CI. Do not reuse the earlier `01468df` CI result for this new code/dependency head.
+
+## 2026-12-07 — current supervised workstream state
+
+| Workstream | Current verified state | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider/memory foundation retained; no new live-provider quality claim in this batch | Real provider and Arabic/multilingual quality evaluation | No live credentials or measured quality acceptance claimed |
+| Autonomous Software Factory | F0–F2.1 inert foundations, artifact-aware catalog v2, trust bundle, publisher preparation; bounded PyPI/OSV refresh orchestration added locally | Publish source-refresh batch, exact-head CI, then operational publisher/key/anchor design and F3 | No package downloads, installation or generated-code execution |
+| Platforms, Cloud and Infrastructure | Existing Windows/Android hosted CI remains green on code head `64aacf8` | Re-run exact-head CI for the new source SHA; physical device/network/audio checks remain | Hosted emulator/CI is not physical-device acceptance |
+| Central supervisor | Sequential review; no independent agent process claimed | Maintain exact SHA, evidence, PR and handoff; continue next unblocked gate | No fabricated parallel-agent or Codex local-execution claims |
+
+## 2026-12-07 — exact-head CI and API export review update
+
+| Workstream | Verified state | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Autonomous Software Factory | `2b05ff2` source-refresh orchestration passed exact-head Windows (1,533 passed, 3 skipped) and Android CI; public package export correction is locally tested (124 focused / 360 combined) | Publish export correction and rerun exact-head platform CI; continue production publisher/key/anchor design and F3 | No remote catalog upload, package install or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows installer and Android Debug/unsigned Release artifacts built; API 35 emulator launched MainActivity | Physical Windows/Android/network/audio acceptance remains | CI artifacts are unsigned; emulator is not physical-device acceptance |
+| Central supervisor | Sequential repository review; no independent agent or Codex execution claimed | Keep evidence and PR handoff current; continue next unblocked gate | No claims beyond recorded tests/CI |
+
+## 2026-12-07 — exact-head CI acceptance update
+
+| Workstream | Verified state | Next gate | Boundary |
+| --- | --- | --- | --- |
+| Autonomous Software Factory | \`a26b51d\` public refresh API export; exact-head Windows 1,534 passed / 3 skipped and Android CI passed | Remote publisher/refresh, root/signer custody, genuine independent anchor and F3 security review | No package installation or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows installer and Android Debug/unsigned Release built; Android API 35 emulator launched MainActivity | Physical Windows/Android and live provider/network/browser/audio acceptance | CI artifacts unsigned; emulator is not physical-device acceptance |
+| Central supervisor | Exact-head local checkout and wheelhouse verified; 124 focused / 360 combined tests passed | Maintain current handoff and continue remaining acceptance gates | No independent agent/Codex execution claimed |
+
+## 2026-12-07 — current F3 continuation after anchor conformance
+
+| Workstream | Current verified state | Next bounded gate | Acceptance boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider/runtime/memory foundations retained; no new live-provider quality claim in this batch | Continue the highest-value unblocked cognitive task after the F3 protocol checkpoint | No live credentials or real-model relevance acceptance claimed |
+| Autonomous Software Factory | F0–F2.1 inert/trusted-catalog foundations retained; F3 includes authenticated worker channel, publication journal, POSIX/Windows host quarantine and a provider-neutral anchor conformance harness | Complete exact-head CI for the 32-client conformance stress follow-up, then define the Hyper-V/VSOCK lifecycle broker contract | No production CAS provider, worker registration, dependency install or generated-code execution |
+| Platforms, Cloud and Infrastructure | Exact-head Android CI passed; Windows/security CI for the anchor harness passed on parent `2ee8a81`; 32-client follow-up remains local | Verify exact-head Windows/security for the follow-up, physical Windows/Android, Hyper-V availability, browser/network/voice and signing acceptance | Hosted CI/emulator is not physical-device or production-release acceptance |
+| Central supervisor | Sequential ChatGPT/repository-tool supervision; no independent agent process claimed | Maintain one Draft PR #8, exact-SHA evidence and resumable handoff | No fabricated Codex credit use, parallel agents or production readiness |
+
+The SQLite adapter is test-only. The current read/CAS interface still lacks a signed provider receipt, independent monotonic witness and rollback-monitor proof. No provider is selected or deployed, and no paid infrastructure is authorized.
+
+## 2026-12-07 — F3 signed receipt and lifecycle reducer exact-head update
+
+| Workstream | Current verified state | Next bounded gate | Acceptance boundary |
+| --- | --- | --- | --- |
+| Intelligence and Cognitive Architecture | Existing provider/runtime/memory foundations retained; no new live-provider quality claim | Continue next unblocked cognitive milestone after F3 protocol work | No live credentials or real-model relevance acceptance claimed |
+| Autonomous Software Factory | Signed Ed25519 worker-run receipt verifier and pure VM lifecycle reducer published at 838ce711; Windows/security 1,680 passed / 17 skipped and Android CI passed | Verify exact-head CI for the signed-provider adapter conformance harness; then host broker adapter in a supported Windows/Hyper-V environment | No production CAS provider, independent witness, VM, backend registration or generated-code execution |
+| Platforms, Cloud and Infrastructure | Windows Setup and Android Debug/unsigned Release artifacts built and hashes verified; API 35 emulator MainActivity started | Physical Windows/Android, Hyper-V, live provider/network/browser/audio and production signing acceptance | CI/emulator is not physical-device or production-release acceptance |
+| Central supervisor | Exact source checkout and pinned wheelhouse verified; local 502-test broad regression and exact-head hosted CI recorded | Maintain one Draft PR #8, exact-SHA evidence, six-run retention and resumable handoff | No independent agents or Codex execution claimed |
+
+The signed SQLite adapter is test-only. Production provider selection, credentials, independent witness/monitor and paid infrastructure remain unapproved. Keep the built-in backend registry empty and execution disabled.
+
+
+## 2026-12-07 — Supervisor checkpoint after exact-head CI
+
+| Workstream | Verified state | Next gate |
+| --- | --- | --- |
+| Intelligence/cognitive | Existing provider, memory and lexical retrieval foundations retained; synthetic lexical probe 12/12 only | Real multilingual model/embedding evaluation with authorized provider/model and reproducible dataset |
+| Autonomous factory | F0–F2.1 foundations retained; F3 measurement, worker receipt, anchor protocol and lifecycle reducer remain prototypes | Real Windows Hyper-V/VSOCK broker, independently operated monotonic anchor/witness and rollback recovery, independent security review |
+| Windows/Android | Windows full CI 1,694 passed/15 skipped and setup artifact; Android tests/lint/debug/unsigned release/API 35 emulator passed | Physical Windows/Android acceptance, live relay/network/browser/audio and authorized signing |
+| Supervisor | Exact branch checkout and pinned wheelhouse restored; local F3 32/4, factory+ZIP+file+backup 508/10, cleanup 16 passed | Keep PR #8 Draft; continue only tasks that do not require unavailable host/provider/reviewer |
+
+No independent agent process, paid provider, production anchor, Hyper-V VM or physical-device acceptance is claimed.
+
+## 2026-12-10 — Sequential S1 batch
+Intelligence: fixed-count read iteration and receipt fail-closure implemented/tested. Platform: exact base hosted CI verified; new CI required. Factory: F3 execution remains disabled. Central supervisor coordinated sequentially; no independent agents or Codex execution claimed.

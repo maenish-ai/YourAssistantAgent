@@ -350,3 +350,652 @@ The default build backend is unavailable. No network/dependency acquisition, pac
 ### فتح سجل المهمة من قائمة أندرويد
 
 نجح 209 اختبارات وتُخطّي 6 في `test_remote_service.py` و`test_relay.py` و`test_home_hosting.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. تغطي الاختبارات فتح سجل المتابعة، ورفض السجلات خارج المحادثة، وقراءة التفاصيل عبر الوسيط أثناء انشغال عامل الأوامر. نجح بناء الدفعة السابقة `db90b4a` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47546836189) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47546836192).
+
+### لقطة متسقة لتفاصيل المهمة
+
+نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. يغطي الاختبار إعادة فتح سجل مهمة من 12 خطوة على قاعدة عادية وقاعدة مشفّرة، وإبراز الخطوة الثانية غير المحسومة رغم خروجها من قائمة آخر ثماني خطوات، ومنع القراءة عبر محادثة أخرى أو خاصة.
+
+### التنقل في سجل المهام الطويل
+
+نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجح `gradlew --offline :app:testDebugUnitTest`. تتحقق الاختبارات من الصفحات دون تكرار على قاعدة عادية ومشفّرة، ومن تمرير طلب الصفحات عبر الوسيط. نجح بناء الدفعة السابقة `6ff825c` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47568224986) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47568225094).
+
+### ربط سجل الاسترجاع بطلب المعاينة
+
+نجح 246 اختبارًا في `test_remote_service.py` و`test_relay.py` و`test_workflow_graph.py`، ونجحت اختبارات Android عبر `gradlew --offline :app:testDebugUnitTest`. يغطي الفحص إظهار خيار المعاينة لسجل حصر غير مكتمل وإخفاءه للحالات النشطة وذات المتابعة والكتابة غير المحسومة. نجح بناء الدفعة السابقة `a71b265` على [ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47613618074) و[أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47613618084).
+
+
+## 2026-12-06 — exact-head hosted CI for `95e1080`
+
+Development source: [`95e1080d1387f3a1f2307649b1a73788d6ffaff5`](https://github.com/maenish-ai/YourAssistantAgent/commit/95e1080d1387f3a1f2307649b1a73788d6ffaff5) on `codex/cognitive-development`.
+
+### Windows and security
+
+- [Workflow 47614695366](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366): **1,436 passed, 3 skipped, 0 failed**.
+- Startup/application checks, Python tests and Windows packaging succeeded.
+- `pip-audit`: no known vulnerabilities; Bandit: no findings at configured thresholds; `compileall` and `actionlint` passed.
+- Windows Setup artifact [15973131518](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695366/artifacts/15973131518): 55,228,655 bytes; GitHub artifact digest `sha256:bf4478615705b34fd01855c4a52958535ec0108ec0cb3016058d809dbbd1fd78`.
+
+### Android
+
+- [Workflow 47614695333](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333): Gradle unit tests, lint, Debug and unsigned Release builds passed; API 35 emulator installed the app and started `MainActivity`.
+- Android unsigned Release artifact [15973395198](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973395198): 127,338,762 bytes; digest `sha256:3e4d914e361bb808b71f07920e11cdc37437abbd5cf0c1c287603aba5d993de3`.
+- Android Debug artifact [15973245845](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47614695333/artifacts/15973245845): 128,870,877 bytes; digest `sha256:c5e781da9c303857d06a07dabc8bdce23bb06f5489b011e04f2674ec3108cc65`.
+
+These results are for the exact SHA above and are hosted CI evidence. Release artifacts are unsigned. Emulator startup is not physical-device acceptance. No local test execution, live-provider acceptance, independent security review or production-readiness claim is made by this record.
+
+
+### Documentation-only continuity commit — `d4f0c20`
+
+Commit [`d4f0c201c39fae69e8f9a6474dd30573b998af3f`](https://github.com/maenish-ai/YourAssistantAgent/commit/d4f0c201c39fae69e8f9a6474dd30573b998af3f) changes documentation only; the runtime/test source remains the code-bearing parent `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. The completed run IDs and artifact digests above therefore describe the code-bearing parent. Fresh PR workflows for the documentation-only head were `47617814127` (Windows/security) and `47617814120` (Android), both in progress at the time of this note; check their final status separately.
+
+
+### Continuity documentation commits
+
+The commits `d4f0c201c39fae69e8f9a6474dd30573b998af3f` and `a9bae8839e8c2646365a298a62e83c23df6a7f6a` changed documentation only. The runtime/test source remains at code-bearing commit `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. The completed test evidence above applies to that code-bearing source. Re-query Windows/security and Android PR workflows for the live branch head after the most recent docs-only commit; do not infer green status from the parent commit.
+
+
+## 2026-12-06 — master prompt documentation consolidation
+
+This commit consolidates the master prompt, workspace bootstrap and handoff rules only. It changes no application source or test code. The last verified code-bearing/tested source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Before this documentation batch, PR #8 head was `99fb4eb0ae29dda549932c2d5fff3132999c0293`, with Windows/security workflow `47617946007` and Android workflow `47617946017` in progress. Do not claim the new head is green until its exact-head Windows/security and Android workflows complete successfully.
+
+
+### 2026-12-06 — master prompt cleanup and exact-head CI
+
+The canonical master-prompt consolidation and formatting cleanup are documentation-only; no application or test source changed. Pre-cleanup PR head: `975a9ebff99e592f477267807edd8bd0a59da686`. Its Windows/security run `47618570758` and Android run `47618570727` were in progress. The last verified code-bearing/tested source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Verify the new exact-head workflows before describing the current PR head as green.
+
+
+## 2026-12-06 — milestone-to-main publication policy (documentation only)
+
+This change records the owner's standing instruction to integrate each independently accepted major milestone through a reviewed PR to `main`, without waiting for final project completion. A milestone may merge only after exact-head tests/CI, acceptance criteria, required reviews and branch-protection checks pass. Post-merge `main` build/smoke checks and the merge SHA must be recorded. This policy update itself changes documentation only; no application or test source was changed. The pre-update PR head was `b85f8ae6872a2977593be6c1d6b8f46f3bca32af`; Windows/security run `47618696476` and Android run `47618696439` were in progress. Verify the new exact-head runs after this commit.
+
+
+### 2026-12-06 — milestone publication approval boundary clarification
+
+Documentation-only clarification to avoid ambiguity between the owner's standing authorization for normal GitHub milestone PR merges and the separate approval required for public product releases/deployments or other sensitive external actions. Previous head `b85f8ae`: Windows/security `47618696476` and Android `47618696439` succeeded. Pre-clarification head `265f02f`: Windows/security `47619305686` and Android `47619305715` were in progress. New exact-head runs must be checked after this update.
+
+
+## 2026-12-06 — exact-head PR #8 hosted CI: `ee8eb7e65d5cccebe06d6a2896c873aae528df40`
+
+The following runs completed successfully on the exact PR/development head shown above. They supersede earlier notes that these workflows were still in progress.
+
+### Windows and security
+
+- [Workflow 47619391505](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505): **1,437 passed, 2 skipped, 0 failed**.
+- Dependency/static-security job succeeded, including `pip-audit --strict`, Bandit at the configured thresholds, Python `compileall` and `actionlint`.
+- Windows app startup self-test, current Python test suite, packaged EXE startup, Inno Setup installer and SHA-256 sidecar generation succeeded.
+- Authenticode signing was skipped; the installer is not a signed production release.
+- Windows Setup artifact [15975380835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391505/artifacts/15975380835): 55,228,713 bytes; GitHub artifact digest `sha256:ab6300d9c237fdb4176bfc76530a12ef91843caec78b444ceb95ef9b2dc89256`.
+
+### Android
+
+- [Workflow 47619391466](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466): Gradle unit tests, lint, Debug and unsigned Release builds succeeded; API 35 emulator installed and started the application.
+- Android release signing and signed release upload were skipped because no release key was configured.
+- Android unsigned Release artifact [15974732189](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974732189): 127,338,762 bytes; GitHub artifact digest `sha256:4c4ec765c33f10240e5d0ceb1433c7591f17564045aaa3af846317b28ae24133`.
+- Android Debug artifact [15974619019](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47619391466/artifacts/15974619019): 128,870,878 bytes; GitHub artifact digest `sha256:e867f90c101cbe6b011ff83f2f5ca60d905c67835119f96bcb8b5eb54b1c01a6`.
+
+### Scope and limitations
+
+- Both runs identify `ee8eb7e65d5cccebe06d6a2896c873aae528df40` on `codex/cognitive-development`; evidence is exact-head hosted CI, not evidence transferred from an older SHA.
+- Emulator startup is not physical Android acceptance. No physical-device, live-provider, production-signing or independent security-review claim is made.
+- The current PR #8 code diff was reviewed; no obvious blocking issue was found by static review. PR #8 remains Draft pending its documented acceptance, including owner physical-device checks.
+- The latest code-bearing source is `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; the exact head above is documentation-only relative to that source.
+
+
+## 2026-12-06 — exact-head hosted CI for `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`
+
+Development branch: `codex/cognitive-development`. This was a documentation-only head; the last code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Windows and security
+
+- [Workflow 47624651731](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731): **1,435 passed, 4 skipped, 0 failed**.
+- Source startup self-test, text-only UI/extension syntax, Python suite, bilingual lexical-memory acceptance probe and cloud-only runtime payload check passed.
+- Windows app-folder build, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Security job: `pip-audit` reported no known vulnerabilities; Bandit reported no issues at configured thresholds; `compileall` and `actionlint` passed.
+- Windows Setup artifact [15977286638](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651731/artifacts/15977286638): 55,232,608 bytes; digest `sha256:2bcda83322ebde0125a12afd20da2e91a145e9fd4c10f5157c114d5dd452206f`.
+
+### Android
+
+- [Workflow 47624651743](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743): Gradle `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` and `:app:assembleRelease` passed.
+- API 35 emulator installed and launched `ai.maenish.yourassistant/.MainActivity`.
+- Android Debug artifact [15977032991](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15977032991): 128,870,877 bytes; digest `sha256:42f6d69cd72c90421b8e10fd4e16c149a7f4528c6f67b40da579264eedb5594a`.
+- Android unsigned Release artifact [15976958577](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47624651743/artifacts/15976958577): 127,338,762 bytes; digest `sha256:7d0988e1eb8b075ab411e5b12fd95358c0c1505ab40b2d5f145c91e3590f8cb6`.
+
+### Evidence limits
+
+- Both workflows completed successfully on the exact SHA `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`; no evidence was transferred from a different head.
+- The Windows artifact is unsigned; the Android Release artifact is unsigned because no release key was configured.
+- API 35 emulator startup does not equal physical-device acceptance. No local Windows/Android execution, live-provider acceptance or independent security review is claimed.
+- GitHub Actions artifacts expire 2027-01-05.
+
+
+## 2026-12-06 — exact-head hosted CI for `244bf441dc6bde7c1be9f54bedafd75d78fde682`
+
+This documentation-only development head completed both hosted workflows successfully. The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Windows and security
+
+- [Windows/security workflow 47626673142](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673142): **1,436 passed, 3 skipped, 0 failed**.
+- `pip-audit` reported no known vulnerabilities; Bandit reported no issues at configured thresholds; Python `compileall` and `actionlint` passed.
+- Application startup checks, app-folder packaging, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Authenticode signing of the application and Setup EXE was skipped; do not describe the Windows artifact as production-signed.
+- Windows Setup artifact [15978282215](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673142/artifacts/15978282215): 55,233,151 bytes; GitHub digest `sha256:5ea0302f6918a6d20bb6b3b42626b87f6b6657e7524187013944d2c4a85a5fb3`.
+
+### Android
+
+- [Android workflow 47626673174](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174): Gradle `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` and API 35 emulator startup of `MainActivity` passed.
+- Android release signing and signed release upload were skipped because no release key was configured.
+- Android Debug artifact [15977672485](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174/artifacts/15977672485): 128,870,879 bytes; digest `sha256:6df388457df03fd252eb6caae3ed837ca078322674167d31a649fc9045ee2cae`.
+- Android unsigned Release artifact [15977851998](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47626673174/artifacts/15977851998): 127,338,762 bytes; digest `sha256:ab181ec8a8241f92b4673ea86bcf866ca713e9f00c18bc9b34c4f34e47a93713`.
+
+### Evidence limits
+
+- Both workflows ran and completed successfully on exact development head `244bf441dc6bde7c1be9f54bedafd75d78fde682`.
+- These are hosted CI and emulator results, not local Windows execution, physical-device acceptance, live-provider validation, production signing or independent security review.
+- The artifacts expire 2027-01-05.
+
+
+## 2026-12-06 — exact-head hosted CI for `36502651588c7458168c746a43b50824b928d93e`
+
+This documentation-only head completed all Windows/security and Android hosted workflows successfully. The latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+### Windows and security
+
+- [Workflow 47628369982](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982): **1,436 passed, 3 skipped, 0 failed**.
+- `pip-audit` reported no known vulnerabilities; Bandit reported no issues at configured thresholds; `compileall` and `actionlint` passed.
+- Source startup checks, lexical-memory acceptance probe, cloud-only runtime payload check, app-folder build, packaged EXE startup, Inno Setup installer and SHA-256 generation passed.
+- Authenticode signing of the application EXE and Setup EXE was skipped; this is not a production-signed release.
+- Windows Setup artifact [15978976977](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369982/artifacts/15978976977): 55,231,599 bytes; GitHub digest `sha256:c2dbdba92c9fe8e6bfa5e06665fa600c443b8895b1605b66b6990e06b434cf52`.
+
+### Android
+
+- [Workflow 47628369981](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981): Gradle `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` and API 35 emulator startup passed.
+- Android release signing and signed release upload were skipped because no release key was configured.
+- Android Debug artifact [15978369560](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15978369560): 128,870,876 bytes; digest `sha256:07fd18b565c369d3b1fdc38cf54fee392a6c515274c59ac337bc0bb497596ddc`.
+- Android unsigned Release artifact [15979141058](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47628369981/artifacts/15979141058): 127,338,762 bytes; digest `sha256:f0c2174a5702d472c39268670c51739be43d0b21d2b221b7d174d09bf3945480`.
+
+### Evidence limits
+
+- All jobs completed successfully on exact development head `36502651588c7458168c746a43b50824b928d93e`.
+- These are hosted CI and emulator results, not local Windows execution, physical-device acceptance, live-provider validation, production signing or independent security review.
+- Artifacts expire 2027-01-05.
+
+
+
+## 2026-12-06 — latest live head `9d8761b87fe44907d2699d2e8b90350acf7419ac`
+- Android [47652674785](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674785): success; Gradle tests/lint, Debug/Release builds and API 35 emulator startup passed. Release signing/upload skipped (no configured key).
+- Windows [47652674670](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47652674670): failed at `tests/test_packaging_branding_v143.py::test_android_and_windows_have_separate_nonduplicated_workflows`; **1,436 passed, 1 failed, 2 skipped**. The test hard-codes exactly two workflow files and fails because the new legitimate `bootstrap-development-checkout.yml` is present. Packaging/installer steps were skipped after the test failure; no Windows installer artifact is claimed for this head.
+- Windows dependency/static-security job passed. The platform workflow-list test must be relaxed to require both platform workflows and validate their separation without rejecting the bootstrap workflow.
+
+
+## 2026-12-06 — workflow inventory regression fixed; exact-head CI green
+
+
+- Code-bearing head: `b4e35a657fde6a890391ec2df9a02639b75e8fc9` on `codex/cognitive-development`. The only non-document change since the restored source snapshot `9d8761b87fe44907d2699d2e8b90350acf7419ac` is `tests/test_packaging_branding_v143.py`.
+- Fixed the brittle inventory assertion: require `build-android.yml` and `build-windows.yml`, read those workflows by name, and permit independent workflows such as `bootstrap-development-checkout.yml`. No workflow was removed.
+- Local focused packaging/branding tests: 4 passed. Local factory suite: 126 passed. Full local Linux suite: 1,426 passed, 13 skipped, 1 third-party pytest deprecation warning. `launcher.py --self-test`, both browser-extension Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows run `47665155873` (run 533): success. Python suite: 1,437 passed, 2 skipped. Dependency audit: `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues. Startup self-test, cloud-only payload check, packaged EXE startup check, installer build and SHA-256 generation all passed.
+- Windows artifact `15994393800` (`YourAssistantAgent-Windows-Setup-v6.0.0`): 55,224,421 bytes; uploaded archive SHA-256 `2f9e0ff95861b51eb8b8b93adc7e7623470f199e3a99af1c0458e551d0f01363`. Downloaded and re-hashed the archive; digest matched. Inner installer EXE SHA-256 `373aca9210d0c095d0155e032bbb6a4909e996591712307614e9293dfc811baf` matched its sidecar. Authenticode signing was skipped; this is not a signed production release.
+- Exact-head Android run `47665155869` (run 456): success. Gradle tests, lint, build and Android 35 emulator startup smoke test passed. Debug artifact `15994148716` archive SHA-256 `c874239061295e85a7426488fa7cfde200e26450336140996eb786b69f8b8d8c`; unsigned release artifact `15994651097` archive SHA-256 `19fe0395e3da450b38341e81362eb2cfae11dc8af96995e7ffd58399e3cf5e8c`. Both downloaded archives matched GitHub artifact digests and both APK ZIPs passed integrity checks.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release was performed. Physical-device acceptance and signing remain open.
+- Next: continue F2.1 with artifact-specific PyPI metadata, authoritative PyPI/OSV ingestion and an independently protected anti-rollback/equivocation anchor; then F3 OS isolation and remaining platform acceptance. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+
+## 2026-12-06 — PyPI/OSV parser local evidence; hosted CI pending
+
+
+- Code-bearing branch head: `937891687e6b08046ad65e0b15a3e864ec5814c9` (PR #8 remains Draft). Added `src/yaa_lite/factory/catalog_sources.py`, public SPDX expression normalization, factory exports, and 22 parser/collector tests.
+- PyPI parser: strict bounded JSON, duplicate-key rejection, exact files.pythonhosted.org HTTPS URL validation, per-artifact file and Core Metadata SHA-256, Core Metadata 2.4–2.6, exact normalized Name/Version, mandatory SPDX License-Expression, and duplicate filename/URL/digest rejection. Legacy project-level License is not used.
+- Lock matching now has a pure helper that resolves exact normalized name/version/SHA-256 to one artifact and rejects yanked artifacts.
+- OSV querybatch collector validates result counts and advisory IDs, follows per-query page tokens with a 32-page cap, records response hashes, and fails closed on incomplete pagination. Reconciliation reports clear only when both complete sources are empty; mismatches or incomplete evidence remain unknown.
+- The parser performs no network I/O, archive download, installation, or code execution. HTTP/TLS/redirect allowlisting, source retrieval timestamps, OSV alias-detail reconciliation, signed schema v2, publisher key custody, and an independently protected anti-rollback anchor are not implemented yet.
+- Local validation: 22 new tests passed; all factory tests: 148 passed; full Linux suite: 1,448 passed, 13 skipped, 1 third-party pytest warning. `launcher.py --self-test`, browser-extension Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows and Android CI for `937891687e6b08046ad65e0b15a3e864ec5814c9` was triggered and is pending/in progress at this checkpoint. Do not claim hosted CI success until both workflows complete.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; no merge or release. Keep dependency acquisition and execution disabled until the signed artifact-level catalog, anti-rollback/equivocation protection and F3 OS isolation are implemented and accepted.
+
+
+## 2026-12-06 — exact-head PyPI/OSV parser validation
+
+
+- Code-bearing head: `c8d1c5a635219c9de44ba7090558c16e9cd31824`. `catalog_sources.py` adds bounded, strict PyPI release parsing with artifact-specific Core Metadata sidecar hash verification and SPDX License-Expression checks; exact lock name/version/SHA-256 matching rejects yanked artifacts. OSV querybatch parsing follows per-query pagination, hashes source responses, and leaves incomplete or disagreeing source evidence unknown.
+- The source parser remains deliberately offline: no HTTP client, archive download, package installation or execution. Publisher timestamps/provenance envelope, redirect-safe transport, OSV alias-detail reconciliation, signed schema v2, protected signing-key custody and independent anti-rollback/equivocation anchor remain open.
+- Local Linux full suite: 1,451 passed, 13 skipped. Factory suite: 151 passed. New PyPI/OSV parser and bounds tests passed. Launcher self-test, Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows run `47670350977`: success; Python suite `1,461 passed, 3 skipped`; `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint passed; startup self-test, cloud-only check, packaged EXE startup, installer build and SHA-256 generation passed.
+- Windows artifact `15996772286`, 55,225,489 bytes: archive SHA-256 `769c43a6e63402495d5481f830eeb2fd0dc0aaf6219ad315b3625743d6570a70`. Downloaded archive hash matched. Inner installer EXE SHA-256 `46f1e461d1b0b313011af1b8ab8a67030a085489b340093a5628e97c2b556215` matched its sidecar. The installer is not Authenticode-signed.
+- Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
+- Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+
+## 2026-12-06 — exact-head F2.1 acquisition/alias batch: 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2
+
+### Windows/security
+- Workflow [47675691932](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691932): all jobs succeeded; Python suite **1,501 passed, 2 skipped**.
+- Dependency/static-security job completed successfully, including pip-audit --strict, Bandit, compileall and actionlint.
+- Windows startup, packaging, packaged EXE startup and Inno Setup succeeded.
+- Setup artifact [15999270338](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691932/artifacts/15999270338): 55,221,639 bytes; SHA-256 15354d168bb8f58c398e3e938dfb7d58c3c3145996d962b66682e1ba8acb4bbd. Unsigned.
+
+### Android
+- Workflow [47675691911](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911): all jobs succeeded; Gradle build/checks and API 35 emulator startup passed.
+- Debug artifact [15998782521](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911/artifacts/15998782521): 128,870,883 bytes; SHA-256 d1bbb7bd6147ab6892f19503d59203223dc0cf2234e652d19437d8bfca918a4a.
+- Unsigned Release artifact [15997909197](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47675691911/artifacts/15997909197): 127,338,762 bytes; SHA-256 01ef6f605aa4929a74d5a817e742703fc6f54086b9581737ee946aea725def41.
+
+### Scope and evidence limits
+- Exact branch/PR head: 8c54ee18f02945ed1dd7786bcb9ad52a17795cc2; both workflow runs report this exact SHA.
+- F2.1 includes bounded PyPI artifact/Core Metadata parsing, redirect-safe PyPI/OSV transport, retrieval provenance, OSV alias resolution and cross-source reconciliation with focused tests.
+- These are hosted Windows/Android emulator results. No physical-device or independent security review is implied. Setup and Android Release artifacts are unsigned; artifacts expire 2027-01-05.
+- Package archives are not downloaded, dependencies are not installed, and generated/package code is not executed. F2.1 publisher v2, independently anchored anti-rollback/equivocation and F3 OS isolation remain open.
+
+
+## 2026-12-06 — artifact-specific catalog v2 candidate (exact-head CI passed)
+
+Tested source SHA: `53a33916bb98872a33a1b15e429470f7af0a1984` on `codex/cognitive-development` (PR #8, Draft).
+
+### Local exact-checkout validation
+- `PYTHONPATH=src python -m pytest -vv -o faulthandler_timeout=10 tests/test_factory*` — **201 passed** in 31.12s, 1 third-party pytest deprecation warning.
+- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot selection — **136 passed** in 22.76s, 1 third-party pytest deprecation warning.
+- `python -m compileall -q src relay_server`: passed.
+- `python launcher.py --self-test`: passed.
+- Browser extension `node --check` for `background.js` and `options.js`: passed.
+- Bootstrap wheelhouse SHA-256 manifest verification and `git diff --check`: passed.
+
+### Exact-head hosted verification
+- Windows/security workflow [47691435639](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47691435639): **success**. Windows suite: **1511 passed, 3 skipped** in 317.20s. Packaged startup self-test passed. `pip-audit --strict`, Bandit (`-lll -iii`), `compileall` and `actionlint` passed. The earlier ShellCheck `SC2035` issue in the bootstrap checksum command was fixed in this commit.
+- Android workflow [47691435610](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47691435610): **success**. Gradle build succeeded; API 35 emulator booted and `MainActivity` started. This is not a physical-device test.
+- Exact checkout bootstrap [47691430813](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47691430813): **success**. Checkout bundle artifact digest: `sha256:db667fc9a7008cce175c23fdd6f8a183859d8fa4a9b042ebe3dd307dc7e5f9e7`; pinned wheelhouse artifact digest: `sha256:bbaf33722a02e83c0d71428fab11afd31b4265810b5e7934aff44af267b69787`.
+
+### Build artifact SHA-256
+- Windows Setup v6.0.0: `sha256:ce51b54ef5971c8b92f34fbdeb60cc08aa8c87158343d5c8d84a620dfd5b8d9c`.
+- Android Debug v1.8.10: `sha256:3809e8348c295f5b7a87e1af24b6a4480b027d3958784c4b5459c604c8c46678`.
+- Android Unsigned v1.8.10: `sha256:4940ed1e47d450eb14e7477fb2abea2efec58817a84ed600ded6517c6afeec86`.
+
+The full Linux suite is not claimed. Physical Windows/Android device testing, live provider/network/browser/audio validation, production publisher/key custody, signed trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchor, F3 OS isolation and independent security review remain open. Dependency acquisition, installation and generated-code execution remain disabled.
+
+
+## 2026-12-06 — anchored catalog acceptance foundation
+
+Source changes are in development branch commits ending at 25a6f26defeeb0ab4f0389a0537cac7112c2f3e4 (PR #8 remains Draft).
+
+### Local focused tests
+- PYTHONPATH=src python -m pytest -q tests/test_factory*.py — 206 passed.
+- ZIP extraction recovery, file action graph, file-move recovery, general file tools, backup and backup-memory-snapshot — 136 passed.
+- python -m compileall -q src relay_server — passed.
+- python launcher.py --self-test — passed.
+- node --check browser_extension/background.js and node --check browser_extension/options.js — passed.
+- git diff --check — passed.
+- Full pytest -q tests --import-mode=importlib did not complete within the 300-second execution limit; it stopped during collection/execution progress. This is incomplete, not a test failure or full-suite pass.
+
+### Behavior covered
+- Encrypted local sequence/digest ledger, key derivation from unlocked app security, anchor CAS, exact-sequence idempotency, lower-sequence rollback rejection, same-sequence digest equivocation rejection, missing/unavailable anchor, interrupted write recovery and older encrypted profile-snapshot recovery.
+- Raw v2 and legacy v1 catalogs are blocked from dependency release; only anchor-receipted v2 can pass the release gate.
+
+### Hosted CI
+- Exact-head Windows workflow 47693766696 and Android workflow 47693766707 were in progress when this entry was prepared. Do not treat them as passed until both complete successfully on the exact tested head.
+- Prior hosted CI for source 53a33916bb98872a33a1b15e429470f7af0a1984 remains valid only for that earlier source SHA, not this new anchor implementation.
+
+### Remaining limits
+No production monotonic anchor adapter (TPM/secure hardware/independent witness), signed trust-bundle lifecycle, production signer custody/rotation/revocation, independent security review, physical device acceptance or F3 OS isolation is claimed. Dependency acquisition, installation and generated-code execution remain disabled.
+
+
+## 2026-12-06 — anchored v2 release-gate regression correction (local working-tree evidence)
+
+- Baseline source commit: `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69` on `codex/cognitive-development`; PR #8 remains Draft. The tested working tree adds only the two test-file changes described below. Patch SHA-256: `c726f98fdbea539d270006ac0483f6155810b28a9b71de72320a08db5f7c6bf3`.
+- Prior exact-head Windows/security run [47694086256](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694086256) on `6ca83ee6c0b53a75e60523dcc25e85e4728af52f`: **1,515 passed, 3 skipped, 2 failed**. The only failures were stale expectations in `tests/test_factory_trusted_catalog.py`; dependency/static-security checks passed. Android [47694086272](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694086272) succeeded on the same SHA.
+- Corrected the metadata-only v1 digest assertion and the v1 release-gate assertion; added an anchored-v2 artifact digest mismatch regression.
+- Local commands/results:
+  - `python -m pytest -q tests/test_factory_trusted_catalog.py tests/test_factory_catalog_v2.py` — **44 passed**.
+  - `python -m pytest -q tests/test_zip_extraction_recovery.py tests/test_factory_source_archive.py` — **52 passed**.
+  - `python -m pytest -q tests/test_factory*.py tests/test_zip_extraction_recovery.py tests/test_file_action_graph.py tests/test_file_move_recovery.py tests/test_general_file_tools.py tests/test_backup.py tests/test_backup_memory_snapshot.py` — **344 passed**.
+  - Python `compileall`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js`, and `git diff --check` — passed.
+- Bootstrap run [47694733421](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421) successfully exported the exact baseline checkout and offline test wheelhouse. Bundle artifact [16006493151](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421/artifacts/16006493151), bundle SHA-256 `683fde91cadf1a1d4663639c2b545de4ba0629f7fc2fe43a9e3de096ec5fbb2c`. Wheelhouse artifact [16006243010](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47694733421/artifacts/16006243010); its embedded SHA256SUMS manifest verified.
+- The local tests ran on Linux against the exact baseline checkout plus the patch, not on Windows. New exact-head Windows/Android CI must be verified after publication. No physical-device, live-provider, production-signing or independent security acceptance is claimed.
+
+## 2026-12-06 — local signed trust-bundle lifecycle candidate (not yet pushed)
+
+- Base source commit: `8b8a94b8c65ac9573702b7e5d5a80111562cae9b` on `codex/cognitive-development`; local worktree branch: `trust-bundle-work`. The changes in this section are local and uncommitted; no hosted CI result is claimed for them.
+- `python -m pytest -q tests/test_factory*.py` — **217 passed**.
+- `python -m pytest -q tests/test_factory*.py tests/test_zip_extraction_recovery.py tests/test_file_action_graph.py tests/test_file_move_recovery.py tests/test_general_file_tools.py tests/test_backup.py tests/test_backup_memory_snapshot.py` — **353 passed**.
+- Python `compileall`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js` and `git diff --check` — passed.
+- New coverage includes root-signed canonical bundle verification, root pin fingerprint/revocation and out-of-band root rotation, signer scope/validity/revocation, signer emergency rotation, namespaced bundle sequence/digest anti-rollback/equivocation, anchor-first crash recovery, stale trust-bundle/catalog receipt rejection and artifact SHA-256 mismatch blocking.
+- Prior hosted CI applies only to base `8b8a94b`: Windows/security run [47695577865](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577865) passed **1,518 tests, 3 skipped, 0 failed** in 271.88 seconds; Android run [47695577859](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47695577859) passed Gradle tests/lint/build and API 35 emulator startup. These results do **not** transfer to the uncommitted trust-bundle candidate.
+- A full Linux `pytest -q tests --import-mode=importlib` attempt on base `8b8a94b` timed out at the 300-second tool limit around 12% progress; it is not recorded as a test failure or pass. The bounded regression selection above completed.
+- No physical Windows/Android device test, production signing, live publisher, production root custody or real independent hardware/witness anchor is claimed. Exact-head hosted CI is required after publication.
+
+## 2026-12-06 — exact-head trust-bundle CI and local publisher-preparation candidate
+
+- Published trust-bundle commit: `3a8f46ecc46f62ec3a19d731d114607b5854c2ee` on `codex/cognitive-development`.
+- Windows/security exact-head run [47699219185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185): **1,528 passed, 2 skipped, 0 failed**. Windows Setup artifact [16007804724](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185/artifacts/16007804724), SHA-256 `0ae5e8ec87aa5aee74e8c8179f0c79a2679f18c76db70ff0deda467ef085c818`.
+- Android exact-head run [47699219251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251): Gradle tests/lint/build and API 35 emulator startup passed. Debug APK artifact [16008257052](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251/artifacts/16008257052), SHA-256 `dc482d65534f1296ebfb249aad7627d48cb1c8837760fad655d325e1188f7fd1`; unsigned Release APK [16007848009](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251/artifacts/16007848009), SHA-256 `7c1d168cc2f0c5827a45f5b70d1c405aa5d17064c102a8e023b0f1b3c8cadb78`.
+- Bootstrap run [47699213698](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699213698) produced exact checkout bundle [16008491187](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699213698/artifacts/16008491187) and pinned test wheelhouse [16008506109](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699213698/artifacts/16008506109). Both archive checksums verified; a clean clone matched `3a8f46e` exactly.
+- Follow-on local branch `catalog-publisher-work` adds the catalog release-preparation pipeline. Current local evidence: **220 factory tests passed** and **356 combined factory/ZIP/file/backup regressions passed**; compileall, launcher self-test, Node syntax checks and diff check passed. The publisher candidate is not yet published or hosted-tested.
+- No physical Windows/Android device test, production signing, remote catalog publication, production root custody or genuine independent hardware/witness anchor is claimed.
+
+## 2026-12-07 — source-refresh orchestration candidate (local, exact base 64aacf8)
+
+- Restored the exact checkout bundle for `64aacf8e17f423291e06a8e5f193130bb7b0a697`; embedded Git bundle checksum verified as `45f21cd5b285585af03809cdbbc4d2a2dd171e4827112e410e3f48d2b5dd9b78`. Pinned wheelhouse manifest verified in full and dependencies installed offline in a fresh Python 3.13 virtual environment; `pip check` passed.
+- Added `acquire_and_prepare_catalog_v2_release`: validates normalized bounded package identities, orchestrates PyPI release/sidecar evidence, OSV querybatch pagination and OSV vulnerability-detail alias resolution, then calls the existing trust-bundle and independent-anchor acceptance pipeline. It remains metadata-only and does not publish remotely, download distributions, install dependencies or execute code.
+- New publisher orchestration tests cover duplicate normalized identities rejected before fetch, complete PyPI/OSV-to-anchor flow, and OSV detail/alias retrieval with affected advisory reconciliation.
+- Focused catalog/trust/source tests: **123 passed**.
+- Combined `tests/test_factory*.py` plus ZIP extraction, file-action graph, file-move recovery, general file tools, backup and backup-memory-snapshot selection: **359 passed**.
+- `python -m compileall -q src/yaa_lite`, `python launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js`, and `git diff --check`: passed.
+- This is local Linux verification on the exact source base plus the current patch. It is not Windows local execution, Android physical-device acceptance, remote catalog publication, production key custody, production independent-anchor validation or F3 sandbox acceptance. Exact-head hosted CI is required after publishing the new source SHA.
+
+## 2026-12-07 — exact-head source-refresh CI and public export follow-up
+
+- Source-refresh orchestration commit `2b05ff26205b695bf1725547789163aee2588612` passed exact-head Windows/security workflow [47706836983](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836983): **1,533 passed, 3 skipped, 0 failed**. Dependency/static-security checks, startup, Windows packaging, packaged EXE startup and installer build passed; Authenticode signing was skipped.
+- Windows Setup artifact [16011817293](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836983/artifacts/16011817293), SHA-256 `6d5d7671e225d6be68f4b5953ad2f479c4f3ff9f40f287117fa93eba20610d54`.
+- Exact-head Android workflow [47706836980](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47706836980) passed Gradle unit tests, lint, Debug/unsigned Release builds and API 35 emulator startup. Debug artifact [16011401811], SHA-256 `df3faab7efaaf3867761b991de2a3f899922d91ca67674cbbc4a4fa5353f8855`; unsigned Release artifact [16012055251], SHA-256 `3802a01b440eacad0d8afbda0c8ba40cf488f348ad6900552e62cb6e694f2aae`.
+- On exact checkout `2b05ff2`, restored bootstrap bundle and pinned wheelhouse were verified; fresh offline Python 3.13 install and `pip check` passed. Local baseline+refresh batch: 123 focused tests and 359 combined regressions passed.
+- Review follow-up exports `acquire_and_prepare_catalog_v2_release` through `yaa_lite.factory` and `__all__`, adds a public-export regression, and asserts duplicate package rejection occurs before any transport call. Local results on exact `2b05ff2` checkout plus this patch: **124 focused catalog/trust/source tests; 360 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, Node syntax checks and diff checks passed.
+- The export follow-up is not yet published/hosted-tested at the time of this entry. Exact-head CI is required on its new SHA. No physical-device, remote publisher, production key custody, genuine independent-anchor, independent security review or F3 isolation acceptance is claimed.
+
+## 2026-12-07 — exact-head public catalog-refresh API acceptance
+
+- Source-bearing commit `a26b51d3b1773a6f041b3ee8a17bba34021c9b05` passed Windows/security workflow [47707883396](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396): **1,534 passed, 3 skipped, 0 failed**. `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; actionlint and Windows packaging/startup/installer checks passed. Authenticode signing was skipped.
+- Android workflow [47707883061](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061) passed Gradle tests/lint/build and API 35 emulator startup. Debug artifact [16011487624](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16011487624), SHA-256 `05858475138d40f95f4b87dbcfed25ee33f0c598e7093c3fcdc564dd4f03dc38`; unsigned Release artifact [16012056393](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883061/artifacts/16012056393), SHA-256 `4132fc2ba124a129a407a03a1f57dddb6ec7c2376d39d53d2ee109794b6bd90f`.
+- Windows Setup artifact [16012272114](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707883396/artifacts/16012272114), SHA-256 `c8fa0fa7f8a4d38eab2a288963643fe1baf997f3bf27b1063212bdd2496cca7b`.
+- Exact checkout and pinned wheelhouse were verified; fresh offline Python 3.13 environment and `pip check` passed. Local exact-head tests: **124 focused catalog/trust/source tests; 360 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax and diff checks passed.
+- Public `yaa_lite.factory` now exports `acquire_and_prepare_catalog_v2_release`; tests prove package-level export and duplicate identities rejected before transport activity.
+- No physical-device acceptance, production signing, remote publisher, production key custody, genuine independent monotonic anchor or F3 isolation/security acceptance is claimed.
+
+
+## 2026-12-07 — exact local regression and F3 source review on a26b51d
+
+- Restored the exact development checkout bundle for commit `a26b51d3b1773a6f041b3ee8a17bba34021c9b05` from successful bootstrap run [47707877657](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47707877657). Bundle SHA-256: `82e9b64c46fb0a7c71763dc21965c851e382aee6cfa9485ec80016651c6d283f`; embedded Git bundle checksum matched the artifact's `yaa-development.bundle.sha256` file.
+- Restored the pinned Python wheelhouse from the same run; archive SHA-256: `a44aee2e3d5f01f7610ff429d0ff88dfd318bec2896e048f50545330701f5343`. All 39 wheelhouse entries passed `sha256sum -c SHA256SUMS.txt`. Installed `requirements-dev.txt` offline into a fresh Python 3.13 virtual environment; no network package resolution was used.
+- `PYTHONPATH=src python -m pytest -q tests/test_factory*.py`: **224 passed**.
+- `PYTHONPATH=src python -m pytest -q tests/test_factory*.py tests/test_zip_extraction_recovery.py tests/test_file_action_graph.py tests/test_file_move_recovery.py tests/test_general_file_tools.py tests/test_backup.py tests/test_backup_memory_snapshot.py`: **360 passed**.
+- Python `compileall`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js` and `git diff --check`: passed.
+- F3 source review identified a trust-boundary gap: `require_backend_ready()` validates backend-supplied capability/review fields but does not authenticate backend identity or prove actual isolation. This does not expose execution today because the default backend remains unavailable; it must be fixed before any F3 backend registration. See `docs/F3_BACKEND_FEASIBILITY.md`.
+- These local tests ran on exact code commit `a26b51d`; the only changes since then in this session are documentation. They do not constitute Windows local execution, physical-device acceptance, an implemented sandbox, or independent security review.
+
+
+## 2026-12-07 — F3 signed attestation verifier prototype
+
+- Restored exact branch checkout `f4389b397c85ef10ad62846b3f271c0e69173cc4` and pinned Python wheelhouse from successful bootstrap run `47710630355`; archive digests verified and all wheelhouse entries passed SHA-256 manifest verification. Installed the development environment offline using the pinned wheelhouse.
+- Added `src/yaa_lite/factory/backend_attestation.py`: bounded strict JSON parser, duplicate-key rejection, canonical Ed25519 signature verification, pinned/revoked key checks, exact code-owned policy matching, implementation/image digest binding, host/isolation/network/resource/build-profile binding, review evidence, validity bounds and explicit review-epoch floor. No private key generation/storage or signing API is provided.
+- Added `tests/test_factory_backend_attestation.py` with 10 focused security regressions.
+- Local results on the new source plus exact branch baseline: **10 focused attestation tests passed; 234 factory tests passed; 370 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax and diff checks passed.
+- Scope limitation: the verifier is not wired into the backend contract and is not an execution authorization. The expected digests/policy/trust store must be supplied by a future code-owned measured registry. Epoch persistence is not solved by this module. No VM, worker broker, safe export channel or independent review is implemented.
+- Exact-head Windows/security and Android CI are required on the newly published code head. No `main` merge, signing or physical-device acceptance is implied.
+
+
+## 2026-12-07 — F3 trust, output and host-preflight local regression
+
+Restored the exact development checkout and pinned wheelhouse from bootstrap run [47746544174](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746544174); archive digests and wheelhouse manifest verified; fresh Python 3.13.5 offline environment and `pip check` passed.
+
+- Added signed review-key scope/validity and envelope key-ID binding, empty code-owned registry/source measurement, external review-epoch CAS protocol, read-only host capability probe, and bounded non-extracting ZIP output validator.
+- Added `tests/test_factory_f3_prototypes.py` and expanded `tests/test_factory_backend_attestation.py`.
+- Exact local regression on the matching source: **267 factory tests passed; 403 combined factory/ZIP/file/backup tests passed**.
+- Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- Full Linux pytest suite exceeded the available command timeout; no full-suite pass is claimed.
+- Existing hosted evidence on pre-batch SHA `9fef872`: Windows run [47746547693](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746547693) passed 1,545 tests / 2 skipped, packaging and installer; Android run [47746547685](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47746547685) passed Gradle tests/lint, Debug/unsigned Release and API 35 emulator startup. These results are not evidence for the new code SHA. Production signing and physical-device acceptance remain open.
+
+
+## 2026-12-07 — worker-channel verifier local regression
+
+Added `worker_channel.py` and `tests/test_factory_worker_channel.py`. Tests cover per-run HMAC key binding, wrong session secret, challenge/nonce/manifest/image/policy/transport-binding mismatches, wrong guest key, signature tampering, duplicate/extra JSON fields, malformed output metadata, request/challenge mismatch and archive tampering.
+
+Updated local exact-checkout results with the channel prototype: **281 factory tests passed; 417 combined factory/ZIP/file/backup regressions passed**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. These tests are local to the child batch; hosted Windows/Android results for `3bed862` do not cover the channel module.
+
+
+## 2026-12-07 — F3 source measurement and worker-run anchor (local only)
+
+- Exact checkout baseline: `5b2821953c81436f6bf5cebbd0f5d899fa37937d`; local dirty batch adds Windows CreateFileW no-follow measurement, POSIX root O_NOFOLLOW, receipt/output verifier markers and `worker_run_anchor.py`.
+- Focused security prototypes: 58 passed, 1 skipped. Factory suite: 282 passed, 1 skipped. Combined factory/ZIP/file-action/file-move/general-file/backup regression: 418 passed, 1 skipped.
+- `pip check`, `compileall`, launcher self-test, browser-extension Node syntax checks and `git diff --check` passed.
+- Full repository `pytest -q` exceeded the 300-second local limit at approximately 13%; it was terminated by the tool timeout, so no full-suite pass is claimed. Exact-head hosted CI on the parent SHA 5b282 is green but does not cover this dirty batch; new exact-head CI is mandatory after promotion.
+- Windows-specific CreateFileW behavior has not been run on this Linux host; it requires the exact-head Windows CI and later physical Windows acceptance. No production anchor adapter, VM transport or worker exists.
+
+
+## 2026-12-07 — F3 publication-state protocol local evidence
+
+- Extended `worker_run_anchor.py` with `consumed → publishing → published` monotonic transitions in the same injected CAS anchor, deterministic artifact identity, published SHA-256 binding, idempotent retries and lost-response/concurrent-advance reconciliation.
+- Added tests for exact reserve/complete retries, conflicting artifact IDs, wrong output digest, unreserved completion, concurrent completion, malformed phase/metadata and recovery after a lost CAS response.
+- Exact local checkout `289add44`: 63 focused security tests passed, 1 skipped; 287 factory tests passed, 1 skipped; 423 combined factory/ZIP/file-action/file-move/general-file/backup regressions passed, 1 skipped. `pip check`, `compileall`, launcher self-test, browser-extension Node syntax and `git diff --check` passed.
+- This remains protocol/test evidence. No production CAS service, host artifact publisher, quarantine/export implementation or actual worker exists.
+
+## 2026-12-07 — exact-head hosted evidence for 289add44
+
+- Windows run [47759603796](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603796): **1,593 passed, 3 skipped, 0 failed**; dependency/static-security checks, startup self-test, packaged EXE startup and installer succeeded. Authenticode signing skipped.
+- Windows Setup artifact [16034126610](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603796/artifacts/16034126610), outer SHA-256 `c4945d48f7f6a27e79c5abc651c2874e83fc2ce5ac86c1480c78d6f6845d3044`; downloaded/re-hashed. Inner installer SHA-256 `76bad37ebd4b63174a1c81f53ec1e3047c54a94fadad409dab64fc234d67c651` matched embedded checksum.
+- Android run [47759603791](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791): Gradle tests/lint/build and API 35 emulator startup passed; production signing skipped.
+- Android Debug artifact [16033559070](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791/artifacts/16033559070), outer SHA-256 `cff32723419d5b8a87d820e543475af59116afe9883035b50c9397eb1107c048`; inner APK SHA-256 `9addd6c51c3c9dc8eef5e8383f13fb4590603cce24101b40480a5844cc38acec`.
+- Android unsigned Release artifact [16033856111](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47759603791/artifacts/16033856111), outer SHA-256 `d9c5a6b3c40c485cf28acf6667e3b0c12c390636fe1e34ab3e8f38b20bc1a29f`; inner APK SHA-256 `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- All outer artifacts were downloaded and re-hashed locally. This does not establish physical-device acceptance or production signing.
+
+
+## 2026-12-07 — POSIX quarantine publisher local verification on exact parent checkout 1caacb0
+
+- Exact source base: `1caacb086ab38955539e02778fd77ac3906abba6`. Restored the bootstrap Git bundle and pinned wheelhouse from run [47761081566](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47761081566). Outer archive SHA-256 values: checkout `ad9c0549a0fa16ceaa87b579b415e7be4ab89b50927ad3bda65a152365264589`; wheelhouse `bdb6daeed880b72e1c430e293f46c5169b4e904a3df9e43bec21014cd787b28a`. Embedded Git bundle SHA-256 `fc9229fb57507dfd6a9f723006e412bde0a2868f97e39e855c37234d578c57df`; all pinned wheelhouse manifest entries verified. Fresh Python 3.13 venv dependencies installed offline.
+- New uncommitted prototype: `src/yaa_lite/factory/worker_artifact_publisher.py`; tests: `tests/test_factory_worker_artifact_publisher.py`. The writer is POSIX-only, no-follow/no-overwrite, non-extracting, owner-only quarantine; Windows intentionally fails closed.
+- Local results with the new patch: **13 publisher tests passed; 32 focused worker-channel/anchor/publisher tests passed; 300 factory tests passed, 1 skipped; 436 combined factory/ZIP/file/backup tests passed, 1 skipped**. `compileall`, `launcher.py --self-test`, browser-extension Node syntax, `pip check` and `git diff --check` passed.
+- A first combined command exceeded its tool time limit; the same complete combined selection was rerun separately and completed successfully in 25.05 seconds with 436 passed / 1 skipped. No full-repository pytest result is claimed.
+- Parent exact-head CI for `1caacb0`: Windows [47761091797](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47761091797) passed **1,598 tests, 3 skipped, 0 failed**; `pip-audit --strict`, Bandit and actionlint passed; packaged EXE startup and installer passed. Android [47761091799](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47761091799) passed Gradle tests/lint/build and API 35 emulator startup. These CI runs predate the new writer patch.
+- Downloaded and re-hashed parent artifacts: Windows outer `441194526c6ebba157d86e4906fd35ab9da2c864aa93ef1c71e3d2d4ed0c737d` (artifact 16034124908), inner installer `a51d572b4bf7c04e107e84140428c7d8a9058c3a31e9eef4961688d752f14942`; Android Debug outer `b129bdc414423211e4ecd89aff5edd4afde25321a291d0f42ccc98866790037b` (artifact 16034431351), APK `c544e667f63f3770963e227e51490ab1b42a0a3e5e0f1eaff675f6212b239bb1`; Android unsigned Release outer `cf6125f9627e0fc2b871f64f7ac5ca849665036eb8932ecccfa3b726862f4788` (artifact 16034063785), APK `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`. Outer hashes match GitHub artifact metadata; Windows inner hash matches its embedded manifest.
+- No Windows physical test or native Windows writer test is claimed. Fake anchor tests do not establish production CAS durability. No production signing, device acceptance, VM runtime or independent F3 security review is claimed.
+
+
+## 2026-12-07 — platform-conditional publisher test correction
+
+- The POSIX-only quarantine test module is now skipped on Windows. Added a separate Windows-only regression that directly asserts the publisher refuses operation with the explicit unsupported-platform error until a native handle-based implementation exists.
+- Exact published source head for this test correction: follow-up commit to `e6fe031`. Local exact-source results after correction: **32 focused worker tests passed, 1 skipped; 300 factory tests passed, 2 skipped; 436 combined regressions passed, 2 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- The parent `e6fe031` Android CI passed; parent Windows run was still in progress when this test correction was prepared. Parent CI is not used as evidence for the follow-up head; exact-head CI must pass.
+
+
+## 2026-12-07 — exact-head publisher test portability and CI evidence
+
+- Parent `e6fe031` Windows CI failed: **12 failed, 1,599 passed, 3 skipped**. Failure cause was confirmed from the job log: the POSIX-specific no-follow/hard-link tests ran on Windows and expected filesystem operations that the prototype explicitly refuses. No application or existing ZIP/file regression failed. Android parent CI passed.
+- Fixed in `734e1c2`: skip POSIX-only publisher filesystem tests on non-POSIX systems and add a Windows-only test that explicitly asserts fail-closed behavior. The test suite no longer treats an unsupported Windows prototype as a Windows regression.
+- Exact-head Windows/security run [47766934027](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47766934027): **1,599 passed, 16 skipped, 0 failed**; pip-audit no known vulnerabilities; Bandit/actionlint passed; startup, lexical probe, cloud-only payload, EXE, installer and checksum succeeded.
+- Exact-head Android run [47766934119](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47766934119): Gradle tests/lint/Debug/unsigned Release and API 35 emulator startup passed.
+- Re-downloaded and re-hashed all exact-head artifacts. Windows outer/inner hashes: `0f314d3ffbdd000cf80fd239de0d5534a5413bf43369095a8a88247a9c7c2bc5` / `1852009ae3401697ecd7e3f8421110f43dd0ddf8a54f3db48e197d6038b0a96e`. Android Debug outer/inner: `a48113ec1f4e0d9438d6b1f820ce0acb2ec4f5671f9306ef0506620c1df8381c` / `ef66eb1c8c467ba1dc654de27c8c03353e6575a4fe409a064d330954d9e413ab`. Android unsigned Release outer/inner: `ef482ec2a5ab1061a36bb4ae93c19b279700f94add9e91c39de7f9fa12114029` / `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- Local exact-source regression: 32 focused worker tests passed / 1 skipped; 300 factory passed / 2 skipped; 436 combined regressions passed / 2 skipped. Static/startup checks passed.
+- No physical-device acceptance, production signing, native Windows publisher, production CAS provider, actual VM runtime or independent security review is implied.
+
+
+## 2026-12-07 — Groq credential redirect hardening (local patch; CI pending)
+
+- Source change: `_GroqProvider.post` now explicitly sets `allow_redirects=False` and rejects all 3xx responses with `provider_redirect` before parsing a response. The request's bearer credential is never automatically replayed to a redirect target; logs contain only the status code, not Location or credential values.
+- Added five parameterized tests for 301/302/303/307/308, asserting one request only, redirects disabled and no credential/target leakage in logs.
+- Local exact-base-plus-patch tests: **67 provider/runtime tests passed; 300 factory tests passed / 2 skipped; 436 combined factory/ZIP/file/backup regressions passed / 2 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- A local full-repository `pytest -q tests` attempt exceeded the 300-second tool limit; a verbose rerun also exceeded its 150-second shell limit while progressing through factory catalog tests. No full Linux suite result is claimed. The previous exact-head Windows suite passed on `734e1c2`; the new provider patch needs exact-head Windows/security and Android CI.
+
+
+## 2026-12-07 — exact-head concurrency, provider-redirect and Windows/Android verification (c0c836d)
+
+- Exact source checkout: `c0c836da3337a3eba22c92b8f4f055788839f506`; checkout bundle and pinned wheelhouse restored from the branch bootstrap artifact and verified by SHA-256. Development dependencies installed offline; `pip check` passed.
+- New anchor race tests: **43 focused worker/backend-anchor tests passed, 1 skipped**. They exercise 32 simultaneous exact nonce replays (one consume), conflicting same-nonce receipts (one winner), concurrent publication reservation idempotency, concurrent same backend review acceptance, and same-epoch equivocation (one winner). These use a thread-safe in-memory fake and are not production CAS-provider evidence.
+- New Groq credential redirect tests: **5 passed** for 301/302/303/307/308; the provider disables automatic redirects and refuses 3xx without logging the Location or credential.
+- Exact local regressions: **305 factory tests passed / 2 skipped; 441 combined factory + ZIP/file-action/file-move/general-file/backup tests passed / 2 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- Exact-head Windows/security [47768892671](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47768892671): **1,609 passed, 16 skipped, 0 failed**. pip-audit reported no known vulnerabilities; Bandit reported no issues; actionlint, source startup, lexical probe, cloud-only payload, packaged EXE startup, installer and SHA sidecar passed. Authenticode signing was skipped.
+- Exact-head Android [47768892673](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47768892673): Gradle tests/lint, Debug and unsigned Release builds, and API 35 emulator startup passed. Production signing skipped.
+- Downloaded and re-hashed all exact-head artifacts: Windows outer `a14d5103d97b6418819cbe28303d622a1272c31aaf10408173bd240bbedee49c`, Setup EXE `d69ead4aabb7c2bb92116bf60cac2461ab1223b4eaec32a1016a8dda3003927a` (matches embedded sidecar); Android Debug outer `2fe455259eaeb7776ec45ba7fb6acc67aea995026b1d2167baddb49fbc22b14a`, APK `b6523fae0bd890359cf314871b46f3eda53f2b39f0fb34d7c007f388f4768067`; unsigned Release outer `800769ccc2224c624469c4b72c8e8c76ab775b36e788f36a828c4b04892a1038`, APK `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- F3 remains NOT ACCEPTED: no independent production CAS adapter, native Windows quarantine writer, VM/AF_VSOCK lifecycle, enforced egress/resource quotas or independent security review. The in-memory concurrency tests are algorithm evidence only.
+
+
+## 2026-12-07 — native Windows quarantine publisher and workflow retention (local candidate; exact-head CI pending)
+
+- Exact restored source base: `77debbff3dbca59f9c9b518649ea7c3d75c56fb7` on `codex/cognitive-development`. Bootstrap run `47770386136`, checkout artifact `16038465516`: outer ZIP SHA-256 `c15d9814cf6ceab65674106cf6a8485d18eef6d6332f8512d120fbfea40c18b5`; embedded Git bundle SHA-256 `56ff3ae43661511a329f0205418084109b659052dcec480f53ed1e2752a6f6c1` verified. Pinned wheelhouse artifact `16037487534`: outer ZIP SHA-256 `e6b772eb8ca39c7040551440526735ba50ea028e638072f3abedc10670169b23`; all 39 embedded wheel manifest entries verified and installed offline in Python 3.13.5.
+- Local implementation adds `worker_artifact_publisher_windows.py`, routes Windows publication through native CreateFileW/ACL/reparse checks and atomic no-replace write-through rename, and adds Windows-only integration tests. POSIX publication remains unchanged.
+- Cleanup changes include bootstrap retention scoped to the development branch and in-memory promotion of active runs whose required build/test/security jobs have all passed. This allows the cleanup jobs to replace older green duplicates while preserving the newest diagnostic failure and never deleting active runs.
+- Focused worker/anchor/publisher/cleanup selection: **58 passed, 6 skipped**. Broader factory + worker + ZIP/file/backup regression selection: **464 passed, 7 skipped**.
+- `python -m compileall -q src relay_server`, `launcher.py --self-test`, `node --check browser_extension/background.js`, `node --check browser_extension/options.js`, `pip check`, pinned wheelhouse `sha256sum -c`, and `git diff --check` all passed.
+- Six Windows-native integration cases are intentionally skipped in the Linux container; no local Windows execution is claimed. Full repository pytest was not run on this candidate. Exact-head Windows/security and Android CI must run after publication.
+
+
+## 2026-12-07 — c4307ef exact-head Windows/Android CI and verified artifacts
+
+- Windows/security [run 47777463829](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463829): **1,630 passed, 16 skipped, 0 failed**. Native Windows quarantine publication, retry, conflict, pending-file and ACL/reparse tests passed. Security job: pip-audit no known vulnerabilities; Bandit no issues; actionlint passed.
+- Android [run 47777463818](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777463818): Gradle tests/lint, Debug and unsigned Release builds, API 35 emulator startup passed. Bootstrap [run 47777453729](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47777453729) passed.
+- Cleanup: 36 initial runs → 7 after Android cleanup (29 deleted) → 6 after Windows cleanup (one previous green Windows run deleted). Active runs and unrelated workflows/branches were preserved.
+- Windows Setup artifact 16042091033: outer ZIP 22b9d89c3cd47a4ddf085a938478b596d2ac487c93c6de55dd95976f0cc930c5; inner Setup EXE 672667f2c0c487acbc50a231c58fbe62c5ed6e45e410301481821231b39fcabe; embedded SHA-256 sidecar **matched**.
+- Android unsigned Release artifact 16041770322: outer ZIP 9d4d3831bbd5c9344c1338180f4ddfd9b4af3f19ff90f508487416fab99f7756; inner APK 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+- Android Debug artifact 16041640602: outer ZIP 6ca9b4eb4f198f2500d9f5411255e62e7cb0946caf2a18709c3015e3e30187c7; inner APK 7ed58dc8ddb97f20267e40109815dfd702223fd19829a32aa382522656765874.
+- Authenticode signing was skipped and Android Release remains unsigned; production signing is not claimed.
+- Follow-up archive-input preflight (reject wrong type/size/SHA-256 before root access/anchor reservation) is a local patch after c4307ef; focused tests **59 passed, 6 skipped**, broad selection **466 passed, 7 skipped**. Exact-head CI for this follow-up is pending.
+
+
+## 2026-12-07 — 192e2a2 exact-head artifacts and conformance harness local evidence
+
+- Windows/security [run 47780080540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080540): **1,632 passed, 15 skipped, 0 failed**; pip-audit no known vulnerabilities, Bandit no issues, actionlint passed, Windows Setup uploaded.
+- Android [run 47780080543](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780080543) passed Gradle tests/lint/build and API 35 emulator startup. Bootstrap [run 47780072647](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47780072647) passed. Cleanup retained six protected runs.
+- Windows Setup artifact 16042342051: outer ZIP d76f077c934467408395feedb5e06036d06d52a181aaadc903580e64d86d32b3; inner EXE bc9772126fb7dda684e9e10988ac84bcb9b7ec33fac3152ca5e6ad88dd64333b; embedded sidecar **matched**.
+- Android unsigned Release artifact 16042104222: outer ZIP c213d38ee1e8e0454f47fdb58fc7bb4c60cb9004632e797a63873dfd557a800b; APK 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+- Android Debug artifact 16041753219: outer ZIP 86f7550f8d51fb2da4196d1476ad56325b2d0c6e04ca28ca9df844a495e0ac2f; APK 19c7bd685fdcf4c6ef8939d6dfc7ef3958f7c97d6ac194fd78b036450a4a4185.
+- Authenticode signing skipped; Android Release unsigned.
+- Local provider-neutral conformance harness: focused **60 passed, 6 skipped**; broad **467 passed, 7 skipped**. SQLite adapter is test-only; hosted CI for the helper commit is pending.
+## 2026-12-07 — worker-run anchor 32-client conformance stress (local; CI pending)
+
+- Base: exact checkout `2ee8a81b32dbaf2b0e2ae78755730e56b5788862`, restored from verified bootstrap bundle and pinned wheelhouse; all 39 wheel hashes passed.
+- Expanded the reusable provider-neutral conformance helper to 32 separately constructed clients racing conflicting terminal states for one nonce; exactly one winner is required. Added rejection of a CAS key that differs from the embedded state nonce.
+- Local focused worker/anchor/publisher/cleanup selection: **106 passed, 7 skipped**. Broad factory/worker/ZIP/file/backup selection: **471 passed, 7 skipped**. The standalone 32-client SQLite test passed 10 consecutive isolated runs.
+- Compileall, launcher self-test, browser-extension Node syntax, pip check and `git diff --check` passed.
+- This is a local patch after `2ee8a81`; it has not been published or hosted-tested. SQLite remains a test-only adapter and cannot satisfy production anchor acceptance.
+## 2026-12-07 — `2ee8a81` exact-head Windows/Android/bootstrap evidence
+
+- Exact checkout restored from bootstrap artifact 16043391503; outer ZIP SHA-256 `5fbb01bfdee5955bb0fa8c8a027f6ba2c82c64a1be6a494dce1287f628ecefb1`. Pinned wheelhouse artifact 16043176246 outer SHA-256 `983dd11ecb5d4f86df5c7e2fd5c956453d127db8b0857d7f1501476145f33935`; all 39 wheel-manifest entries passed and Python 3.13.5 dependencies installed offline.
+- Windows/security [run 47781983335](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983335): **1,632 passed, 16 skipped, 0 failed**. Dependency/static security job, Windows app-folder, installer and upload passed. Artifact 16043752480 outer ZIP SHA-256 `fb787b80ea028d2767223dc502751c8d55a60c10203d9f1bf5bf39ee4d17f8ec`; inner Setup EXE SHA-256 `50bf3bf497c125e67ac4adb667f5ae86fd3a1a7821446922e4a97e758dd5a089`; embedded sidecar matched.
+- Android [run 47781983344](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983344): Gradle tests/lint, Debug/unsigned Release builds and API 35 emulator startup passed. Debug artifact 16042798477 outer ZIP SHA-256 `85fe0f75d88859349b9b8bf2c448cd24c6ced2ebda116ac0a509c325f29e0263`; APK SHA-256 `d310908c102bf433a9c0c9a48da7b4b0e8b805d7ccda342d77c71a1f00fd5181`. Unsigned Release artifact 16043147613 outer ZIP SHA-256 `22a48c17b353c40d0cde4ce5b275de6fcb103a0e620666a50726db5bc126ec35`; APK SHA-256 `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- Bootstrap [run 47781975540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781975540) passed. Authenticode and Android production signing were skipped.
+- Workflow cleanup deleted 2 older completed runs in Android and 1 more in Windows; the live Actions list contains exactly six protected runs (latest green Windows/Android/bootstrap plus latest diagnostic cancelled Windows/Android and failed bootstrap).
+- The local 32-client conformance patch is after this exact head: focused **106 passed, 7 skipped**; broad **471 passed, 7 skipped**; ten repeated 32-client stress runs passed. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. The follow-up needs new exact-head CI.
+## 2026-12-07 — workflow-run retention safety correction (54d1636)
+
+- Source commit: 54d16364d22b1c89f4af989740c8acd0f4a40ea0.
+- Exact source restored from bootstrap artifact for 5c57267ec161fc23abc89f9fd2e3752b03f95479; bundle SHA-256 de7d2ddb77dc53d0f2e82a2666fd4a1e57223064c8bed0b39c1088b5f976d563. Python 3.13.5 wheelhouse: 39/39 SHA-256 entries verified; offline dependency installation passed.
+- Focused cleanup/worker/anchor/publisher tests: 53 passed, 6 skipped. Broad factory/worker/ZIP/file/backup: 467 passed, 7 skipped.
+- compileall, launcher self-test, browser-extension Node syntax, pip check and git diff --check passed.
+- Full repository pytest exceeded the 300-second execution limit at approximately 4% progress; this is a timeout, not a reported test failure or a full-suite pass.
+- Exact-head CI for 54d1636: Windows run 47786367159 and Android run 47786366977 were pending at checkpoint time. Parent Windows run 47785321253 was cancelled by concurrency; parent Android run 47785321186 passed.
+## 2026-12-07 — active-run deletion guard exact-head evidence
+
+- Code commit: 54d16364d22b1c89f4af989740c8acd0f4a40ea0. Exact-head PR checkpoint: d6255d0c6587a304f79c4dfb833b95aa0dce3de0.
+- Local exact-source validation: focused cleanup/worker/anchor/publisher tests 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup selection 467 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Full local pytest timed out at approximately 4% after 300 seconds; this is not a test failure or a full-suite pass.
+- Windows/security run 47786541971: 1,634 passed / 15 skipped / 0 failed. pip-audit: no known vulnerabilities; Bandit: no issues; actionlint and packaging passed. Android run 47786541950: Gradle tests/lint/Debug/unsigned Release and API 35 emulator MainActivity startup passed.
+- Windows Setup artifact 16045921616: outer ZIP SHA-256 81fa16c0be21f14995b0ca975f836c4dcdfdc3e5e784897312bc0bdad2e925fc; inner Setup EXE SHA-256 3ef7b4a19f57521a2b4d68d36c12994815f3846d4158d1cdb902ed8c4b831c75; sidecar matched.
+- Android Debug artifact 16045177497: outer ZIP SHA-256 84a4a8f008da37ca0b2adeda0115c350febf43edb4387c659fa22b2e548469b1; inner APK SHA-256 6a06bfec0804f348368548355daf3cacf2ddbcfc6176a0b28a21e1064b675ade.
+- Android unsigned Release artifact 16045232311: outer ZIP SHA-256 068be9f15b6b4321b0ff64f4fc546bc5d1a5e0d9f05e12d9b778d26219489502; inner APK SHA-256 5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1.
+- Workflow cleanup deleted four older completed runs in the Android cleanup job and one in the Windows cleanup job; final result: six protected runs. Active runs were preserved. Authenticode and production Android signing were skipped.
+
+
+## 2026-12-07 — provider-signed worker-run anchor receipt verifier (local; exact-head CI pending)
+
+- Exact base checkout: `920ef86f9236cd5b86b698d73d69f6e8aca760eb`, restored from bootstrap artifact `16045978092`; outer ZIP SHA-256 `9dd62fc693cbab19ec96083e3dc827d182ee8e6f558ba4b8adacf3708a11c4a9`; embedded Git bundle SHA-256 `80135994f61306700b811b9ae2fd95beab48680aea4ccf8db7e0ec9bb136d675`. Pinned Python wheelhouse artifact `16045873251` outer SHA-256 `66ae62231a07408efa8ff439b097d4f32220ce9c5124aca541360466fe92b0d8`; all 39 wheel-manifest hashes passed and dependencies installed offline on Python 3.13.5.
+- Added `src/yaa_lite/factory/worker_run_anchor_receipts.py` and 18 tests. It verifies provider-pinned Ed25519 signatures, provider/namespace/key scope, revocation, issue-time key validity, strict JSON, record/transition digests and the exact three-step per-nonce lifecycle chain. It does not establish production CAS, provider independence, durability or rollback resistance.
+- Focused worker/anchor/publisher/security selection: **112 passed, 7 skipped**. Broad factory/worker/ZIP/file/backup selection: **472 passed, 7 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and `git diff --check` passed. No full local repository suite is claimed.
+- Parent `920ef86` exact-head Windows/security [run 47788862012](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47788862012): **1,632 passed, 17 skipped, 0 failed**. `pip-audit` found no known vulnerabilities; Bandit reported no findings; actionlint, packaged EXE startup and Windows Setup installer passed. Authenticode signing was skipped.
+- Parent exact-head Android [run 47788862059](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47788862059): Gradle tests/lint/build passed; API 35 emulator started MainActivity successfully. Android release signing was skipped. Bootstrap [run 47788852425](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47788852425) passed.
+- Downloaded artifacts and rechecked outer/inner hashes: Windows Setup artifact `16046940798`, outer `2513d7fd8b71d7ea570efdaeb1fcf10102042f460b6cd3740880e89a25f11163`, inner Setup EXE `1ee18acbe7ae6cd558b0f7a30edf28cb79fc16f3154d749d745b2b78062fe97a`; embedded SHA-256 sidecar matched. Android Debug artifact `16046312340`, outer `e5df5bddca967941a32b7f36520b244ec01046a665fae8909ea121fb240364c7`, APK `a76f2a29173e35c96698e11d803ff7647142ec311feeef50fa7d8c81d81f5938`. Android unsigned Release artifact `16045098085`, outer `83db3c20461c59158df269d75af5355334fb189ea984662e2992d543b2a9862d`, APK `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- The new local code/docs patch is based on `920ef86`; it is not part of the above hosted CI and must receive new exact-head Windows/security, Android and bootstrap runs after publication.
+
+## 2026-12-07 — provider receipt and VM lifecycle reducer hardening (local; exact-head CI pending)
+
+- Added a provider-neutral Ed25519 signed worker-run anchor receipt verifier and 18 adversarial tests. The verifier checks strict bounded JSON, pinned key/provider/namespace scope, revocation, key validity at signing time, signatures, state/transition digests and the complete monotonic `consumed → publishing → published` chain. A follow-up hardening keeps the verification marker out of the dataclass constructor so `dataclasses.replace()` cannot transfer verification status onto modified fields.
+- Added a pure host VM lifecycle reducer and 30 tests. It enforces the ordered broker lifecycle, exact VM/overlay/ownership identity, image/profile/resource/network policy matching, fresh immutable VM/no writable host mounts/no-uplink/egress-deny/resource limits, exact Hyper-V/VSOCK peer binding, agent/build identity separation, frozen output, verified receipt/archive, quarantine on failure/restart and explicit cleanup confirmation.
+- The reducer performs no hypervisor, socket, process, filesystem or network I/O. Its events are not authenticated evidence; a future broker must construct them from trusted host measurements and persist state in an independent monotonic journal. No backend/provider/VM/guest agent is configured and generated-code execution remains disabled.
+- Local exact-checkout focused worker/anchor/publisher/security selection and broad factory/ZIP/file/backup regression results are recorded after the final run in `SESSION_HANDOFF.md`. Exact-head Windows/security, Android and bootstrap CI remain required for this new source SHA.
+
+## 2026-12-07 — signed receipt verifier and VM lifecycle reducer exact-head acceptance (838ce711)
+
+- Exact source SHA: `838ce7117c5c3040652c829673dc3139a263dd12`.
+- Windows/security [run 47810908222](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47810908222): **1,680 passed, 17 skipped, 0 failed**. pip-audit: no known vulnerabilities; Bandit: no issues; actionlint passed. Windows source tests, packaged EXE startup and Setup installer passed.
+- Android [run 47810908195](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47810908195): Gradle tests/lint/build and API 35 emulator MainActivity startup passed. Bootstrap [run 47810897722](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47810897722) passed.
+- Windows Setup artifact 16056702100: outer ZIP `0480b91c660f6e164711b9625a96df06e68acd5e260e12341314be75952d09d9`; inner EXE `10aebe573631f2e980b942a04ba3060ee153976f719a5a9a48772a3b9a7a912d`; sidecar matched. Android Debug artifact 16054584360: outer ZIP `b6d7f9150985731a340fe5bc13de8b79880f99d436561eba0c77e6028d93a4cc`; APK `551757a6730875c950688c3a655a56b8f84d2b5a9963a15cf1ed8c43e46453b0`. Android unsigned Release artifact 16055916418: outer ZIP `15c402e50b61fc8c0dfbd59fc8d1b65a7be2dfebf19f65305a18cc1f1509a902`; APK `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1`.
+- Bootstrap checkout artifact 16055127199: outer ZIP `eee237a6f7a7104799b95799614e82df930f9257dda1f1399804f05ee608ec97`; embedded Git bundle `ede95d90d6bad250266c46ba00d54a9db9bd513b3cf9eaad64393912119ce86a`. Pinned wheelhouse artifact 16056105504 outer ZIP `1bb6c6c2778873ffaeab720699256d7014c56e95a4f66522f71dab7ed5b7800f`; all 39 wheel hashes passed.
+- Local exact-checkout selections: focused **155 passed / 7 skipped**; broad factory/worker/ZIP/file/backup **502 passed / 7 skipped**. Compileall, pip check, launcher self-test, Node syntax and diff checks passed. Workflow cleanup retained six protected runs.
+- Windows Authenticode and production Android signing were skipped. Emulator is not physical-device acceptance.
+
+## 2026-12-07 — signed provider adapter conformance helper (published source; exact-head CI pending)
+
+- Test-only signed client protocol and reusable helper cover exact signed read-after-write, stale CAS, 32-client artifact reservation races, full receipt chain, exact retry bytes, lost-response-after-commit reconciliation and timeout-before-commit.
+- SQLite signer is a test double only. Local exact-base: focused **158 passed / 7 skipped**; broad factory/worker/ZIP/file/backup **505 passed / 7 skipped**; 10 isolated concurrency repetitions passed. Exact-head hosted CI is required after publication.
+
+## 2026-12-07 — Exact-head Windows and Android acceptance (commit 4d627b6)
+
+- Windows run: [47880733835](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733835) — success.
+  - Python 3.11.9 full test suite: **1,686 passed, 17 skipped, 0 failed** (409.32 s).
+  - Source startup self-test and packaged EXE `--self-test`: passed.
+  - PyInstaller app-folder build and Inno Setup v6.0.0 installer: passed.
+  - Installer SHA-256 sidecar created and verified against the EXE.
+- Security job in the same run: pip-audit no known vulnerabilities; Bandit configured high-severity/high-confidence gate no issues; actionlint v1.7.12 passed; compileall passed. The Bandit report still contains lower-severity/medium-confidence findings below the blocking threshold.
+- Android run: [47880733831](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733831) — success.
+  - Gradle unit tests, lint, Debug APK and unsigned Release APK: passed.
+  - Android 35 emulator startup smoke test: passed.
+  - Signed Release artifact intentionally skipped because no signing key/secret is configured.
+- Retention cleanup jobs [146850913389](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733835) and [146847533637](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47880733831) succeeded; only superseded completed duplicates were deleted. Active runs and the latest required green evidence were preserved.
+
+### Verified artifact hashes
+| Artifact | SHA-256 |
+|---|---|
+| Windows Setup v6.0.0 ZIP | `697863588d5ec7993c9890e4183a6d608a104dea376b6b972fe5918c4dd897a5` |
+| Windows Setup EXE (inner file) | `cc3f3e7b3fe299e29da1e67d301d8cfecf488027069f3d4a197cab31984e3877` |
+| Android Debug v1.8.10 ZIP | `5f0ae23392f06f3498400761e47408d26e01b1cc2ca3466a1d21161f8ff8ee15` |
+| Android Debug APK (inner file) | `814a13435597c0df9df5559b3998ce64d010ecc491497c14c686bb9ddbb9c044` |
+| Android Unsigned Release v1.8.10 ZIP | `54d123b6647d91113e7e57b849a9b8e0c739945dbb2573413fed23f9e6e54082` |
+| Android Unsigned Release APK (inner file) | `5d2ad0679412589176a20aefedc703f32691b0532cea3ea098469d772d1b00a1` |
+
+The earlier Windows failure on commit `1aee2a7` was one stale assertion about the six-run evidence window. Commit `4d627b6` corrected the test expectation; the retention implementation itself was not weakened or changed by that fix.
+
+
+## 2026-12-07 — Exact-head local and hosted test evidence — `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`
+
+| Scope | Result | Evidence boundary |
+| --- | --- | --- |
+| F3 source/anchor/lifecycle focused tests | 32 passed, 4 skipped | Exact clean checkout `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`; Python 3.13.5 |
+| Factory, dependency catalog, worker, ZIP, file and backup regressions | 508 passed, 10 skipped | Exact clean checkout; Linux environment |
+| Workflow cleanup retention tests | 16 passed | Exact clean checkout |
+| Python compileall, launcher self-test, browser-extension JS syntax, pip check, diff check | Passed | Local container; no Windows GUI/Hyper-V claims |
+| Synthetic bilingual lexical-memory probe | 12/12 | Synthetic lexical cases only; not real model or embedding quality acceptance |
+| Full local Linux test suite | Timed out after 300s at ~13%, no final summary | Inconclusive; do not count as pass/fail |
+| Hosted Windows full suite | 1,694 passed, 15 skipped, 0 failed | Run 47891912676, source-equivalent commit 370ddc |
+| Hosted Android tests/lint/build/emulator | Passed | Run 47891912618; Debug and unsigned Release; signing skipped |
+
+Windows Setup artifact 16090569869: 55,224,167 bytes, SHA-256 digest `3bdd8054d916b11cee8c476957d9a7e982500211c76d58529c7b2ae183599595`. Android Debug artifact 16091714780 digest `42f4e125c1b21c5cb2090de5ff2ba9677f4b86772799fbba27c1ccee253eafa4`; unsigned Release artifact 16091809685 digest `117b4121710e35c2db58be9928e25eaf0afb55fe82b10f4b085615ae807eb7af`. Artifacts are unsigned; no production signing acceptance.
+
+
+## 2026-12-08 — T0/S0 local exact-checkout regression (hosted CI subsequently passed)
+
+- Source base: `9985881935d822f37ac7247546df20b0c1a23ebd`; published source candidate: `e6bed6a8ddeaecebec95b7631c70cafce202dc95` on `codex/cognitive-development`.
+- Focused T0/S0 plus existing provider-routing, workflow-graph, read-workflow, desktop receipt, factory receipt and recovery selection: **265 passed, 1 skipped, 0 failed** (10.45 seconds).
+- Deterministic S0 baseline: **13 total / 13 passed / 0 failed**. It accepted 7 valid contracts and rejected 6 invalid contracts; blocked uncertain writes and missing write receipts; allowed uncertain read-only replanning; rejected completion without all terminal step receipts or without complete receipt-digest-bound goal evidence.
+- `compileall`: passed for all changed Python modules/tests/tool. `pip check`: no broken requirements. `launcher.py --self-test`: passed. `git diff --check`: passed. Pinned wheelhouse SHA-256 verification: passed before installation.
+- Full Linux suite attempt: did not complete within the 300-second local execution limit and showed 12% progress without a final summary. No full-suite result is claimed.
+- Hosted Windows/security and Android exact-head workflows for `e6bed6a` were launched and pending at this checkpoint. No Windows-specific, Android physical-device, live provider, paid-service or F3 worker acceptance is claimed.
+
+
+## 2026-12-08 — T1 source and repository provenance tests
+
+- Added exact-host publisher allowlists, HTTPS URL constraints, bounded same-trust redirects, MIME/size/SHA-256/freshness checks, publisher identity, and provider source binding for docs, pricing/quota, terms, license and privacy. Source observations retain only metadata and a digest; raw response bytes are not stored or executed.
+- Added GitHub repository trust checks for exact owner/repository allowlists, pinned commit revision, approved license, owner/revision verification, dependency-lock hash and resource/freshness limits. No source repository was downloaded or installed.
+- Current focused regression selection: **307 passed, 1 skipped, 0 failed**. S0 deterministic baseline: **13/13**. Compileall, `pip check`, launcher self-test and diff checks passed.
+- T1 source commit: `1480cec8f882c9c386bd1f465f71aafbc4a690e3`. It includes the bounded anonymous GET-only fetcher, repository lockfile digest bound to the pinned revision, and URL-only candidate-discovery boundary. Hosted exact-head runs are pending. Dynamic candidate discovery/search remains unimplemented and T1 is not accepted.
+
+
+## 2026-12-08 — bounded GET-only source fetcher
+
+- Mocked HTTP tests verify anonymous GET only, no auth/cookies/environment proxies/client certificate, TLS verification enabled, manual exact-host redirect validation, redirect-loop/count bounds, safe MIME, response-size and Content-Length checks, error closure and no raw-body retention. No live external request was made.
+- Repository lockfile helper computes SHA-256 from bounded bytes and binds the digest to the pinned revision SHA; tests reject unapproved owners/repos, branch names instead of immutable revisions, unapproved licenses, missing/mismatched dependency lock hashes and oversized/stale observations.
+- Final local selection: **304 passed, 1 skipped**; deterministic S0 baseline **13/13**.
+
+
+## 2026-12-08 — URL-only discovery tests
+
+- Mock search adapter returns only candidate URLs. Tests verify query/limit bounds, overfull result rejection, duplicate suppression, exact publisher-domain filtering before fetch, and that no title/snippet content is passed into the source pipeline. No concrete search backend or live search request is enabled.
+- Current local regression: **307 passed, 1 skipped**; S0 baseline **13/13**. T1 exact-head Windows/Android/bootstrap runs: `47999488033`, `47999488006`, `47999483216` pending/in progress.
+
+## 2026-12-08 — SearXNG search adapter and S1 runtime-contract integration
+
+- Exact source head: `8d85d7c9ffebc77b4f78f0f96d1d8da16868ab19` on `codex/cognitive-development`.
+- T1 tests cover owner-configured exact-host HTTPS endpoint validation, strict SafeSearch GET parameters, redirect rejection, JSON-only content type, content-length and streamed-byte bounds, malformed JSON, excessive result counts, query/limit bounds, privacy-safe exception messages, response/session cleanup, URL-only extraction and exact publisher/terms-domain filtering before fetch.
+- S1 tests cover deterministic goal/task IDs, bounded receipt criteria, read-workflow contract projection before and after execution, mixed-DAG contract projection, concrete read-tool receipt-name mapping, create-folder tool-receipt verification, and refusal to resume an `unverified` run even when no write receipt is pending.
+- Focused regression selection on the exact checkout: **425 passed**. The final S0/S1-focused subset also passed. Deterministic S0 contract baseline: **13/13**. `compileall`, `pip check`, `launcher.py --self-test` and `git diff --check` passed.
+- Hosted CI for `8d85d7c`: Windows full test suite, packaged EXE self-test, installer build and dependency/static-security audit passed; Android build/smoke passed; exact-checkout bootstrap bundle and pinned wheelhouse checksums passed; retention cleanup passed. Windows artifact ZIP SHA-256 `359705c3a2b594d0ffd85f33229c497b1ab3de47950c2e796d6246d5bca27e3f` matched the artifact digest; embedded EXE SHA-256 `659ca73fef9242dc72044bd1e755a818252229e232f56ae1a405fae4286650b2` matched its sidecar.
+- All SearXNG transport tests use mocked HTTP responses. No external search query was sent, no endpoint was configured, and no provider account, paid fallback or third-party code was activated.
+
+## 2026-12-10 — S1 bounded app read iterations
+- Exact base `2771e1a4ff3369dc4c9fd17f63aefc0ad35049aa`, verified clean checkout and pinned offline wheelhouse. Python 3.13.5.
+- Focused initial selection: 305 passed. Final selection: 493 passed, 1 skipped, 0 failed (27.44 s): test_read_workflow.py, test_smart_agent_v160.py, test_task_contract.py, test_agent_workflow.py, test_workflow_graph.py, test_remote_service.py, test_desktop_ledger_transitions.py, test_capability_registry.py, test_source_validation.py, test_read_only_fetcher.py, test_searxng_search.py, test_model_tool_contract.py, test_read_graph.py, test_workflow_v490.py, test_inventory_continuation_storage.py, test_facebook_planning_recovery.py. Command: PYTHONPATH=src python -m pytest -q tests/<listed files> in isolated offline dev venv.
+- S0 baseline 13/13; compileall, launcher --self-test, pip check and git diff --check passed. Full local suite not run.
+- Regression covers invalid repeat counts/types, expansion budget, collisions, cycles, non-allowlisted writes, success dependency ordering, failed iteration skip, impossible completed receipt sets, checkpoint failure before/after dispatch, preview and reapproval after interruption using actual SQLite ledger. Tool outcomes simulated.
+- Prior exact-head Windows 48024549456, Android 48024549435, bootstrap 48024540096 passed for the base. New commit requires fresh CI; no physical-device, live model or production acceptance claimed.

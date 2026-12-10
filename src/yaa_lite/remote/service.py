@@ -5,7 +5,7 @@ shell commands or treats plain text as permission to publish.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import os
 import stat
@@ -1113,6 +1113,31 @@ class RemoteAssistant:
         self.activity('desktop_read_graph_preview', f'nodes={len(nodes)}')
         return True
 
+    def _mixed_workflow_contract(self, nodes):
+        from ..agent.task_contract import (
+            goal_contract_for_steps,
+            task_contract_from_workflow,
+            task_id_for_goal,
+        )
+        from ..agent.workflow_graph import validate_workflow_graph
+
+        ordered = validate_workflow_graph(nodes)
+        goal = goal_contract_for_steps(
+            "Complete the approved mixed desktop workflow",
+            tuple(node.key for node in ordered),
+            constraints=(
+                "one fresh owner approval before file writes",
+                "read results remain opaque and transient",
+                "uncertain writes require owner reconciliation",
+                "resume only through the existing encrypted ledger",
+            ),
+            privacy_scope="session",
+        )
+        contract = task_contract_from_workflow(
+            goal, task_id_for_goal(goal), ordered
+        )
+        return goal, contract
+
     def _model_mixed_workflow_graph(self, text, session_id, request):
         """Build a strict read/write DAG from owner text and bounded file metadata."""
         from ..agent.workflow_graph import parse_workflow_graph, planner_tool_schema
@@ -1205,6 +1230,7 @@ class RemoteAssistant:
                 for node in write_nodes
             )
             validate_file_plan(file_nodes, self.files)
+            self._mixed_workflow_contract(nodes)
             return nodes
         except Exception as exc:
             self.activity("desktop_mixed_workflow_planner_rejected", type(exc).__name__)
@@ -1217,6 +1243,7 @@ class RemoteAssistant:
         from .file_action_graph import FileActionNode, validate_file_plan
 
         nodes = validate_workflow_graph(nodes)
+        self._mixed_workflow_contract(nodes)
         write_keys = {node.key for node in nodes if node.kind == "file_write"}
         file_nodes = tuple(
             FileActionNode(
@@ -1348,6 +1375,16 @@ class RemoteAssistant:
                 )
                 return True
             try:
+                from ..agent.task_contract import TaskState, task_contract_from_desktop_run
+
+                source_snapshot = self.db.get_desktop_run(session_id, source_id)
+                if source_snapshot is None:
+                    raise ValueError("The source run receipt ledger is missing")
+                source_goal, _ = self._mixed_workflow_contract(saved["nodes"])
+                source_contract = task_contract_from_desktop_run(source_goal, source_snapshot)
+                if (source_contract.state is TaskState.UNVERIFIED
+                        or source_contract.recovery_blockers):
+                    raise ValueError("The source task contract is not safe to replan")
                 remaining = remaining_workflow_graph(
                     saved["nodes"], saved["steps"], self.files, saved["evidence"]
                 )
@@ -1390,9 +1427,28 @@ class RemoteAssistant:
         from ..agent.workflow_graph import (
             execute_mixed_workflow_graph, remaining_workflow_graph,
         )
+        from ..agent.task_contract import (
+            ApprovalState,
+            TaskState,
+            task_contract_from_desktop_run,
+            validate_task_contract,
+        )
         from .desktop_agent import _inventory_result
         from .desktop_intent import INVENTORY_LABELS
         session_id, nodes, source_run_id = approval.payload
+        try:
+            goal, planned_contract = self._mixed_workflow_contract(nodes)
+            approved_contract = replace(
+                planned_contract,
+                state=TaskState.RUNNING,
+                approval_state=ApprovalState.APPROVED,
+            )
+            validate_task_contract(approved_contract)
+        except Exception as exc:
+            self.activity("desktop_mixed_workflow_contract_rejected", type(exc).__name__)
+            self._reply("رفضت تنفيذ الخطة لأن عقد المهمة لم يجتز التحقق. لم أبدأ أي إجراء.")
+            return
+
         with self._lock:
             if (self._closed or self.session_id != session_id
                     or self._reply_generation != generation or self.desktop.cancel.is_set()):
@@ -1412,6 +1468,14 @@ class RemoteAssistant:
                     self._reply("تعذر استعادة بيانات الخطة المختلطة المشفّرة. لم أبدأ أي تغيير.")
                     return
                 try:
+                    source_snapshot = self.db.get_desktop_run(session_id, source_run_id)
+                    if source_snapshot is None:
+                        raise ValueError("The source run receipt ledger is missing")
+                    source_goal, _ = self._mixed_workflow_contract(saved["nodes"])
+                    source_contract = task_contract_from_desktop_run(source_goal, source_snapshot)
+                    if (source_contract.state is TaskState.UNVERIFIED
+                            or source_contract.recovery_blockers):
+                        raise ValueError("The source task contract is not safe to replan")
                     expected = remaining_workflow_graph(
                         saved["nodes"], saved["steps"], self.files, saved["evidence"]
                     )
@@ -1476,7 +1540,20 @@ class RemoteAssistant:
                 permitted=permitted, cancelled=self.desktop.cancel.is_set,
                 record_result=record_result,
             )
+            final_snapshot = self.db.get_desktop_run(session_id, run_id)
+            if final_snapshot is None:
+                raise ValueError("The mixed-workflow receipt ledger is missing")
+            final_snapshot["state"] = state
+            final_contract = task_contract_from_desktop_run(goal, final_snapshot)
+            if state in {"stopped", "failed"} and final_contract.recovery_blockers:
+                state = "unverified"
+                result = (
+                    "توقفت الخطة لأن عقد المهمة وجد إيصال كتابة غير محسوم. "
+                    "افحص الوجهة وسوِّ السجل قبل أي متابعة."
+                )
         except Exception as exc:
+            state = "unverified"
+            result = "تعذر التحقق من عقد المهمة أو إيصالاتها. لم أعد أي كتابة تلقائياً؛ راجع سجل المهمة."
             self.activity("desktop_mixed_workflow_error", type(exc).__name__)
         finally:
             try:
@@ -2172,17 +2249,37 @@ class RemoteAssistant:
                 lines.append(f"{line} | /task_status {run['id']}")
             return {'text': '\n'.join(lines), 'items': items}
 
-    def recovery_task_snapshot(self, run_id: int) -> dict | None:
+    def recovery_task_snapshot(self, run_id: int, *, before: int | None = None) -> dict | None:
         with self._lock:
             if self._closed:
                 return None
-            run = self.db.get_desktop_run(self.session_id, run_id)
+            run = self.db.desktop_run_checkpoint(self.session_id, run_id, before=before)
             if not run:
                 return None
+            resume_kind = None
+            kind = run['kind']
+            active = (run_id in self._active_inventory_runs or run_id in self._active_file_action_runs
+                      or run_id in self._active_mixed_workflow_runs)
+            if (not active and run['continuation_id'] is None and run['uncertain_step'] is None
+                    and run['state'] in {'running', 'stopped', 'failed', 'unverified'}
+                    and run['returned_count'] < run['step_count']):
+                if kind == 'inventory' and run['state'] in {'running', 'stopped'}:
+                    resume_kind = kind
+                elif kind == 'read_graph' and run['state'] != 'unverified':
+                    resume_kind = kind
+                elif kind in {'file_action_graph', 'mixed_workflow'} and run['has_resume_payload']:
+                    if self.db.unresolved_desktop_mutation(self.session_id) is None:
+                        resume_kind = kind
             return {
                 'id': str(run['id']),
                 'state': run['state'],
-                'steps': run['steps'][-8:],
+                'resume_kind': resume_kind,
+                'steps': run['steps'],
+                'step_count': run['step_count'],
+                'before': str(run['before']) if run['before'] is not None else None,
+                'returned_count': run['returned_count'],
+                'uncertain_step': run['uncertain_step'],
+                'source_run_id': str(run['source_run_id']) if run['source_run_id'] is not None else None,
                 'continuation_id': str(run['continuation_id']) if run['continuation_id'] is not None else None,
             }
 

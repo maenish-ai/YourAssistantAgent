@@ -1945,6 +1945,39 @@ class ChatDB:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def desktop_run_checkpoint(self, session_id: int, run_id: int, *, before: int | None = None) -> dict | None:
+        """Read bounded recovery metadata without loading plan inputs or outputs."""
+        placeholders = ",".join("?" for _ in _DESKTOP_READ_ONLY_TOOLS)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN")
+            run = con.execute(
+                "SELECT r.id,r.kind,r.state,r.source_run_id,"
+                "EXISTS (SELECT 1 FROM desktop_run_payloads p WHERE p.run_id=r.id) AS has_resume_payload,"
+                "(SELECT child.id FROM desktop_runs child WHERE child.source_run_id=r.id "
+                "AND child.session_id=r.session_id) AS continuation_id "
+                "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
+                "WHERE r.session_id=? AND r.id=? AND sessions.is_private=0",
+                (session_id, run_id),
+            ).fetchone()
+            if run is None:
+                return None
+            counts = con.execute(
+                "SELECT count(*) AS step_count, count(CASE WHEN state='returned' THEN 1 END) AS returned_count,"
+                f"min(CASE WHEN state IN ('pending','unknown') AND tool NOT IN ({placeholders}) "
+                "THEN step END) AS uncertain_step FROM desktop_run_steps WHERE run_id=?",
+                (*_DESKTOP_READ_ONLY_TOOLS, run_id),
+            ).fetchone()
+            recent = con.execute(
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? "
+                "AND (? IS NULL OR step<?) ORDER BY step DESC LIMIT 9",
+                (run_id, before, before),
+            ).fetchall()
+            return {
+                **dict(run), **dict(counts),
+                'steps': [dict(step) for step in reversed(recent[:8])],
+                'before': recent[7]['step'] if len(recent) > 8 else None,
+            }
+
     def latest_desktop_run(self, session_id: int) -> dict | None:
         return self.get_desktop_run(session_id)
 

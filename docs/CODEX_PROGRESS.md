@@ -909,3 +909,437 @@ This was a remote source inspection through GitHub file/tree access. It is not a
 - تدقيق إضافي: استبدلت محلّل SPDX اليدوي بمكتبة `license-expression==30.4.4` و`boolean.py==5.0` المثبتتين، للتحقق من معرّفات SPDX الرسمية (الإصدار 3.26)، وتوحيد aliases، وفحص استثناءات WITH ضمن allowlist.
 - إصدار الكتالوج v1 يرفض حالياً LicenseRef/DocumentRef المخصصة حتى يمكن ربط نص الترخيص ومراجعته بشكل مستقل.
 - نتائج CI السابقة تخص `01468df` قبل هذا التعديل؛ يجب تشغيل Windows/security وAndroid وpip-audit على الرأس الجديد قبل اعتماد الدفعة.
+
+
+## 2026-12-06 — PR #8 recovery work and cross-session continuity
+
+- Current development head verified as `95e1080d1387f3a1f2307649b1a73788d6ffaff5`; PR #8 remains open/Draft against `main` at `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- PR #8 improves recovery details for long desktop tasks. Its description reports 246 focused Python tests and a local Android `testDebugUnitTest`; physical-device acceptance remains open.
+- Exact-head hosted CI: Windows/security 1,436 passed, 3 skipped, 0 failed; Android unit tests/lint/builds and API 35 emulator startup passed. Full artifact evidence is in `docs/TEST_EVIDENCE.md`.
+- F0–F2.1 core implementation exists, but F2.1 production trust lifecycle remains incomplete. F3 OS-isolated execution is not accepted; generated-code/dependency execution must remain disabled until that gate passes.
+- Added mandatory cross-chat continuation instructions to root `AGENTS.md`, the current-state handoff `docs/SESSION_HANDOFF.md`, and reusable prompt `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`.
+- Next task: review PR #8's complete diff and acceptance, then resume the remaining F2.1 operational trust work and F3. Keep PR #8 Draft until its acceptance gates are met.
+
+
+### Branch-head correction after continuity documentation commit
+
+The current branch/PR head is documentation-only commit `d4f0c201c39fae69e8f9a6474dd30573b998af3f`; the latest code-bearing commit tested by the completed runs remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`. Fresh PR CI runs for the documentation-only head: Windows/security `47617814127`, Android `47617814120` (verify final results). No application code changed in the continuity commit.
+
+
+### Cross-chat continuity SHA clarification
+
+Continuity documentation commits `d4f0c20` and `a9bae88` do not change runtime code. The last verified code-bearing commit remains `95e1080`; fetch the actual branch/PR head at every session start because updating the handoff itself creates a new documentation commit. Verify fresh exact-head PR CI before treating the current head as green.
+
+
+## 2026-12-06 — single canonical master prompt and workspace bootstrap
+
+- Expanded `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md` into the one full master prompt, consolidating project mission, F0–F6, computer/browser/file workflows, financial approvals, security gates, credit minimization, testing, Git policy and cross-chat continuity.
+- Updated `AGENTS.md` so a new Codex workspace session reads the master prompt first and then restores the latest state from `SESSION_HANDOFF.md`.
+- Updated `MASTER_PROJECT_SPEC.md` to match the reviewed-PR integration policy.
+- This batch changes documentation only; it does not change executable or test source. New exact-head PR CI remains required.
+- Next: inspect exact-head CI, then resume PR #8 review and F2.1/F3. The owner should not need to repeat requirements or type "continue" between ordinary batches.
+
+
+### 2026-12-06 — master prompt formatting and bootstrap consistency
+
+Removed formatting escapes from the repository instructions and handoff, aligned AGENTS.md's session-start order with the canonical master prompt, and updated the handoff to point to the current pre-cleanup head and CI runs. Documentation only; runtime and test source unchanged. Next: verify exact-head CI, then resume PR #8 review and F2.1/F3.
+
+
+## 2026-12-06 — milestone-by-milestone integration into main
+
+Added the owner's standing publication instruction to the canonical master prompt, root `AGENTS.md`, master specification, session handoff and engineering evidence. Every ready major milestone/standalone feature should be published through a reviewed PR to `main` and merged promptly after exact-head checks, acceptance criteria, required reviews and branch protection pass. Never push directly to `main`; verify post-merge main builds/smoke checks. Production release/deployment/signing still needs separate approval. Existing PR #8 remains Draft until its own acceptance criteria pass. Documentation-only change; no runtime/test source changes.
+
+
+### 2026-12-06 — publication permission boundary clarified
+
+Clarified in the canonical prompt that the owner's standing instruction authorizes routine milestone PR publication and merge into `main` after all gates pass, but does not authorize product releases, deployments or other sensitive external actions. Updated the handoff with the exact pre-update CI state. Documentation only.
+
+
+## 2026-12-06 — PR #8 exact-head review and F2.1 publisher design finding
+
+- Reconciled the live PR #8 state against GitHub: PR #8 remains open/Draft against `main` at `f238b2d`; exact reviewed source head before this documentation batch was `ee8eb7e65d5cccebe06d6a2896c873aae528df40`. No reviews or blocking review threads were present.
+- Exact-head Windows/security CI passed **1,437 tests, 2 skipped, 0 failed**; pip-audit, Bandit, compileall, actionlint, startup and installer packaging passed. Android tests/lint/builds and API 35 emulator startup passed. Authenticode and Android release signing were skipped; physical-device acceptance remains open. See `docs/TEST_EVIDENCE.md`.
+- Reviewed the complete PR #8 code diff for bounded checkpoint pagination, session-scoped task history and resume-preview gating. No obvious blocking issue was found by static review; this is not an independent security review.
+- F2.1 design review found catalog v1's one-hash/one-license-per-package-version model insufficient for PyPI releases with multiple distribution files and per-distribution Core Metadata. The required artifact-aware schema, verified metadata sidecar, advisory reconciliation, durable anti-rollback/equivocation and key lifecycle requirements are recorded in `docs/FACTORY_TRUSTED_CATALOG.md`.
+- This session had GitHub repository/CI access but no exact local checkout; changes in this batch are documentation-only. No application/test source changed and no local tests were run.
+- Next: restore the exact live checkout, implement the artifact-aware publisher and durable trust lifecycle with deterministic fixtures, then proceed to the independently reviewed F3 OS-isolation gate. Keep PR #8 Draft pending physical-device acceptance.
+
+
+## 2026-12-06 — exact-head CI reconciliation after documentation batch
+
+- Live `codex/cognitive-development` source head before this checkpoint: `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`.
+- Exact-head Windows/security run `47624651731`: **1,435 passed, 4 skipped, 0 failed**. pip-audit reported no known vulnerabilities; Bandit, compileall and actionlint passed. Windows EXE startup, installer and SHA-256 artifact generation passed.
+- Exact-head Android run `47624651743`: Gradle unit tests, lint, Debug/Release builds and API 35 emulator startup passed. Artifact IDs/digests are recorded in `docs/TEST_EVIDENCE.md`.
+- PR #8 remains open/Draft, no reviews or blocking threads, physical-device acceptance open. The complete available diff has been statically reviewed; no obvious blocker was found. This is not an independent security review.
+- No application or test source changed in this documentation-only batch; no local tests were run.
+- F2.1 production trust lifecycle and F3 isolation remain open. Next: restore an exact local checkout and implement the artifact-aware publisher plus durable anti-rollback/equivocation tests.
+
+
+## 2026-12-06 — owner resets integration policy to one final main merge
+
+- The owner explicitly superseded the earlier milestone-by-milestone merge instruction: all code, tests, fixes, docs and coherent batches remain on `codex/cognitive-development`.
+- Do not merge milestones/features into `main` or create intermediate main PRs. Keep PR #8 Draft as the current candidate for one final integration PR.
+- Merge into `main` once only after the entire product meets the full completion definition and all F0–F6, physical/platform, independent F3/security, exact-head CI and review gates pass.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; development head before this documentation-only update was `244bf441dc6bde7c1be9f54bedafd75d78fde682`.
+- Exact-head Windows/security run `47626673142`: 1,436 passed, 3 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, Windows packaging/EXE startup and installer passed. Android run `47626673174`: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed. Artifact IDs/digests are in `docs/TEST_EVIDENCE.md`.
+- No executable source changed in this batch. F2.1 production publisher/trust lifecycle and F3 OS isolation remain open; keep package installation/generated-code execution disabled.
+- The current environment has no exact local checkout (GitHub DNS resolution failed on clone), so code changes remain gated by the repository's local-first rule. Next: restore the exact checkout and implement artifact-aware F2.1 publisher/durable trust state, then F3.
+
+
+## 2026-12-06 — exact-head CI and anti-rollback threat review
+
+- Policy-alignment branch head `36502651588c7458168c746a43b50824b928d93e` passed exact-head Windows/security and Android hosted CI. Windows: 1,436 passed, 3 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, startup, packaging, EXE and installer passed. Android: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed.
+- Artifacts/digests are recorded in `docs/TEST_EVIDENCE.md`. Windows Authenticode and Android release signing were skipped; physical-device acceptance remains open.
+- The owner's latest policy remains: all work on `codex/cognitive-development`; no milestone merges to `main`; one final reviewed merge only after complete acceptance. PR #8 remains Draft; `main` unchanged.
+- F2.1 review identified that profile-local encrypted state can be rolled back by restoring a full authenticated profile backup. A profile-only sequence floor is insufficient. Require an independent monotonic anchor outside app backups and compare-and-swap sequence+payload-digest state; details are in `FACTORY_TRUSTED_CATALOG.md`.
+- F2.1 publisher/trust lifecycle and F3 OS isolation remain open. No executable source changed in this documentation batch; the latest code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+- Exact local checkout is still unavailable in this runtime; no local code/test execution is claimed. Continue repository/CI review and documentation, and resume executable work only from an exact matching checkout.
+
+
+
+## 2026-12-06 — latest CI regression identified
+- Live branch head advanced to `9d8761b87fe44907d2699d2e8b90350acf7419ac`; `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 stays Draft.
+- Android CI passed including API 35 emulator startup. Windows CI: 1,436 passed, 1 failed, 2 skipped. Sole failure is a stale exact-list assertion in `test_packaging_branding_v143.py` rejecting the newly added bootstrap workflow. Windows packaging did not run.
+- Next: restore the exact checkout via verified bootstrap bundle/wheels if available; correct the test and rerun complete Windows/security/Android validation. Do not claim complete Windows acceptance until a new exact-head run passes.
+
+
+## 2026-12-06 — recovered checkout, fixed regression and verified builds
+
+
+- Code-bearing head: `b4e35a657fde6a890391ec2df9a02639b75e8fc9` on `codex/cognitive-development`. The only non-document change since the restored source snapshot `9d8761b87fe44907d2699d2e8b90350acf7419ac` is `tests/test_packaging_branding_v143.py`.
+- Fixed the brittle inventory assertion: require `build-android.yml` and `build-windows.yml`, read those workflows by name, and permit independent workflows such as `bootstrap-development-checkout.yml`. No workflow was removed.
+- Local focused packaging/branding tests: 4 passed. Local factory suite: 126 passed. Full local Linux suite: 1,426 passed, 13 skipped, 1 third-party pytest deprecation warning. `launcher.py --self-test`, both browser-extension Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows run `47665155873` (run 533): success. Python suite: 1,437 passed, 2 skipped. Dependency audit: `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues. Startup self-test, cloud-only payload check, packaged EXE startup check, installer build and SHA-256 generation all passed.
+- Windows artifact `15994393800` (`YourAssistantAgent-Windows-Setup-v6.0.0`): 55,224,421 bytes; uploaded archive SHA-256 `2f9e0ff95861b51eb8b8b93adc7e7623470f199e3a99af1c0458e551d0f01363`. Downloaded and re-hashed the archive; digest matched. Inner installer EXE SHA-256 `373aca9210d0c095d0155e032bbb6a4909e996591712307614e9293dfc811baf` matched its sidecar. Authenticode signing was skipped; this is not a signed production release.
+- Exact-head Android run `47665155869` (run 456): success. Gradle tests, lint, build and Android 35 emulator startup smoke test passed. Debug artifact `15994148716` archive SHA-256 `c874239061295e85a7426488fa7cfde200e26450336140996eb786b69f8b8d8c`; unsigned release artifact `15994651097` archive SHA-256 `19fe0395e3da450b38341e81362eb2cfae11dc8af96995e7ffd58399e3cf5e8c`. Both downloaded archives matched GitHub artifact digests and both APK ZIPs passed integrity checks.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release was performed. Physical-device acceptance and signing remain open.
+- Next: continue F2.1 with artifact-specific PyPI metadata, authoritative PyPI/OSV ingestion and an independently protected anti-rollback/equivocation anchor; then F3 OS isolation and remaining platform acceptance. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+
+## 2026-12-06 — F2.1 artifact-level source parser foundation
+
+
+- Code-bearing branch head: `937891687e6b08046ad65e0b15a3e864ec5814c9` (PR #8 remains Draft). Added `src/yaa_lite/factory/catalog_sources.py`, public SPDX expression normalization, factory exports, and 22 parser/collector tests.
+- PyPI parser: strict bounded JSON, duplicate-key rejection, exact files.pythonhosted.org HTTPS URL validation, per-artifact file and Core Metadata SHA-256, Core Metadata 2.4–2.6, exact normalized Name/Version, mandatory SPDX License-Expression, and duplicate filename/URL/digest rejection. Legacy project-level License is not used.
+- Lock matching now has a pure helper that resolves exact normalized name/version/SHA-256 to one artifact and rejects yanked artifacts.
+- OSV querybatch collector validates result counts and advisory IDs, follows per-query page tokens with a 32-page cap, records response hashes, and fails closed on incomplete pagination. Reconciliation reports clear only when both complete sources are empty; mismatches or incomplete evidence remain unknown.
+- The parser performs no network I/O, archive download, installation, or code execution. HTTP/TLS/redirect allowlisting, source retrieval timestamps, OSV alias-detail reconciliation, signed schema v2, publisher key custody, and an independently protected anti-rollback anchor are not implemented yet.
+- Local validation: 22 new tests passed; all factory tests: 148 passed; full Linux suite: 1,448 passed, 13 skipped, 1 third-party pytest warning. `launcher.py --self-test`, browser-extension Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows and Android CI for `937891687e6b08046ad65e0b15a3e864ec5814c9` was triggered and is pending/in progress at this checkpoint. Do not claim hosted CI success until both workflows complete.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; no merge or release. Keep dependency acquisition and execution disabled until the signed artifact-level catalog, anti-rollback/equivocation protection and F3 OS isolation are implemented and accepted.
+
+
+## 2026-12-06 — F2.1 source parser and artifact validation
+
+
+- Code-bearing head: `c8d1c5a635219c9de44ba7090558c16e9cd31824`. `catalog_sources.py` adds bounded, strict PyPI release parsing with artifact-specific Core Metadata sidecar hash verification and SPDX License-Expression checks; exact lock name/version/SHA-256 matching rejects yanked artifacts. OSV querybatch parsing follows per-query pagination, hashes source responses, and leaves incomplete or disagreeing source evidence unknown.
+- The source parser remains deliberately offline: no HTTP client, archive download, package installation or execution. Publisher timestamps/provenance envelope, redirect-safe transport, OSV alias-detail reconciliation, signed schema v2, protected signing-key custody and independent anti-rollback/equivocation anchor remain open.
+- Local Linux full suite: 1,451 passed, 13 skipped. Factory suite: 151 passed. New PyPI/OSV parser and bounds tests passed. Launcher self-test, Node syntax checks, Python compileall and `git diff --check` passed.
+- Exact-head Windows run `47670350977`: success; Python suite `1,461 passed, 3 skipped`; `pip-audit --strict` reported no known vulnerabilities; Bandit reported no issues; compileall and actionlint passed; startup self-test, cloud-only check, packaged EXE startup, installer build and SHA-256 generation passed.
+- Windows artifact `15996772286`, 55,225,489 bytes: archive SHA-256 `769c43a6e63402495d5481f830eeb2fd0dc0aaf6219ad315b3625743d6570a70`. Downloaded archive hash matched. Inner installer EXE SHA-256 `46f1e461d1b0b313011af1b8ab8a67030a085489b340093a5628e97c2b556215` matched its sidecar. The installer is not Authenticode-signed.
+- Exact-head Android run `47670350867`: success; Gradle checks/build and Android 35 emulator startup smoke test passed. Debug artifact `15996087501`, SHA-256 `d28f60397647960b4362204584f014f1cd70c2d78a1597b276608d33bd563f8c`; unsigned Release artifact `15996965305`, SHA-256 `3d50780078a837e8786fcad8734edac8957580ca8635c9c530b83f4f1769a3d8`. Downloaded archives matched their GitHub digests and APK ZIP integrity checks passed.
+- `main` remains `f238b2d7b5833b3b6d3c2dbe3b9a3e2228ed2131`; PR #8 remains Draft. No merge or production release. Physical-device acceptance and signing remain open.
+- Next: implement the redirect-safe PyPI/OSV transport and source timestamps, OSV alias resolution, artifact-specific signed catalog v2, publisher signing through managed key custody, and an independent monotonic anti-rollback/equivocation anchor. Then continue F3 OS isolation. Keep dependency acquisition and execution disabled until F2.1 and F3 are independently accepted.
+
+## 2026-12-06 — F2.1 artifact-specific signed catalog v2 development batch
+
+- Restored the exact development checkout at base `daac5381a8de0d8ef052148a5423d714d7619dbd` from the verified bootstrap bundle and pinned Python wheelhouse.
+- Added the artifact-aware catalog v2 model/verifier and wired it into dependency release-gate and SPDX SBOM paths without removing v1 compatibility. OSV request digests are bound to exact normalized package/version scopes; advisory status is recomputed from complete PyPI/OSV/alias evidence.
+- Local evidence: 201 factory tests passed; 136 ZIP/file/backup regression tests passed; compileall, launcher self-test, browser-extension syntax, wheelhouse checksums and diff whitespace checks passed.
+- Corrected the bootstrap workflow ShellCheck `SC2035` failure by using `sha256sum -- ./*.whl`. Exact-head Windows/security and Android CI for this batch remain pending.
+- Production publisher/key custody, trust-bundle lifecycle, independent anti-rollback/equivocation anchor and F3 OS isolation remain open; dependency acquisition and execution stay disabled.
+
+## 2026-12-06 — F2.1 catalog v2 exact-head CI confirmation
+
+- Source SHA `53a33916bb98872a33a1b15e429470f7af0a1984` passed exact-head Windows/security CI: 1511 passed, 3 skipped; packaged startup self-test, `pip-audit --strict`, Bandit and `actionlint` succeeded.
+- Exact-head Android CI passed Gradle build and API 35 emulator startup (`MainActivity` started successfully).
+- Bootstrap checkout and pinned wheelhouse artifacts were produced with recorded SHA-256 digests; Windows setup and Android debug/unsigned artifacts were produced with recorded digests.
+- Next work is the trust-bundle lifecycle and independent monotonic anchor; the v2 release gate must require an anchor-accepted receipt. Production acquisition/execution remains disabled.
+
+
+## 2026-12-06 — F2.1 anchored acceptance foundation
+
+ChatGPT/repository-supervised batch added the encrypted local catalog sequence/digest ledger, an injected monotonic-anchor CAS contract, crash/profile-rollback reconciliation and a fail-closed dependency release gate requiring an anchor-accepted v2 receipt. Legacy v1 and raw v2 remain metadata-compatible but cannot authorize release. Local focused tests: 206 factory + 136 ZIP/file/backup passed; full Linux suite timed out at 300 seconds and is not claimed. No Codex delegation was needed for this batch. Production anchor hardware/witness, signed trust-bundle lifecycle and F3 OS isolation remain unimplemented and block package execution.
+
+
+## 2026-12-06 — F2.1 anchored release-gate regression correction
+
+- Exact-head Windows/security CI on `6ca83ee6c0b53a75e60523dcc25e85e4728af52f` exposed two stale assertions after the release gate was changed to require an anchor-accepted v2 catalog: **1,515 passed, 3 skipped, 2 failed**. The security/static dependency job passed. Android CI on the same SHA succeeded.
+- Corrected the legacy v1 metadata test to assert digest mismatch, corrected the v1 release-gate test to assert the mandatory anchor-accepted v2 receipt, and added a negative test proving an anchored v2 catalog with a non-matching artifact digest is still blocked.
+- Exact checkout restored from the successful bootstrap bundle at baseline `d68ca0ec605a5e27c1e69e6d3389bac8c22f3e69`; embedded bundle SHA-256 verified as `683fde91cadf1a1d4663639c2b545de4ba0629f7fc2fe43a9e3de096ec5fbb2c`. Test dependencies were installed offline from the matching pinned wheelhouse.
+- Local Linux regression evidence on baseline plus patch: 44 focused catalog tests, 52 ZIP/source-archive tests, and 344 combined factory/ZIP/file-action/file-move/general-file/backup tests passed. Compileall, launcher self-test, browser-extension Node syntax checks and diff checks passed.
+- No runtime/security gate was relaxed. Production trust-bundle lifecycle and a real independent monotonic anchor remain open; F3 OS isolation and independent review remain mandatory. Next: verify new exact-head hosted CI, then resume trust-bundle lifecycle/platform feasibility.
+
+## 2026-12-06 — local F2.1 signed trust-bundle lifecycle candidate
+
+- Built on the exact hosted-green baseline `8b8a94b8c65ac9573702b7e5d5a80111562cae9b` in a separate local worktree; no changes have yet been pushed for this batch.
+- Added `src/yaa_lite/factory/trust_bundle.py`: strict offline-root-signed bundle verification. Signature covers canonical schema/root-key-ID/payload; the anchored digest covers the complete signed envelope. Root public-key fingerprints are rechecked against the current out-of-band root store and revocation set.
+- Added signer validity windows and catalog scopes, signer revocation/rotation, higher-sequence emergency recovery, and out-of-band-only root rotation. No production private keys or hardware-anchor implementation are added.
+- Generalized sequence/digest CAS acceptance so catalog v2 and `trust-bundle:<bundle_id>` share the encrypted local ledger plus independent anchor protocol. Catalog verification/acceptance and the dependency release gate recheck current trust-bundle and catalog anchor states and the current root pin.
+- Local tests: **217 factory tests passed** and **353 combined factory/ZIP/file-action/file-move/general-file/backup tests passed**. Compileall, launcher self-test, both browser-extension Node syntax checks and `git diff --check` passed.
+- Next: publish this coherent code/test/docs batch to `codex/cognitive-development`, then require exact-head Windows/security and Android CI. F2.1 publisher, production root custody, real independent anchor and F3 OS isolation remain open; no package acquisition or execution.
+
+## 2026-12-06 — exact-head trust-bundle CI green; publisher preparation in local worktree
+
+- Trust-bundle batch is published as `3a8f46ecc46f62ec3a19d731d114607b5854c2ee` on `codex/cognitive-development`; PR #8 remains Draft and `main` is unchanged.
+- Exact-head Windows/security CI [47699219185](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219185): **1,528 passed, 2 skipped, 0 failed**. Exact-head Android CI [47699219251](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47699219251): Gradle tests/lint/build and API 35 emulator startup passed.
+- A new local branch `catalog-publisher-work` based on `3a8f46e` adds `prepare_catalog_v2_release`: typed PyPI/OSV evidence coverage checks, artifact-level catalog assembly, injected signer, current trust-bundle/root verification and independent-anchor acceptance. It only prepares signed bytes; it does not upload, install or execute packages.
+- Local publisher candidate: **220 factory tests and 356 combined regression tests passed**; compileall, launcher self-test, Node syntax checks and diff check passed. This publisher candidate has not yet been pushed or run through hosted CI.
+- Next: review/publish publisher-preparation batch and require exact-head Windows/security plus Android CI. Operational publication, production root custody, genuine independent anchor and F3 OS isolation remain open.
+
+## 2026-12-07 — bounded PyPI/OSV refresh orchestration
+
+- ChatGPT/repository-supervised local batch added `acquire_and_prepare_catalog_v2_release` on exact source base `64aacf8`. It orchestrates normalized package validation, PyPI release and artifact Core Metadata acquisition, OSV querybatch pagination, OSV vulnerability-detail alias resolution and the existing signed-catalog/trust-bundle/anchor acceptance path.
+- Duplicate normalized package/version identities are rejected before source fetches. No distribution archive, dependency installation, package execution, generated-code execution, remote catalog upload or production key persistence is enabled.
+- Added end-to-end fake-transport tests for source-to-anchor acceptance and alias-aware affected advisory status.
+- Local evidence: 123 focused catalog/trust/source tests passed; 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, Node syntax and diff checks passed.
+- Next: publish this coherent batch to `codex/cognitive-development` with an expected-head guard; require exact-head Windows/security and Android CI. Continue production publisher/key custody and genuine independent-anchor feasibility separately; F3 OS isolation remains mandatory.
+
+## 2026-12-07 — source-refresh orchestration exact-head CI and package export correction
+
+- `2b05ff2` adds bounded PyPI/OSV source-refresh orchestration. Exact-head Windows/security CI passed **1,533 tests, 3 skipped, 0 failed**; Android Gradle tests/lint/build and API 35 emulator startup passed. Windows and Android artifacts were produced; production signing was skipped.
+- Exact-head local checkout and pinned wheelhouse were restored and verified. Baseline source-refresh batch passed 123 focused and 359 combined factory/ZIP/file/backup regressions.
+- Follow-up review found the new orchestration function was not re-exported by the public `yaa_lite.factory` package. Added that export and a regression; strengthened duplicate rejection test to assert no transport calls. Local follow-up: **124 focused and 360 combined regressions passed**, plus compileall, launcher self-test, Node syntax and diff checks.
+- Next: publish the small public-export correction to the development branch with expected-head protection and require exact-head Windows/security + Android CI. Remote catalog publishing, production key custody, genuine independent anchor and F3 OS isolation remain open.
+
+## 2026-12-07 — public refresh API correction exact-head CI green
+
+- Commit `a26b51d` exports `acquire_and_prepare_catalog_v2_release` from the public `yaa_lite.factory` package and adds package-level export/no-fetch-before-duplicate-rejection regressions.
+- Exact-head Windows/security CI: **1,534 passed, 3 skipped, 0 failed**; `pip-audit --strict` found no known vulnerabilities; Bandit found no issues; actionlint, startup and installer checks passed.
+- Exact-head Android CI passed Gradle tests/lint/build and API 35 emulator startup. Windows Setup and Android Debug/unsigned Release artifacts were produced; signing was skipped.
+- Exact local checkout and pinned wheelhouse verified; 124 focused and 360 combined regressions passed, with compileall, launcher self-test, Node syntax and diff checks.
+- Remaining: operational remote publisher/refresh, production key custody, genuine independent monotonic anchor, independent review and F3 OS isolation. Keep generated/package execution disabled.
+
+
+## 2026-12-07 — F3 security prototypes
+
+- شدّدت توقيع اعتماد Backend وربطته بهوية المفتاح ونطاقه وفترة صلاحيته.
+- أضفت سجل اعتماد مدمجاً وفارغاً حالياً، وقياساً آمناً لبصمة ملف المصدر.
+- أضفت بروتوكول CAS لمنع الرجوع إلى شهادات مراجعة أقدم أو قبول شهادتين متعارضتين.
+- أضفت فحص جاهزية Hyper-V على Windows وKVM على Linux، دون تفعيل ميزات النظام أو تشغيل مشاريع المستخدم.
+- أضفت مدقق ZIP للمخرجات دون فك ضغط أو كتابة ملفات، مع ربط المخرجات بالمهمة والـnonce والـmanifest.
+- الاختبارات المحلية: 267 Factory و403 اختباراً مجمعاً للملفات وZIP والاستعادة؛ compileall وlauncher وNode وpip check ناجحة.
+- لا يوجد Worker معتمد أو قناة نقل موثقة أو مرساة إنتاجية حتى الآن؛ F3 غير مقبول والتنفيذ ما زال معطلاً.
+
+
+## 2026-12-07 — F3 authenticated worker-channel prototype
+
+- أضفت تحققاً من إثبات HMAC يربط مفتاح Ed25519 مؤقتاً بسر جلسة يولّده المضيف، وبمعرّف المهمة والـnonce وبصمة المشروع وصورة العامل وسياسة التشغيل وربط قناة الاتصال.
+- بعد ذلك يتحقق المضيف من توقيع مخرجات العامل وقائمة الملفات وبصمة ZIP قبل تمريرها إلى مدقق الأرشيف.
+- وثّقت بروتوكول Hyper-V Sockets وVSOCK وفصل هوية وكيل النظام عن عملية البناء.
+- الاختبارات المحلية المحدّثة: 281 Factory و417 اختباراً مجمعاً للملفات وZIP والاستعادة.
+- لا يوجد بعد Adapter فعلي للاتصال أو VMID/CID verification أو nonce store أو VM lifecycle broker. لا يوجد تشغيل كود مولّد.
+
+
+## 2026-12-07 — F3 source measurement and replay protection
+
+- Windows backend-source measurement now uses CreateFileW with FILE_FLAG_OPEN_REPARSE_POINT, denies write/delete sharing, checks regular-file/reparse/device/hardlink state, performs bounded reads and rechecks volume/file identity. Nested Windows paths fail closed; POSIX root and child traversal use O_NOFOLLOW.
+- Added worker_run_anchor.py as an injected atomic insert-if-absent protocol for consuming a verified output nonce before publication.
+- Added tests for exact replay, different receipts under the same nonce, unavailable/malformed anchors and lost-CAS reconciliation.
+- Local exact-checkout tests: 282 Factory passed, 1 skipped; 418 combined factory/ZIP/file/backup regressions passed, 1 skipped. Full repository pytest exceeded the 300-second local execution limit at 13% collection/execution progress; no failure result is inferred from that timeout. Hosted exact-head Windows/Android CI remains the release gate.
+- No production anchor provider, VM worker or transport adapter exists; F3 remains NOT ACCEPTED and generated-code/dependency execution remains disabled.
+
+
+## 2026-12-07 — F3 one-use output publication state machine
+
+- Extended the worker-run anchor record with monotonic `consumed → publishing → published` states, deterministic artifact ID binding and verified published SHA-256.
+- Added idempotent reserve/complete operations, exact replay handling, conflict rejection and lost-CAS/concurrent-completion reconciliation. The state machine uses the same independent atomic-CAS provider as nonce consumption; no separate local journal can override it.
+- Added adversarial tests for wrong artifact IDs/digests, unreserved completion, exact retries, malformed state and concurrent monotonic advancement.
+- Local exact-source results: 63 focused security tests passed, 1 skipped; 287 factory tests passed, 1 skipped; 423 combined factory/ZIP/file/backup regressions passed, 1 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- This is a protocol only: no production CAS adapter, host no-overwrite artifact writer, quarantine/export implementation, VM transport or worker runtime exists. F3 remains NOT ACCEPTED.
+
+
+## 2026-12-07 — POSIX worker artifact quarantine publisher prototype
+
+- Added `worker_artifact_publisher.py`, a non-extracting POSIX quarantine writer for verifier-marked worker output. It verifies archive bytes, uses the existing injected CAS publication journal, opens root path components with no-follow directory-relative APIs, requires an owner-only root, writes an exclusive pending file, fsyncs, hard-links to a deterministic final name without overwrite, verifies the final inode/hash and only then marks the journal published.
+- Added 13 tests for success, exact retry, conflicting files, symlink root/final, wrong bytes before nonce consumption, unavailable anchor, lost completion response, missing published artifact, insecure permissions, hard-link crash recovery, partial pending residue, unexplained hard links and intermediate symlink rejection.
+- Local exact-base-plus-patch validation: 13 publisher tests, 32 focused worker tests, 300 factory tests (1 skipped), 436 combined regressions (1 skipped); compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Windows intentionally fails closed pending native handle-based implementation. Fake CAS tests are not production durability. No extraction, execution, real VM, production anchor or app integration. F3 remains NOT ACCEPTED.
+
+
+## 2026-12-07 — POSIX publisher test portability
+
+- Added a POSIX-only skip marker to filesystem-specific publisher tests and a Windows-only fail-closed guard test.
+- Linux exact-source results: 32 focused worker tests passed / 1 skipped; 300 factory tests passed / 2 skipped; 436 combined regressions passed / 2 skipped. Static/startup checks passed.
+- Parent Windows CI was still running; parent Android CI passed. Exact-head CI must run on the follow-up commit.
+
+
+## 2026-12-07 — quarantine writer cross-platform correction and green exact-head CI
+
+- The first writer candidate `e6fe031` exposed a Windows test-scope defect: POSIX filesystem tests were running on Windows. Exact Windows job reported 12 test failures, all because the publisher correctly failed closed before those POSIX expectations. The Android run passed.
+- Corrected in `734e1c2` by marking the POSIX test module as POSIX-only and adding a Windows-only explicit fail-closed test.
+- Exact-head Windows/security is now green: **1,599 passed, 16 skipped, 0 failed**. Exact-head Android Gradle/lint/build/API 35 emulator is green. All artifacts were downloaded and SHA-256 rechecked; details in TEST_EVIDENCE.
+- Keep PR #8 Draft and `main` unchanged. F3 is not production accepted: no Windows writer, independent CAS provider, real VM transport/lifecycle or independent security review.
+
+
+## 2026-12-07 — Groq redirect hardening
+
+- Disabled automatic redirects for Groq API calls and added explicit 3xx rejection before response parsing. This prevents credential-bearing requests from being replayed to a redirect destination.
+- Added five redirect tests (301/302/303/307/308). Local evidence: 67 provider/runtime tests passed; 300 factory passed / 2 skipped; 436 combined regressions passed / 2 skipped; compileall/startup/Node/pip checks passed.
+- Full local Linux suite timed out and is not claimed. Exact-head CI must run on the redirect patch.
+
+
+## 2026-12-07 — progress after exact-head c0c836d
+
+- Completed provider-neutral anchor CAS conformance contract and thread-safe concurrency tests for worker nonce and backend review state transitions.
+- Hardened Groq credential-bearing requests against automatic HTTP redirects; 301/302/303/307/308 are rejected without following or logging the redirect target.
+- Exact local: 305 factory / 2 skipped; 441 combined factory/ZIP/file/backup / 2 skipped; 43 anchor-focused / 1 skipped; 5 redirect tests passed. Exact Windows CI 1,609 passed / 16 skipped; Android CI passed. Artifact digests verified.
+- Next: native Windows quarantine writer; then independent production anchor adapter selection/qualification and real VM/transport/lifecycle. Execution remains disabled.
+
+
+## 2026-12-07 — native Windows quarantine publisher and workflow-run retention (local candidate)
+
+- Restored exact source base `77debbff3dbca59f9c9b518649ea7c3d75c56fb7` from the bootstrap bundle and verified the pinned wheelhouse (39/39 checksums); Python 3.13.5 dependencies installed offline.
+- Implemented a Windows-native no-follow/no-overwrite host quarantine writer with local fixed-drive path validation, protected owner-only DACL enforcement, `CREATE_NEW` pending output, `FlushFileBuffers`, exact SHA-256/file identity checks and `MoveFileExW` write-through rename without replacement. No extraction or execution is enabled.
+- Added Windows integration tests and portable Windows-path parser tests. The six Windows API integration cases require the hosted Windows runner.
+- Updated cleanup retention to include bootstrap runs on the development branch and to use completed required-job evidence when deciding which in-progress run replaces the previous green baseline. Older completed duplicates are eligible for deletion; active runs and unrelated branches/workflows remain protected.
+- Local regression: 464 passed / 7 skipped; compileall, launcher self-test, Node syntax, pip check, wheelhouse checksums and diff checks passed. Exact-head CI pending.
+- Remaining F3 blockers: production independent CAS, real Hyper-V/AF_VSOCK transport and VM lifecycle, runtime egress/resource enforcement, independent security review and physical acceptance.
+
+
+## 2026-12-07 — exact-head Windows publisher CI and archive preflight hardening
+
+- Hosted parent commit c4307ef: Windows/security **1,630 passed, 16 skipped, 0 failed**; pip-audit found no known vulnerabilities, Bandit found no issues, actionlint passed, and Windows EXE/installer packaging and upload succeeded.
+- Hosted Android CI passed Gradle tests, lint, Debug/unsigned Release builds and API 35 emulator startup. Bootstrap succeeded.
+- Workflow retention deleted 29 old runs in the Android cleanup and one more in the Windows cleanup; the branch now retains six protected runs (latest success and diagnostic non-success per required workflow). Other branches and active runs were not deleted.
+- Downloaded and SHA-256 verified all three exact-head artifacts. Windows Setup sidecar matches the EXE digest; Android Debug and unsigned Release APK digests were independently calculated.
+- Safety review found the Windows writer should reject non-bytes, wrong-size or wrong-digest archive input before opening the quarantine directory or consuming the publication nonce. The local follow-up adds this preflight and a regression proving the anchor remains untouched.
+- Local focused worker/anchor/publisher/cleanup selection: **59 passed, 6 skipped**. Broad factory/worker/ZIP/file/backup selection: **466 passed, 7 skipped**. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed. Follow-up exact-head CI pending.
+
+
+## 2026-12-07 — 192e2a2 hosted acceptance and provider-conformance follow-up
+
+- Exact-head Windows/security: **1,632 passed, 15 skipped, 0 failed**; pip-audit no known vulnerabilities, Bandit no issues, actionlint passed, Windows Setup built and uploaded.
+- Exact-head Android tests/lint/Debug/unsigned Release/API 35 emulator and bootstrap passed. Workflow retention now leaves six protected runs.
+- Downloaded and verified Windows Setup, Android Debug and unsigned Release artifacts; Windows embedded checksum sidecar matches the actual EXE. Release signing remains intentionally skipped.
+- Local provider-neutral conformance helper covers fresh-client visibility, CAS races, stale-state rejection, lost-response reconciliation, exact retry and tampered identity-field rejection. SQLite adapter is test-only.
+- Local focused selection **60 passed, 6 skipped**; broad selection **467 passed, 7 skipped**. The conformance-helper commit requires exact-head CI.
+## 2026-12-07 — anchor conformance stress-test follow-up (local; CI pending)
+
+- Expanded the provider-neutral conformance helper from a two-client race to **32 independently constructed clients** competing on the same per-nonce state transition; exactly one terminal state may win.
+- Added explicit nonce-key/state binding rejection to the SQLite test adapter and conformance helper.
+- Local exact-base-plus-patch: focused worker/anchor/publisher/cleanup **106 passed, 7 skipped**; broad factory/worker/ZIP/file/backup **471 passed, 7 skipped**. The 32-client SQLite conformance test passed 10 consecutive isolated runs. Compileall, launcher self-test, browser-extension Node syntax, pip check and diff checks passed.
+- This patch is not on GitHub and has no exact-head hosted CI yet. The parent `2ee8a81` Windows/Android workflows are still the acceptance gate for the preceding harness; this follow-up needs its own exact-head run.
+## 2026-12-07 — `2ee8a81` exact-head CI accepted; 32-client anchor stress follow-up local
+
+- Exact-head Windows/security [run 47781983335](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983335): **1,632 passed, 16 skipped, 0 failed**. Dependency/static-security, Windows app-folder packaging, installer and artifact upload passed.
+- Exact-head Android [run 47781983344](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781983344): Gradle tests/lint, Debug/unsigned Release builds and API 35 emulator startup passed. Bootstrap [run 47781975540](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/47781975540) passed.
+- Exact-head Windows Setup and Android Debug/unsigned Release artifacts were downloaded; outer/inner SHA-256 values and Windows sidecar match are recorded in `TEST_EVIDENCE.md`. Cleanup left six protected runs.
+- Expanded the shared CAS conformance harness to 32 independently constructed clients, and added nonce-key/state binding checks. Local exact-base-plus-patch: **106 focused worker/anchor/publisher/cleanup passed, 7 skipped; 471 combined factory/worker/ZIP/file/backup passed, 7 skipped**. The 32-client test passed 10 consecutive isolated runs. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- The 32-client follow-up is not on GitHub yet and needs its own exact-head Windows/security and Android CI. SQLite remains a test-only adapter; production signed receipts, independent rollback witness/monitoring and process-restart provider tests remain open.
+## 2026-12-07 — workflow-run retention safety correction (54d1636)
+
+- Found that promoting a green active run by mutating its in-memory status to completed could make an older active run eligible for deletion when another branch had a newer successful run.
+- Changed the cleanup classifier to add a private green-evidence marker without changing GitHub status/conclusion. Active runs remain excluded by the completed-only deletion predicate.
+- Added a cross-branch regression. Local focused: 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup: 467 passed / 7 skipped. Compileall, launcher self-test, Node syntax, pip check and diff checks passed.
+- Full repository pytest timed out at about 4% after 300 seconds; no full-suite result is claimed. Exact-head Windows/Android CI is pending for 54d1636.
+## 2026-12-07 — workflow retention safety correction exact-head accepted (54d1636)
+
+- The cleanup helper no longer mutates active run status/conclusion when required jobs are green; it records `_required_jobs_green` only. The completed-only deletion predicate now guarantees that an active run cannot enter the deletion set.
+- Added cross-branch regression coverage. Local focused cleanup/worker/anchor/publisher selection: 53 passed / 6 skipped; broad factory/worker/ZIP/file/backup selection: 467 passed / 7 skipped.
+- Exact-head Windows/security run 47786541971 passed 1,634 tests / 15 skipped / 0 failed. Exact-head Android run 47786541950 passed Gradle tests/lint/build and API 35 emulator startup. Artifact digests and the Windows embedded sidecar match are in TEST_EVIDENCE.md.
+- Cleanup removed five older completed runs across the two cleanup jobs and finished with six protected runs. No active run was deleted.
+- Full local repository pytest timed out at approximately 4% after 300 seconds; no local full-suite pass is claimed.
+
+
+## 2026-12-07 — signed worker-run anchor receipts and lifecycle broker design (local; CI pending)
+
+Implemented a provider-neutral Ed25519 verifier for immutable worker-run anchor transition receipts. It pins provider identity and key scope; rejects revoked/unknown keys, malformed or duplicate JSON, unknown fields, bad timestamps and invalid record/transition digests; and verifies the exact per-nonce sequence `consume → reserve_publication → publish` with immutable run/content identity and artifact binding. Added 18 adversarial tests. This verifies signatures and local chain logic only; it does not create or select a provider, establish CAS durability/linearizability or prevent rollback without an independent witness.
+
+Extended the anchor contract and worker-channel design with the provider-signed receipt schema and a Hyper-V/VSOCK lifecycle-broker state machine covering host-owned VM identity, fixed profiles, no-egress/resource enforcement, guest-agent separation, cancellation, crash recovery and exact VM cleanup. The lifecycle section is design-only; no VM, transport adapter, guest agent, provider, credential or paid service was created.
+
+Local exact-checkout tests: focused worker/anchor/publisher/security **112 passed / 7 skipped**; broad factory/worker/ZIP/file/backup **472 passed / 7 skipped**. Compileall, launcher self-test, Node syntax, pip check and diff checks passed. Parent `920ef86` exact-head Windows/security **1,632 passed / 17 skipped**, Android Gradle/lint/build/API 35 emulator passed, and bootstrap passed; these results do not cover this uncommitted follow-up. Keep PR #8 Draft, `main` unchanged, backend registry empty, dependency installation disabled and generated-code execution disabled.
+
+## 2026-12-07 — provider-signed anchor receipts and host lifecycle reducer
+
+Added a provider-neutral Ed25519 worker-run anchor receipt verifier with strict key/provider/namespace scope, revocation and validity checks, canonical JSON, signed record/transition digests and a complete monotonic publication chain. Hardened the verifier result marker against `dataclasses.replace()` copying.
+
+Added a pure worker VM lifecycle reducer that models host preflight, fresh VM provisioning, policy enforcement, exact transport peer binding, agent/build identity separation, build completion, frozen output verification, quarantine and cleanup. It is intentionally not connected to Hyper-V, VSOCK, process execution, filesystem operations, or the backend registry. Events must eventually come from trusted host adapters and an independent monotonic journal; the reducer itself is not an attestation source.
+
+F3 remains OPEN / NOT ACCEPTED. No provider, VM, guest agent, production credential or executable backend was created. Dependency installation and generated-code execution remain disabled.
+
+## 2026-12-07 — signed anchor receipts and VM lifecycle reducer exact-head accepted
+
+- Published `838ce7117c5c3040652c829673dc3139a263dd12` to `codex/cognitive-development`; PR #8 remains Draft and main unchanged.
+- Added provider-signed Ed25519 worker-run receipt verifier and pure VM lifecycle reducer. Exact-head Windows/security: **1,680 passed, 17 skipped, 0 failed**; pip-audit, Bandit and actionlint passed. Exact-head Android Gradle/lint/build and API 35 emulator startup passed. Bootstrap passed.
+- Verified Windows Setup and Android Debug/unsigned Release artifacts; Windows embedded SHA sidecar matched. Cleanup retained six protected workflow runs.
+- Local exact-checkout focused: 155 passed / 7 skipped; broad factory/worker/ZIP/file/backup: 502 passed / 7 skipped. See `TEST_EVIDENCE.md` for run IDs and hashes.
+- Production independent CAS, witness/monitor, Hyper-V/VSOCK adapter, measured no-egress/resource enforcement and independent F3 review remain open. Execution stays disabled.
+
+## 2026-12-07 — signed provider adapter conformance helper (published; exact-head CI pending)
+
+Added a test-only provider-neutral signed-anchor client protocol and reusable conformance helper, plus a persistent SQLite signer test double. It checks 32-client publication reservation races, full receipt-chain continuity, exact retry idempotency and timeout reconciliation before/after commit. Local focused 158 passed / 7 skipped; broad 505 passed / 7 skipped; ten isolated race repetitions passed. SQLite does not qualify a production provider. Verify exact-head CI for this batch.
+
+## 2026-12-07 — CI retention regression corrected; Windows/Android green
+
+- Corrected the stale retention-suite assertion to reflect the six-run evidence-window policy. No application feature or retention implementation was weakened.
+- Exact-head commit: `4d627b66d15ce4235fef1c57e28bc4c88e0154c8`.
+- Windows: 1,686 passed / 17 skipped; startup checks, packaged EXE, installer and checksum sidecar passed.
+- Security: pip-audit no known vulnerabilities; Bandit blocking threshold clear; actionlint and compileall passed.
+- Android: Gradle tests/lint/build and Android 35 emulator smoke test passed; unsigned Release and Debug artifacts produced.
+- Artifact ZIPs and inner binaries were downloaded and SHA-256 verified.
+- CI cleanup preserved the latest green evidence and recent Windows diagnostics while deleting only superseded completed duplicates.
+- Next: bootstrap the exact documentation-checkpoint checkout, then continue the F3 Windows nested-source measurement slice. Hyper-V broker and production anchor provider remain gated on host testing/review and owner approval.
+
+
+## 2026-12-07 — Exact-head progress checkpoint — `d94f7d1d6c74edb772e18bcd24746ee6b9b8b576`
+
+- Recovered the exact branch checkout from the GitHub bootstrap artifact and verified the bundle checksum, clean working tree and pinned wheelhouse checksums.
+- Hardened F3 source-measurement regression coverage with a caller size-limit test and Windows hard-link rejection test. Both ran successfully in hosted Windows CI; the broader factory/ZIP/file/backup set passed locally.
+- Expanded the bootstrap workflow path filter so source/test/platform/tool/build changes create an exact checkout and offline wheelhouse artifact, avoiding stale local snapshots after code-only commits.
+- Exact-head hosted Windows: 1,694 passed / 15 skipped; Android build/test/lint/emulator passed; static security and cleanup jobs passed.
+- F3 remains blocked at real host execution: no Hyper-V/VSOCK broker, production independent anchor/witness or independent security acceptance. Do not activate execution or dependency installation.
+
+
+## 2026-12-08 — T0/S0 contract foundation published; hosted CI passed
+
+- Starting verified checkout: `codex/cognitive-development` at `9985881935d822f37ac7247546df20b0c1a23ebd`; exact bundle SHA-256 and pinned offline wheelhouse were verified before work.
+- Added `yaa_lite.capabilities.registry`: typed capability/provider metadata, privacy/license/terms, supported I/O, bounded usage grants, verification windows and explicit `verified_zero` / `paid` / `unknown` cost states. The zero-cost gate rejects unknown/paid pricing, expired evidence/grants, quota exhaustion, mismatched grants, trial/promotional credits, card requirements and automatic paid fallback. The registry is offline and non-executing; T1 dynamic candidate discovery is still open; the later T1 checkpoint adds a known-URL fetcher.
+- Added `yaa_lite.agent.task_contract` and `task_baseline`: unified goal/task/step/approval/receipt/evidence types plus adapters over existing read workflows, mixed workflow DAGs and SQLite desktop-run receipts. Unknown tools fail closed; missing/uncertain side-effect receipts block recovery; unverified runs cannot be replanned as safe; completion needs terminal receipts; goal success needs receipt-digest-bound evidence for every criterion. Existing execution engines remain authoritative.
+- Added a reproducible baseline command: `PYTHONPATH=src python tools/evaluate_task_contract_baseline.py`; result **13/13**, 0 failed.
+- Local focused regression: **265 passed, 1 skipped** across new T0/S0 tests and existing provider/workflow/receipt/recovery boundaries. Compileall, `pip check`, launcher self-test and diff checks passed. The full Linux suite exceeded the 300-second local limit at 12% without a final summary; treat it as inconclusive.
+- Source batch is on the branch at `e6bed6a8ddeaecebec95b7631c70cafce202dc95` (the preceding `d0378d7` commit is the first GitHub blob publication; `e6bed6a` corrects the final-newline preservation and its blobs match the local Git blob hashes). Hosted Windows/Android exact-head CI is pending. PR #8 remains Draft; `main` is unchanged.
+- No provider/account/paid service was selected or activated; no third-party code or generated code was installed/executed; F3 worker execution remains disabled. Next: verify exact-head CI, then implement T1 read-only official-source discovery/validation.
+
+
+## 2026-12-08 — T1 provenance-validation foundation published; discovery remains open
+
+- Published source commit `1d3600d3a30a60c241deaa5104392d3c777e7931` on `codex/cognitive-development`, parent `e6bed6a8ddeaecebec95b7631c70cafce202dc95`. Final Git blob SHAs for all changed source/test files match the exact local checkout.
+- Added `capabilities.source_validation`: typed publisher trust and source observations; exact-host allowlists (no wildcard subdomains), HTTPS-only URLs without credentials/query/fragment/nonstandard ports, bounded redirects, safe MIME/size, SHA-256 and freshness. Provider provenance requires documentation, privacy, terms/license and pricing/quota evidence where applicable. A bounded `ReadOnlySourceFetcher` performs anonymous GET only, disables environment credentials/proxies/cookies, validates each redirect and response, and retains only metadata plus a digest.
+- Added exact GitHub repository metadata trust: explicit owner/repository allowlist, pinned 40/64-character revision, approved license, verified owner/revision and dependency-lock hash bound to that revision, resource bound and freshness. This is metadata validation only; no repository code is downloaded, installed or executed.
+- T1 is **not complete**: dynamic candidate search/provider-catalog discovery is not implemented. The subsequent `7d6df62` checkpoint adds a known-URL fetcher; the current-head Windows/Android/bootstrap runs are pending.
+- Local focused regression after T1 changes: **307 passed, 1 skipped**; S0 baseline remains **13/13**. Compileall, `pip check`, launcher self-test and diff checks passed. Full local Linux suite remains inconclusive (300-second limit, 12%, no final summary).
+- T0/S0 source commit `e6bed6a` completed Windows build/security, Android build and exact-checkout bootstrap successfully (runs `47996943258`, `47996943205`, `47996936405`). T1 source commit `1d3600d` runs `47998203136` (Windows), `47998203275` (Android) and `47998197714` (bootstrap) were queued/in progress at this checkpoint.
+- No provider/account/paid service was activated; no new third-party code was executed or installed; F3 remains closed. Next: verify T1 exact-head CI, then implement read-only discovery with official source observations and malicious-source rejection.
+
+
+## 2026-12-08 — T1 bounded GET fetcher and repository integrity hardening
+
+- Final T1 source head: `1480cec8f882c9c386bd1f465f71aafbc4a690e3` (parent `7d6df627a2979656263f5c09b53c04f2ee357973`).
+- Added `ReadOnlySourceFetcher` for known, exact-allowlisted provider URLs and `ReadOnlySourceDiscovery`, which accepts URL-only candidates from an injected search adapter, filters untrusted URLs before fetch, and ignores snippets/page instructions. It uses anonymous HTTPS GET only, disables environment credentials/proxies, auth, cookies and client certificates, keeps TLS verification enabled, follows redirects manually with exact host checks, limits redirects to five, accepts only bounded safe MIME types, checks Content-Length against streamed bytes, hashes the response and retains no body.
+- Repository lockfile digest is now computed from bounded bytes and bound to the pinned commit SHA. Exact repository allowlist, owner/revision verification, approved license, dependency-lock digest and resource/freshness gates remain mandatory.
+- Local focused regression: **307 passed, 1 skipped**; S0 baseline **13/13**; compileall, pip check, launcher self-test and diff checks passed.
+- Current exact-head hosted workflows for `1480cec`: Windows `47999488033` (pending), Android `47999488006` (pending/in progress), bootstrap `47999483216` (in progress).
+- No concrete search backend is wired; the URL-only discovery boundary accepts candidate URLs from an injected read-only search adapter and the fetcher retrieves only exact-trust URLs. No provider account, paid service, source-code installation or F3 execution is enabled.
+
+
+## 2026-12-08 — URL-only discovery boundary published
+
+- Current source head: `1480cec8f882c9c386bd1f465f71aafbc4a690e3` (parent `7d6df627a2979656263f5c09b53c04f2ee357973`).
+- Added `ReadOnlySourceDiscovery` and a `SearchURLProvider` contract. Search adapters return URL strings only; titles/snippets are not accepted or forwarded. Candidate count is bounded, duplicate URLs are deduplicated, and invalid/unapproved hosts are rejected before the GET fetcher is called. No concrete search backend is wired yet.
+- Local focused regression: **307 passed, 1 skipped**; S0 baseline **13/13**. At the pre-handoff branch head `25ef485`, docs-only descendant of source `1480cec`, Windows `47999921174`, Android `47999921226` and bootstrap `47999912471` were pending/in progress.
+
+- Workstream coordination: T0, S0 and T1 were executed sequentially; no isolated parallel subagent execution was available in this environment.
+
+## 2026-12-08 — SearXNG search adapter and S1 runtime-contract binding
+
+- Published T1 search adapter commit `7ada7525e7024ceabe92b1b105a097467f98a403`: `SearXNGSearchURLProvider` is a bounded anonymous GET-only JSON adapter, exact-host HTTPS, strict SafeSearch, no redirects/auth/cookies/environment proxies, and URL-only output. No default instance is selected and no live endpoint was configured.
+- Published S1 integration commit `9ea50283a720cb0b47becadcc712d534434a366c`, then corrective full-file restoration commit `8d85d7c9ffebc77b4f78f0f96d1d8da16868ab19`. The correction restores the complete `remote/service.py` and `tests/test_remote_service.py`; their Git blob hashes were compared with the exact local source before publication. The exact 8d85 checkout bundle and wheelhouse were re-downloaded and checksum-verified.
+- S1 runtime changes bind `goal_contract_for_steps` and existing task-contract adapters to read workflows and mixed desktop DAGs; approved transitions and terminal receipts are validated. Recovery rejects unverified source runs and pending/unknown writes. Mixed read aliases now map to concrete SQLite ledger tool names; create-folder verification is a tool receipt, not a file hash.
+- Local evidence on the exact 8d85 checkout: 425 focused regression tests passed; the S0 baseline passed 13/13; compileall, pip check, launcher self-test and diff checks passed. A second focused contract/orchestrator selection also passed.
+- Hosted evidence: Windows full tests, packaged EXE startup, installer build, dependency/static-security audit, Android build/smoke, exact-checkout bootstrap and retention cleanup all passed on `8d85d7c`. Windows artifact ZIP SHA-256 `359705c3a2b594d0ffd85f33229c497b1ab3de47950c2e796d6246d5bca27e3f` and EXE sidecar SHA-256 `659ca73fef9242dc72044bd1e755a818252229e232f56ae1a405fae4286650b2` were verified. Cleanup deleted obsolete run `48016189766` and retained four protected runs.
+- No search provider endpoint, account, paid service or generated-code execution was activated. Search tests use mocked responses. PR #8 remains Draft; `main` is unchanged.
+- Next: continue S1 branch/loop semantics and digest-bound goal evidence without adding a second executor; keep T1 live discovery disabled until an owner-reviewed SearXNG endpoint and its terms/privacy behavior are configured.
+
+## 2026-12-10 — S1 fixed-count read iteration
+Exact base `2771e1a4ff3369dc4c9fd17f63aefc0ad35049aa` restored and verified; all three base CI runs succeeded. Added optional repeat 1–3 to allowlisted read plans, expanded before approval into serial uniquely identified steps within five-read budget, with dependency remapping, collision/cycle rejection and idempotent normalized graph. Added receipt consistency checks and fail-closed checkpoint acknowledgments. No executor duplication. 493 passed / 1 skipped locally, baseline 13/13; compileall, self-test, pip check and diff check passed. New exact-head CI pending; S1 remains partial.

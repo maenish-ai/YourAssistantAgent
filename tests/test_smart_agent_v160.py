@@ -112,6 +112,46 @@ def test_reviewed_read_workflow_executes_only_after_approval_and_continues_on_re
         facebook.shutdown()
 
 
+def test_read_workflow_runtime_uses_typed_contract_before_and_after_execution(tmp_path, monkeypatch):
+    from yaa_lite.agent.task_contract import task_contract_from_desktop_run, goal_contract_for_steps
+
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "status", "tool": "app_status", "arguments": {}},
+        {"id": "backup", "tool": "backup_status", "arguments": {}, "depends_on": ["status"]},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    original = controller._read_workflow_contract
+
+    def record_contract(plan):
+        calls.append(plan)
+        return original(plan)
+
+    monkeypatch.setattr(controller, "_read_workflow_contract", record_contract)
+    monkeypatch.setattr(controller.tools, "execute", lambda name, args: ToolExecution(True, name))
+    try:
+        preview = controller.handle(HAMMER, [], "افحص حالة التطبيق والنسخ الاحتياطي", session, 128, 10)
+        assert preview.used_tools and controller._read_workflow_contract is record_contract
+        approved = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        run = db.latest_desktop_run(session)
+        assert approved.used_tools and run["state"] == "done"
+        assert len(calls) >= 2
+        goal = goal_contract_for_steps(
+            "Complete the approved read-only workflow",
+            ("status", "backup"),
+            constraints=(
+                "read-only observations only",
+                "read results remain transient and opaque",
+                "interrupted reads require fresh owner approval",
+            ),
+        )
+        contract = task_contract_from_desktop_run(goal, run)
+        assert all(step.action_kind.value == "read" for step in contract.steps)
+        assert [receipt.state.value for receipt in contract.receipts] == ["returned", "returned"]
+    finally:
+        facebook.shutdown()
+
 def test_read_workflow_can_be_cancelled_without_running_any_tool(tmp_path, monkeypatch):
     decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
         {"id": "backup", "tool": "backup_status", "arguments": {}},
@@ -233,5 +273,61 @@ def test_failed_read_workflow_retry_reuses_checkpointed_run_after_fresh_approval
         assert resumed_run["id"] == failed_run["id"]
         assert resumed_run["state"] == "done"
         assert [row["state"] for row in resumed_run["steps"]] == ["returned", "returned", "returned"]
+    finally:
+        facebook.shutdown()
+
+
+def test_repeat_preview_and_reapproval_resume_only_unfinished_iterations(tmp_path, monkeypatch):
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "poll", "tool": "app_status", "arguments": {}, "repeat": 3},
+        {"id": "report", "tool": "list_tasks", "arguments": {}, "depends_on": ["poll"]},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    def execute(name, args):
+        calls.append(name)
+        if len(calls) == 2:
+            raise KeyboardInterrupt()
+        return ToolExecution(True, "ok")
+    monkeypatch.setattr(controller.tools, "execute", execute)
+    try:
+        preview = controller.handle(HAMMER, [], "افحص الحالة ثلاث مرات ثم المهام", session, 128, 10)
+        assert all(key in preview.text for key in ("poll_r1", "poll_r2", "poll_r3", "report"))
+        assert not calls
+        pending = db.get_pending_action(session)["arguments"]["steps"]
+        assert [s["id"] for s in pending] == ["poll_r1", "poll_r2", "poll_r3", "report"]
+        import pytest
+        with pytest.raises(KeyboardInterrupt):
+            controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        interrupted = db.latest_desktop_run(session)
+        assert [row["state"] for row in interrupted["steps"]] == ["returned", "pending", "planned", "planned"]
+        controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        completed = db.latest_desktop_run(session)
+        assert completed["id"] == interrupted["id"] and completed["state"] == "done"
+        assert calls == ["app_status", "app_status", "app_status", "app_status", "list_tasks"]
+        assert all(row["state"] == "returned" for row in completed["steps"])
+    finally:
+        facebook.shutdown()
+
+
+def test_read_workflow_stops_and_marks_unverified_on_lost_checkpoint(tmp_path, monkeypatch):
+    decision = {"name": "prepare_read_workflow", "arguments": {"steps": [
+        {"id": "poll", "tool": "app_status", "arguments": {}, "repeat": 3},
+    ]}}
+    db, controller, facebook, _ = make_controller(tmp_path, [decision])
+    session = db.create_session("hammer")
+    calls = []
+    original = db.checkpoint_desktop_step
+    monkeypatch.setattr(controller.tools, "execute", lambda name, args: calls.append(name) or ToolExecution(True, "ok"))
+    monkeypatch.setattr(db, "checkpoint_desktop_step", lambda run_id, ordinal, tool, state:
+                        False if state == "returned" else original(run_id, ordinal, tool, state))
+    try:
+        controller.handle(HAMMER, [], "افحص الحالة ثلاث مرات", session, 128, 10)
+        reply = controller.handle(HAMMER, [], "نعم", session, 128, 10)
+        run = db.latest_desktop_run(session)
+        assert calls == ["app_status"] and run["state"] == "unverified"
+        assert [row["state"] for row in run["steps"]] == ["pending", "planned", "planned"]
+        assert "لم أؤكد اكتمال" in reply.detail
     finally:
         facebook.shutdown()

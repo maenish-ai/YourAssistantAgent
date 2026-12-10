@@ -126,7 +126,7 @@ class HammerAgentRouter:
                 "type": "function",
                 "function": {
                     "name": "prepare_read_workflow",
-                    "description": "Prepare a short read-only application workflow with optional dependencies. Allowed tools: app_status, facebook_status, list_tasks, backup_status. Steps take no free-text arguments; a dependent step runs only after its prerequisites succeed. No publishing, refresh, scheduling, or data changes. The app previews every step and requires owner approval.",
+                    "description": "Prepare a short read-only application workflow with optional dependencies. Allowed tools: app_status, facebook_status, list_tasks, backup_status. Steps take no free-text arguments; a dependent step runs only after its prerequisites succeed. Optional repeat is a fixed integer 1 to 3, serial iterations stop after failure; total expanded reads must not exceed 5. Repeated IDs must be at most 13 characters. No publishing, refresh, scheduling, or data changes. The app previews every step and requires owner approval.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -138,7 +138,8 @@ class HammerAgentRouter:
                                         "id": {"type": "string"},
                                         "tool": {"type": "string", "enum": ["app_status", "facebook_status", "list_tasks", "backup_status"]},
                                         "arguments": {"type": "object", "properties": {}, "additionalProperties": False},
-                                        "depends_on": {"type": "array", "items": {"type": "string"}, "maxItems": 4}
+                                        "depends_on": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
+                                        "repeat": {"type": "integer", "minimum": 1, "maximum": 3, "description": "Fixed serial read count, expanded before approval; omit for one read."}
                                     },
                                     "required": ["id", "tool", "arguments"], "additionalProperties": False
                                 }

@@ -16,6 +16,18 @@ from typing import Mapping
 
 from .contract import ProjectManifest, validate_manifest
 from .generator import manifest_digest
+from .catalog_v2 import (
+    CatalogV2Error,
+    VerifiedCatalogV2,
+    catalog_v2_metadata_for_lock,
+    evaluate_dependency_catalog_v2,
+    _timestamp as _catalog_timestamp,
+)
+from .catalog_anchor import (
+    AnchoredCatalogV2, CatalogAnchorError, CatalogAnchorState, MonotonicCatalogAnchor,
+    _require_anchored,
+)
+from .trust_bundle import TrustBundleError, _require_current_trust_bundle
 from .trusted_catalog import (
     LicensePolicy,
     TrustedCatalogError,
@@ -282,7 +294,7 @@ def create_spdx_sbom(
     lock: DependencyLock,
     *,
     created_at: str,
-    catalog: VerifiedCatalog | None = None,
+    catalog: VerifiedCatalog | VerifiedCatalogV2 | AnchoredCatalogV2 | None = None,
 ) -> bytes:
     """Create an SPDX 2.3 SBOM, optionally enriching it from a verified catalog.
 
@@ -292,7 +304,17 @@ def create_spdx_sbom(
     """
     _validate_lock_object(lock)
     catalog_metadata = {}
-    if catalog is not None:
+    if isinstance(catalog, AnchoredCatalogV2):
+        try:
+            catalog = _require_anchored(catalog).catalog
+        except CatalogAnchorError as exc:
+            raise DependencyLockError("Catalog v2 has no valid independent anchor receipt.") from exc
+    if isinstance(catalog, VerifiedCatalogV2):
+        try:
+            catalog_metadata = catalog_v2_metadata_for_lock(lock, catalog)
+        except CatalogV2Error as exc:
+            raise DependencyLockError("Signed catalog v2 metadata does not match the dependency lock.") from exc
+    elif catalog is not None:
         try:
             catalog_metadata = catalog_metadata_for_lock(lock, catalog)
         except TrustedCatalogError as exc:
@@ -308,18 +330,35 @@ def create_spdx_sbom(
     for index, item in enumerate(lock.dependencies, start=1):
         spdx_id = f"SPDXRef-Package-{index}"
         metadata = catalog_metadata.get((normalize_package_name(item.name), item.version))
+        if isinstance(catalog, VerifiedCatalogV2) and metadata is not None:
+            release, artifact = metadata
+            download_location = artifact.url
+            declared_license = artifact.license_expression
+        else:
+            release, artifact = None, None
+            download_location = metadata.source_url if metadata else "NOASSERTION"
+            declared_license = metadata.license_expression if metadata else "NOASSERTION"
         package = {
             "name": item.name,
             "SPDXID": spdx_id,
             "versionInfo": item.version,
-            "downloadLocation": metadata.source_url if metadata else "NOASSERTION",
+            "downloadLocation": download_location,
             "filesAnalyzed": False,
             "licenseConcluded": "NOASSERTION",
-            "licenseDeclared": metadata.license_expression if metadata else "NOASSERTION",
+            "licenseDeclared": declared_license,
             "copyrightText": "NOASSERTION",
             "checksums": [{"algorithm": "SHA256", "checksumValue": item.sha256}],
         }
-        if metadata is not None:
+        if release is not None and artifact is not None:
+            advisory_ids = ", ".join(sorted(set(release.pypi_advisory_ids) | set(release.osv_advisory_ids))) or "none"
+            package["sourceInfo"] = (
+                f"Signed catalog v2 {catalog.catalog_id} sequence {catalog.sequence}; "
+                f"registry pypi.org; artifact {artifact.filename}; "
+                f"Core Metadata SHA-256 {artifact.core_metadata_sha256}; "
+                f"advisory status {release.advisory_status}; "
+                f"checked at {release.advisory_checked_at}; advisory IDs: {advisory_ids}"
+            )
+        elif metadata is not None:
             advisory_ids = ", ".join(metadata.advisory_ids) if metadata.advisory_ids else "none"
             package["sourceInfo"] = (
                 f"Signed catalog {catalog.catalog_id} sequence {catalog.sequence}; "
@@ -351,17 +390,81 @@ def create_spdx_sbom(
 def evaluate_dependency_release_gate(
     lock: DependencyLock,
     *,
-    catalog: VerifiedCatalog | None = None,
+    catalog: VerifiedCatalog | VerifiedCatalogV2 | AnchoredCatalogV2 | None = None,
     license_policy: LicensePolicy | None = None,
+    anchor: MonotonicCatalogAnchor | None = None,
+    root_trust_store: Mapping[str, bytes] | None = None,
+    revoked_root_key_ids: set[str] | frozenset[str] = frozenset(),
+    now: datetime | None = None,
 ) -> DependencyGateResult:
-    """Fail closed without signed, current source/license/advisory evidence."""
+    """Authorize only a current catalog bound to the current anchored trust bundle.
+
+    V1 and raw v2 objects remain usable for metadata/SBOM inspection, but cannot
+    authorize dependency release through this gate. The current independent
+    anchor is re-read for both the trust bundle and catalog to reject stale
+    in-memory receipts after a signer revocation or catalog advancement.
+    """
     _validate_lock_object(lock)
-    if catalog is not None:
+    if isinstance(catalog, VerifiedCatalogV2):
+        return DependencyGateResult(
+            False,
+            ("Signed catalog v2 has no independent monotonic anchor-accepted receipt.",),
+            lock.lock_sha256,
+        )
+    if isinstance(catalog, AnchoredCatalogV2):
         try:
-            result = evaluate_dependency_catalog(lock, catalog, license_policy=license_policy)
-        except TrustedCatalogError as exc:
+            anchored = _require_anchored(catalog)
+            if anchored.trust_bundle is None:
+                raise TrustBundleError(
+                    "An anchor-accepted trust bundle is required for dependency release authorization."
+                )
+            if anchor is None or not callable(getattr(anchor, "read", None)):
+                raise CatalogAnchorError(
+                    "The current independent monotonic anchor is required for release authorization."
+                )
+            trust_bundle = _require_current_trust_bundle(
+                anchored.trust_bundle, anchor, root_trust_store, revoked_root_key_ids
+            )
+            current = now or datetime.now(timezone.utc)
+            if not isinstance(current, datetime) or current.tzinfo is None or current.utcoffset() is None:
+                raise TrustBundleError("Dependency release verification time must be timezone-aware.")
+            current = current.astimezone(timezone.utc)
+            bundle = trust_bundle.bundle
+            bundle_issued = _catalog_timestamp(bundle.issued_at, "trust bundle issued_at")
+            bundle_expires = _catalog_timestamp(bundle.expires_at, "trust bundle expires_at")
+            if current < bundle_issued or current >= bundle_expires:
+                raise TrustBundleError("The current anchor-accepted trust bundle is expired or not yet valid.")
+            try:
+                current_catalog_state = anchor.read(anchored.catalog.catalog_id)
+            except Exception as exc:
+                raise CatalogAnchorError("The current independent monotonic anchor is unavailable.") from exc
+            if type(current_catalog_state) is not CatalogAnchorState or current_catalog_state != anchored.receipt:
+                raise CatalogAnchorError("Catalog receipt is stale or does not match the current independent anchor.")
+            signer = next((item for item in bundle.signers if item.key_id == anchored.catalog.key_id), None)
+            if signer is None or signer.key_id in bundle.revoked_key_ids:
+                raise TrustBundleError("Catalog signer is absent or revoked in the current trust bundle.")
+            if anchored.catalog.catalog_id not in signer.catalog_ids:
+                raise TrustBundleError("Catalog signer is not authorized for this catalog identity.")
+            catalog_issued = _catalog_timestamp(anchored.catalog.issued_at, "catalog issued_at")
+            catalog_expires = _catalog_timestamp(anchored.catalog.expires_at, "catalog expires_at")
+            signer_not_before = _catalog_timestamp(signer.not_before, "signer not_before")
+            signer_not_after = _catalog_timestamp(signer.not_after, "signer not_after")
+            if (current < catalog_issued or current >= catalog_expires
+                    or catalog_issued < signer_not_before or catalog_issued > signer_not_after
+                    or catalog_expires > signer_not_after or catalog_expires > bundle_expires):
+                raise TrustBundleError("Catalog or signer validity window is no longer acceptable.")
+            result = evaluate_dependency_catalog_v2(lock, anchored.catalog, license_policy=license_policy)
+        except (CatalogV2Error, CatalogAnchorError, TrustBundleError) as exc:
             return DependencyGateResult(False, (str(exc),), lock.lock_sha256)
         return DependencyGateResult(result.allowed, result.blockers, lock.lock_sha256)
+    if isinstance(catalog, VerifiedCatalog):
+        return DependencyGateResult(
+            False,
+            ("Legacy signed catalog v1 is metadata-compatible but cannot authorize dependency release; an anchor-accepted v2 catalog is required.",),
+            lock.lock_sha256,
+        )
+    if catalog is not None:
+        return DependencyGateResult(False, ("Catalog must be verified by this module and independently anchor-accepted.",), lock.lock_sha256)
     blockers = []
     for item in lock.dependencies:
         blockers.extend((

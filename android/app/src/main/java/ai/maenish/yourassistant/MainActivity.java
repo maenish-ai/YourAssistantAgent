@@ -872,6 +872,10 @@ public final class MainActivity extends Activity {
     }
 
     private void readTaskReview(String taskId) {
+        readTaskReview(taskId, null);
+    }
+
+    private void readTaskReview(String taskId, String before) {
         ApiClient client = api;
         if (!connected || client == null || busy || !taskQueueReadAllowed) return;
         int requestGeneration = generation;
@@ -880,7 +884,7 @@ public final class MainActivity extends Activity {
         network.execute(() -> {
             JSONObject response;
             try {
-                response = taskId == null ? client.desktopTaskQueue() : client.desktopTask(taskId);
+                response = taskId == null ? client.desktopTaskQueue() : client.desktopTask(taskId, before);
             } catch (Exception e) {
                 response = null;
             }
@@ -895,7 +899,7 @@ public final class MainActivity extends Activity {
                 } else if (taskId == null) {
                     showTaskQueue(snapshot);
                 } else {
-                    showTaskDetails(taskId, snapshot);
+                    showTaskDetails(taskId, before, snapshot);
                 }
             });
         });
@@ -926,13 +930,27 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void showTaskDetails(String taskId, JSONObject snapshot) {
+    private void showTaskDetails(String taskId, String before, JSONObject snapshot) {
         if (!taskId.equals(snapshot.optString("id"))) {
             status.setText("رد تفاصيل المهمة غير مطابق.");
             return;
         }
         StringBuilder report = new StringBuilder("حالة المهمة: ")
                 .append(taskStepLabel(snapshot.optString("state"))).append("\n\n");
+        int stepCount = snapshot.optInt("step_count", -1);
+        if (stepCount >= 0) {
+            report.append("ردود الأدوات: ").append(snapshot.optInt("returned_count")).append('/').append(stepCount).append('\n');
+        }
+        int uncertainStep = snapshot.optInt("uncertain_step", 0);
+        if (uncertainStep > 0) {
+            report.append("تحقّق أولًا من أثر الخطوة ").append(uncertainStep).append(".\n");
+        }
+        String source = snapshot.optString("source_run_id", "");
+        if (source.matches("[1-9][0-9]{0,17}")) {
+            report.append("متابعة للمهمة #").append(source).append("\n");
+        }
+        if (before != null) report.append("خطوات قبل الخطوة ").append(before).append("\n");
+        else if (stepCount > 8) report.append("آخر 8 خطوات مسجّلة\n");
         int headerLength = report.length();
         JSONArray steps = snapshot.optJSONArray("steps");
         if (steps != null) {
@@ -947,11 +965,35 @@ public final class MainActivity extends Activity {
         String continuation = snapshot.optString("continuation_id", "");
         android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle("المهمة #" + taskId).setMessage(report.toString().trim())
-                .setNegativeButton("إغلاق", null).setNeutralButton("قائمة المهام", (view, option) -> readTaskQueue());
+                .setNegativeButton("إغلاق", null);
+        String older = snapshot.optString("before", "");
+        if (older.matches("[1-9][0-9]{0,17}") && (before == null || Long.parseLong(older) < Long.parseLong(before))) {
+            dialog.setNeutralButton("خطوات أقدم", (view, option) -> readTaskReview(taskId, older));
+        } else if (before != null) {
+            dialog.setNeutralButton("آخر الخطوات", (view, option) -> readTaskReview(taskId));
+        } else {
+            dialog.setNeutralButton("قائمة المهام", (view, option) -> readTaskQueue());
+        }
         if (continuation.matches("[1-9][0-9]{0,17}")) {
             dialog.setPositiveButton("المتابعة #" + continuation, (view, option) -> readTaskReview(continuation));
+        } else {
+            String resumeCommand = taskResumeCommand(snapshot.optString("resume_kind"));
+            if (resumeCommand != null) {
+                dialog.setPositiveButton("اطلب معاينة الاستئناف", (view, option) ->
+                        submitTaskReview(resumeCommand + " " + taskId, "معاينة استئناف المهمة #" + taskId));
+            }
         }
         dialog.show();
+    }
+
+    private static String taskResumeCommand(String kind) {
+        switch (kind) {
+            case "inventory": return "/resume_inventory";
+            case "read_graph": return "/resume_graph";
+            case "file_action_graph": return "/resume_file_plan";
+            case "mixed_workflow": return "/resume_mixed";
+            default: return null;
+        }
     }
 
     private static String taskStepLabel(String state) {

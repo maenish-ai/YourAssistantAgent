@@ -1,7 +1,5 @@
 # SESSION HANDOFF — authoritative cross-chat state
 
-# SESSION HANDOFF — authoritative cross-chat state
-
 **Last verified:** 2026-12-06 (UTC)  
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  

@@ -147,3 +147,38 @@ def append_branch_receipt(db, arguments, *, session_id: int, run_id: int, approv
             return receipt
     except (SecurityError, ValueError, sqlite3.Error):
         return None
+
+
+def retire_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
+                      expected_tail: str | None) -> bool:
+    """Retire an authenticated read-only run without certifying goal success.
+
+    Only the future trusted controller may call this after explicit owner
+    cancellation or retirement and after ensuring no dispatcher is active.
+    A pending event must first be reconciled to unknown; this never retries it.
+    Payload removal prevents the retired prefix from being resumed by this API.
+    """
+    security = db._memory_security
+    if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
+        return False
+    if expected_tail is not None and type(expected_tail) is not str:
+        return False
+    try:
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256)
+            if status == "pending" or expected_tail != (receipts[-1].sha256 if receipts else None):
+                return False
+            cursor = con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
+                                 "WHERE id=? AND session_id=? AND kind=? AND state IN ('running','unverified')",
+                                 (run_id, session_id, KIND))
+            if cursor.rowcount != 1:
+                raise ValueError("Conditional run retirement rejected")
+            cursor = con.execute("DELETE FROM desktop_run_payloads WHERE run_id=?", (run_id,))
+            if cursor.rowcount != 1:
+                raise ValueError("Conditional payload retirement rejected")
+            if not security.unlocked:
+                raise SecurityError("Profile locked during retirement")
+            return True
+    except (SecurityError, ValueError, sqlite3.Error):
+        return False

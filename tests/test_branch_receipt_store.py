@@ -141,3 +141,52 @@ def test_no_duplicate_or_unapproved_or_locked_creation(profile):
     assert read_branch_run(db, raw, **ctx) is None
     assert append(db, raw, ctx, "pending") is None
     security.unlock_with_password("synthetic receipt store password")
+
+
+def test_retirement_never_certifies_success_or_replays(profile):
+    from yaa_lite.storage.branch_receipt_store import retire_branch_run
+    db, _ = profile
+    raw, ctx = start(db)
+    pending = append(db, raw, ctx, "pending")
+    assert pending
+    assert not retire_branch_run(db, raw, **ctx, expected_tail=pending.sha256)
+    unknown = append(db, raw, ctx, "unknown", tail=pending.sha256)
+    assert unknown
+    assert not retire_branch_run(db, raw, **ctx, expected_tail=pending.sha256)
+    assert retire_branch_run(db, raw, **ctx, expected_tail=unknown.sha256)
+    stored = db.get_desktop_run(ctx["session_id"], ctx["run_id"])
+    assert stored["state"] == "stopped"
+    assert stored["graph_json"] is None
+    assert not db.desktop_run_checkpoint(ctx["session_id"], ctx["run_id"])["has_resume_payload"]
+    assert read_branch_run(db, raw, **ctx) is None
+    assert append(db, raw, ctx, "returned", tail=unknown.sha256) is None
+    assert not retire_branch_run(db, raw, **ctx, expected_tail=unknown.sha256)
+    fresh = start_branch_run(db, raw, session_id=ctx["session_id"], approved_sha256=ctx["approved_sha256"])
+    assert fresh and fresh != ctx["run_id"]
+
+
+def test_retirement_rolls_back_if_payload_delete_fails(profile):
+    from yaa_lite.storage.branch_receipt_store import retire_branch_run
+    db, _ = profile
+    raw, ctx = start(db)
+    with db._lock, db._connect() as con:
+        con.execute("CREATE TRIGGER reject_retirement BEFORE DELETE ON desktop_run_payloads "
+                    "BEGIN SELECT RAISE(ABORT, 'test rollback'); END")
+    assert not retire_branch_run(db, raw, **ctx, expected_tail=None)
+    assert read_branch_run(db, raw, **ctx) == ((), "incomplete")
+
+
+def test_branch_reads_do_not_hide_real_mutation_or_require_write_reconciliation(profile):
+    db, _ = profile
+    raw, ctx = start(db)
+    session = ctx["session_id"]
+    assert append(db, raw, ctx, "pending")
+    assert db.unresolved_desktop_mutation(session) is None
+    assert db.desktop_run_checkpoint(session, ctx["run_id"])["uncertain_step"] is None
+    assert db.desktop_recovery_queue(session)[0]["uncertain_step"] is None
+    run = db.start_desktop_run(session)
+    assert db.checkpoint_desktop_step(run, 1, "app_status", "pending")
+    assert db.unresolved_desktop_mutation(session)["run_id"] == run
+    assert db.desktop_run_checkpoint(session, run)["uncertain_step"] == 1
+    assert db.resolve_desktop_step(session, run, 1, "not_done")
+    assert db.unresolved_desktop_mutation(session) is None

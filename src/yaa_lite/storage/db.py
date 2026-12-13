@@ -15,6 +15,11 @@ from ..security.manager import SecurityError, SecurityManager
 from .encrypted_sqlite import get_encrypted_store, is_encrypted_database, release_encrypted_store
 
 
+# These tools are read-only only within the validated app-read ledger kinds.
+# Do not globally exempt a tool name from desktop mutation reconciliation.
+_APP_READ_KINDS = "('app_read_workflow','app_read_branch')"
+_APP_READ_TOOLS = "('app_status','facebook_status','list_tasks','backup_status')"
+
 _DESKTOP_READ_ONLY_TOOLS = (
     "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
     "list_windows", "list_browser_tabs", "list_applications",
@@ -1881,7 +1886,9 @@ class ChatDB:
                 f"AND tool NOT IN ({placeholders}) AND EXISTS ("
                 "SELECT 1 FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.id=desktop_run_steps.run_id AND r.session_id=? "
-                "AND sessions.is_private=0 AND r.kind<>'app_read_branch' AND r.state IN ('running','failed','stopped','unverified'))",
+                "AND sessions.is_private=0 AND r.kind<>'app_read_branch' "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND desktop_run_steps.tool IN {_APP_READ_TOOLS}) "
+                "AND r.state IN ('running','failed','stopped','unverified'))",
                 (state, int(run_id), step, *read_only, int(session_id)),
             )
             return bool(cursor.rowcount)
@@ -1901,6 +1908,7 @@ class ChatDB:
                 "JOIN sessions ON sessions.id=r.session_id "
                 f"WHERE r.session_id=? AND sessions.is_private=0 AND s.state IN ('pending','unknown') "
                 f"AND s.tool NOT IN ({placeholders}) "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND s.tool IN {_APP_READ_TOOLS}) "
                 "ORDER BY r.id DESC,s.step DESC LIMIT 1",
                 (int(session_id), *read_only),
             ).fetchone()
@@ -1934,7 +1942,8 @@ class ChatDB:
             rows = con.execute(
                 "SELECT r.id,r.kind,r.state,r.source_run_id,"
                 "(SELECT min(step) FROM desktop_run_steps s WHERE s.run_id=r.id "
-                f"AND s.state IN ('pending','unknown') AND s.tool NOT IN ({placeholders})) AS uncertain_step "
+                f"AND s.state IN ('pending','unknown') AND s.tool NOT IN ({placeholders}) "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND s.tool IN {_APP_READ_TOOLS})) AS uncertain_step "
                 "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.session_id=? AND sessions.is_private=0 "
                 "AND r.state IN ('running','failed','stopped','unverified') "
@@ -1964,8 +1973,9 @@ class ChatDB:
             counts = con.execute(
                 "SELECT count(*) AS step_count, count(CASE WHEN state='returned' THEN 1 END) AS returned_count,"
                 f"min(CASE WHEN state IN ('pending','unknown') AND tool NOT IN ({placeholders}) "
+                f"AND NOT (? IN {_APP_READ_KINDS} AND tool IN {_APP_READ_TOOLS}) "
                 "THEN step END) AS uncertain_step FROM desktop_run_steps WHERE run_id=?",
-                (*_DESKTOP_READ_ONLY_TOOLS, run_id),
+                (*_DESKTOP_READ_ONLY_TOOLS, run['kind'], run_id),
             ).fetchone()
             recent = con.execute(
                 "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? "

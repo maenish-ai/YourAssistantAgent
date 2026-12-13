@@ -3125,3 +3125,23 @@ def test_recovery_checkpoint_keeps_earliest_uncertain_write_outside_recent_steps
         assert reopened.desktop_run_checkpoint(session, run) is None
     finally:
         reopened.close()
+
+
+def test_conditional_draft_review_never_issues_mobile_approval(conversation, monkeypatch):
+    from yaa_lite.agent.read_branch_plan import branch_plan_sha256
+    from yaa_lite.review_voice_v270 import pending_branch_review_text
+    assistant = conversation.assistant
+    raw = {'steps': [dict(id='check', tool='app_status', arguments={}, depends_on=[]),
+                     dict(id='report', tool='list_tasks', arguments={}, depends_on=['check'],
+                          when={'step_outcome': {'step_id': 'check', 'equals': 'returned'}})]}
+    pending = {'tool_name': 'approve_app_read_branch', 'arguments': {'plan': raw,
+               'plan_sha256': branch_plan_sha256(raw), 'preview_id': 'private-correlation'},
+               'summary': 'untrusted summary'}
+    monkeypatch.setattr(conversation.db, 'get_pending_action', lambda _: pending)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *a, **k: AgentResponse('draft'))
+    assistant.text('جهّز فحص حالة التطبيق والمهام')
+    assert conversation.events[-1]['text'] == pending_branch_review_text(pending)
+    assert not conversation.events[-1].get('approval_token')
+    assert assistant._approval is None
+    assert not conversation.controller.executed
+    assert 'private-correlation' not in str(conversation.events)

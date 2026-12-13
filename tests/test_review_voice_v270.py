@@ -83,3 +83,31 @@ def test_sana_never_claims_it_is_groq_and_is_windows_only(monkeypatch):
             vp.speak_with_provider('sana', 'مرحبا', threading.Event())
     with pytest.raises(ValueError):
         vp.speak_with_provider('noura', 'مرحبا', threading.Event())
+
+
+def test_conditional_preview_shows_exact_graph_without_approval_authority():
+    from yaa_lite.agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
+    from yaa_lite.review_voice_v270 import pending_branch_review_text, execute_reviewed_action
+    from types import SimpleNamespace
+    raw = {'steps': [dict(id='check', tool='app_status', arguments={}, depends_on=[]),
+                     dict(id='report', tool='list_tasks', arguments={}, depends_on=['check'],
+                          when={'step_outcome': {'step_id': 'check', 'equals': 'returned'}})]}
+    pending = _pending(tool_name='approve_app_read_branch', arguments={
+        'plan': raw, 'plan_sha256': branch_plan_sha256(raw), 'preview_id': 'secret-correlation',
+        'unlock_generation': 'secret-unlock', 'db_epoch': 'secret-epoch'}, summary='misleading summary')
+    text = pending_branch_review_text(pending)
+    assert 'execution disabled' in text
+    assert branch_plan_sha256(raw) in text
+    assert [json.loads(line) for line in text.splitlines()[2:]] == list(normalize_branch_plan(raw))
+    assert 'secret-' not in text and 'misleading summary' not in text
+    assert not pending_is_fresh(pending)
+    assert not permitted_mutation('approve_app_read_branch', pending['arguments'])
+    calls = []
+    controller = SimpleNamespace(db=SimpleNamespace(get_pending_action=lambda _: pending,
+                                                    clear_pending_action=lambda _: calls.append('clear')),
+                                 tools=SimpleNamespace(execute=lambda *args: calls.append(args)))
+    assert not execute_reviewed_action(controller, 1, pending_signature(pending)).ok
+    assert calls == []
+    pending['arguments']['plan_sha256'] = '0' * 64
+    assert pending_branch_review_text(pending) == ''
+    assert pending_branch_review_text(_pending()) == ''

@@ -554,3 +554,83 @@ def task_contract_from_desktop_run(
         parent_source_id=parent_id,
     )
     return validate_task_contract(contract)
+
+
+def branch_goal_sha256(arguments: dict, goal: GoalContract) -> str:
+    """Bind explicit returned-step criteria and the goal to the reviewed plan.
+
+    This is a digest, not approval. A future trusted preview must present and
+    bind this value before dispatch; the existing plan-only preview cannot
+    authorize goal completion by itself.
+    """
+    from dataclasses import asdict
+    from .read_branch_plan import branch_plan_sha256, normalize_branch_plan
+
+    steps = normalize_branch_plan(arguments)
+    if not any("when" in step or "join" in step for step in steps):
+        raise ValueError("Not a conditional read plan")
+    contract = TaskContract(
+        task_id=task_id_for_goal(goal), goal=goal,
+        steps=tuple(TaskStepContract(
+            step_id=step["id"], tool=step["tool"], action_kind=ActionKind.READ,
+            dependencies=tuple(step["depends_on"]), approval_required=True,
+            retry_policy="never",
+        ) for step in steps),
+        state=TaskState.AWAITING_APPROVAL, approval_state=ApprovalState.PENDING,
+        source_kind="read_workflow",
+    )
+    validate_task_contract(contract)
+    allowed = {f"step_{step['id']}_receipt_returned" for step in steps}
+    if not set(goal.success_criteria) <= allowed:
+        raise ValueError("Conditional criteria must name a returned step explicitly")
+    data = json.dumps({"version": 1, "plan_sha256": branch_plan_sha256(arguments),
+                       "goal": asdict(goal)}, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":"))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def branch_criterion_evidence(arguments: dict, goal: GoalContract, *, run_id: int,
+                              approved_plan_sha256: str, approved_goal_sha256: str,
+                              receipts: tuple) -> tuple[CriterionEvidence, ...]:
+    """Validate terminal branch evidence, without marking a task/run done.
+
+    The caller must obtain both approved digests and receipts from trusted,
+    authenticated state. No raw result text is used. A rejected prerequisite
+    must have a successful explicit recovery route; a blocked node always
+    prevents success. Legacy generic skips are never accepted as branch proof.
+    """
+    from .read_branch_plan import normalize_branch_plan
+    from .read_branch_receipt import validate_branch_receipts
+    from .read_predicate import predicate_requires_rejection
+
+    if (type(approved_goal_sha256) is not str
+            or branch_goal_sha256(arguments, goal) != approved_goal_sha256):
+        raise ValueError("Approved conditional goal digest mismatch")
+    if validate_branch_receipts(arguments, run_id=run_id, approved_sha256=approved_plan_sha256,
+                                receipts=receipts) != "complete":
+        raise ValueError("Conditional receipt chain is not terminal")
+    steps = normalize_branch_plan(arguments)
+    terminal = {receipt.step_id: receipt for receipt in receipts}
+    if any(receipt.state == "blocked_dependency" for receipt in terminal.values()):
+        raise ValueError("Blocked dependency prevents goal success")
+    ancestors = {}
+    handled = set()
+    for step in steps:
+        key, deps = step["id"], step["depends_on"]
+        ancestors[key] = frozenset(deps).union(*(ancestors[dep] for dep in deps))
+        if "when" in step and terminal[key].state == "returned":
+            for dep in deps:
+                if terminal[dep].state == "rejected" and predicate_requires_rejection(
+                    step["when"], ancestors=ancestors[key], step_id=dep
+                ):
+                    handled.add(dep)
+    if any(receipt.state == "rejected" and key not in handled for key, receipt in terminal.items()):
+        raise ValueError("Rejected step has no successful explicit recovery")
+    sources = {f"step_{key}_receipt_returned": receipt for key, receipt in terminal.items()}
+    evidence = []
+    for criterion in goal.success_criteria:
+        receipt = sources[criterion]
+        if receipt.state != "returned":
+            raise ValueError("Success criterion lacks a returned branch receipt")
+        evidence.append(CriterionEvidence(criterion, receipt.step_id, receipt.sha256))
+    return tuple(evidence)

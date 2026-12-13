@@ -65,6 +65,34 @@ def pending_is_fresh(pending: dict | None, now: datetime | None = None) -> bool:
         return False
 
 
+def pending_branch_review_text(pending: dict | None) -> str:
+    """Render a validated branch draft without granting execution authority.
+
+    The plan is closed, bounded and contains no free-text tool arguments.
+    Never show the correlation token, unlock generation, or stored summary.
+    This is a disabled review surface until goal-bound dispatch is integrated.
+    """
+    from .agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
+
+    if not pending or pending.get('tool_name') != 'approve_app_read_branch':
+        return ''
+    try:
+        args = pending.get('arguments')
+        if type(args) is not dict:
+            return ''
+        plan = args['plan']
+        steps = normalize_branch_plan(plan)
+        digest = branch_plan_sha256(plan)
+        if digest != args.get('plan_sha256') or not any('when' in step or 'join' in step for step in steps):
+            return ''
+        return ('Conditional read preview — execution disabled / معاينة فقط؛ التنفيذ غير مفعّل\n'
+                + 'SHA-256: ' + digest + '\n'
+                + '\n'.join(json.dumps(step, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+                            for step in steps))
+    except (KeyError, TypeError, ValueError):
+        return ''
+
+
 def permitted_mutation(tool_name: str, arguments: dict | None = None) -> bool:
     """Never let model-controlled tool arguments grant their own permission."""
     if tool_name in _READ_ONLY_TOOLS:
@@ -280,15 +308,16 @@ def install_voice_and_approval_ui():
             pass
         try:
             pending = self.db.get_pending_action(self.session_id)
-            signature = pending_signature(pending) if pending_is_fresh(pending) else ''
+            branch_review = pending_branch_review_text(pending)
+            signature = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if signature != self._v270_last_review:
                 self._v270_last_review = signature
                 if signature:
-                    self._v270_review_text.config(text=str(pending.get('summary') or '')[:3000])
+                    self._v270_review_text.config(text=branch_review or str(pending.get('summary') or '')[:3000])
                     self._v270_review_frame.grid()
                 else:
                     self._v270_review_frame.grid_remove()
-            self._v270_approve_button.state(['disabled'] if self.busy else ['!disabled'])
+            self._v270_approve_button.state(['disabled'] if self.busy or branch_review else ['!disabled'])
         except Exception:
             pass
         return result

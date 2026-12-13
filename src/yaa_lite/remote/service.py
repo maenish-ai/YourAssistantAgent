@@ -24,7 +24,7 @@ from ..config import data_dir
 from ..github_upload_v430 import (GitHubUploadError, describe_plan,
                                  is_upload_request, prepare_configured_upload, publish_upload)
 from ..review_voice_v270 import (execute_reviewed_action, pending_is_fresh,
-                                pending_signature)
+                                pending_signature, pending_branch_review_text)
 from ..text_first_v300 import chat_context
 
 
@@ -2729,7 +2729,10 @@ class RemoteAssistant:
                 if not self._closed and self.session_id == request_session_id:
                     self._last_chat_route = (request_session_id, 'المحادثة المعتادة')
                 pending = self.db.get_pending_action(self.session_id)
-                if pending_is_fresh(pending) and not discussion:
+                branch_review = pending_branch_review_text(pending)
+                if branch_review and not discussion:
+                    self._reply(branch_review, clear_approval=True, persist=False)
+                elif pending_is_fresh(pending) and not discussion:
                     summary = str(pending.get('summary') or '')
                     self._offer('facebook', None, pending_signature(pending), summary)
                 else:

@@ -21,7 +21,7 @@ from .agent.semantic_memory import SemanticMemoryError, rank_semantic_notes
 from .ai.profiles import QWEN
 from .ai.runtime import GROQ_MODEL
 from .config import Settings
-from .review_voice_v270 import pending_signature, pending_is_fresh
+from .review_voice_v270 import pending_signature, pending_is_fresh, pending_branch_review_text
 from .stability_v260 import _CANCEL, TurnCancelled, _check_cancel, local_github_status, open_github_desktop
 from .ui import theme
 from .ui.native_text import text_widget
@@ -361,7 +361,7 @@ def apply_text_first_v300() -> None:
     def update_buttons(self):
         try:
             self.send_btn.configure(state='disabled' if self.busy or getattr(self,'_v300_mic_active',False) else 'normal')
-            self._v270_approve_button.configure(state='disabled' if self.busy else 'normal')
+            self._v270_approve_button.configure(state='disabled' if self.busy or getattr(self, '_v300_branch_review', False) else 'normal')
             self._v300_mic_button.configure(state='disabled' if getattr(self,'_v300_mic_finishing',False) else 'normal')
             self._v300_mic_button.configure(text=_visual_arabic(self.t('■ إنهاء الإملاء', '■ Stop dictation') if self._v300_mic_active
                                               else self.t('🎙 إملاء نص', '🎙 Dictate text')))
@@ -535,15 +535,17 @@ def apply_text_first_v300() -> None:
         self._v300_next_approval_check = now + (0.8 if self.busy else 3.0)
         try:
             pending = self.db.get_pending_action(self.session_id)
-            sig = pending_signature(pending) if pending_is_fresh(pending) else ''
+            branch_review = pending_branch_review_text(pending)
+            self._v300_branch_review = bool(branch_review)
+            sig = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if sig != self._v270_last_review:
                 self._v270_last_review = sig
                 if sig:
-                    self._v270_review_text.configure(text=_visual_arabic(str(pending.get('summary') or '')[:2000]))
+                    self._v270_review_text.configure(text=branch_review or _visual_arabic(str(pending.get('summary') or '')[:2000]))
                     self._v270_review_frame.grid()
                 else:
                     self._v270_review_frame.grid_remove()
-            self._v270_approve_button.configure(state='disabled' if self.busy else 'normal')
+            self._v270_approve_button.configure(state='disabled' if self.busy or branch_review else 'normal')
         except (tk.TclError, AttributeError, ValueError):
             pass
 

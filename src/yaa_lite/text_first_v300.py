@@ -682,8 +682,9 @@ def apply_text_first_v300() -> None:
         return None
 
     def recover_missing_branch(self):
-        """Explicit local discard of an absent receipt payload; never replay."""
-        from .agent.read_branch_runner import review_current_missing_branch, retire_reviewed_missing_branch
+        """Explicit local discard of an unresolved read; never replay."""
+        from .agent.read_branch_runner import (review_current_missing_branch, retire_reviewed_missing_branch,
+                                               review_interrupted_branch, retire_reviewed_interrupted_branch)
 
         sid = self.session_id
 
@@ -697,17 +698,21 @@ def apply_text_first_v300() -> None:
         if not current():
             return
         review = review_current_missing_branch(self.db, session_id=sid)
+        retire = retire_reviewed_missing_branch
         if review is None:
-            self.status.configure(text=self.t('لا يوجد سجل مفقود قابل للإيقاف الآن.', 'No eligible missing read record now.'))
+            review = review_interrupted_branch(self.db, session_id=sid)
+            retire = retire_reviewed_interrupted_branch
+        if review is None:
+            self.status.configure(text=self.t('لا يوجد سجل قراءة قابل للإيقاف الآن.', 'No eligible read record now.'))
             return
         message = self.t(
-            f'سجل القراءة رقم {review.run_id} مفقود ({review.step_count} خطوات). إيقافه سيجعل جميع النتائج غير مؤكدة، ولن يعيد تشغيله. يلزم اعتماد معاينة جديدة لأي قراءة لاحقة. هل تريد إيقافه؟',
-            f'Read record {review.run_id} is missing ({review.step_count} steps). Stopping it marks all results unknown and never replays it. A new review is required for any later read. Stop it?')
-        confirmed = messagebox.askyesno(self.t('إيقاف سجل مفقود', 'Stop missing read record'), message, parent=self)
+            f'سجل القراءة رقم {review.run_id} غير مكتمل التحقق ({review.step_count} خطوات). إيقافه سيحذف أدلة التنفيذ المتبقية ويجعل جميع النتائج غير مؤكدة، ولن يعيد تشغيله. يلزم اعتماد معاينة جديدة لأي قراءة لاحقة. هل تريد إيقافه؟',
+            f'Read record {review.run_id} is unresolved ({review.step_count} steps). Stopping it removes remaining execution evidence, marks all results unknown and never replays it. A new review is required for any later read. Stop it?')
+        confirmed = messagebox.askyesno(self.t('إيقاف سجل قراءة', 'Stop read record'), message, parent=self)
         if confirmed is not True or not current():
             return
-        stopped = retire_reviewed_missing_branch(self.db, session_id=sid, run_id=review.run_id,
-                                                expected_signature=review.signature, is_current=current)
+        stopped = retire(self.db, session_id=sid, run_id=review.run_id,
+                         expected_signature=review.signature, is_current=current)
         if current():
             self._v300_next_approval_check = 0
             self._v300_refresh_approval()

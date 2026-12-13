@@ -11,6 +11,7 @@ import pytest
     'test_desktop_review_click_is_local_and_single_use',
     'test_desktop_stop_during_read_prevents_next_dispatch',
     'test_missing_read_recovery_requires_exact_confirmation',
+    'test_interrupted_read_recovery_requires_confirmation',
 ])
 def test_reviewed_desktop_in_isolated_process(case):
     root = Path(__file__).resolve().parents[1]

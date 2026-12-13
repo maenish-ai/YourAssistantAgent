@@ -152,8 +152,8 @@ def test_missing_read_recovery_requires_exact_confirmation(goal_bound_context, m
     chat = ChatWindow(root, settings, sid, facebook, SimpleNamespace(native_turn=forbidden))
     chat.pack()
     try:
-        monkeypatch.setattr(text_first_v300.messagebox, 'askyesno', forbidden)
-        chat._v300_recovery_button.invoke()  # Existing payload is not missing.
+        monkeypatch.setattr(text_first_v300.messagebox, 'askyesno', lambda *a, **k: False)
+        chat._v300_recovery_button.invoke()  # Declining present-payload retirement leaves it intact.
         assert db.get_desktop_run(sid, run)['state'] == 'running'
         with db._lock, db._connect() as con:
             con.execute('DELETE FROM desktop_run_payloads WHERE run_id=?', (run,))
@@ -173,6 +173,49 @@ def test_missing_read_recovery_requires_exact_confirmation(goal_bound_context, m
         assert db.get_desktop_run(sid, run)['state'] == 'stopped'
         assert 'results unknown' in chat.status.cget('text')
         assert store.stage_branch_preview(db, plan, session_id=sid, goal=args['goal'])
+        assert db.recent_messages('hammer', 60, session_id=sid) == []
+    finally:
+        chat.destroy()
+        root.destroy()
+        facebook.shutdown()
+
+
+def test_interrupted_read_recovery_requires_confirmation(goal_bound_context, monkeypatch):
+    import tkinter as tk
+    from yaa_lite.bootstrap import configure_application
+    configure_application()
+    from yaa_lite.config import Settings
+    from yaa_lite.agent.facebook_service import FacebookService
+    from yaa_lite.storage import branch_receipt_store as store
+    from yaa_lite.ui.app import App
+    from yaa_lite.ui.chat_window import ChatWindow
+    from yaa_lite import text_first_v300
+
+    db, plan, preview, args = goal_bound_context
+    sid = args['session_id']
+    run, _ = store.claim_branch_preview(db, preview_id=preview['preview_id'], **args)
+    ctx = dict(args, run_id=run)
+    assert store.append_branch_receipt(db, plan, **ctx, expected_tail=None, step_id='a', state='pending')
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip('Tk display unavailable')
+    App._styles(root)
+    settings = Settings(interface_language='en')
+    facebook = FacebookService(db, settings)
+    def forbidden(*a, **k):
+        pytest.fail('Recovery must not call tools or model')
+    chat = ChatWindow(root, settings, sid, facebook, SimpleNamespace(native_turn=forbidden))
+    chat.pack()
+    try:
+        monkeypatch.setattr(text_first_v300.messagebox, 'askyesno', lambda *a, **k: False)
+        chat._v300_recovery_button.invoke()
+        assert store.read_branch_run(db, plan, **ctx)[1] == 'pending'
+        monkeypatch.setattr(text_first_v300.messagebox, 'askyesno', lambda *a, **k: True)
+        chat._v300_recovery_button.invoke()
+        assert db.get_desktop_run(sid, run)['state'] == 'stopped'
+        assert 'results unknown' in chat.status.cget('text')
+        assert store.read_branch_run(db, plan, **ctx) is None
         assert db.recent_messages('hammer', 60, session_id=sid) == []
     finally:
         chat.destroy()

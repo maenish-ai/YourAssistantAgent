@@ -614,3 +614,99 @@ def retire_missing_branch_run(db, *, session_id: int, run_id: int, expected_sign
             return True
     except (SecurityError, ValueError, TypeError, sqlite3.Error):
         return False
+
+
+@dataclass(frozen=True)
+class InterruptedBranchReview:
+    session_id: int
+    run_id: int
+    state: str
+    step_count: int
+    signature: str
+
+
+def _interrupted_branch_review(db, con, security, session_id):
+    from ..agent.read_branch_payload import _goal_aad, _GOAL_MAX_BYTES
+
+    if db._owner_note_policy(con) != (True, True):
+        return None
+    rows = con.execute(
+        "SELECT r.id,r.graph_json,r.state,p.payload FROM desktop_runs r "
+        "JOIN sessions s ON s.id=r.session_id LEFT JOIN desktop_run_payloads p ON p.run_id=r.id "
+        "WHERE r.session_id=? AND r.kind=? AND r.state IN ('running','unverified') "
+        "AND r.source_run_id IS NULL AND s.is_private=0 AND s.memory_enabled=1 LIMIT 2",
+        (session_id, KIND)).fetchall()
+    if len(rows) != 1:
+        return None
+    row = rows[0]
+    payload, graph, run_id = row['payload'], row['graph_json'], row['id']
+    if (type(payload) is not bytes or not 33 <= len(payload) <= _GOAL_MAX_BYTES + 32
+            or type(graph) is not str or len(graph) > 32768):
+        return None
+    data = security.decrypt(payload, _goal_aad(session_id, run_id))
+    if type(data) is not bytes or not 1 <= len(data) <= _GOAL_MAX_BYTES:
+        return None
+    obj = json.loads(data)
+    if type(obj) is not dict or type(obj.get('goal')) is not dict:
+        return None
+    raw = obj['goal']
+    if (set(raw) != {'goal_id', 'outcome', 'success_criteria', 'constraints', 'privacy_scope'}
+            or type(raw['success_criteria']) is not list or type(raw['constraints']) is not list):
+        return None
+    goal = GoalContract(raw['goal_id'], raw['outcome'], tuple(raw['success_criteria']),
+                        tuple(raw['constraints']), raw['privacy_scope'])
+    arguments = {'steps': json.loads(graph)}
+    digest = branch_plan_sha256(arguments)
+    binding = _goal_binding(arguments, goal, obj.get('goal_sha256'))
+    steps, receipts, status = _load(con, security, arguments, session_id, run_id, digest, binding)
+    snapshot = [db._branch_preview_epoch, security.unlock_generation, session_id, run_id,
+                row['state'], digest, hashlib.sha256(payload).hexdigest(), status]
+    signature = hashlib.sha256(json.dumps(snapshot, separators=(',', ':')).encode()).hexdigest()
+    return InterruptedBranchReview(session_id, run_id, status, len(steps), signature)
+
+
+def review_interrupted_branch_run(db, *, session_id: int) -> InterruptedBranchReview | None:
+    """Review an authenticated v2 run for explicit discard, never resume."""
+    security = db._memory_security
+    if not _identity(session_id) or security is None or not security.unlocked:
+        return None
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute('BEGIN')
+            review = _interrupted_branch_review(db, con, security, session_id)
+            return review if security.unlocked and security.unlock_generation == generation else None
+    except (SecurityError, ValueError, TypeError, UnicodeError, RecursionError, sqlite3.Error):
+        return None
+
+
+def retire_interrupted_branch_run(db, *, session_id: int, run_id: int, expected_signature: str) -> bool:
+    """Stop the exact authenticated run; erase evidence, never certify or replay.
+
+    Caller must hold the local dispatch exclusion and obtain explicit owner consent.
+    A present but corrupt payload is deliberately not eligible for this operation.
+    """
+    security = db._memory_security
+    if (not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked
+            or type(expected_signature) is not str or not re.fullmatch(r'[0-9a-f]{64}', expected_signature)):
+        return False
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute('BEGIN IMMEDIATE')
+            review = _interrupted_branch_review(db, con, security, session_id)
+            if review is None or review.run_id != run_id or not secrets.compare_digest(review.signature, expected_signature):
+                return False
+            updated = con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
+                                  "WHERE id=? AND session_id=? AND kind=? AND state IN ('running','unverified')",
+                                  (run_id, session_id, KIND))
+            if updated.rowcount != 1:
+                raise ValueError('Interrupted run retirement rejected')
+            deleted = con.execute('DELETE FROM desktop_run_payloads WHERE run_id=?', (run_id,))
+            updated = con.execute("UPDATE desktop_run_steps SET state='unknown' WHERE run_id=?", (run_id,))
+            if (deleted.rowcount != 1 or updated.rowcount != review.step_count or not security.unlocked
+                    or security.unlock_generation != generation):
+                raise ValueError('Interrupted run retirement checkpoint rejected')
+            return True
+    except (SecurityError, ValueError, TypeError, UnicodeError, RecursionError, sqlite3.Error):
+        return False

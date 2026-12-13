@@ -154,3 +154,24 @@ def retire_reviewed_missing_branch(db, *, session_id, run_id, expected_signature
                                                expected_signature=expected_signature)
     finally:
         _SLOT.release()
+
+
+def review_interrupted_branch(db, *, session_id):
+    if not _SLOT.acquire(blocking=False):
+        return None
+    try:
+        return store.review_interrupted_branch_run(db, session_id=session_id)
+    finally:
+        _SLOT.release()
+
+
+def retire_reviewed_interrupted_branch(db, *, session_id, run_id, expected_signature, is_current):
+    if not _SLOT.acquire(blocking=False):
+        return False
+    try:
+        if is_current() is not True:
+            return False
+        return store.retire_interrupted_branch_run(db, session_id=session_id, run_id=run_id,
+                                                   expected_signature=expected_signature)
+    finally:
+        _SLOT.release()

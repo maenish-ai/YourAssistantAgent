@@ -1379,3 +1379,7 @@ Goal-bound desktop approval and stop connected to strict local controller; 286 l
 
 ## 2026-12-14 — S1 desktop missing-payload recovery and CI isolation
 Added reviewed absent-payload retirement UI and isolated the bootstrapped Tk tests; fixed legacy send compatibility. 304 local tests passed in CI order; base Windows test failure diagnosed, Android green. Arbitrary ordering of existing workflow tests remains an isolation caveat. See SESSION_HANDOFF.md.
+
+
+## 2026-12-14 — S1 authenticated interrupted-read recovery
+Added reviewed retirement of present authenticated interrupted receipts and desktop confirmation. 176 local branch tests passed; broader suite timed out. Base Android green, Windows pending. Corrupt present payloads remain fail-closed. See SESSION_HANDOFF.md for evidence and next action.

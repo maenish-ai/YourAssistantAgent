@@ -1169,3 +1169,7 @@ PARTIAL / NOT ACCEPTED: actual text-first Tk goal-bound approval starts strict l
 
 ### 2026-12-14 — S1 desktop missing-payload recovery
 PARTIAL / NOT ACCEPTED: desktop exact-snapshot confirmation for absent receipt payload, no replay or outcome certification; local Tk tests run in isolated subprocesses and legacy send compatibility fixed. 304 tests passed in CI order; base Windows failed 13 tests (2039 passed, 16 skipped), Android and static security passed. Fresh CI and present-payload recovery/remaining acceptance required.
+
+
+### 2026-12-14 — S1 authenticated interrupted-read recovery
+PARTIAL / NOT ACCEPTED: exact authenticated present-payload review and owner-confirmed transactional retirement; stale/corrupt/busy records rejected; outcomes unknown, no replay. Desktop confirmation discloses removal of evidence. 176 local branch tests passed; wider suite timed out; base Android passed, Windows pending. Fresh CI and remaining lifecycle/security/device acceptance required.

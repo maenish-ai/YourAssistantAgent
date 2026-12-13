@@ -1161,3 +1161,7 @@ PARTIAL / NOT ACCEPTED: integrated authenticated claim, conditional decision, du
 
 ### 2026-12-14 — S1 strict local controller dispatch
 PARTIAL / NOT ACCEPTED: bootstrapped real controller/registry local read path integrated, shared process dispatch slot, same-instance DB check/read boundary, uncertain errors fail closed and raw result text withheld. 287 unique local tests passed; base Windows and Android green. Fresh CI and desktop review/approval/cancellation/recovery integration required. No live provider or device acceptance.
+
+
+### 2026-12-14 — S1 desktop reviewed approval
+PARTIAL / NOT ACCEPTED: actual text-first Tk goal-bound approval starts strict local reads only; stale/legacy previews rejected, no chat/model approval, cancellation prevents subsequent reads and transient status only. 286 local tests passed under Xvfb; base Windows and Android CI green. Fresh CI, explicit recovery UI, broader lifecycle and final acceptance remain open.

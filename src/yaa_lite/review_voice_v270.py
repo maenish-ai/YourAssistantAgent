@@ -65,7 +65,7 @@ def pending_is_fresh(pending: dict | None, now: datetime | None = None) -> bool:
         return False
 
 
-def pending_branch_review_text(pending: dict | None, *, local: bool = True) -> str:
+def pending_branch_review_text(pending: dict | None, *, local: bool = True, local_ready: bool = False) -> str:
     """Render a validated branch draft without granting execution authority.
 
     The plan is closed, bounded and contains no free-text tool arguments.
@@ -106,7 +106,10 @@ def pending_branch_review_text(pending: dict | None, *, local: bool = True) -> s
             # string from impersonating the surrounding trusted review labels.
             rendered = ''.join(json.dumps(c, ensure_ascii=True)[1:-1] if unicodedata.category(c) in {'Cf', 'Zl', 'Zp'} else c for c in rendered)
             goal_review = 'Goal SHA-256: ' + goal_digest + '\nGoal (data): ' + rendered + '\n'
-        return ('Conditional read preview — execution disabled / معاينة فقط؛ التنفيذ غير مفعّل\n'
+        heading = ('Conditional read preview — local read only / قراءة محلية فقط'
+                   if local and local_ready and goal_review else
+                   'Conditional read preview — execution disabled / معاينة فقط؛ التنفيذ غير مفعّل')
+        return (heading + '\n'
                 + 'SHA-256: ' + digest + '\n' + goal_review
                 + '\n'.join(json.dumps(step, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
                             for step in steps))

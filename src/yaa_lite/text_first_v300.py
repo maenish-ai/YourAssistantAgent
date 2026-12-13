@@ -209,6 +209,9 @@ def apply_text_first_v300() -> None:
         self._fast_stream_active = False
         self._v270_preview_cancel = None
         self._v270_last_review = ''
+        self._v300_branch_cancel = None
+        self._v300_branch_ready = False
+        self._v300_branch_result = queue.Queue()
         self._v300_mic_active = False
         self._v300_mic_finishing = False
         self._v300_mic_generation = 0
@@ -361,7 +364,7 @@ def apply_text_first_v300() -> None:
     def update_buttons(self):
         try:
             self.send_btn.configure(state='disabled' if self.busy or getattr(self,'_v300_mic_active',False) else 'normal')
-            self._v270_approve_button.configure(state='disabled' if self.busy or getattr(self, '_v300_branch_review', False) else 'normal')
+            self._v270_approve_button.configure(state='disabled' if self.busy or (getattr(self, '_v300_branch_review', False) and not self._v300_branch_ready) else 'normal')
             self._v300_mic_button.configure(state='disabled' if getattr(self,'_v300_mic_finishing',False) else 'normal')
             self._v300_mic_button.configure(text=_visual_arabic(self.t('■ إنهاء الإملاء', '■ Stop dictation') if self._v300_mic_active
                                               else self.t('🎙 إملاء نص', '🎙 Dictate text')))
@@ -378,6 +381,10 @@ def apply_text_first_v300() -> None:
         self._append('assistant', local_github_status())
 
     def stop(self):
+        if self._v300_branch_cancel is not None:
+            self._v300_branch_cancel.set()
+            self.status.configure(text=self.t('طلبت إيقاف القراءة؛ لن تتكرر تلقائيًا.', 'Read cancellation requested; no automatic replay.'))
+            return
         if self._v300_mic_active:
             self._v300_stop_dictation()
         if getattr(self, '_v260_cancel_event', None) is not None:
@@ -385,6 +392,8 @@ def apply_text_first_v300() -> None:
         self._v300_update_buttons()
 
     def send(self):
+        if self._v300_branch_cancel is not None:
+            return
         if getattr(self,'_v300_mic_active',False):
             self._v300_finish_dictation();return
         text = self.input.get('1.0', 'end-1c').strip()
@@ -490,6 +499,27 @@ def apply_text_first_v300() -> None:
 
     def poll(self):
         try:
+            cancel, sid, state = self._v300_branch_result.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            if cancel is self._v300_branch_cancel:
+                self._v300_branch_cancel = None
+                self.busy = False
+                self._v300_next_approval_check = 0
+                self._v270_last_review = ''
+                self._v300_update_buttons()
+                if sid == self.session_id:
+                    if cancel.is_set():
+                        state = 'unverified'
+                    messages = {
+                        'done': self.t('اكتملت القراءة المحلية وتحققت المعايير.', 'Local reads completed; criteria verified.'),
+                        'failed': self.t('انتهت القراءة دون تحقيق المعايير.', 'Reads ended; criteria not met.'),
+                        'not_approved': self.t('المعاينة غير صالحة؛ راجعها من جديد.', 'Review invalid; review again.'),
+                        'busy': self.t('عملية أخرى قيد التنفيذ.', 'Another operation is active.'),
+                    }
+                    self.status.configure(text=messages.get(state, self.t('النتيجة غير مؤكدة؛ لا تكرر المهمة تلقائيًا.', 'Outcome unverified; do not replay automatically.')))
+        try:
             while True:
                 kind, serial, value = self.result_q.get_nowait()
                 if serial != self._v260_serial:
@@ -529,14 +559,18 @@ def apply_text_first_v300() -> None:
             self.after(110 if self.busy or self._v300_mic_active else 1100, self._poll_results)
 
     def refresh_approval(self):
+        if self._v300_branch_cancel is not None:
+            return
         now = time.monotonic()
         if now < getattr(self, '_v300_next_approval_check', 0):
             return
         self._v300_next_approval_check = now + (0.8 if self.busy else 3.0)
         try:
             pending = self.db.get_pending_action(self.session_id)
-            branch_review = pending_branch_review_text(pending)
-            self._v300_branch_review = bool(branch_review)
+            branch_kind = bool(pending and pending.get('tool_name') == 'approve_app_read_branch')
+            branch_review = pending_branch_review_text(pending, local_ready=True)
+            self._v300_branch_review = branch_kind
+            self._v300_branch_ready = bool(branch_review and 'local read only /' in branch_review.split('\n', 1)[0])
             self._v270_branch_review_session = self.session_id if branch_review else None
             sig = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if sig != self._v270_last_review:
@@ -546,7 +580,7 @@ def apply_text_first_v300() -> None:
                     self._v270_review_frame.grid()
                 else:
                     self._v270_review_frame.grid_remove()
-            self._v270_approve_button.configure(state='disabled' if self.busy or branch_review else 'normal')
+            self._v270_approve_button.configure(state='disabled' if self.busy or (branch_kind and not self._v300_branch_ready) else 'normal')
         except (tk.TclError, AttributeError, ValueError):
             pass
 
@@ -646,6 +680,39 @@ def apply_text_first_v300() -> None:
         return None
 
     def approve(self):
+        if self.busy or self._v300_branch_cancel is not None or self._v300_mic_active:
+            return
+        pending = self.db.get_pending_action(self.session_id)
+        if pending and pending.get('tool_name') == 'approve_app_read_branch':
+            review = pending_branch_review_text(pending, local_ready=True)
+            sig = pending_signature(pending)
+            if (not self._v300_branch_ready or not review
+                    or 'local read only /' not in review.split('\n', 1)[0]
+                    or self._v270_branch_review_session != self.session_id
+                    or sig != self._v270_last_review):
+                self.status.configure(text=self.t('راجع المعاينة مجددًا.', 'Review the preview again.'))
+                return
+            from .review_voice_v270 import execute_reviewed_local_branch
+            sid = self.session_id
+            cancel = threading.Event()
+            self._v300_branch_cancel = cancel
+            self.controller._v270_authorization = None
+            self.busy = True
+            self._v300_update_buttons()
+            self._v270_review_frame.grid_remove()
+            self.status.configure(text=self.t('تنفيذ قراءة محلية معتمدة…', 'Running approved local reads…'))
+
+            def work():
+                try:
+                    result = execute_reviewed_local_branch(self.controller, sid, sig,
+                        is_current=lambda: not cancel.is_set() and self.session_id == sid)
+                    state = result.state
+                except Exception:
+                    state = 'unverified'
+                self._v300_branch_result.put((cancel, sid, state))
+
+            threading.Thread(target=work, daemon=True, name='yaa-reviewed-local-branch').start()
+            return
         # Reuse deterministic v2.7 authorization signature and action gate.
         pending = self.db.get_pending_action(self.session_id)
         if self.busy or not pending or not pending_is_fresh(pending):
@@ -660,6 +727,9 @@ def apply_text_first_v300() -> None:
         self.prefill_and_send('نعم')
 
     def reject(self):
+        if self._v300_branch_cancel is not None:
+            self._v300_stop()
+            return
         if self.busy:
             return
         self.controller._v270_authorization = None
@@ -678,6 +748,8 @@ def apply_text_first_v300() -> None:
         self.status.configure(text=self.t('ألغيت العملية.', 'Action cancelled.'))
 
     def destroy(self):
+        if getattr(self, '_v300_branch_cancel', None) is not None:
+            self._v300_branch_cancel.set()
         try:
             if self._v300_mic_active:
                 self._v300_stop_dictation()

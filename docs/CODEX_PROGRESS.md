@@ -1371,3 +1371,7 @@ Integrated reviewed claim, conditional execution/checkpoints, authenticated goal
 
 ## 2026-12-14 — S1 strict local controller dispatch
 Actual bootstrapped controller/registry integrated with reviewed runner; cached local reads, strict exceptions and exclusion tested (287 unique local passes). Base platform CI green. UI remains disabled until trusted reviewed-click and recovery acceptance. See SESSION_HANDOFF.md.
+
+
+## 2026-12-14 — S1 desktop reviewed read approval
+Goal-bound desktop approval and stop connected to strict local controller; 286 local tests passed including two real Tk review/cancellation tests. No raw results sent into chat/model. Recovery UI and remaining acceptance gates open; see SESSION_HANDOFF.md.

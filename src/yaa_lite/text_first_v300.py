@@ -13,7 +13,7 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .agent.memory_retrieval import rank_owner_notes
 from .agent.orchestrator import AgentResponse
@@ -284,6 +284,8 @@ def apply_text_first_v300() -> None:
         self.detail_btn = ttk.Button(detail_row, text=self.t('تفاصيل', 'Details'), command=self._toggle_details)
         self.detail_btn.pack(side='right')
         self.detail_btn.pack_forget()
+        self._v300_recovery_button = _btn(detail_row, self.t('استرداد قراءة متوقفة', 'Recover stopped read'), self._v300_recover_missing_branch, quiet=True)
+        self._v300_recovery_button.pack(side='left')
         self.detail_box = tk.Text(detail_row, height=3, state='disabled', wrap='word',
                                   bg=theme.PANEL, fg=theme.MUTED, font=('Consolas', 9), relief='flat')
 
@@ -392,7 +394,7 @@ def apply_text_first_v300() -> None:
         self._v300_update_buttons()
 
     def send(self):
-        if self._v300_branch_cancel is not None:
+        if getattr(self, '_v300_branch_cancel', None) is not None:
             return
         if getattr(self,'_v300_mic_active',False):
             self._v300_finish_dictation();return
@@ -679,6 +681,39 @@ def apply_text_first_v300() -> None:
         self._voice_turn_started = False
         return None
 
+    def recover_missing_branch(self):
+        """Explicit local discard of an absent receipt payload; never replay."""
+        from .agent.read_branch_runner import review_current_missing_branch, retire_reviewed_missing_branch
+
+        sid = self.session_id
+
+        def current():
+            try:
+                return bool(self.winfo_exists() and self.session_id == sid and not self.busy
+                            and self._v300_branch_cancel is None and not self._v300_mic_active)
+            except tk.TclError:
+                return False
+
+        if not current():
+            return
+        review = review_current_missing_branch(self.db, session_id=sid)
+        if review is None:
+            self.status.configure(text=self.t('لا يوجد سجل مفقود قابل للإيقاف الآن.', 'No eligible missing read record now.'))
+            return
+        message = self.t(
+            f'سجل القراءة رقم {review.run_id} مفقود ({review.step_count} خطوات). إيقافه سيجعل جميع النتائج غير مؤكدة، ولن يعيد تشغيله. يلزم اعتماد معاينة جديدة لأي قراءة لاحقة. هل تريد إيقافه؟',
+            f'Read record {review.run_id} is missing ({review.step_count} steps). Stopping it marks all results unknown and never replays it. A new review is required for any later read. Stop it?')
+        confirmed = messagebox.askyesno(self.t('إيقاف سجل مفقود', 'Stop missing read record'), message, parent=self)
+        if confirmed is not True or not current():
+            return
+        stopped = retire_reviewed_missing_branch(self.db, session_id=sid, run_id=review.run_id,
+                                                expected_signature=review.signature, is_current=current)
+        if current():
+            self._v300_next_approval_check = 0
+            self._v300_refresh_approval()
+            self.status.configure(text=self.t('أوقف السجل؛ النتائج غير مؤكدة.', 'Record stopped; results unknown.') if stopped else
+                                  self.t('تغيّر السجل أو بدأت عملية أخرى؛ راجعه مجددًا.', 'Record changed or operation active; review again.'))
+
     def approve(self):
         if self.busy or self._v300_branch_cancel is not None or self._v300_mic_active:
             return
@@ -772,6 +807,7 @@ def apply_text_first_v300() -> None:
     ChatWindow._v300_chat_menu = chat_menu
     ChatWindow._v300_copy_last_reply = copy_last_reply
     ChatWindow._v300_stop = stop
+    ChatWindow._v300_recover_missing_branch = recover_missing_branch
     ChatWindow._v300_timeout = timeout
     ChatWindow._v300_refresh_approval = refresh_approval
     ChatWindow._v300_toggle_dictation = start_or_stop_dictation

@@ -562,6 +562,26 @@ def review_missing_branch_run(db, *, session_id: int, run_id: int) -> MissingBra
         return None
 
 
+def review_current_missing_branch_run(db, *, session_id: int) -> MissingBranchReview | None:
+    """Resolve the single unresolved conditional run, not the latest arbitrary run."""
+    security = db._memory_security
+    if not _identity(session_id) or security is None or not security.unlocked:
+        return None
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute('BEGIN')
+            runs = con.execute(
+                "SELECT id FROM desktop_runs WHERE session_id=? AND kind=? "
+                "AND state IN ('running','unverified') LIMIT 2", (session_id, KIND)).fetchall()
+            if len(runs) != 1:
+                return None
+            review = _missing_branch_review(db, con, security, session_id, runs[0]['id'])
+            return review if security.unlocked and security.unlock_generation == generation else None
+    except (SecurityError, ValueError, TypeError, sqlite3.Error):
+        return None
+
+
 def retire_missing_branch_run(db, *, session_id: int, run_id: int, expected_signature: str) -> bool:
     """Discard an exact missing-payload snapshot without certifying any outcome.
 

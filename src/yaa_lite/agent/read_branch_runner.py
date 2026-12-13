@@ -133,6 +133,16 @@ def run_reviewed_branch(db, *, session_id, expected_signature, execute, is_curre
         _SLOT.release()
 
 
+def review_current_missing_branch(db, *, session_id):
+    """Do not review a recovery snapshot while a local operation is active."""
+    if not _SLOT.acquire(blocking=False):
+        return None
+    try:
+        return store.review_current_missing_branch_run(db, session_id=session_id)
+    finally:
+        _SLOT.release()
+
+
 def retire_reviewed_missing_branch(db, *, session_id, run_id, expected_signature, is_current):
     """Trusted local discard, serialized with the reviewed runner; never executes."""
     if not _SLOT.acquire(blocking=False):

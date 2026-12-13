@@ -1165,3 +1165,7 @@ PARTIAL / NOT ACCEPTED: bootstrapped real controller/registry local read path in
 
 ### 2026-12-14 — S1 desktop reviewed approval
 PARTIAL / NOT ACCEPTED: actual text-first Tk goal-bound approval starts strict local reads only; stale/legacy previews rejected, no chat/model approval, cancellation prevents subsequent reads and transient status only. 286 local tests passed under Xvfb; base Windows and Android CI green. Fresh CI, explicit recovery UI, broader lifecycle and final acceptance remain open.
+
+
+### 2026-12-14 — S1 desktop missing-payload recovery
+PARTIAL / NOT ACCEPTED: desktop exact-snapshot confirmation for absent receipt payload, no replay or outcome certification; local Tk tests run in isolated subprocesses and legacy send compatibility fixed. 304 tests passed in CI order; base Windows failed 13 tests (2039 passed, 16 skipped), Android and static security passed. Fresh CI and present-payload recovery/remaining acceptance required.

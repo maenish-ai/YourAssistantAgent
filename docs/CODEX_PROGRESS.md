@@ -1375,3 +1375,7 @@ Actual bootstrapped controller/registry integrated with reviewed runner; cached 
 
 ## 2026-12-14 — S1 desktop reviewed read approval
 Goal-bound desktop approval and stop connected to strict local controller; 286 local tests passed including two real Tk review/cancellation tests. No raw results sent into chat/model. Recovery UI and remaining acceptance gates open; see SESSION_HANDOFF.md.
+
+
+## 2026-12-14 — S1 desktop missing-payload recovery and CI isolation
+Added reviewed absent-payload retirement UI and isolated the bootstrapped Tk tests; fixed legacy send compatibility. 304 local tests passed in CI order; base Windows test failure diagnosed, Android green. Arbitrary ordering of existing workflow tests remains an isolation caveat. See SESSION_HANDOFF.md.

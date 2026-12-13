@@ -1153,3 +1153,7 @@ PARTIAL / NOT ACCEPTED: transactional exact reviewed-signature claim reconstruct
 
 ### 2026-12-14 — S1 missing-payload retirement
 PARTIAL / NOT ACCEPTED: exact reviewed missing-payload snapshot can be stopped transactionally, all unverified projections become unknown. Restored or present payloads, stale snapshots, revoked consent and identity changes rejected. 289 local targeted tests passed, base Android passed, Windows pending. Explicit trusted UI/controller integration and execution acceptance remain open.
+
+
+### 2026-12-14 — S1 bounded reviewed runner
+PARTIAL / NOT ACCEPTED: integrated authenticated claim, conditional decision, durable read checkpoints and goal finalization in a non-UI runner with injected read callbacks. 267 local targeted tests passed; base Windows and Android green. Fresh CI, trusted UI/controller and real local tool dispatch acceptance, privacy and concurrency review remain open.

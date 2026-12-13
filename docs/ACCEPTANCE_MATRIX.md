@@ -1133,3 +1133,7 @@ PARTIAL / NOT ACCEPTED: existing app read workflow accepts fixed counts 1–3, c
 
 ### 2026-12-14 — S1 goal-bound receipt payload primitive
 PARTIAL / NOT ACCEPTED: goal and existing receipt chain encrypted together with separate v2 AEAD context; downgrade and changed approved goal rejected. 168 targeted tests and S0 baseline 13/13 passed locally; broader regression incomplete, exact-head CI required. Preview/SQLite run integration, explicit approval, atomic goal finalization, interruption/revocation and dispatch acceptance remain open. No execution enabled. See SESSION_HANDOFF.md and TEST_EVIDENCE.md.
+
+
+### 2026-12-14 — S1 goal-bound preview and receipt store
+PARTIAL / NOT ACCEPTED: encrypted preview identity and goal digest bind atomic v2 run creation, receipt read/append/retire. Legacy/v2 cross-access rejected. 237 local targeted/regression tests passed in completed groups. Broader tests incomplete; base Android failed voice download HTTP 429; fresh CI pending. Trusted review transport, atomic criterion finalization, dispatch safety and final acceptance remain open.

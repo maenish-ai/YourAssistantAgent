@@ -6,13 +6,18 @@ neither approves nor dispatches a plan. Whole-profile rollback is out of scope.
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 import json
 import re
 import secrets
 import sqlite3
 import time
 
-from ..agent.read_branch_payload import open_branch_receipts, seal_branch_receipts
+from ..agent.read_branch_payload import (
+    open_branch_receipts, seal_branch_receipts,
+    open_goal_bound_branch_receipts, seal_goal_bound_branch_receipts,
+)
+from ..agent.task_contract import GoalContract, branch_goal_sha256
 from ..agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
 from ..agent.read_branch_receipt import next_branch_receipt, validate_branch_receipts
 from ..security.manager import SecurityError
@@ -42,7 +47,16 @@ def _projection(steps, receipts):
     return [(i, step["tool"], states.get(step["id"], "planned")) for i, step in enumerate(steps, 1)]
 
 
-def _load(con, security, arguments, session_id, run_id, approved_sha256):
+def _goal_binding(arguments, goal, approved_goal_sha256):
+    if goal is None and approved_goal_sha256 is None:
+        return {}
+    if (type(goal) is not GoalContract or type(approved_goal_sha256) is not str
+            or branch_goal_sha256(arguments, goal) != approved_goal_sha256):
+        raise ValueError("Approved goal binding mismatch")
+    return {"goal": goal, "approved_goal_sha256": approved_goal_sha256}
+
+
+def _load(con, security, arguments, session_id, run_id, approved_sha256, binding=None):
     steps, encoded = _plan(arguments, approved_sha256)
     row = con.execute(
         "SELECT r.graph_json,r.state,p.payload FROM desktop_runs r "
@@ -52,8 +66,10 @@ def _load(con, security, arguments, session_id, run_id, approved_sha256):
     ).fetchone()
     if row is None or row["graph_json"] != encoded:
         raise ValueError("Conditional run is missing or mismatched")
-    receipts = open_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
-                                    approved_sha256=approved_sha256, payload=row["payload"])
+    binding = binding or {}
+    opener = open_goal_bound_branch_receipts if binding else open_branch_receipts
+    receipts = opener(security, arguments, session_id=session_id, run_id=run_id,
+                      approved_sha256=approved_sha256, payload=row["payload"], **binding)
     status = validate_branch_receipts(arguments, run_id=run_id, approved_sha256=approved_sha256,
                                       receipts=receipts)
     projection = [tuple(item) for item in con.execute(
@@ -65,7 +81,7 @@ def _load(con, security, arguments, session_id, run_id, approved_sha256):
     return steps, receipts, status
 
 
-def _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded):
+def _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded, binding=None):
     if con.execute("SELECT 1 FROM desktop_runs WHERE session_id=? AND kind=? "
                    "AND state IN ('running','unverified')", (session_id, KIND)).fetchone():
         return None
@@ -77,8 +93,10 @@ def _insert_branch_run(con, security, arguments, session_id, approved_sha256, st
     if not cursor.rowcount:
         return None
     run_id = cursor.lastrowid
-    payload = seal_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
-                                   approved_sha256=approved_sha256, receipts=())
+    binding = binding or {}
+    sealer = seal_goal_bound_branch_receipts if binding else seal_branch_receipts
+    payload = sealer(security, arguments, session_id=session_id, run_id=run_id,
+                     approved_sha256=approved_sha256, receipts=(), **binding)
     con.executemany("INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,?)",
                     ((run_id, *item) for item in _projection(steps, ())))
     con.execute("INSERT INTO desktop_run_payloads(run_id,payload) VALUES(?,?)", (run_id, payload))
@@ -104,7 +122,7 @@ def start_branch_run(db, arguments, *, session_id: int, approved_sha256: str) ->
         return None
 
 
-def stage_branch_preview(db, arguments, *, session_id: int):
+def stage_branch_preview(db, arguments, *, session_id: int, goal: GoalContract | None = None):
     """Persist one encrypted, non-dispatching preview with a fresh identity.
 
     The caller must present the returned exact normalized plan to the owner;
@@ -119,6 +137,11 @@ def stage_branch_preview(db, arguments, *, session_id: int):
         steps, _ = _plan(arguments, digest)
         preview = {"preview_id": secrets.token_hex(16), "plan_sha256": digest,
                    "plan": {"steps": list(steps)}}
+        if goal is not None:
+            if type(goal) is not GoalContract:
+                return None
+            preview["goal_sha256"] = branch_goal_sha256(arguments, goal)
+            preview["goal"] = json.loads(json.dumps(asdict(goal), ensure_ascii=False))
         envelope = {**preview, "db_epoch": db._branch_preview_epoch,
                     "unlock_generation": security.unlock_generation,
                     "issued_ns": time.monotonic_ns()}
@@ -145,7 +168,8 @@ def stage_branch_preview(db, arguments, *, session_id: int):
         return None
 
 
-def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha256: str):
+def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha256: str,
+                         goal: GoalContract | None = None, approved_goal_sha256: str | None = None):
     """Atomically consume exactly one presented preview and create its run.
 
     Call only in response to explicit owner approval of this preview identity
@@ -172,8 +196,10 @@ def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha25
                     or payload["summary"] != "Conditional read preview"):
                 return None
             preview = payload["arguments"]
-            if (type(preview) is not dict or set(preview) != {"preview_id", "plan_sha256", "plan", "db_epoch",
-                                                               "unlock_generation", "issued_ns"}
+            fields = {"preview_id", "plan_sha256", "plan", "db_epoch", "unlock_generation", "issued_ns"}
+            if goal is not None or approved_goal_sha256 is not None:
+                fields |= {"goal", "goal_sha256"}
+            if (type(preview) is not dict or set(preview) != fields
                     or preview["preview_id"] != preview_id or preview["plan_sha256"] != approved_sha256
                     or preview["db_epoch"] != db._branch_preview_epoch
                     or preview["unlock_generation"] != security.unlock_generation
@@ -182,7 +208,11 @@ def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha25
                 return None
             arguments = preview["plan"]
             steps, encoded = _plan(arguments, approved_sha256)
-            run_id = _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded)
+            binding = _goal_binding(arguments, goal, approved_goal_sha256)
+            if binding and (preview["goal_sha256"] != approved_goal_sha256
+                            or preview["goal"] != json.loads(json.dumps(asdict(goal), ensure_ascii=False))):
+                return None
+            run_id = _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded, binding)
             if run_id is None:
                 return None
             cursor = con.execute("DELETE FROM pending_actions WHERE session_id=? AND tool_name=? AND arguments_json=?",
@@ -195,7 +225,8 @@ def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha25
         return None
 
 
-def read_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha256: str):
+def read_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
+                    goal: GoalContract | None = None, approved_goal_sha256: str | None = None):
     """Read an authenticated prefix, not permission to resume a pending action."""
     security = db._memory_security
     if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
@@ -203,7 +234,8 @@ def read_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha
     try:
         with db._lock, db._connect() as con:
             con.execute("BEGIN")
-            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256)
+            binding = _goal_binding(arguments, goal, approved_goal_sha256)
+            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256, binding)
             if not security.unlocked:
                 return None
             return receipts, status
@@ -212,7 +244,8 @@ def read_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha
 
 
 def append_branch_receipt(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
-                          expected_tail: str | None, step_id: str, state: str):
+                          expected_tail: str | None, step_id: str, state: str,
+                          goal: GoalContract | None = None, approved_goal_sha256: str | None = None):
     """Compare-and-append a single event and its projection in one transaction."""
     security = db._memory_security
     if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
@@ -222,7 +255,8 @@ def append_branch_receipt(db, arguments, *, session_id: int, run_id: int, approv
     try:
         with db._lock, db._connect() as con:
             con.execute("BEGIN IMMEDIATE")
-            steps, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256)
+            binding = _goal_binding(arguments, goal, approved_goal_sha256)
+            steps, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256, binding)
             if status in {"complete", "unverified"} or expected_tail != (receipts[-1].sha256 if receipts else None):
                 return None
             receipt = next_branch_receipt(arguments, run_id=run_id, approved_sha256=approved_sha256,
@@ -230,8 +264,9 @@ def append_branch_receipt(db, arguments, *, session_id: int, run_id: int, approv
             if type(step_id) is not str or receipt.step_id != step_id:
                 return None
             updated = (*receipts, receipt)
-            payload = seal_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
-                                           approved_sha256=approved_sha256, receipts=updated)
+            sealer = seal_goal_bound_branch_receipts if binding else seal_branch_receipts
+            payload = sealer(security, arguments, session_id=session_id, run_id=run_id,
+                             approved_sha256=approved_sha256, receipts=updated, **binding)
             for old, new in zip(_projection(steps, receipts), _projection(steps, updated)):
                 if old != new:
                     cursor = con.execute("UPDATE desktop_run_steps SET state=? WHERE run_id=? AND step=? "
@@ -254,7 +289,8 @@ def append_branch_receipt(db, arguments, *, session_id: int, run_id: int, approv
 
 
 def retire_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
-                      expected_tail: str | None) -> bool:
+                      expected_tail: str | None, goal: GoalContract | None = None,
+                      approved_goal_sha256: str | None = None) -> bool:
     """Retire an authenticated read-only run without certifying goal success.
 
     Only the future trusted controller may call this after explicit owner
@@ -270,7 +306,8 @@ def retire_branch_run(db, arguments, *, session_id: int, run_id: int, approved_s
     try:
         with db._lock, db._connect() as con:
             con.execute("BEGIN IMMEDIATE")
-            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256)
+            binding = _goal_binding(arguments, goal, approved_goal_sha256)
+            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256, binding)
             if status == "pending" or expected_tail != (receipts[-1].sha256 if receipts else None):
                 return False
             cursor = con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "

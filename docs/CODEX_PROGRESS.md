@@ -1343,3 +1343,7 @@ Added a test-only provider-neutral signed-anchor client protocol and reusable co
 
 ## 2026-12-10 — S1 fixed-count read iteration
 Exact base `2771e1a4ff3369dc4c9fd17f63aefc0ad35049aa` restored and verified; all three base CI runs succeeded. Added optional repeat 1–3 to allowlisted read plans, expanded before approval into serial uniquely identified steps within five-read budget, with dependency remapping, collision/cycle rejection and idempotent normalized graph. Added receipt consistency checks and fail-closed checkpoint acknowledgments. No executor duplication. 493 passed / 1 skipped locally, baseline 13/13; compileall, self-test, pip check and diff check passed. New exact-head CI pending; S1 remains partial.
+
+
+## 2026-12-14 — S1 goal-bound preview/store checkpoint
+Optional goal-bound encrypted preview and v2 atomic SQLite receipt lifecycle implemented; source/test blobs match local tested bytes. 237 tests passed in completed groups; broader run timed out. Base Android voice model download HTTP 429. No execution or completion enabled. See SESSION_HANDOFF.md for exact evidence and next action.

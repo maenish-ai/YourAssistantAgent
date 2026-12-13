@@ -1,0 +1,149 @@
+"""Transactional, non-dispatching adapter for conditional read receipts.
+
+Uses the existing desktop run ledger and encrypted payload table. The caller
+must obtain the plan digest from a trusted owner-approved preview; this adapter
+neither approves nor dispatches a plan. Whole-profile rollback is out of scope.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+
+from ..agent.read_branch_payload import open_branch_receipts, seal_branch_receipts
+from ..agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
+from ..agent.read_branch_receipt import next_branch_receipt, validate_branch_receipts
+from ..security.manager import SecurityError
+
+KIND = "app_read_branch"
+
+
+def _identity(value):
+    return type(value) is int and 1 <= value < 2**63
+
+
+def _plan(arguments, approved_sha256):
+    steps = normalize_branch_plan(arguments)
+    if not any("when" in step or "join" in step for step in steps):
+        raise ValueError("Not a conditional plan")
+    if type(approved_sha256) is not str or branch_plan_sha256(arguments) != approved_sha256:
+        raise ValueError("Approved plan digest mismatch")
+    encoded = json.dumps(list(steps), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return steps, encoded
+
+
+def _projection(steps, receipts):
+    states = {receipt.step_id: receipt.state for receipt in receipts}
+    return [(i, step["tool"], states.get(step["id"], "planned")) for i, step in enumerate(steps, 1)]
+
+
+def _load(con, security, arguments, session_id, run_id, approved_sha256):
+    steps, encoded = _plan(arguments, approved_sha256)
+    row = con.execute(
+        "SELECT r.graph_json,r.state,p.payload FROM desktop_runs r "
+        "JOIN sessions s ON s.id=r.session_id JOIN desktop_run_payloads p ON p.run_id=r.id "
+        "WHERE r.id=? AND r.session_id=? AND r.kind=? AND s.is_private=0 AND s.memory_enabled=1",
+        (run_id, session_id, KIND),
+    ).fetchone()
+    if row is None or row["graph_json"] != encoded:
+        raise ValueError("Conditional run is missing or mismatched")
+    receipts = open_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
+                                    approved_sha256=approved_sha256, payload=row["payload"])
+    status = validate_branch_receipts(arguments, run_id=run_id, approved_sha256=approved_sha256,
+                                      receipts=receipts)
+    projection = [tuple(item) for item in con.execute(
+        "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step", (run_id,))]
+    if projection != _projection(steps, receipts):
+        raise ValueError("Conditional run projection mismatch")
+    if row["state"] != ("unverified" if status == "unverified" else "running"):
+        raise ValueError("Conditional run state mismatch")
+    return steps, receipts, status
+
+
+def start_branch_run(db, arguments, *, session_id: int, approved_sha256: str) -> int | None:
+    """Store a new approved-plan candidate; never reuse a prior run implicitly."""
+    security = db._memory_security
+    if not _identity(session_id) or security is None or not security.unlocked:
+        return None
+    try:
+        steps, encoded = _plan(arguments, approved_sha256)
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if con.execute("SELECT 1 FROM desktop_runs WHERE session_id=? AND kind=? "
+                           "AND state IN ('running','unverified')", (session_id, KIND)).fetchone():
+                return None
+            cursor = con.execute(
+                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
+                "SELECT id,?,CURRENT_TIMESTAMP,? FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1",
+                (KIND, encoded, session_id),
+            )
+            if not cursor.rowcount:
+                return None
+            run_id = cursor.lastrowid
+            payload = seal_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
+                                           approved_sha256=approved_sha256, receipts=())
+            con.executemany("INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,?)",
+                            ((run_id, *item) for item in _projection(steps, ())))
+            con.execute("INSERT INTO desktop_run_payloads(run_id,payload) VALUES(?,?)", (run_id, payload))
+            if not security.unlocked:
+                raise SecurityError("Profile locked during receipt creation")
+            return run_id
+    except (SecurityError, ValueError, sqlite3.Error):
+        return None
+
+
+def read_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha256: str):
+    """Read an authenticated prefix, not permission to resume a pending action."""
+    security = db._memory_security
+    if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
+        return None
+    try:
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN")
+            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256)
+            if not security.unlocked:
+                return None
+            return receipts, status
+    except (SecurityError, ValueError, sqlite3.Error):
+        return None
+
+
+def append_branch_receipt(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
+                          expected_tail: str | None, step_id: str, state: str):
+    """Compare-and-append a single event and its projection in one transaction."""
+    security = db._memory_security
+    if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
+        return None
+    if expected_tail is not None and type(expected_tail) is not str:
+        return None
+    try:
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            steps, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256)
+            if status in {"complete", "unverified"} or expected_tail != (receipts[-1].sha256 if receipts else None):
+                return None
+            receipt = next_branch_receipt(arguments, run_id=run_id, approved_sha256=approved_sha256,
+                                          receipts=receipts, state=state)
+            if type(step_id) is not str or receipt.step_id != step_id:
+                return None
+            updated = (*receipts, receipt)
+            payload = seal_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
+                                           approved_sha256=approved_sha256, receipts=updated)
+            for old, new in zip(_projection(steps, receipts), _projection(steps, updated)):
+                if old != new:
+                    cursor = con.execute("UPDATE desktop_run_steps SET state=? WHERE run_id=? AND step=? "
+                                         "AND tool=? AND state=?", (new[2], run_id, *old))
+                    if cursor.rowcount != 1:
+                        raise ValueError("Receipt projection update rejected")
+            cursor = con.execute("UPDATE desktop_run_payloads SET payload=? WHERE run_id=?", (payload, run_id))
+            if cursor.rowcount != 1:
+                raise ValueError("Receipt payload update rejected")
+            if state == "unknown":
+                con.execute("UPDATE desktop_runs SET state='unverified',finished_at=CURRENT_TIMESTAMP WHERE id=?",
+                            (run_id,))
+            if not security.unlocked:
+                raise SecurityError("Profile locked during receipt append")
+            # A terminal prefix alone is NOT proof of goal satisfaction. Leave
+            # finalization to the future approved controller integration.
+            return receipt
+    except (SecurityError, ValueError, sqlite3.Error):
+        return None

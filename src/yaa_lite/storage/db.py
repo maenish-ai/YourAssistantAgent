@@ -1829,7 +1829,7 @@ class ChatDB:
         with self._lock, self._connect() as con:
             cursor = con.execute(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) "
-                "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' "
+                "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' AND kind<>'app_read_branch' "
                 "AND (kind='general' OR EXISTS (SELECT 1 FROM desktop_run_steps "
                 "WHERE run_id=desktop_runs.id AND step=? AND tool=?)) "
                 "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state "
@@ -1842,7 +1842,7 @@ class ChatDB:
     def finish_desktop_run(self, run_id: int, state: str) -> None:
         with self._lock, self._connect() as con:
             cursor = con.execute(
-                "UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'",
+                "UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running' AND kind<>'app_read_branch'",
                 (state, run_id),
             )
             if cursor.rowcount and state == "done":
@@ -1881,7 +1881,7 @@ class ChatDB:
                 f"AND tool NOT IN ({placeholders}) AND EXISTS ("
                 "SELECT 1 FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.id=desktop_run_steps.run_id AND r.session_id=? "
-                "AND sessions.is_private=0 AND r.state IN ('running','failed','stopped','unverified'))",
+                "AND sessions.is_private=0 AND r.kind<>'app_read_branch' AND r.state IN ('running','failed','stopped','unverified'))",
                 (state, int(run_id), step, *read_only, int(session_id)),
             )
             return bool(cursor.rowcount)

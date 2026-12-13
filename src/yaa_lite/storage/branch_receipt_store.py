@@ -7,7 +7,10 @@ neither approves nor dispatches a plan. Whole-profile rollback is out of scope.
 from __future__ import annotations
 
 import json
+import re
+import secrets
 import sqlite3
+import time
 
 from ..agent.read_branch_payload import open_branch_receipts, seal_branch_receipts
 from ..agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
@@ -15,6 +18,9 @@ from ..agent.read_branch_receipt import next_branch_receipt, validate_branch_rec
 from ..security.manager import SecurityError
 
 KIND = "app_read_branch"
+PREVIEW_KIND = "approve_app_read_branch"
+_PREVIEW_ID = re.compile(r"[0-9a-f]{32}")
+_PREVIEW_TTL_NS = 15 * 60 * 10**9
 
 
 def _identity(value):
@@ -59,8 +65,33 @@ def _load(con, security, arguments, session_id, run_id, approved_sha256):
     return steps, receipts, status
 
 
+def _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded):
+    if con.execute("SELECT 1 FROM desktop_runs WHERE session_id=? AND kind=? "
+                   "AND state IN ('running','unverified')", (session_id, KIND)).fetchone():
+        return None
+    cursor = con.execute(
+        "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
+        "SELECT id,?,CURRENT_TIMESTAMP,? FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1",
+        (KIND, encoded, session_id),
+    )
+    if not cursor.rowcount:
+        return None
+    run_id = cursor.lastrowid
+    payload = seal_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
+                                   approved_sha256=approved_sha256, receipts=())
+    con.executemany("INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,?)",
+                    ((run_id, *item) for item in _projection(steps, ())))
+    con.execute("INSERT INTO desktop_run_payloads(run_id,payload) VALUES(?,?)", (run_id, payload))
+    if not security.unlocked:
+        raise SecurityError("Profile locked during receipt creation")
+    return run_id
+
+
 def start_branch_run(db, arguments, *, session_id: int, approved_sha256: str) -> int | None:
-    """Store a new approved-plan candidate; never reuse a prior run implicitly."""
+    """Low-level test/adapter entry point, not a source of approval authority.
+
+    A controller must use claim_branch_preview instead of directly calling this.
+    """
     security = db._memory_security
     if not _identity(session_id) or security is None or not security.unlocked:
         return None
@@ -68,26 +99,99 @@ def start_branch_run(db, arguments, *, session_id: int, approved_sha256: str) ->
         steps, encoded = _plan(arguments, approved_sha256)
         with db._lock, db._connect() as con:
             con.execute("BEGIN IMMEDIATE")
+            return _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded)
+    except (SecurityError, ValueError, sqlite3.Error):
+        return None
+
+
+def stage_branch_preview(db, arguments, *, session_id: int):
+    """Persist one encrypted, non-dispatching preview with a fresh identity.
+
+    The caller must present the returned exact normalized plan to the owner;
+    the identifier is only a correlation token, never authorization by itself.
+    Do not present another preview or call the claim path automatically.
+    """
+    security = db._memory_security
+    if not _identity(session_id) or security is None or not security.unlocked:
+        return None
+    try:
+        digest = branch_plan_sha256(arguments)
+        steps, _ = _plan(arguments, digest)
+        preview = {"preview_id": secrets.token_hex(16), "plan_sha256": digest,
+                   "plan": {"steps": list(steps)}}
+        envelope = {**preview, "db_epoch": db._branch_preview_epoch,
+                    "unlock_generation": security.unlock_generation,
+                    "issued_ns": time.monotonic_ns()}
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if db._owner_note_policy(con) != (True, True) or not con.execute(
+                "SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1", (session_id,)
+            ).fetchone():
+                return None
             if con.execute("SELECT 1 FROM desktop_runs WHERE session_id=? AND kind=? "
                            "AND state IN ('running','unverified')", (session_id, KIND)).fetchone():
                 return None
-            cursor = con.execute(
-                "INSERT INTO desktop_runs(session_id,kind,started_at,graph_json) "
-                "SELECT id,?,CURRENT_TIMESTAMP,? FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1",
-                (KIND, encoded, session_id),
-            )
-            if not cursor.rowcount:
-                return None
-            run_id = cursor.lastrowid
-            payload = seal_branch_receipts(security, arguments, session_id=session_id, run_id=run_id,
-                                           approved_sha256=approved_sha256, receipts=())
-            con.executemany("INSERT INTO desktop_run_steps(run_id,step,tool,state) VALUES(?,?,?,?)",
-                            ((run_id, *item) for item in _projection(steps, ())))
-            con.execute("INSERT INTO desktop_run_payloads(run_id,payload) VALUES(?,?)", (run_id, payload))
-            if not security.unlocked:
-                raise SecurityError("Profile locked during receipt creation")
-            return run_id
+            # No model-controlled summary or approval text is stored. The
+            # controller renders the exact normalized plan itself.
+            stored = db._encrypt_pending_action(session_id, PREVIEW_KIND, envelope, "Conditional read preview")
+            con.execute("INSERT INTO pending_actions(session_id,tool_name,arguments_json,summary) VALUES(?,?,?,'') "
+                        "ON CONFLICT(session_id) DO UPDATE SET tool_name=excluded.tool_name, "
+                        "arguments_json=excluded.arguments_json,summary='',created_at=CURRENT_TIMESTAMP",
+                        (session_id, PREVIEW_KIND, stored))
+            if not security.unlocked or security.unlock_generation != envelope["unlock_generation"]:
+                raise SecurityError("Profile changed during preview")
+            return preview
     except (SecurityError, ValueError, sqlite3.Error):
+        return None
+
+
+def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha256: str):
+    """Atomically consume exactly one presented preview and create its run.
+
+    Call only in response to explicit owner approval of this preview identity
+    and digest. A stale, replaced, cancelled or already consumed preview cannot
+    authorize another run. No tool dispatch occurs in this function.
+    """
+    security = db._memory_security
+    if (not _identity(session_id) or security is None or not security.unlocked
+            or type(preview_id) is not str or not _PREVIEW_ID.fullmatch(preview_id)
+            or type(approved_sha256) is not str):
+        return None
+    try:
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if db._owner_note_policy(con) != (True, True):
+                return None
+            row = con.execute("SELECT p.arguments_json FROM pending_actions p JOIN sessions s ON s.id=p.session_id "
+                              "WHERE p.session_id=? AND p.tool_name=? AND s.is_private=0 AND s.memory_enabled=1",
+                              (session_id, PREVIEW_KIND)).fetchone()
+            if row is None or type(row[0]) is not bytes:
+                return None
+            payload = json.loads(security.decrypt(row[0], db._pending_action_aad(session_id, PREVIEW_KIND)))
+            if (type(payload) is not dict or set(payload) != {"arguments", "summary"}
+                    or payload["summary"] != "Conditional read preview"):
+                return None
+            preview = payload["arguments"]
+            if (type(preview) is not dict or set(preview) != {"preview_id", "plan_sha256", "plan", "db_epoch",
+                                                               "unlock_generation", "issued_ns"}
+                    or preview["preview_id"] != preview_id or preview["plan_sha256"] != approved_sha256
+                    or preview["db_epoch"] != db._branch_preview_epoch
+                    or preview["unlock_generation"] != security.unlock_generation
+                    or type(preview["issued_ns"]) is not int
+                    or not 0 <= time.monotonic_ns() - preview["issued_ns"] <= _PREVIEW_TTL_NS):
+                return None
+            arguments = preview["plan"]
+            steps, encoded = _plan(arguments, approved_sha256)
+            run_id = _insert_branch_run(con, security, arguments, session_id, approved_sha256, steps, encoded)
+            if run_id is None:
+                return None
+            cursor = con.execute("DELETE FROM pending_actions WHERE session_id=? AND tool_name=? AND arguments_json=?",
+                                 (session_id, PREVIEW_KIND, row[0]))
+            if (cursor.rowcount != 1 or not security.unlocked
+                    or preview["unlock_generation"] != security.unlock_generation):
+                raise ValueError("Preview consumption rejected")
+            return run_id, arguments
+    except (SecurityError, ValueError, UnicodeError, RecursionError, sqlite3.Error):
         return None
 
 

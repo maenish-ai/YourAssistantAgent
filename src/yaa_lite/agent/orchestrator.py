@@ -123,6 +123,11 @@ class SmartAgentController:
             return AgentResponse(self.t("تمام، ألغيت العملية المعلّقة.", "Cancelled the pending action."), used_tools=True)
 
         if pending and _CONFIRM_RE.match(" ".join(text.split())):
+            if pending.get("tool_name") == "approve_app_read_branch":
+                # Conditional previews require exact identity-bound approval.
+                # Do not send this reserved action through the generic tool path.
+                return AgentResponse(self.t("خطة القراءة الشرطية لا تزال غير مفعّلة للتنفيذ.",
+                                            "Conditional read execution is not enabled yet."))
             self._activity("agent_action_confirmed", pending.get("tool_name", ""), status,
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
             is_read_workflow = pending.get("tool_name") == "run_read_workflow"

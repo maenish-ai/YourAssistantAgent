@@ -88,6 +88,7 @@ class SecurityManager:
         self.path = self.root / self.STATE_FILE
         self.session_path = self.root / self.SESSION_FILE
         self._master_key: bytes | None = None
+        self._unlock_generation = secrets.token_hex(16)
 
     @property
     def configured(self) -> bool:
@@ -96,6 +97,11 @@ class SecurityManager:
     @property
     def unlocked(self) -> bool:
         return self._master_key is not None
+
+    @property
+    def unlock_generation(self) -> str:
+        """Process-local correlation value, changed on every successful unlock."""
+        return self._unlock_generation
 
     def _load(self) -> dict:
         if not self.path.exists():
@@ -156,6 +162,7 @@ class SecurityManager:
 
         self._save(state)
         self._master_key = master
+        self._unlock_generation = secrets.token_hex(16)
         self.mark_session_unlocked()
         return recovery_key
 
@@ -235,6 +242,7 @@ class SecurityManager:
         derived = _derive(self._session_device_secret() + boot, _unb64(payload["salt"]))
         master = _unwrap(payload["wrapped"], derived, b"yaa-session")
         self._master_key = master
+        self._unlock_generation = secrets.token_hex(16)
         return master
 
     def unlock_with_password(self, password: str) -> bytes:
@@ -246,6 +254,7 @@ class SecurityManager:
             raise SecurityError("Incorrect password")
         master = _unwrap(state["master_by_password"], derived, b"yaa-password")
         self._master_key = master
+        self._unlock_generation = secrets.token_hex(16)
         self.mark_session_unlocked()
         return master
 
@@ -256,6 +265,7 @@ class SecurityManager:
             raise SecurityError("Incorrect recovery key")
         master = _unwrap(state["master_by_recovery"], derived, b"yaa-recovery")
         self._master_key = master
+        self._unlock_generation = secrets.token_hex(16)
         self.mark_session_unlocked()
         return master
 
@@ -270,6 +280,7 @@ class SecurityManager:
             raise SecurityError("Device key mismatch")
         master = _unwrap(state["master_by_device"], derived, b"yaa-device")
         self._master_key = master
+        self._unlock_generation = secrets.token_hex(16)
         return master
 
     def change_password(self, new_password: str, new_mode: str, recovery_key: str | None = None) -> None:

@@ -59,6 +59,7 @@ class ChatDB:
         elif is_encrypted_database(self.path):
             raise SecurityError("Unlock the app before opening its encrypted database")
         self._closed = False
+        self._branch_preview_epoch = uuid.uuid4().hex
         try:
             if self._encrypted_store is not None:
                 self._verify_existing_security_marker()
@@ -462,7 +463,16 @@ class ChatDB:
                 self._delete_desktop_runs(con, int(session_id))
                 con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
                 con.execute("DELETE FROM reviewed_procedures WHERE session_id=?", (int(session_id),))
+            if is_private or memory_enabled is False:
+                con.execute("DELETE FROM pending_actions WHERE session_id=? AND tool_name='approve_app_read_branch'", (sid,))
             if memory_enabled is False:
+                # Revocation is an explicit stop, never a successful run. No
+                # pending conditional read may be resumed after consent returns.
+                con.execute("UPDATE desktop_run_steps SET state='unknown' WHERE state='pending' AND run_id IN "
+                            "(SELECT id FROM desktop_runs WHERE session_id=? AND kind='app_read_branch' "
+                            "AND state IN ('running','unverified'))", (sid,))
+                con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
+                            "WHERE session_id=? AND kind='app_read_branch' AND state IN ('running','unverified')", (sid,))
                 con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
                             "(SELECT id FROM desktop_runs WHERE session_id=?)", (int(session_id),))
 

@@ -331,3 +331,18 @@ def test_read_workflow_stops_and_marks_unverified_on_lost_checkpoint(tmp_path, m
         assert "لم أؤكد اكتمال" in reply.detail
     finally:
         facebook.shutdown()
+
+
+def test_reserved_conditional_preview_never_uses_generic_approval_path(tmp_path, monkeypatch):
+    db, controller, facebook, _ = make_controller(tmp_path, [])
+    try:
+        sid = db.create_session('hammer')
+        db.set_pending_action(sid, 'approve_app_read_branch', {}, 'Conditional preview')
+        calls = []
+        monkeypatch.setattr(controller.tools, 'execute', lambda *args: calls.append(args))
+        reply = controller.handle(HAMMER, [], 'yes', sid, 128, 10)
+        assert not calls and not reply.used_tools
+        assert db.get_pending_action(sid) is not None
+    finally:
+        facebook.shutdown()
+        db.close()

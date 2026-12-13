@@ -1129,3 +1129,7 @@ Final acceptance scenarios must cover research/report, free image/translation, m
 
 ### 2026-12-10 — S1 fixed-count read loop subset
 PARTIAL / NOT ACCEPTED: existing app read workflow accepts fixed counts 1–3, compiles to serial DAG steps before approval, five-read total cap, durable per-step state and fail-closed checkpoint acknowledgment. Verified local controller interruption/reapproval and dependency consistency; 493 passed, 1 skipped. Exact new-head CI pending. General conditional branches, data-driven loops, durable criterion evidence and broader recovery acceptance remain open. No changes to T1 or F3 gates.
+
+
+### 2026-12-14 — S1 goal-bound receipt payload primitive
+PARTIAL / NOT ACCEPTED: goal and existing receipt chain encrypted together with separate v2 AEAD context; downgrade and changed approved goal rejected. 168 targeted tests and S0 baseline 13/13 passed locally; broader regression incomplete, exact-head CI required. Preview/SQLite run integration, explicit approval, atomic goal finalization, interruption/revocation and dispatch acceptance remain open. No execution enabled. See SESSION_HANDOFF.md and TEST_EVIDENCE.md.

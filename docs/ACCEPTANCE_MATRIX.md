@@ -1173,3 +1173,7 @@ PARTIAL / NOT ACCEPTED: desktop exact-snapshot confirmation for absent receipt p
 
 ### 2026-12-14 — S1 authenticated interrupted-read recovery
 PARTIAL / NOT ACCEPTED: exact authenticated present-payload review and owner-confirmed transactional retirement; stale/corrupt/busy records rejected; outcomes unknown, no replay. Desktop confirmation discloses removal of evidence. 176 local branch tests passed; wider suite timed out; base Android passed, Windows pending. Fresh CI and remaining lifecycle/security/device acceptance required.
+
+
+### 2026-12-14 — S1 desktop lifecycle and display verification
+PARTIAL / NOT ACCEPTED: reauthenticate terminal receipt evidence at display time, reject revoked or changed evidence, test close and replacement chat isolation. 290 local targeted tests passed; base Windows/Android green. Fresh CI, corrupt-payload recovery, remaining security and physical-device acceptance required.

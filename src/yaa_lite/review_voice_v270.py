@@ -199,6 +199,40 @@ def execute_reviewed_local_branch(controller, session_id: int, signature: str, *
                                expected_signature=signature, execute=execute, is_current=is_current)
 
 
+def verified_local_branch_display_state(db, session_id, pending, result, generation):
+    """Recheck terminal evidence at display time, not only worker completion.
+
+    The pending snapshot is the exact reviewed local row captured before claim.
+    Only a previously authenticated terminal result can be displayed as such.
+    Neither raw tool output nor a generic SQL state is used as evidence.
+    """
+    from .agent.read_branch_runner import BranchRunResult
+    from .agent.task_contract import GoalContract
+    from .storage.branch_receipt_store import read_branch_finalization
+
+    if type(result) is not BranchRunResult:
+        return 'unverified'
+    if result.state not in {'done', 'failed'}:
+        return result.state
+    security = db._memory_security
+    if security is None or not security.unlocked or security.unlock_generation != generation:
+        return 'unverified'
+    try:
+        args = pending['arguments']
+        raw = args['goal']
+        goal = GoalContract(raw['goal_id'], raw['outcome'], tuple(raw['success_criteria']),
+                            tuple(raw['constraints']), raw['privacy_scope'])
+        verified = read_branch_finalization(db, args['plan'], session_id=session_id, run_id=result.run_id,
+            approved_sha256=args['plan_sha256'], goal=goal, approved_goal_sha256=args['goal_sha256'])
+        if (verified == (result.state, result.evidence) and security.unlocked
+                and security.unlock_generation == generation):
+            return result.state
+    except Exception:
+        # The status surface must fail closed if the evidence cannot be read.
+        pass
+    return 'unverified'
+
+
 def install_execution_boundary():
     from .agent.tools import ToolExecution, ToolRegistry
     from .agent.orchestrator import AgentResponse, SmartAgentController

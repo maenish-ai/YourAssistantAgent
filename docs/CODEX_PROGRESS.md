@@ -1383,3 +1383,7 @@ Added reviewed absent-payload retirement UI and isolated the bootstrapped Tk tes
 
 ## 2026-12-14 — S1 authenticated interrupted-read recovery
 Added reviewed retirement of present authenticated interrupted receipts and desktop confirmation. 176 local branch tests passed; broader suite timed out. Base Android green, Windows pending. Corrupt present payloads remain fail-closed. See SESSION_HANDOFF.md for evidence and next action.
+
+
+## 2026-12-14 — S1 terminal display and chat lifecycle
+Terminal display rechecks authenticated evidence; closing chat and consent revocation tested in isolated Tk cases. 290 local regression tests passed; base platform CI green. Corrupt-present recovery and remaining acceptance open. See SESSION_HANDOFF.md.

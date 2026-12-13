@@ -221,3 +221,109 @@ def test_interrupted_read_recovery_requires_confirmation(goal_bound_context, mon
         chat.destroy()
         root.destroy()
         facebook.shutdown()
+
+
+def test_closing_chat_cancels_local_read_before_new_chat(goal_bound_context, monkeypatch):
+    import tkinter as tk
+    from yaa_lite.bootstrap import configure_application
+    configure_application()
+    from yaa_lite.config import Settings
+    from yaa_lite.agent.facebook_service import FacebookService
+    from yaa_lite.agent.task_contract import goal_contract_for_steps
+    from yaa_lite.storage import branch_receipt_store as store
+    from yaa_lite.ui.app import App
+    from yaa_lite.ui.chat_window import ChatWindow
+
+    db, _, _, args = goal_bound_context
+    sid = args['session_id']
+    other = db.create_session('hammer')
+    plan = {'steps': [dict(id='a', tool='facebook_status', arguments={}, depends_on=[]),
+                     dict(id='b', tool='facebook_status', arguments={}, depends_on=['a'],
+                          when={'step_outcome': {'step_id': 'a', 'equals': 'returned'}})]}
+    goal = goal_contract_for_steps('Read twice', ('b',))
+    preview = store.stage_branch_preview(db, plan, session_id=sid, goal=goal)
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip('Tk display unavailable')
+    App._styles(root)
+    settings = Settings(interface_language='en')
+    facebook = FacebookService(db, settings)
+    started, release = threading.Event(), threading.Event()
+    calls = []
+    def read():
+        calls.append('read')
+        started.set()
+        assert release.wait(5)
+        return 'private read text'
+    monkeypatch.setattr(facebook, 'status_text', read)
+    chat = ChatWindow(root, settings, sid, facebook, SimpleNamespace())
+    chat.pack()
+    replacement = None
+    try:
+        chat._v300_refresh_approval()
+        chat._v270_approve_button.invoke()
+        assert started.wait(5)
+        cancel = chat._v300_branch_cancel
+        chat.destroy()  # Same lifecycle as App._clear_content during session switching.
+        assert cancel.is_set()
+        release.set()
+        _, finished_sid, _, result, _ = chat._v300_branch_result.get(timeout=10)
+        assert finished_sid == sid and result.state == 'unverified' and calls == ['read']
+        replacement = ChatWindow(root, settings, other, facebook, SimpleNamespace())
+        replacement.pack()
+        root.update()
+        assert replacement._v300_branch_cancel is None
+        assert 'criteria verified' not in replacement.status.cget('text')
+        assert 'private read text' not in replacement.chat.get('1.0', 'end')
+        assert db.recent_messages('hammer', 60, session_id=other) == []
+        assert db.get_desktop_run(other) is None
+        assert store.read_branch_run(db, plan, session_id=sid, run_id=result.run_id,
+            approved_sha256=preview['plan_sha256'], goal=goal,
+            approved_goal_sha256=preview['goal_sha256'])[1] == 'pending'
+    finally:
+        release.set()
+        if replacement is not None:
+            replacement.destroy()
+        if chat.winfo_exists():
+            chat.destroy()
+        root.destroy()
+        facebook.shutdown()
+
+
+def test_revocation_before_poll_suppresses_terminal_success(goal_bound_context):
+    import tkinter as tk
+    from yaa_lite.bootstrap import configure_application
+    configure_application()
+    from yaa_lite.config import Settings
+    from yaa_lite.agent.facebook_service import FacebookService
+    from yaa_lite.ui.app import App
+    from yaa_lite.ui.chat_window import ChatWindow
+
+    db, _, _, args = goal_bound_context
+    sid = args['session_id']
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip('Tk display unavailable')
+    App._styles(root)
+    facebook = FacebookService(db, Settings(interface_language='en'))
+    chat = ChatWindow(root, Settings(interface_language='en'), sid, facebook, SimpleNamespace())
+    chat.pack()
+    try:
+        chat._v300_refresh_approval()
+        chat._v270_approve_button.invoke()
+        # Do not pump Tk until the worker has finalized and consent is revoked.
+        packet = chat._v300_branch_result.get(timeout=10)
+        assert packet[3].state == 'done'
+        db.update_session(sid, memory_enabled=False)
+        db.update_session(sid, memory_enabled=True)
+        chat._v300_branch_result.put(packet)
+        chat._poll_results()
+        assert chat._v300_branch_cancel is None
+        assert 'unverified' in chat.status.cget('text')
+        assert db.recent_messages('hammer', 60, session_id=sid) == []
+    finally:
+        chat.destroy()
+        root.destroy()
+        facebook.shutdown()

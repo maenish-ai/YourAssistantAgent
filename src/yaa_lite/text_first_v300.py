@@ -501,7 +501,7 @@ def apply_text_first_v300() -> None:
 
     def poll(self):
         try:
-            cancel, sid, state = self._v300_branch_result.get_nowait()
+            cancel, sid, pending, result, generation = self._v300_branch_result.get_nowait()
         except queue.Empty:
             pass
         else:
@@ -512,8 +512,9 @@ def apply_text_first_v300() -> None:
                 self._v270_last_review = ''
                 self._v300_update_buttons()
                 if sid == self.session_id:
-                    if cancel.is_set():
-                        state = 'unverified'
+                    from .review_voice_v270 import verified_local_branch_display_state
+                    state = ('unverified' if cancel.is_set() else
+                             verified_local_branch_display_state(self.db, sid, pending, result, generation))
                     messages = {
                         'done': self.t('اكتملت القراءة المحلية وتحققت المعايير.', 'Local reads completed; criteria verified.'),
                         'failed': self.t('انتهت القراءة دون تحقيق المعايير.', 'Reads ended; criteria not met.'),
@@ -733,7 +734,10 @@ def apply_text_first_v300() -> None:
                 self.status.configure(text=self.t('راجع المعاينة مجددًا.', 'Review the preview again.'))
                 return
             from .review_voice_v270 import execute_reviewed_local_branch
+            from .agent.read_branch_runner import BranchRunResult
             sid = self.session_id
+            security = self.db._memory_security
+            generation = security.unlock_generation if security is not None else None
             cancel = threading.Event()
             self._v300_branch_cancel = cancel
             self.controller._v270_authorization = None
@@ -746,10 +750,9 @@ def apply_text_first_v300() -> None:
                 try:
                     result = execute_reviewed_local_branch(self.controller, sid, sig,
                         is_current=lambda: not cancel.is_set() and self.session_id == sid)
-                    state = result.state
                 except Exception:
-                    state = 'unverified'
-                self._v300_branch_result.put((cancel, sid, state))
+                    result = BranchRunResult('unverified')
+                self._v300_branch_result.put((cancel, sid, pending, result, generation))
 
             threading.Thread(target=work, daemon=True, name='yaa-reviewed-local-branch').start()
             return

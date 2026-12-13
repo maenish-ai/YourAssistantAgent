@@ -1387,3 +1387,6 @@ Added reviewed retirement of present authenticated interrupted receipts and desk
 
 ## 2026-12-14 — S1 terminal display and chat lifecycle
 Terminal display rechecks authenticated evidence; closing chat and consent revocation tested in isolated Tk cases. 290 local regression tests passed; base platform CI green. Corrupt-present recovery and remaining acceptance open. See SESSION_HANDOFF.md.
+
+### S1 — Local quarantine
+Extended branch_receipt_store, read_branch_runner and text_first_v300 with a separate owner-confirmed stop path for bounded tag failures. Added isolated Tk and transactional tests. No change to remote commands or model tools.

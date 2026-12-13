@@ -1177,3 +1177,6 @@ PARTIAL / NOT ACCEPTED: exact authenticated present-payload review and owner-con
 
 ### 2026-12-14 — S1 desktop lifecycle and display verification
 PARTIAL / NOT ACCEPTED: reauthenticate terminal receipt evidence at display time, reject revoked or changed evidence, test close and replacement chat isolation. 290 local targeted tests passed; base Windows/Android green. Fresh CI, corrupt-payload recovery, remaining security and physical-device acceptance required.
+
+### S1 — Unauthenticated interrupted reads
+Local only. Cover explicit cancel/confirm, changed bytes and steps, busy dispatch, stale session, invalid format, oversized or missing payload, rollback, retained ciphertext and refusal to verify. Physical Windows validation and independent review remain outstanding.

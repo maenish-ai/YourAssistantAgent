@@ -685,7 +685,8 @@ def apply_text_first_v300() -> None:
     def recover_missing_branch(self):
         """Explicit local discard of an unresolved read; never replay."""
         from .agent.read_branch_runner import (review_current_missing_branch, retire_reviewed_missing_branch,
-                                               review_interrupted_branch, retire_reviewed_interrupted_branch)
+                                               review_interrupted_branch, retire_reviewed_interrupted_branch,
+                                               review_quarantine, quarantine_reviewed_branch)
 
         sid = self.session_id
 
@@ -704,11 +705,18 @@ def apply_text_first_v300() -> None:
             review = review_interrupted_branch(self.db, session_id=sid)
             retire = retire_reviewed_interrupted_branch
         if review is None:
+            review = review_quarantine(self.db, session_id=sid)
+            retire = quarantine_reviewed_branch
+        if review is None:
             self.status.configure(text=self.t('لا يوجد سجل قراءة قابل للإيقاف الآن.', 'No eligible read record now.'))
             return
         message = self.t(
             f'سجل القراءة رقم {review.run_id} غير مكتمل التحقق ({review.step_count} خطوات). إيقافه سيحذف أدلة التنفيذ المتبقية ويجعل جميع النتائج غير مؤكدة، ولن يعيد تشغيله. يلزم اعتماد معاينة جديدة لأي قراءة لاحقة. هل تريد إيقافه؟',
             f'Read record {review.run_id} is unresolved ({review.step_count} steps). Stopping it removes remaining execution evidence, marks all results unknown and never replays it. A new review is required for any later read. Stop it?')
+        if retire is quarantine_reviewed_branch:
+            message = self.t(
+                f'تعذّر التحقق من سجل القراءة {review.run_id}. قد يكون المفتاح مختلفًا. هل تريد إيقاف السجل والاحتفاظ بالبيانات المشفرة وحذف الخطة؟ ستصبح جميع النتائج غير مؤكدة ولن تُعاد القراءة.',
+                f'Cannot authenticate read {review.run_id}. The key may differ. Stop this record, keep the encrypted data and clear the plan? All results become unknown. No read will be replayed.')
         confirmed = messagebox.askyesno(self.t('إيقاف سجل قراءة', 'Stop read record'), message, parent=self)
         if confirmed is not True or not current():
             return

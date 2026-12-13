@@ -510,7 +510,7 @@ class MissingBranchReview:
     signature: str
 
 
-def _missing_branch_review(db, con, security, session_id, run_id):
+def _unverified_review(db, con, security, session_id, run_id, *, quarantine=False):
     from ..agent.read_workflow import READ_TOOL_LABELS
 
     if db._owner_note_policy(con) != (True, True):
@@ -519,10 +519,29 @@ def _missing_branch_review(db, con, security, session_id, run_id):
         "SELECT r.state,r.graph_json,r.started_at,r.finished_at FROM desktop_runs r "
         "JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.session_id=? "
         "AND r.kind=? AND r.state IN ('running','unverified') AND r.source_run_id IS NULL "
-        "AND s.is_private=0 AND s.memory_enabled=1 "
-        "AND NOT EXISTS (SELECT 1 FROM desktop_run_payloads p WHERE p.run_id=r.id)",
+        "AND s.is_private=0 AND s.memory_enabled=1",
         (run_id, session_id, KIND)).fetchone()
     if row is None:
+        return None
+    evidence = con.execute(
+        "SELECT length(payload),typeof(payload) FROM desktop_run_payloads WHERE run_id=?", (run_id,)).fetchone()
+    if quarantine:
+        from cryptography.exceptions import InvalidTag
+        from ..agent.read_branch_payload import _aad, _goal_aad, _GOAL_MAX_BYTES
+
+        # A failed tag can also indicate a key mismatch. Preserve the bytes.
+        if evidence is None or evidence[1] != 'blob' or not 33 <= evidence[0] <= _GOAL_MAX_BYTES + 32:
+            return None
+        payload = con.execute("SELECT payload FROM desktop_run_payloads WHERE run_id=?", (run_id,)).fetchone()[0]
+        for aad in (_goal_aad(session_id, run_id), _aad(session_id, run_id)):
+            try:
+                security.decrypt(payload, aad)
+            except SecurityError as exc:
+                if not isinstance(exc.__cause__, InvalidTag):
+                    return None
+            else:
+                return None
+    elif evidence is not None:
         return None
     graph = row['graph_json']
     if graph is not None and (type(graph) is not str or len(graph) > 32768):
@@ -539,6 +558,8 @@ def _missing_branch_review(db, con, security, session_id, run_id):
     # epoch. It is a stale-review guard, not a proof of any past tool outcome.
     snapshot = [db._branch_preview_epoch, security.unlock_generation, session_id, run_id,
                 list(row), steps]
+    if quarantine:
+        snapshot.extend(["quarantine", hashlib.sha256(payload).hexdigest()])
     digest = hashlib.sha256(json.dumps(snapshot, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
     return MissingBranchReview(session_id, run_id, row['state'], len(steps), digest)
 
@@ -556,13 +577,21 @@ def review_missing_branch_run(db, *, session_id: int, run_id: int) -> MissingBra
     try:
         with db._lock, db._connect() as con:
             con.execute('BEGIN')
-            review = _missing_branch_review(db, con, security, session_id, run_id)
+            review = _unverified_review(db, con, security, session_id, run_id)
             return review if security.unlocked and security.unlock_generation == generation else None
     except (SecurityError, ValueError, TypeError, sqlite3.Error):
         return None
 
 
-def review_current_missing_branch_run(db, *, session_id: int) -> MissingBranchReview | None:
+def review_current_missing_branch_run(db, *, session_id: int):
+    return _review_unverified(db, session_id, quarantine=False)
+
+
+def review_quarantine(db, *, session_id: int):
+    return _review_unverified(db, session_id, quarantine=True)
+
+
+def _review_unverified(db, session_id, *, quarantine) -> MissingBranchReview | None:
     """Resolve the single unresolved conditional run, not the latest arbitrary run."""
     security = db._memory_security
     if not _identity(session_id) or security is None or not security.unlocked:
@@ -576,14 +605,22 @@ def review_current_missing_branch_run(db, *, session_id: int) -> MissingBranchRe
                 "AND state IN ('running','unverified') LIMIT 2", (session_id, KIND)).fetchall()
             if len(runs) != 1:
                 return None
-            review = _missing_branch_review(db, con, security, session_id, runs[0]['id'])
+            review = _unverified_review(db, con, security, session_id, runs[0]['id'], quarantine=quarantine)
             return review if security.unlocked and security.unlock_generation == generation else None
     except (SecurityError, ValueError, TypeError, sqlite3.Error):
         return None
 
 
 def retire_missing_branch_run(db, *, session_id: int, run_id: int, expected_signature: str) -> bool:
-    """Discard an exact missing-payload snapshot without certifying any outcome.
+    return _stop_unverified(db, session_id, run_id, expected_signature, quarantine=False)
+
+
+def quarantine_branch_run(db, *, session_id, run_id, expected_signature):
+    return _stop_unverified(db, session_id, run_id, expected_signature, quarantine=True)
+
+
+def _stop_unverified(db, session_id, run_id, expected_signature, *, quarantine):
+    """Stop an exact unverified snapshot without certifying any outcome.
 
     The trusted local controller must obtain explicit owner confirmation and
     ensure no dispatcher is active. This adapter neither prompts nor dispatches.
@@ -596,21 +633,26 @@ def retire_missing_branch_run(db, *, session_id: int, run_id: int, expected_sign
     try:
         with db._lock, db._connect() as con:
             con.execute('BEGIN IMMEDIATE')
-            review = _missing_branch_review(db, con, security, session_id, run_id)
+            if quarantine:
+                count = con.execute("SELECT count(*) FROM desktop_runs WHERE session_id=? AND kind=? "
+                                    "AND state IN ('running','unverified')", (session_id, KIND)).fetchone()[0]
+                if count != 1:
+                    return False
+            review = _unverified_review(db, con, security, session_id, run_id, quarantine=quarantine)
             if review is None or not secrets.compare_digest(review.signature, expected_signature):
                 return False
             updated = con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
                                   "WHERE id=? AND session_id=? AND kind=? AND state=? "
-                                  "AND NOT EXISTS (SELECT 1 FROM desktop_run_payloads WHERE run_id=?)",
-                                  (run_id, session_id, KIND, review.state, run_id))
+                                  "AND EXISTS (SELECT 1 FROM desktop_run_payloads WHERE run_id=?) = ?",
+                                  (run_id, session_id, KIND, review.state, run_id, quarantine))
             if updated.rowcount != 1:
-                raise ValueError('Missing branch retirement rejected')
+                raise ValueError('Unverified branch retirement rejected')
             # With no authenticated chain, none of the projected outcomes is
             # trustworthy. Preserve the bounded step labels but mark all unknown.
             updated = con.execute("UPDATE desktop_run_steps SET state='unknown' WHERE run_id=?", (run_id,))
             if (updated.rowcount != review.step_count or not security.unlocked
                     or security.unlock_generation != generation):
-                raise ValueError('Missing branch retirement checkpoint rejected')
+                raise ValueError('Unverified branch retirement checkpoint rejected')
             return True
     except (SecurityError, ValueError, TypeError, sqlite3.Error):
         return False
@@ -631,11 +673,12 @@ def _interrupted_branch_review(db, con, security, session_id):
     if db._owner_note_policy(con) != (True, True):
         return None
     rows = con.execute(
-        "SELECT r.id,r.graph_json,r.state,p.payload FROM desktop_runs r "
+        "SELECT r.id,r.graph_json,r.state,CASE WHEN typeof(p.payload)='blob' AND length(p.payload) "
+        "BETWEEN 33 AND ? THEN p.payload END AS payload FROM desktop_runs r "
         "JOIN sessions s ON s.id=r.session_id LEFT JOIN desktop_run_payloads p ON p.run_id=r.id "
         "WHERE r.session_id=? AND r.kind=? AND r.state IN ('running','unverified') "
         "AND r.source_run_id IS NULL AND s.is_private=0 AND s.memory_enabled=1 LIMIT 2",
-        (session_id, KIND)).fetchall()
+        (_GOAL_MAX_BYTES + 32, session_id, KIND)).fetchall()
     if len(rows) != 1:
         return None
     row = rows[0]

@@ -331,3 +331,7 @@ The Windows test failure on commit `1aee2a7` was a stale assertion that expected
 
 ## 2026-12-10 — Compile bounded repeats, do not add a loop executor
 Repeat is a fixed integer 1–3 only for the existing app read allowlist; the five-read cap includes expanded iterations. Unique per-iteration IDs, serial success dependencies and final-iteration dependency remapping appear in the approved normalized graph. Reject collisions, cycles, invalid counts and contradictory completed receipts. Checkpoint acknowledgment must be exactly true when a persistence callback is provided; failure stops dispatch, and controller marks unverified. Output length cap does not terminate the workflow. General conditional loops and persistent goal evidence remain separate gates.
+
+## S1 — Preserve unauthenticated ciphertext
+
+An invalid tag may indicate a key mismatch. Never infer corruption from a generic decryption error. Offer a local stop only after both supported AAD checks specifically fail with InvalidTag, and bind approval to the exact opaque bytes and ledger snapshot. The stopped record is not a backup or a way to resume execution. Normal privacy deletion policies still apply.

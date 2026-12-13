@@ -175,3 +175,24 @@ def retire_reviewed_interrupted_branch(db, *, session_id, run_id, expected_signa
                                                    expected_signature=expected_signature)
     finally:
         _SLOT.release()
+
+
+def review_quarantine(db, *, session_id):
+    if not _SLOT.acquire(blocking=False):
+        return None
+    try:
+        return store.review_quarantine(db, session_id=session_id)
+    finally:
+        _SLOT.release()
+
+
+def quarantine_reviewed_branch(db, *, session_id, run_id, expected_signature, is_current):
+    if not _SLOT.acquire(blocking=False):
+        return False
+    try:
+        if is_current() is not True:
+            return False
+        return store.quarantine_branch_run(db, session_id=session_id, run_id=run_id,
+                                           expected_signature=expected_signature)
+    finally:
+        _SLOT.release()

@@ -1,5 +1,6 @@
 """Exercise the real loopback transport without a browser or Facebook account."""
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPConnection
 import json
 import threading
 import time
@@ -105,15 +106,26 @@ def test_extension_preflight_is_scoped_and_untrusted_origin_is_denied(bridge):
 
 
 def test_oversized_post_is_rejected_before_reading_body(bridge):
-    url = f'http://127.0.0.1:{bridge.port}/hello'
-    request = Request(url, data=b'{}', headers={
-        'Content-Length': str(1024 * 1024 + 1),
-        'Origin': 'chrome-extension://test-extension',
-        'X-YAA-Token': TEST_TOKEN,
-        'Content-Type': 'application/json'})
-    with pytest.raises(HTTPError) as denied:
-        urlopen(request, timeout=2)
-    assert denied.value.code == 413
+    # Send headers alone and keep the write side open: a server that tries to
+    # consume even one body byte cannot answer this request before the timeout.
+    # This also avoids Winsock resetting a connection closed with unread data,
+    # which can otherwise hide an already-sent 413 from urllib.
+    before = (bridge.last_seen, bridge.browser, bridge.tabs)
+    connection = HTTPConnection('127.0.0.1', bridge.port, timeout=2)
+    try:
+        connection.putrequest('POST', '/hello')
+        connection.putheader('Content-Length', str(1024 * 1024 + 1))
+        connection.putheader('Origin', 'chrome-extension://test-extension')
+        connection.putheader('X-YAA-Token', TEST_TOKEN)
+        connection.putheader('Content-Type', 'application/json')
+        connection.endheaders()
+        with connection.getresponse() as denied:
+            assert denied.status == 413
+            assert json.load(denied) == {'ok': False}
+    finally:
+        connection.close()
+    assert (bridge.last_seen, bridge.browser, bridge.tabs) == before
+    assert request(bridge, '/ping')['connected']
 
 
 def test_result_is_accepted_only_after_dispatch_and_only_once(bridge):

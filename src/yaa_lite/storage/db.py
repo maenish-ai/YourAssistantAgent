@@ -472,7 +472,7 @@ class ChatDB:
                             "(SELECT id FROM desktop_runs WHERE session_id=? AND kind='app_read_branch' "
                             "AND state IN ('running','unverified'))", (sid,))
                 con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
-                            "WHERE session_id=? AND kind='app_read_branch' AND state IN ('running','unverified')", (sid,))
+                            "WHERE session_id=? AND kind='app_read_branch' AND state IN ('running','unverified','done','failed')", (sid,))
                 con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
                             "(SELECT id FROM desktop_runs WHERE session_id=?)", (int(session_id),))
 

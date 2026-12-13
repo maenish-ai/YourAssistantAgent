@@ -1137,3 +1137,7 @@ PARTIAL / NOT ACCEPTED: goal and existing receipt chain encrypted together with 
 
 ### 2026-12-14 — S1 goal-bound preview and receipt store
 PARTIAL / NOT ACCEPTED: encrypted preview identity and goal digest bind atomic v2 run creation, receipt read/append/retire. Legacy/v2 cross-access rejected. 237 local targeted/regression tests passed in completed groups. Broader tests incomplete; base Android failed voice download HTTP 429; fresh CI pending. Trusted review transport, atomic criterion finalization, dispatch safety and final acceptance remain open.
+
+
+### 2026-12-14 — S1 authenticated finalization
+PARTIAL / NOT ACCEPTED: canonical encrypted v3 terminal evidence and outcome committed atomically; authenticated readback, failed criteria, rollback, replay, tampering, revocation and lock-generation tested. 256 local tests passed; base Windows/security and Android CI passed. Fresh exact-head CI and trusted controller/UI integration remain required; execution disabled. See SESSION_HANDOFF.md.

@@ -323,3 +323,82 @@ def retire_branch_run(db, arguments, *, session_id: int, run_id: int, approved_s
             return True
     except (SecurityError, ValueError, sqlite3.Error):
         return False
+
+
+def finalize_branch_run(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
+                        expected_tail: str, goal: GoalContract, approved_goal_sha256: str):
+    """Commit terminal outcome and encrypted criterion evidence together, without dispatch.
+
+    Only a trusted controller may call this after its approved run has stopped
+    dispatching. Neither SQL state nor a complete receipt chain alone proves success.
+    """
+    from ..agent.read_branch_finalization import seal_branch_finalization
+
+    security = db._memory_security
+    if (not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked
+            or type(expected_tail) is not str):
+        return None
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if db._owner_note_policy(con) != (True, True):
+                return None
+            binding = _goal_binding(arguments, goal, approved_goal_sha256)
+            if not binding:
+                return None
+            _, receipts, status = _load(con, security, arguments, session_id, run_id, approved_sha256, binding)
+            if status != "complete" or not receipts or expected_tail != receipts[-1].sha256:
+                return None
+            payload, outcome, evidence = seal_branch_finalization(
+                security, arguments, session_id=session_id, run_id=run_id,
+                approved_sha256=approved_sha256, receipts=receipts, **binding)
+            updated = con.execute("UPDATE desktop_run_payloads SET payload=? WHERE run_id=?", (payload, run_id))
+            if updated.rowcount != 1:
+                raise ValueError("Terminal payload update rejected")
+            updated = con.execute("UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP "
+                                  "WHERE id=? AND session_id=? AND kind=? AND state='running'",
+                                  (outcome, run_id, session_id, KIND))
+            if updated.rowcount != 1 or not security.unlocked or security.unlock_generation != generation:
+                raise ValueError("Terminal state update rejected")
+            return outcome, evidence
+    except (SecurityError, ValueError, sqlite3.Error):
+        return None
+
+
+def read_branch_finalization(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
+                             goal: GoalContract, approved_goal_sha256: str):
+    """Reauthenticate terminal evidence; never trust the SQL state as proof."""
+    from ..agent.read_branch_finalization import open_branch_finalization
+
+    security = db._memory_security
+    if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
+        return None
+    generation = security.unlock_generation
+    try:
+        steps, encoded = _plan(arguments, approved_sha256)
+        binding = _goal_binding(arguments, goal, approved_goal_sha256)
+        if not binding:
+            return None
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN")
+            if db._owner_note_policy(con) != (True, True):
+                return None
+            row = con.execute(
+                "SELECT r.graph_json,r.state,p.payload FROM desktop_runs r "
+                "JOIN sessions s ON s.id=r.session_id JOIN desktop_run_payloads p ON p.run_id=r.id "
+                "WHERE r.id=? AND r.session_id=? AND r.kind=? AND s.is_private=0 AND s.memory_enabled=1",
+                (run_id, session_id, KIND)).fetchone()
+            if row is None or row["graph_json"] != encoded or row["state"] not in {"done", "failed"}:
+                return None
+            receipts, outcome, evidence = open_branch_finalization(
+                security, arguments, session_id=session_id, run_id=run_id,
+                approved_sha256=approved_sha256, payload=row["payload"], **binding)
+            projection = [tuple(item) for item in con.execute(
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step", (run_id,))]
+            if (projection != _projection(steps, receipts) or row["state"] != outcome
+                    or not security.unlocked or security.unlock_generation != generation):
+                return None
+            return outcome, evidence
+    except (SecurityError, ValueError, sqlite3.Error):
+        return None

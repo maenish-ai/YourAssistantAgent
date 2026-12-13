@@ -1347,3 +1347,7 @@ Exact base `2771e1a4ff3369dc4c9fd17f63aefc0ad35049aa` restored and verified; all
 
 ## 2026-12-14 — S1 goal-bound preview/store checkpoint
 Optional goal-bound encrypted preview and v2 atomic SQLite receipt lifecycle implemented; source/test blobs match local tested bytes. 237 tests passed in completed groups; broader run timed out. Base Android voice model download HTTP 429. No execution or completion enabled. See SESSION_HANDOFF.md for exact evidence and next action.
+
+
+## 2026-12-14 — S1 terminal goal evidence
+Atomic v3 encrypted goal finalization and authenticated readback implemented and locally tested (256 passed in disjoint groups); base Windows/security and Android CI green. Trusted reviewed approval/controller/cancellation integration remains open; no conditional dispatcher enabled. See SESSION_HANDOFF.md.

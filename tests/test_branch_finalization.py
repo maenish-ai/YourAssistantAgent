@@ -6,7 +6,10 @@ import pytest
 from yaa_lite.agent.task_contract import branch_goal_sha256
 from yaa_lite.storage import branch_receipt_store as store
 from yaa_lite.storage.db import ChatDB
-from test_goal_bound_branch_store import context, claim
+
+
+def claim(db, preview, args):
+    return store.claim_branch_preview(db, preview_id=preview['preview_id'], **args)
 
 
 def finish_chain(db, raw, ctx, states):
@@ -23,8 +26,8 @@ FAILURE = [('a', 'pending'), ('a', 'returned'), ('b', 'pending'), ('b', 'rejecte
 
 
 @pytest.mark.parametrize('states,outcome', [(SUCCESS, 'done'), (FAILURE, 'failed')])
-def test_finalization_is_atomic_and_reauthenticates(context, states, outcome):
-    db, raw, preview, args = context
+def test_finalization_is_atomic_and_reauthenticates(goal_bound_context, states, outcome):
+    db, raw, preview, args = goal_bound_context
     run, _ = claim(db, preview, args)
     ctx = dict(args, run_id=run)
     tail = finish_chain(db, raw, ctx, states)
@@ -61,8 +64,8 @@ def test_finalization_is_atomic_and_reauthenticates(context, states, outcome):
 
 
 @pytest.mark.parametrize('change', ['state', 'projection', 'ciphertext', 'old_payload', 'goal'])
-def test_terminal_readback_rejects_tampering(context, change):
-    db, raw, preview, args = context
+def test_terminal_readback_rejects_tampering(goal_bound_context, change):
+    db, raw, preview, args = goal_bound_context
     run, _ = claim(db, preview, args)
     ctx = dict(args, run_id=run)
     tail = finish_chain(db, raw, ctx, SUCCESS)
@@ -85,8 +88,8 @@ def test_terminal_readback_rejects_tampering(context, change):
 
 
 @pytest.mark.parametrize('states', [SUCCESS[:1], SUCCESS[:2], [('a', 'pending'), ('a', 'unknown')]])
-def test_incomplete_or_unknown_is_not_finalizable(context, states):
-    db, raw, preview, args = context
+def test_incomplete_or_unknown_is_not_finalizable(goal_bound_context, states):
+    db, raw, preview, args = goal_bound_context
     run, _ = claim(db, preview, args)
     ctx = dict(args, run_id=run)
     tail = finish_chain(db, raw, ctx, states)
@@ -94,8 +97,8 @@ def test_incomplete_or_unknown_is_not_finalizable(context, states):
     assert store.read_branch_finalization(db, raw, **ctx) is None
 
 
-def test_profile_generation_change_rolls_back_finalization(context, monkeypatch):
-    db, raw, preview, args = context
+def test_profile_generation_change_rolls_back_finalization(goal_bound_context, monkeypatch):
+    db, raw, preview, args = goal_bound_context
     run, _ = claim(db, preview, args)
     ctx = dict(args, run_id=run)
     tail = finish_chain(db, raw, ctx, SUCCESS)

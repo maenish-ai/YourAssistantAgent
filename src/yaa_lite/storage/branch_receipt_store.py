@@ -402,3 +402,44 @@ def read_branch_finalization(db, arguments, *, session_id: int, run_id: int, app
             return outcome, evidence
     except (SecurityError, ValueError, sqlite3.Error):
         return None
+
+
+def cancel_reviewed_branch_preview(db, *, session_id: int, expected_signature: str) -> bool:
+    """Discard only the exact displayed preview, without dispatch or model input.
+
+    The trusted desktop review button supplies the displayed signature. A newer
+    pending action, a different session, or an already claimed preview survives.
+    """
+    from ..review_voice_v270 import pending_signature
+
+    security = db._memory_security
+    if (not _identity(session_id) or security is None or not security.unlocked
+            or type(expected_signature) is not str or not re.fullmatch(r'[0-9a-f]{64}', expected_signature)):
+        return False
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute('BEGIN IMMEDIATE')
+            if db._owner_note_policy(con) != (True, True):
+                return False
+            row = con.execute('SELECT p.* FROM pending_actions p JOIN sessions s ON s.id=p.session_id '
+                              'WHERE p.session_id=? AND p.tool_name=? AND s.is_private=0 AND s.memory_enabled=1',
+                              (session_id, PREVIEW_KIND)).fetchone()
+            if row is None or type(row['arguments_json']) is not bytes:
+                return False
+            payload = json.loads(security.decrypt(row['arguments_json'], db._pending_action_aad(session_id, PREVIEW_KIND)))
+            if (type(payload) is not dict or set(payload) != {'arguments', 'summary'}
+                    or type(payload['arguments']) is not dict or payload['summary'] != 'Conditional read preview'):
+                return False
+            pending = dict(row)
+            pending.pop('arguments_json')
+            pending.update(payload)
+            if pending_signature(pending) != expected_signature:
+                return False
+            result = con.execute('DELETE FROM pending_actions WHERE session_id=? AND tool_name=? AND arguments_json=?',
+                                 (session_id, PREVIEW_KIND, row['arguments_json']))
+            if result.rowcount != 1 or not security.unlocked or security.unlock_generation != generation:
+                raise ValueError('Preview cancellation rejected')
+            return True
+    except (SecurityError, ValueError, TypeError, UnicodeError, RecursionError, sqlite3.Error):
+        return False

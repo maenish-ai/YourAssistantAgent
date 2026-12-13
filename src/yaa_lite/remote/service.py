@@ -2729,7 +2729,7 @@ class RemoteAssistant:
                 if not self._closed and self.session_id == request_session_id:
                     self._last_chat_route = (request_session_id, 'المحادثة المعتادة')
                 pending = self.db.get_pending_action(self.session_id)
-                branch_review = pending_branch_review_text(pending)
+                branch_review = pending_branch_review_text(pending, local=False)
                 if branch_review and not discussion:
                     self._reply(branch_review, clear_approval=True, persist=False)
                 elif pending_is_fresh(pending) and not discussion:

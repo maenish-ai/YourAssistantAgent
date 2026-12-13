@@ -3145,3 +3145,26 @@ def test_conditional_draft_review_never_issues_mobile_approval(conversation, mon
     assert assistant._approval is None
     assert not conversation.controller.executed
     assert 'private-correlation' not in str(conversation.events)
+
+
+def test_goal_bound_draft_stays_local_and_never_issues_mobile_approval(conversation, monkeypatch):
+    from dataclasses import asdict
+    from yaa_lite.agent.read_branch_plan import branch_plan_sha256
+    from yaa_lite.agent.task_contract import branch_goal_sha256, goal_contract_for_steps
+    raw = {'steps': [dict(id='check', tool='app_status', arguments={}, depends_on=[]),
+                     dict(id='report', tool='list_tasks', arguments={}, depends_on=['check'],
+                          when={'step_outcome': {'step_id': 'check', 'equals': 'returned'}})]}
+    goal = goal_contract_for_steps('synthetic private goal marker', ('report',))
+    pending = {'tool_name': 'approve_app_read_branch', 'arguments': {'plan': raw,
+               'plan_sha256': branch_plan_sha256(raw), 'preview_id': 'private-correlation',
+               'goal': json.loads(json.dumps(asdict(goal))), 'goal_sha256': branch_goal_sha256(raw, goal)},
+               'summary': 'untrusted summary'}
+    monkeypatch.setattr(conversation.db, 'get_pending_action', lambda _: pending)
+    monkeypatch.setattr(conversation.controller, 'handle', lambda *a, **k: AgentResponse('draft'))
+    conversation.assistant.text('جهّز فحص حالة التطبيق والمهام')
+    event = conversation.events[-1]
+    assert 'execution disabled' in event['text']
+    assert 'synthetic private goal marker' not in str(conversation.events)
+    assert 'private-correlation' not in str(conversation.events)
+    assert not event.get('approval_token') and conversation.assistant._approval is None
+    assert not conversation.controller.executed

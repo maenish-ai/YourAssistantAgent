@@ -537,6 +537,7 @@ def apply_text_first_v300() -> None:
             pending = self.db.get_pending_action(self.session_id)
             branch_review = pending_branch_review_text(pending)
             self._v300_branch_review = bool(branch_review)
+            self._v270_branch_review_session = self.session_id if branch_review else None
             sig = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if sig != self._v270_last_review:
                 self._v270_last_review = sig
@@ -662,6 +663,16 @@ def apply_text_first_v300() -> None:
         if self.busy:
             return
         self.controller._v270_authorization = None
+        if getattr(self, '_v270_branch_review_session', None) is not None:
+            from .storage.branch_receipt_store import cancel_reviewed_branch_preview
+            cancelled = (self.session_id == self._v270_branch_review_session and
+                         cancel_reviewed_branch_preview(self.db, session_id=self.session_id,
+                                                        expected_signature=self._v270_last_review))
+            self._v300_next_approval_check = 0
+            self._v300_refresh_approval()
+            self.status.configure(text=self.t('ألغيت المعاينة.', 'Preview cancelled.') if cancelled else
+                                  self.t('تغيّرت المعاينة؛ راجعها مجددًا.', 'Preview changed; review again.'))
+            return
         self.db.clear_pending_action(self.session_id)
         self._v300_refresh_approval()
         self.status.configure(text=self.t('ألغيت العملية.', 'Action cancelled.'))

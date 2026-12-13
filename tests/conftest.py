@@ -11,3 +11,28 @@ def collect_ui_cycles_on_test_thread():
     if threading.current_thread() is threading.main_thread():gc.collect()
     yield
     if threading.current_thread() is threading.main_thread():gc.collect()
+
+
+@pytest.fixture
+def goal_bound_context(tmp_path):
+    from yaa_lite.agent.task_contract import branch_goal_sha256, goal_contract_for_steps
+    from yaa_lite.security.manager import SecurityManager
+    from yaa_lite.storage import branch_receipt_store as store
+    from yaa_lite.storage.db import ChatDB
+
+    security = SecurityManager(tmp_path / 'security')
+    security.setup('synthetic goal store password')
+    db = ChatDB(tmp_path / 'assistant.sqlite3', memory_security=security)
+    raw = {'steps': [
+        dict(id='a', tool='app_status', arguments={}, depends_on=[]),
+        dict(id='b', tool='app_status', arguments={}, depends_on=['a'],
+             when={'step_outcome': {'step_id': 'a', 'equals': 'returned'}}),
+    ]}
+    goal = goal_contract_for_steps('Private goal', ('b',), constraints=('read only',))
+    sid = db.create_session('hammer')
+    preview = store.stage_branch_preview(db, raw, session_id=sid, goal=goal)
+    assert preview and preview['goal_sha256'] == branch_goal_sha256(raw, goal)
+    args = dict(session_id=sid, approved_sha256=preview['plan_sha256'], goal=goal,
+                approved_goal_sha256=preview['goal_sha256'])
+    yield db, raw, preview, args
+    db.close()

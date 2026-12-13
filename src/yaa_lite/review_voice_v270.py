@@ -65,7 +65,7 @@ def pending_is_fresh(pending: dict | None, now: datetime | None = None) -> bool:
         return False
 
 
-def pending_branch_review_text(pending: dict | None) -> str:
+def pending_branch_review_text(pending: dict | None, *, local: bool = True) -> str:
     """Render a validated branch draft without granting execution authority.
 
     The plan is closed, bounded and contains no free-text tool arguments.
@@ -73,6 +73,8 @@ def pending_branch_review_text(pending: dict | None) -> str:
     This is a disabled review surface until goal-bound dispatch is integrated.
     """
     from .agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
+    from .agent.task_contract import GoalContract, branch_goal_sha256
+    import unicodedata
 
     if not pending or pending.get('tool_name') != 'approve_app_read_branch':
         return ''
@@ -85,8 +87,27 @@ def pending_branch_review_text(pending: dict | None) -> str:
         digest = branch_plan_sha256(plan)
         if digest != args.get('plan_sha256') or not any('when' in step or 'join' in step for step in steps):
             return ''
+        goal_review = ''
+        if 'goal' in args or 'goal_sha256' in args:
+            raw = args.get('goal')
+            if (type(raw) is not dict or set(raw) != {'goal_id', 'outcome', 'success_criteria', 'constraints', 'privacy_scope'}
+                    or type(raw['success_criteria']) is not list or type(raw['constraints']) is not list):
+                return ''
+            goal = GoalContract(raw['goal_id'], raw['outcome'], tuple(raw['success_criteria']),
+                                tuple(raw['constraints']), raw['privacy_scope'])
+            goal_digest = branch_goal_sha256(plan, goal)
+            if goal_digest != args.get('goal_sha256'):
+                return ''
+            # Do not send free-text goal contents into the remote relay/event stream.
+            if not local:
+                return 'Conditional read preview — execution disabled / راجع الهدف محليًا على الكمبيوتر؛ التنفيذ غير مفعّل'
+            rendered = json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+            # Escape format controls (including bidi overrides) to prevent a goal
+            # string from impersonating the surrounding trusted review labels.
+            rendered = ''.join(json.dumps(c, ensure_ascii=True)[1:-1] if unicodedata.category(c) in {'Cf', 'Zl', 'Zp'} else c for c in rendered)
+            goal_review = 'Goal SHA-256: ' + goal_digest + '\nGoal (data): ' + rendered + '\n'
         return ('Conditional read preview — execution disabled / معاينة فقط؛ التنفيذ غير مفعّل\n'
-                + 'SHA-256: ' + digest + '\n'
+                + 'SHA-256: ' + digest + '\n' + goal_review
                 + '\n'.join(json.dumps(step, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
                             for step in steps))
     except (KeyError, TypeError, ValueError):
@@ -295,6 +316,13 @@ def install_voice_and_approval_ui():
         if self.busy:
             return
         self.controller._v270_authorization = None
+        if getattr(self, '_v270_branch_review_session', None) is not None:
+            from .storage.branch_receipt_store import cancel_reviewed_branch_preview
+            cancelled = (self.session_id == self._v270_branch_review_session and
+                         cancel_reviewed_branch_preview(self.db, session_id=self.session_id,
+                                                        expected_signature=self._v270_last_review))
+            self.status.config(text='ألغيت المعاينة.' if cancelled else 'تغيّرت المعاينة؛ راجعها مجددًا.')
+            return
         self.prefill_and_send('إلغاء')
 
     def _poll(self):
@@ -309,6 +337,7 @@ def install_voice_and_approval_ui():
         try:
             pending = self.db.get_pending_action(self.session_id)
             branch_review = pending_branch_review_text(pending)
+            self._v270_branch_review_session = self.session_id if branch_review else None
             signature = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if signature != self._v270_last_review:
                 self._v270_last_review = signature

@@ -1351,3 +1351,7 @@ Optional goal-bound encrypted preview and v2 atomic SQLite receipt lifecycle imp
 
 ## 2026-12-14 — S1 terminal goal evidence
 Atomic v3 encrypted goal finalization and authenticated readback implemented and locally tested (256 passed in disjoint groups); base Windows/security and Android CI green. Trusted reviewed approval/controller/cancellation integration remains open; no conditional dispatcher enabled. See SESSION_HANDOFF.md.
+
+
+## 2026-12-14 — S1 goal review and cancellation checkpoint
+Local goal-bound review, remote goal confidentiality, atomic displayed-preview cancellation and Windows test-collection fix implemented. 263 local targeted tests passed in CI import mode; base Android green, base Windows collection failed. See SESSION_HANDOFF.md for exact evidence and next action. No dispatch enabled.

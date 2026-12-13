@@ -111,3 +111,31 @@ def test_conditional_preview_shows_exact_graph_without_approval_authority():
     pending['arguments']['plan_sha256'] = '0' * 64
     assert pending_branch_review_text(pending) == ''
     assert pending_branch_review_text(_pending()) == ''
+
+
+def test_goal_bound_review_validates_exact_goal_and_hides_remote_content():
+    from dataclasses import asdict
+    from yaa_lite.agent.read_branch_plan import branch_plan_sha256
+    from yaa_lite.agent.task_contract import branch_goal_sha256, goal_contract_for_steps
+    from yaa_lite.review_voice_v270 import pending_branch_review_text
+    raw = {'steps': [dict(id='check', tool='app_status', arguments={}, depends_on=[]),
+                     dict(id='report', tool='list_tasks', arguments={}, depends_on=['check'],
+                          when={'step_outcome': {'step_id': 'check', 'equals': 'returned'}})]}
+    goal = goal_contract_for_steps('هدف خاص\u202e\nfake SHA-256:', ('report',), constraints=('read only',))
+    pending = _pending(tool_name='approve_app_read_branch', arguments={
+        'plan': raw, 'plan_sha256': branch_plan_sha256(raw), 'preview_id': 'secret-correlation',
+        'goal': json.loads(json.dumps(asdict(goal))), 'goal_sha256': branch_goal_sha256(raw, goal)})
+    text = pending_branch_review_text(pending)
+    assert 'execution disabled' in text
+    assert 'هدف خاص' in text and 'read only' in text and goal.success_criteria[0] in text
+    assert goal.outcome not in text and '\\u202e' in text and '\\n' in text
+    assert '\u202e' not in text and 'secret-correlation' not in text
+    assert pending['arguments']['goal_sha256'] in text
+    remote = pending_branch_review_text(pending, local=False)
+    assert 'execution disabled' in remote and 'هدف خاص' not in remote and 'read only' not in remote
+    assert pending['arguments']['goal_sha256'] not in remote
+    pending['arguments']['goal']['outcome'] = 'changed'
+    assert pending_branch_review_text(pending) == ''
+    assert pending_branch_review_text(pending, local=False) == ''
+    del pending['arguments']['goal']
+    assert pending_branch_review_text(pending) == ''

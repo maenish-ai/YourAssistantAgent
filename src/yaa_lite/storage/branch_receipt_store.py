@@ -6,7 +6,7 @@ neither approves nor dispatches a plan. Whole-profile rollback is out of scope.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import json
 import re
 import secrets
@@ -168,8 +168,38 @@ def stage_branch_preview(db, arguments, *, session_id: int, goal: GoalContract |
         return None
 
 
+@dataclass(frozen=True)
+class ReviewedBranchClaim:
+    session_id: int
+    run_id: int
+    arguments: dict
+    approved_sha256: str
+    goal: GoalContract
+    approved_goal_sha256: str
+
+
+def claim_reviewed_branch_preview(db, *, session_id: int, expected_signature: str) -> ReviewedBranchClaim | None:
+    """Consume the exact goal-bearing review shown by a trusted local owner UI.
+
+    The caller must have received an explicit click for this session and the
+    displayed signature. This is not a public/model tool or dispatch authority.
+    All plan/goal inputs come from the authenticated row, never the callback.
+    """
+    if type(expected_signature) is not str or not re.fullmatch(r"[0-9a-f]{64}", expected_signature):
+        return None
+    return _claim_branch_preview(db, session_id=session_id, reviewed_signature=expected_signature)
+
+
 def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha256: str,
                          goal: GoalContract | None = None, approved_goal_sha256: str | None = None):
+    """Low-level non-dispatching adapter; not the trusted reviewed-click path."""
+    return _claim_branch_preview(db, session_id=session_id, preview_id=preview_id,
+                                 approved_sha256=approved_sha256, goal=goal,
+                                 approved_goal_sha256=approved_goal_sha256)
+
+
+def _claim_branch_preview(db, *, session_id: int, preview_id=None, approved_sha256=None,
+                          goal=None, approved_goal_sha256=None, reviewed_signature=None):
     """Atomically consume exactly one presented preview and create its run.
 
     Call only in response to explicit owner approval of this preview identity
@@ -177,25 +207,47 @@ def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha25
     authorize another run. No tool dispatch occurs in this function.
     """
     security = db._memory_security
-    if (not _identity(session_id) or security is None or not security.unlocked
-            or type(preview_id) is not str or not _PREVIEW_ID.fullmatch(preview_id)
-            or type(approved_sha256) is not str):
+    if not _identity(session_id) or security is None or not security.unlocked:
+        return None
+    if reviewed_signature is None and (type(preview_id) is not str or not _PREVIEW_ID.fullmatch(preview_id)
+                                       or type(approved_sha256) is not str):
         return None
     try:
         with db._lock, db._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             if db._owner_note_policy(con) != (True, True):
                 return None
-            row = con.execute("SELECT p.arguments_json FROM pending_actions p JOIN sessions s ON s.id=p.session_id "
+            row = con.execute("SELECT p.* FROM pending_actions p JOIN sessions s ON s.id=p.session_id "
                               "WHERE p.session_id=? AND p.tool_name=? AND s.is_private=0 AND s.memory_enabled=1",
                               (session_id, PREVIEW_KIND)).fetchone()
-            if row is None or type(row[0]) is not bytes:
+            if row is None or type(row["arguments_json"]) is not bytes:
                 return None
-            payload = json.loads(security.decrypt(row[0], db._pending_action_aad(session_id, PREVIEW_KIND)))
+            payload = json.loads(security.decrypt(row["arguments_json"], db._pending_action_aad(session_id, PREVIEW_KIND)))
             if (type(payload) is not dict or set(payload) != {"arguments", "summary"}
                     or payload["summary"] != "Conditional read preview"):
                 return None
             preview = payload["arguments"]
+            if reviewed_signature is not None:
+                from ..review_voice_v270 import pending_signature
+
+                pending = dict(row)
+                pending.pop("arguments_json")
+                pending.update(payload)
+                if pending_signature(pending) != reviewed_signature or type(preview) is not dict:
+                    return None
+                raw_goal = preview.get("goal")
+                if (type(raw_goal) is not dict
+                        or set(raw_goal) != {"goal_id", "outcome", "success_criteria", "constraints", "privacy_scope"}
+                        or type(raw_goal["success_criteria"]) is not list or type(raw_goal["constraints"]) is not list):
+                    return None
+                goal = GoalContract(raw_goal["goal_id"], raw_goal["outcome"], tuple(raw_goal["success_criteria"]),
+                                    tuple(raw_goal["constraints"]), raw_goal["privacy_scope"])
+                preview_id = preview.get("preview_id")
+                approved_sha256 = preview.get("plan_sha256")
+                approved_goal_sha256 = preview.get("goal_sha256")
+                if (type(preview_id) is not str or not _PREVIEW_ID.fullmatch(preview_id)
+                        or type(approved_sha256) is not str or type(approved_goal_sha256) is not str):
+                    return None
             fields = {"preview_id", "plan_sha256", "plan", "db_epoch", "unlock_generation", "issued_ns"}
             if goal is not None or approved_goal_sha256 is not None:
                 fields |= {"goal", "goal_sha256"}
@@ -216,12 +268,14 @@ def claim_branch_preview(db, *, session_id: int, preview_id: str, approved_sha25
             if run_id is None:
                 return None
             cursor = con.execute("DELETE FROM pending_actions WHERE session_id=? AND tool_name=? AND arguments_json=?",
-                                 (session_id, PREVIEW_KIND, row[0]))
+                                 (session_id, PREVIEW_KIND, row["arguments_json"]))
             if (cursor.rowcount != 1 or not security.unlocked
                     or preview["unlock_generation"] != security.unlock_generation):
                 raise ValueError("Preview consumption rejected")
+            if reviewed_signature is not None:
+                return ReviewedBranchClaim(session_id, run_id, arguments, approved_sha256, goal, approved_goal_sha256)
             return run_id, arguments
-    except (SecurityError, ValueError, UnicodeError, RecursionError, sqlite3.Error):
+    except (SecurityError, ValueError, TypeError, UnicodeError, RecursionError, sqlite3.Error):
         return None
 
 

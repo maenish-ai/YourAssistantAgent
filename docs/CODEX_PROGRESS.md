@@ -1355,3 +1355,7 @@ Atomic v3 encrypted goal finalization and authenticated readback implemented and
 
 ## 2026-12-14 — S1 goal review and cancellation checkpoint
 Local goal-bound review, remote goal confidentiality, atomic displayed-preview cancellation and Windows test-collection fix implemented. 263 local targeted tests passed in CI import mode; base Android green, base Windows collection failed. See SESSION_HANDOFF.md for exact evidence and next action. No dispatch enabled.
+
+
+## 2026-12-14 — S1 reviewed signature claim checkpoint
+Non-dispatching reviewed-signature claim adapter implemented; authenticated plan and goal reconstructed within transaction. 276 local targeted tests passed. No UI approval or dispatch activated. See SESSION_HANDOFF.md for next action and exact evidence.

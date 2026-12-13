@@ -1145,3 +1145,7 @@ PARTIAL / NOT ACCEPTED: canonical encrypted v3 terminal evidence and outcome com
 
 ### 2026-12-14 — S1 reviewed goal and cancellation
 PARTIAL / NOT ACCEPTED: local exact goal review, remote goal withheld, atomic displayed-preview cancellation. Fixed previous Windows importlib collection error; 263 targeted local tests passed under importlib; base Android and static security passed. New CI and trusted approval/controller integration required. No execution enabled.
+
+
+### 2026-12-14 — S1 reviewed-signature claim
+PARTIAL / NOT ACCEPTED: transactional exact reviewed-signature claim reconstructs authenticated goal and plan and rejects legacy review, replay, stale identity and revoked consent. 276 local targeted tests passed; base platform CI pending. Trusted UI/controller, missing-payload retirement, dispatch and final acceptance remain open.

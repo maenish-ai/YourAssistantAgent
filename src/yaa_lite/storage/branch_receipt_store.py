@@ -7,6 +7,7 @@ neither approves nor dispatches a plan. Whole-profile rollback is out of scope.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import hashlib
 import json
 import re
 import secrets
@@ -496,4 +497,100 @@ def cancel_reviewed_branch_preview(db, *, session_id: int, expected_signature: s
                 raise ValueError('Preview cancellation rejected')
             return True
     except (SecurityError, ValueError, TypeError, UnicodeError, RecursionError, sqlite3.Error):
+        return False
+
+
+@dataclass(frozen=True)
+class MissingBranchReview:
+    """Local recovery metadata, not authenticated execution evidence."""
+    session_id: int
+    run_id: int
+    state: str
+    step_count: int
+    signature: str
+
+
+def _missing_branch_review(db, con, security, session_id, run_id):
+    from ..agent.read_workflow import READ_TOOL_LABELS
+
+    if db._owner_note_policy(con) != (True, True):
+        return None
+    row = con.execute(
+        "SELECT r.state,r.graph_json,r.started_at,r.finished_at FROM desktop_runs r "
+        "JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.session_id=? "
+        "AND r.kind=? AND r.state IN ('running','unverified') AND r.source_run_id IS NULL "
+        "AND s.is_private=0 AND s.memory_enabled=1 "
+        "AND NOT EXISTS (SELECT 1 FROM desktop_run_payloads p WHERE p.run_id=r.id)",
+        (run_id, session_id, KIND)).fetchone()
+    if row is None:
+        return None
+    graph = row['graph_json']
+    if graph is not None and (type(graph) is not str or len(graph) > 32768):
+        return None
+    steps = [tuple(item) for item in con.execute(
+        "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step LIMIT 6", (run_id,))]
+    if not 1 <= len(steps) <= 5 or any(
+        ordinal != i or tool not in READ_TOOL_LABELS or state not in {
+            'planned', 'pending', 'returned', 'rejected', 'unknown', 'skipped_condition', 'blocked_dependency'}
+        for i, (ordinal, tool, state) in enumerate(steps, 1)
+    ):
+        return None
+    # The signature binds an exact local snapshot to this DB instance and unlock
+    # epoch. It is a stale-review guard, not a proof of any past tool outcome.
+    snapshot = [db._branch_preview_epoch, security.unlock_generation, session_id, run_id,
+                list(row), steps]
+    digest = hashlib.sha256(json.dumps(snapshot, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
+    return MissingBranchReview(session_id, run_id, row['state'], len(steps), digest)
+
+
+def review_missing_branch_run(db, *, session_id: int, run_id: int) -> MissingBranchReview | None:
+    """Review a missing-payload run for explicit local discard only.
+
+    An existing but unreadable payload is not missing and must not be deleted
+    through this path. No plan or private text is returned.
+    """
+    security = db._memory_security
+    if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
+        return None
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute('BEGIN')
+            review = _missing_branch_review(db, con, security, session_id, run_id)
+            return review if security.unlocked and security.unlock_generation == generation else None
+    except (SecurityError, ValueError, TypeError, sqlite3.Error):
+        return None
+
+
+def retire_missing_branch_run(db, *, session_id: int, run_id: int, expected_signature: str) -> bool:
+    """Discard an exact missing-payload snapshot without certifying any outcome.
+
+    The trusted local controller must obtain explicit owner confirmation and
+    ensure no dispatcher is active. This adapter neither prompts nor dispatches.
+    """
+    security = db._memory_security
+    if (not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked
+            or type(expected_signature) is not str or not re.fullmatch(r'[0-9a-f]{64}', expected_signature)):
+        return False
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute('BEGIN IMMEDIATE')
+            review = _missing_branch_review(db, con, security, session_id, run_id)
+            if review is None or not secrets.compare_digest(review.signature, expected_signature):
+                return False
+            updated = con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
+                                  "WHERE id=? AND session_id=? AND kind=? AND state=? "
+                                  "AND NOT EXISTS (SELECT 1 FROM desktop_run_payloads WHERE run_id=?)",
+                                  (run_id, session_id, KIND, review.state, run_id))
+            if updated.rowcount != 1:
+                raise ValueError('Missing branch retirement rejected')
+            # With no authenticated chain, none of the projected outcomes is
+            # trustworthy. Preserve the bounded step labels but mark all unknown.
+            updated = con.execute("UPDATE desktop_run_steps SET state='unknown' WHERE run_id=?", (run_id,))
+            if (updated.rowcount != review.step_count or not security.unlocked
+                    or security.unlock_generation != generation):
+                raise ValueError('Missing branch retirement checkpoint rejected')
+            return True
+    except (SecurityError, ValueError, TypeError, sqlite3.Error):
         return False

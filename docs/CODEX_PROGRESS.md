@@ -1359,3 +1359,7 @@ Local goal-bound review, remote goal confidentiality, atomic displayed-preview c
 
 ## 2026-12-14 — S1 reviewed signature claim checkpoint
 Non-dispatching reviewed-signature claim adapter implemented; authenticated plan and goal reconstructed within transaction. 276 local targeted tests passed. No UI approval or dispatch activated. See SESSION_HANDOFF.md for next action and exact evidence.
+
+
+## 2026-12-14 — S1 missing-payload retirement checkpoint
+Bounded local missing-payload review and compare-and-retire adapter implemented, no success or replay. 289 local targeted tests passed in CI import mode. See SESSION_HANDOFF.md for next action and evidence. No dispatch enabled.

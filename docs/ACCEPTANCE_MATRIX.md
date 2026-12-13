@@ -1149,3 +1149,7 @@ PARTIAL / NOT ACCEPTED: local exact goal review, remote goal withheld, atomic di
 
 ### 2026-12-14 — S1 reviewed-signature claim
 PARTIAL / NOT ACCEPTED: transactional exact reviewed-signature claim reconstructs authenticated goal and plan and rejects legacy review, replay, stale identity and revoked consent. 276 local targeted tests passed; base platform CI pending. Trusted UI/controller, missing-payload retirement, dispatch and final acceptance remain open.
+
+
+### 2026-12-14 — S1 missing-payload retirement
+PARTIAL / NOT ACCEPTED: exact reviewed missing-payload snapshot can be stopped transactionally, all unverified projections become unknown. Restored or present payloads, stale snapshots, revoked consent and identity changes rejected. 289 local targeted tests passed, base Android passed, Windows pending. Explicit trusted UI/controller integration and execution acceptance remain open.

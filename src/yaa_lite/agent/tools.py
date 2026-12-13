@@ -76,12 +76,17 @@ class AppStatusTool(_SmolTool):
         super().__init__()
 
     def forward(self) -> str:
+        return self._summary(strict=False)
+
+    def _summary(self, *, strict: bool) -> str:
         backup_text = "unavailable"
         if self.backup is not None:
             try:
                 st = self.backup.status()
                 backup_text = f"{'connected' if st.connected else 'not_connected'}; last_backup={st.last_backup or 'none'}"
             except Exception as exc:
+                if strict:
+                    raise
                 backup_text = f"error:{type(exc).__name__}"
         return (
             f"Hammer=ready_or_lazy; Facebook={self.facebook.status_text()}; "

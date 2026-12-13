@@ -98,12 +98,16 @@ def run_reviewed_branch(db, *, session_id, expected_signature, execute, is_curre
                 return result
             if decision != 'pending':
                 continue
-            if not current() or not matches():
-                return result
-            if step['tool'] not in READ_TOOL_LABELS or step['arguments'] != {}:
-                return result
             try:
-                returned = execute(step['tool'], {})
+                # Serialize the final persisted permission/receipt check and the
+                # bounded local read with same-instance database revocation.
+                # No database transaction stays open across the tool call.
+                with db._lock:
+                    if not current() or not matches():
+                        return result
+                    if step['tool'] not in READ_TOOL_LABELS or step['arguments'] != {}:
+                        return result
+                    returned = execute(step['tool'], {})
             except Exception:
                 # Uncertain execution is never a confirmed rejection/recovery route.
                 if current() and matches():

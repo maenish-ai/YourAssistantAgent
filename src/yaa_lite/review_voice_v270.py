@@ -153,6 +153,49 @@ def execute_reviewed_action(controller, session_id: int, signature: str):
         _LOCAL_APPROVAL.details = None
 
 
+def execute_reviewed_local_branch(controller, session_id: int, signature: str, *, is_current):
+    """Trusted desktop-only controller boundary; not a model or mobile tool.
+
+    Accept only the reviewed signature. Dispatch exact local read implementations,
+    not the general registry wrapper (which can perform a live Facebook check or
+    turn an exception into a rejected result). No raw output leaves the runner.
+    The caller must verify a real local click and supply its cancellation guard.
+    """
+    from .agent.orchestrator import SmartAgentController
+    from .agent.read_branch_runner import BranchRunResult, run_reviewed_branch
+    from .agent.tools import (AppStatusTool, BackupStatusTool, FacebookStatusTool,
+                              ListTasksTool, ToolExecution, ToolRegistry)
+
+    if (type(controller) is not SmartAgentController or type(controller.tools) is not ToolRegistry
+            or not callable(is_current)):
+        return BranchRunResult('not_approved')
+    registry = controller.tools
+    if getattr(registry, '_yaa_db', None) is not controller.db:
+        return BranchRunResult('not_approved')
+    allowed = {'app_status': AppStatusTool, 'facebook_status': FacebookStatusTool,
+               'list_tasks': ListTasksTool, 'backup_status': BackupStatusTool}
+
+    def execute(name, arguments):
+        expected = allowed.get(name)
+        if expected is None or type(arguments) is not dict or arguments:
+            raise ValueError('Not an approved local read')
+        tool = registry.tools.get(name)
+        if type(tool) is not expected:
+            raise ValueError('Unexpected local read implementation')
+        if name == 'app_status':
+            result = tool._summary(strict=True)
+        else:
+            result = tool.forward()
+        if type(result) is not str:
+            raise ValueError('Invalid local read result')
+        # The branch predicates are outcome-only, not result-text predicates.
+        # Never retain private result content in the approval or receipt path.
+        return ToolExecution(True, '')
+
+    return run_reviewed_branch(controller.db, session_id=session_id,
+                               expected_signature=signature, execute=execute, is_current=is_current)
+
+
 def install_execution_boundary():
     from .agent.tools import ToolExecution, ToolRegistry
     from .agent.orchestrator import AgentResponse, SmartAgentController
@@ -163,7 +206,13 @@ def install_execution_boundary():
     def execute(self, name, arguments=None):
         if not permitted_mutation(name, arguments):
             return ToolExecution(False, 'BLOCKED: هذا إجراء حساس يحتاج موافقة صريحة من زر «موافق» على تفاصيل هذه العملية.')
-        return old_execute(self, name, arguments)
+        from .agent.read_branch_runner import _SLOT
+        if not _SLOT.acquire(blocking=False):
+            return ToolExecution(False, 'BUSY: another reviewed operation is active.')
+        try:
+            return old_execute(self, name, arguments)
+        finally:
+            _SLOT.release()
     ToolRegistry.execute = execute
     ToolRegistry._yaa_v270_mutation_guard = True
 

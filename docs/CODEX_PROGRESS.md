@@ -1367,3 +1367,7 @@ Bounded local missing-payload review and compare-and-retire adapter implemented,
 
 ## 2026-12-14 — S1 bounded reviewed runner
 Integrated reviewed claim, conditional execution/checkpoints, authenticated goal finalization and serialized missing-payload retirement. 267 local targeted tests passed; base platform CI green. UI and real dispatcher remain unconnected; see SESSION_HANDOFF.md for blockers and next action.
+
+
+## 2026-12-14 — S1 strict local controller dispatch
+Actual bootstrapped controller/registry integrated with reviewed runner; cached local reads, strict exceptions and exclusion tested (287 unique local passes). Base platform CI green. UI remains disabled until trusted reviewed-click and recovery acceptance. See SESSION_HANDOFF.md.

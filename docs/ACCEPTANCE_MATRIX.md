@@ -1157,3 +1157,7 @@ PARTIAL / NOT ACCEPTED: exact reviewed missing-payload snapshot can be stopped t
 
 ### 2026-12-14 — S1 bounded reviewed runner
 PARTIAL / NOT ACCEPTED: integrated authenticated claim, conditional decision, durable read checkpoints and goal finalization in a non-UI runner with injected read callbacks. 267 local targeted tests passed; base Windows and Android green. Fresh CI, trusted UI/controller and real local tool dispatch acceptance, privacy and concurrency review remain open.
+
+
+### 2026-12-14 — S1 strict local controller dispatch
+PARTIAL / NOT ACCEPTED: bootstrapped real controller/registry local read path integrated, shared process dispatch slot, same-instance DB check/read boundary, uncertain errors fail closed and raw result text withheld. 287 unique local tests passed; base Windows and Android green. Fresh CI and desktop review/approval/cancellation/recovery integration required. No live provider or device acceptance.

@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Reminder recovery after live restore
+
+[PR #30](https://github.com/maenish-ai/YourAssistantAgent/pull/30) merged at cceb3b6. Both post-merge artifact downloads passed. Retired two superseded main runs after verification. Live restore now invalidates old reminder actions and excludes staged database writes. Linux Tk and encrypted profile tests cover backup and recovery. Continue installed Windows verification with an isolated test profile, including a restored file schedule. Physical devices, live models, provider interoperability and independent F3 review remain open.
+
 ## 2026-12-14 — Skipped schedule occurrences
 
 [PR #29](https://github.com/maenish-ai/YourAssistantAgent/pull/29) merged at 9eb31a3 with both downloads verified. Removed 42 superseded main workflow runs at owner request. Older artifact links in evidence are historical and may be unavailable. [Schedule details](LOCAL_REMINDERS.md) now explain skipped occurrences. Continue installed desktop and restore acceptance. Live providers, devices and independent F3 review remain open.

@@ -249,6 +249,7 @@ class EncryptedSQLiteStore:
         if not isinstance(aad, bytes) or not aad or len(aad) > 128:
             raise SecurityError("Invalid encrypted database domain")
         self.security = security
+        self.restore_generation = 0
         self._raw_key = key
         self._aad = aad
         key_bytes = security.master_key() if security is not None else key
@@ -429,6 +430,7 @@ class EncryptedSQLiteStore:
                 if candidate.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
                     raise SecurityError("Restored SQLite snapshot failed integrity check")
                 self.connection.deserialize(snapshot)
+                self.restore_generation += 1
                 self._configure_connection()
                 self.persist()
             except Exception:

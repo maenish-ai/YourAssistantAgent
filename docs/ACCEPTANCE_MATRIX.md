@@ -1264,3 +1264,7 @@ Partial S1/S3 desktop evidence in test_reminder_request and the isolated configu
 ## 2026-12-14 — Skipped schedule occurrences
 
 Partial S3 evidence includes restart, simultaneous polling, deferred search, paused dates, legacy upgrade and localized schedule details. Configured desktop tests cover cancellation and changes to the active session or unlock generation during confirmation. Physical Windows acceptance remains pending.
+
+## 2026-12-14 — Reminder recovery after live restore
+
+S3 partial restore acceptance covers encrypted backup, recovery, reopen, clock rollback, old action rejection, sidebar reopening, file access consent and Tk window closure. Linux Xvfb and hosted checks do not establish installed Windows acceptance or an independent security review.

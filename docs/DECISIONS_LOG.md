@@ -425,3 +425,7 @@ Reserve explicit relative reminder prefixes before upload and chat dispatch. Bin
 ## 2026-12-14 — Skipped schedule occurrences
 
 Increment the skipped count in the same transaction that consumes the latest due occurrence. Preserve pending notices on silent checks. Avoid reconstructing missed events from ambiguous historical totals. Reject ambiguous durations and revalidate the composer identity and dictation state before saving.
+
+## 2026-12-14 — Reminder recovery after live restore
+
+A live restore can replace a database without changing the unlock generation. Bind reminder operations to the encrypted store instance and its restore generation under the existing store lock. Allow the sidebar to reopen within the same unlock generation. Skip reserved database staging names at the profile roots on import and export. Preserve similarly named attachments.

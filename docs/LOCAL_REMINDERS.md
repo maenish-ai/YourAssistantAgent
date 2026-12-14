@@ -47,3 +47,9 @@ Check the literal label and local date, time and UTC offset before choosing Yes.
 ## 2026-12-14 — Skipped schedule occurrences
 
 Select a schedule to see how many earlier occurrences the app skipped when processing the latest due occurrence. For example, if three daily checks come due between polls, the app performs one check and adds two to the total. This count survives restart. A zero count is hidden. It excludes paused dates, expired schedules without a final check and checks still waiting for a search slot. Older profiles start counting at upgrade because earlier records cannot distinguish pauses from missed checks.
+
+## 2026-12-14 — Reminder recovery after live restore
+
+After restoring over an open profile, reopen Reminders from the sidebar. The previous list closes and pending confirmations from the old database cannot change the restored schedules. Check the restored due dates and unread notices. Restore returns acknowledgements and paused schedules to their state at backup time. Set up file monitoring and searches again only if still wanted.
+
+The backup excludes temporary database writes named `.yaa-db-*.tmp` at the top level of the data and configuration directories. Restore ignores these entries in older archives. Existing archives are unchanged. Keep them private because an interrupted database write may contain file paths or queries omitted from the normal backup snapshot.

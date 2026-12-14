@@ -45,6 +45,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
+      - name: Install local TLS test dependencies
+        run: python -m pip install 'cryptography>=50,<51' 'platformdirs>=4.3,<5'
       - name: Install bundled voice model converter
         run: python -m pip install 'onnx==1.22.0'
       - name: Restore private Android release key when configured
@@ -232,7 +234,7 @@ jobs:
           fi
           echo "MainActivity started successfully on API 35 emulator (pid $pid)"
 
-      - name: Exercise Arabic navigation and offline controls on Android 35
+      - name: Exercise Arabic navigation, offline controls and pinned TLS on Android 35
         timeout-minutes: 5
         shell: bash
         run: |
@@ -240,9 +242,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb shell am force-stop ai.maenish.yourassistant
           adb install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 180s adb shell am instrument -w -r \
-            ai.maenish.yourassistant.test/androidx.test.runner.AndroidJUnitRunner \
-            | python scripts/verify_android_instrumentation.py
+          bash scripts/run_android_interactions.sh
 
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates

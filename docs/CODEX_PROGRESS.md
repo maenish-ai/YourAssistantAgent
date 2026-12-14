@@ -1493,3 +1493,7 @@ Added a separate hosted Windows job for the transition from 5.2.0 to 6.0.0. Buil
 ## 2026-12-14 — Android offline navigation and pairing drafts
 
 Cleared pending Android pairing credentials when their endpoint changes. Added named device tests for Arabic navigation, pairing edits, desktop drafts and offline file controls against the downloaded debug APK.
+
+## 2026-12-14 — Android pinned TLS recovery
+
+Added an Android client exercise using a temporary loopback TLS server and the desktop certificate helper. Preserve transient HTTP status when all direct origins fail.

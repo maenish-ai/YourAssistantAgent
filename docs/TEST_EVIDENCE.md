@@ -1309,3 +1309,12 @@ PR #34 head 5962377d94f3d23b3baeb21a61738fd466c841fd passed runs 49403821640, 49
 - Android Debug run 49406945431 artifact 16816220892 SHA-256 `c0c7a751a7d51f9039e696bf227ceada81f29c68880fd2452b059dd7f3abd8f8`
 
 21 Linux tests passed across test_android_instrumentation and test_verify_uploaded_artifact. Device tests require the Android CI runner.
+
+## 2026-12-14 — Android pinned TLS recovery
+
+PR #35 head 378c3801f9e1af4a8081c59f01e5edaff1db30a6 passed runs 49410348004, 49410347937 and 49410338974. Linux 2462 passed, 11 skipped. Main 2c8de07b5944718217080c1b8576fbcb57084793 passed 57 targeted tests, hosted downloads, Android 35 startup and four interaction scenarios. Windows repair and upgrade passed on PR and main.
+
+- Windows run 49413605452 artifact 16819972058 SHA-256 `d4e5e471a1af80b48766016dec0f4b31b593089a0d97cc6554b543a3a66799a8`
+- Android Debug run 49413605544 artifact 16819546126 SHA-256 `ca48a60ef832febc8602e2b89fc4101aa59baa19857398a27092cd6cdfc150b5`
+
+13 Linux tests passed across test_android_loopback_fixture and test_android_instrumentation.

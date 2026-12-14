@@ -299,6 +299,7 @@ final class ApiClient {
         java.util.List<String> candidates=new java.util.ArrayList<>();
         if(selectedOrigin!=null)candidates.add(selectedOrigin);
         for(String url:home.urls)if(!candidates.contains(url))candidates.add(url);
+        int lastHttpStatus = -1;
         for(String url:candidates){
             try {
                 JSONObject result = requestAt(url, "GET", path, null, null, null, "application/json");
@@ -307,10 +308,11 @@ final class ApiClient {
                 return result;
             } catch (ApiException e) {
                 if (closed || (e.status >= 0 && e.status != 502 && e.status != 503 && e.status != 504)) throw e;
+                if (e.status >= 0) lastHttpStatus = e.status;
             }
         }
         selectedOrigin=null;
-        throw new ApiException("تعذر الوصول المباشر للكمبيوتر. داخل البيت افحص Wi-Fi والجدار الناري؛ من الخارج افحص عنوان الراوتر وتوجيه المنفذ. تحقق أيضاً من وقت الجهازين وهوية QR.");
+        throw new ApiException("تعذر الوصول المباشر للكمبيوتر. داخل البيت افحص Wi-Fi والجدار الناري؛ من الخارج افحص عنوان الراوتر وتوجيه المنفذ. تحقق أيضاً من وقت الجهازين وهوية QR.", lastHttpStatus);
     }
     private JSONObject requestAt(String address,String method,String path,byte[] bytes,File file,String requestId,String uploadMime)throws ApiException {
         HttpsURLConnection connection = null;

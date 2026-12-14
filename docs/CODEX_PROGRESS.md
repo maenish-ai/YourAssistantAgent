@@ -1441,3 +1441,7 @@ Added tools/evaluate_xquad_memory.py and tests/test_xquad_memory.py. Updated age
 ## 2026-12-14 — Direct Word requests and recovery
 
 Added bilingual direct Word requests to github_upload_v430.py send dispatch, ui/document.py review and ui/native_text.py undo clearing. Configured ChatWindow tests in tests/test_document_request.py cover literal upload text, blocking and manual recovery.
+
+## 2026-12-14 — S3 profile reminders
+
+Added storage/reminders.py and ui/reminders.py, installed sidebar polling in ui/app.py and added tests/test_local_reminders.py. See LOCAL_REMINDERS.md for boundaries.

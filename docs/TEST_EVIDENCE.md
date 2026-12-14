@@ -1201,3 +1201,11 @@ On this baseline with desktop Word requests, PYTHONPATH=src xvfb-run -a python -
 PR #22 initial f0414be failed Windows test step 49310763895. The first Linux full run had 12 failures in test_smart_agent_v160.py, 2318 passes and 11 skips. Desktop bootstrap patches persisted into later unit tests. Moved the seven configured desktop cases to tests/desktop_document_cases.py under an isolated pytest interpreter. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_document_request.py tests/test_smart_agent_v160.py --tb=short passed all 27 parent tests, including the wrapper checking seven nested passes.
 
 Linux after isolation passed 2324 tests with 11 skips. Windows 49315665490 reported a zero child exit without the expected seven-pass summary. Switched to one process per desktop case, following tests/test_reviewed_branch_desktop.py. Added sanitized CI location annotations in tests/conftest.py. Each successful child must report a pass explicitly.
+
+## 2026-12-14 — S3 profile reminders
+
+[PR #22](https://github.com/maenish-ai/YourAssistantAgent/pull/22) codex/cognitive-development 93d50485c6266b2fe1e9e1fc4f62d8c8f02b1021 passed 49318368446, 49318368686 and 49318344952. Linux full suite passed 2330 with 11 skipped. Main 6b008f0c747d501a1b26cd6285db649d21f91ea3 passed 44 document and artifact tests plus both hosted download checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49320957161/artifacts/16771832933) SHA256 701a8098b0e9b49ea9edeed3131525038cd99445d6681cc4b3fe33ab61f01b4b
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49320957046/artifacts/16774031038) SHA256 a144330a9c48239b6524daa878ccf41a104c8481daf90ee0cc9004e025cd8002
+
+Local S3 reminder changes on this baseline passed PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short (17 passed, zero skipped). Synthetic clock, real encrypted database reopen and Tk dialog. No physical sleep test.

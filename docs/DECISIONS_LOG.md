@@ -393,3 +393,7 @@ Compare lexical and local semantic retrieval with identical passage prefixes and
 ## 2026-12-14 — Direct Word requests and recovery
 
 Parse only an anchored conversion request with a clear body separator before attachment or upload routing. Preserve literal body content. Require a separate save decision. Allow manual retry after failure and disable repeat writes after success.
+
+## 2026-12-14 — S3 profile reminders
+
+Keep profile-local reminders independent of external action scheduling. Store one pending occurrence and consumed count per schedule. Coalesce missed intervals. Compare the displayed occurrence on acknowledgment. No automatic external writes.

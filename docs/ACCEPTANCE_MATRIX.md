@@ -1276,3 +1276,7 @@ Hosted Windows installation requires a successful Install verified setup and tes
 ## 2026-12-14 — Windows profile preservation
 
 The Windows reinstall and profile preservation job exercises same-version repair, installed EXE startup and separate source-level profile reads after repair and uninstall. A successful result supports silent installation on hosted Windows. It does not prove different-version migration, interactive desktop acceptance, ACL review or physical device readiness.
+
+## 2026-12-14 — Windows 5.2 upgrade coverage
+
+Windows 5.2 upgrade and encrypted migration covers two installer versions in one location, installed executable digest checks, current startup and source-level migration of bilingual history. The probe requires a password prompt, removal of obsolete session cache files and an encrypted database after migration and two reopens. Historical release binary equivalence, interactive unlock, hardware and independent security acceptance remain open.

@@ -437,3 +437,7 @@ The installed recovery diagnostic runs before normal application startup with te
 ## 2026-12-14 — Windows profile preservation
 
 Run installation on a fresh hosted Windows machine because prior tests can populate application data directories. Require an empty profile, pass the artifact ID and both SHA-256 digests from the build, and retain the previous green run while reinstall checks are pending. Keep random synthetic credentials and the hash manifest in runner temporary storage outside the profile. The source probe checks hashes before unlock and refreshes them after close because encryption can change stored bytes.
+
+## 2026-12-14 — Windows 5.2 upgrade coverage
+
+No published 5.2 installer was available. Rebuild commit 001415df844579bb4a8e5e4365745ae475480396 using current build dependencies on a disposable hosted Windows runner with read-only repository permissions. Install only the verified current build over that installation. Keep the historical package local to the runner. Use separate source processes for synthetic profile creation and migration to avoid mixing module versions.

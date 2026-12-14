@@ -1224,3 +1224,7 @@ T4 partial output stage and T5 malformed PNG tests. Synthetic results only. Tran
 ## 2026-12-14 — Local image generation controller
 
 T4 synthetic Arabic prompt through reservation, generation callback, desktop preview and PNG save. T5 replay, cancellation, missing safety results and expired review. Live model and device acceptance remain open.
+
+## 2026-12-14 — Multilingual passage retrieval
+
+Real public multilingual corpus evaluated with lexical ranking only. [Protocol](XQUAD_MEMORY.md). Model and embedding evaluation remains open.

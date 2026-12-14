@@ -1433,3 +1433,7 @@ Added capabilities/image_delivery.py and ui/image_delivery.py, extended capabili
 ## 2026-12-14 — Local image generation controller
 
 Added capabilities/image_generation.py, ui/image_generation.py and tests/test_image_generation.py for reviewed local inference, separate desktop approval and PNG review.
+
+## 2026-12-14 — Multilingual passage retrieval
+
+Added tools/evaluate_xquad_memory.py and tests/test_xquad_memory.py. Updated agent/memory_retrieval.py to rerank existing lexical matches for Arabic article forms. Top-1 hits rose by 13 on 536 Arabic questions.

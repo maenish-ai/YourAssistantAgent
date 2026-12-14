@@ -37,3 +37,9 @@ Each check uses the original filesystem identity. Editors that replace files on 
 File permissions belong to the current installation. New backups preserve file schedule labels, timing and counters, but omit the dedicated file paths, search phrases, file identities, measurements and results. Avoid putting sensitive values in labels. The original schedules continue unchanged. Ordinary reminders and count reports keep their existing settings.
 
 Local and Drive restore also remove file permissions from earlier snapshots. This does not rewrite existing archives. Restored file schedules appear paused. Resume cannot grant file access. Use Add to choose a file and confirm a new schedule, then delete the old entry when no longer needed. This applies to app-managed backups. Raw database copies are outside the restore workflow.
+
+## 2026-12-14 — Direct local reminders
+
+In an unlocked, non-private desktop chat with memory enabled and no attachments, type `ذكّرني بعد ٢٠ دقيقة بشرب الماء` or `Remind me in 20 minutes to drink water`. Use one positive whole number of minutes, hours or days up to 365 days and a single line with a label of 1–300 characters. Arabic singular forms such as `بعد ساعة` work without a number. Use the sidebar for repeats.
+
+Check the literal label and local date, time and UTC offset before choosing Yes. The countdown starts when the preview opens. A day means 24 elapsed hours. Cancel keeps the draft. Confirming creates one profile reminder with the sidebar count enabled, independent of the conversation and included in profile backups. The desktop handles these explicit commands locally, including invalid attempts with the recognized prefix. Other wording can go to ordinary chat.

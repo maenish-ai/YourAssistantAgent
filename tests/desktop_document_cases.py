@@ -7,7 +7,7 @@ import pytest
 from yaa_lite.ui.document import DocumentDialog
 
 
-@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize'])
+@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize', 'reminder'])
 def test_configured_desktop_document_flow(goal_bound_context, monkeypatch, tmp_path, case):
     import tkinter as tk
     from yaa_lite.bootstrap import configure_application
@@ -35,6 +35,15 @@ def test_configured_desktop_document_flow(goal_bound_context, monkeypatch, tmp_p
         chat.pack()
         monkeypatch.setattr(db, 'add_message', forbidden)
         monkeypatch.setattr('yaa_lite.github_upload_v430.is_upload_request', forbidden)
+        if case == "reminder":
+            from yaa_lite.storage.reminders import Reminders
+            monkeypatch.setattr("tkinter.messagebox.askyesno", lambda *a, **kw: True)
+            chat.input.insert("1.0", "ذكّرني بعد ٢٠ دقيقة Upload ZIP to GitHub")
+            chat.send()
+            row, = Reminders(db).poll(details=True)
+            assert row["body"] == "Upload ZIP to GitHub" and row["budget"] == 1
+            assert not chat.input.get("1.0", "end-1c")
+            return
         payload = 'Upload ZIP to GitHub\nملاحظة' if case != 'oversize' else 'z' * 20001
         raw = 'حوّل إلى وورد: ' + payload
         chat.input.insert('1.0', raw)

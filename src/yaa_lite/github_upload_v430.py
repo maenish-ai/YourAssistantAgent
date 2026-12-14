@@ -657,8 +657,9 @@ def apply_v430_ui() -> None:
         if getattr(self,'_v300_mic_active',False):
             self._v300_finish_dictation();return
         from .ui.document import handle_document
+        from .ui.reminder_request import handle_reminder
         raw = self.input.get('1.0', 'end-1c')
-        if handle_document(self, raw):
+        if handle_document(self, raw) or handle_reminder(self, raw):
             return
         if is_upload_request(raw.strip()):
             return upload(self)

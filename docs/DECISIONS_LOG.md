@@ -417,3 +417,7 @@ Separate local search from metadata monitoring. Require explicit approval for a 
 ## 2026-12-14 — File consent after restore
 
 Treat backup portability separately from local file consent. Strip file bindings from snapshots and again before restoration. Keep paused schedule metadata and require fresh selection via Add.
+
+## 2026-12-14 — Direct local reminders
+
+Reserve explicit relative reminder prefixes before upload and chat dispatch. Bind confirmation to the exact draft, session and encrypted profile generation. Store only a plain reminder using the existing scheduler. Resolve the offset at the due instant to handle changes in daylight saving time.

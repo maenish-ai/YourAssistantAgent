@@ -1465,3 +1465,7 @@ Added storage/scheduled_search.py, extended storage/reminders.py and ui/reminder
 ## 2026-12-14 — File consent after restore
 
 Updated backup/crypto_backup.py, storage/reminders.py, ui/reminders.py and ui/backup_view.py. Added backup and restore coverage to tests/test_local_reminders.py.
+
+## 2026-12-14 — Direct local reminders
+
+Added Arabic and English one-off reminders from the desktop composer, with local preview and session checks. Tested cancellation, stale drafts, duplicate sends and dispatch precedence.

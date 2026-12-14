@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -29,9 +30,13 @@ def test_configured_document_requests_in_isolated_process():
     result = subprocess.run(
         [sys.executable, '-m', 'pytest', '-q', '--import-mode=importlib', 'tests/desktop_document_cases.py'],
         cwd=root, env=dict(os.environ, PYTHONPATH=str(root / 'src'), PYTHONUTF8='1'),
-        capture_output=True, text=True, timeout=90,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=90,
     )
     output = result.stdout + result.stderr
+    if result.returncode and os.environ.get("GITHUB_ACTIONS") == "true":
+        for line in output.splitlines():
+            if re.fullmatch(r"::error::[A-Za-z0-9_. -]+", line):
+                print(line, file=sys.__stdout__, flush=True)
     assert result.returncode == 0, output
     if '7 skipped' in output:
         pytest.skip('Tk display unavailable in isolated interpreter')

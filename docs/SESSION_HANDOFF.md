@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Windows profile preservation
+
+[PR #32](https://github.com/maenish-ai/YourAssistantAgent/pull/32) merged at d5ce823. Hosted Windows install, packaged startup, encrypted reminder recovery and uninstall passed on PR and main. Both main downloads verified and previous two builds retired. Check the new dedicated Windows reinstall job on PR and main for same-version repair and data preservation evidence. A different-version upgrade, physical devices, live services and independent F3 review remain pending.
+
 ## 2026-12-14 — Installed Windows recovery check
 
 [PR #31](https://github.com/maenish-ai/YourAssistantAgent/pull/31) merged at e5f6997. Post-merge downloads verified. Two previous main runs retired. Check the new Windows job step “Install verified setup and test reminder recovery” for both PR and main before crediting hosted installation. Next address upgrade and preserved user data across reinstall on isolated Windows. Physical devices, live providers, model evaluation and independent F3 acceptance remain pending.

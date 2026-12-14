@@ -433,3 +433,7 @@ A live restore can replace a database without changing the unlock generation. Bi
 ## 2026-12-14 — Installed Windows recovery check
 
 The installed recovery diagnostic runs before normal application startup with temporary data and configuration paths. It accepts no external profile or file path. The installer can stop a running copy by image name, so the installation script requires GitHub-hosted Windows and refuses an existing application process. Use the verified download and compare the installed EXE with the build on the same runner.
+
+## 2026-12-14 — Windows profile preservation
+
+Run installation on a fresh hosted Windows machine because prior tests can populate application data directories. Require an empty profile, pass the artifact ID and both SHA-256 digests from the build, and retain the previous green run while reinstall checks are pending. Keep random synthetic credentials and the hash manifest in runner temporary storage outside the profile. The source probe checks hashes before unlock and refreshes them after close because encryption can change stored bytes.

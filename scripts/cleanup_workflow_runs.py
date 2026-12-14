@@ -39,6 +39,7 @@ EXPECTED_WORKFLOW_NAMES = {
 REQUIRED_JOB_NAMES = {
     ".github/workflows/build-windows.yml": (
         "Build Windows v6.0.0",
+        "Windows reinstall and profile preservation",
         "Dependency and static security checks",
     ),
     ".github/workflows/build-android.yml": ("Build Android companion",),

@@ -1204,3 +1204,7 @@ Partial evidence for T3 covers synthetic editor changes, expiry, replay, revocat
 ## 2026-12-14 — T4 translation file delivery
 
 T4 partial translation delivery verified with synthetic responses through desktop review and UTF-8 export. Covers cancellation, privacy revocation during folder selection, collision, digest mismatch and disk errors. Live interoperability and other categories remain open.
+
+## 2026-12-14 — Windows installer lookup
+
+Windows download verification failed on df088de. A successful build alone does not qualify. Retest the complete hosted path.

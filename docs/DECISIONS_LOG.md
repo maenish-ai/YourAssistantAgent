@@ -365,3 +365,7 @@ Bind ChatGPT insertion to the reviewed frame, pairing epoch, document, focused e
 ## 2026-12-14 — T4 translation file delivery
 
 Use generated names and same-directory hard links for create-only publication after readback and a fresh session check. Fail on unsupported filesystems. No export by default.
+
+## 2026-12-14 — Windows installer lookup
+
+Use the read-only GitHub Actions REST listing for the current run and exact upload ID. Keep archive digest and installer readback mandatory even when reruns have identical artifact names.

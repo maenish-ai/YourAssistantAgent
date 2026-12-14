@@ -1149,3 +1149,7 @@ On main 5f86c226405915baa06f0f2565c64f937bac3da7, Windows run 49231346314 artifa
 - [Android debug run 49273824584](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49273824584/artifacts/16744081381) SHA256 3dbc46d6da39c029ba4983b8f80021299ac9644c79fd044a3ea402e4d8d96253
 
 On this baseline with changes to capabilities/translation.py, ui/translation.py and tests/test_translation_adapter.py, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_translation_adapter.py --tb=short passed 52 with zero skips. Synthetic provider only.
+
+## 2026-12-14 — Windows installer lookup
+
+[PR #15](https://github.com/maenish-ai/YourAssistantAgent/pull/15) codex/cognitive-development 6537d3a75a5bd77cb86aeda266c5e542e1977033 passed 49275775620, 49275775313 and 49275764216. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests --tb=short passed 2243 with 11 skipped. Main df088deef3bd04d2bae754d2b66e0d29dd3947b3 passed 52 translation tests. [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49277392433/artifacts/16747965207) verified SHA256 97a587cd09ab3fc0100f9ca05c516eeb287ad1641c4d22ba813dcf11bb86081b. [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49277392432) attempts 1 and 2 failed download lookup for 16746782433 and 16746498960 respectively. Both listed via REST. Neither accepted.

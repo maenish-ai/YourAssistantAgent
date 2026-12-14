@@ -1413,3 +1413,7 @@ Added Android screenshot and text confirmation, one-use browser editor binding, 
 ## 2026-12-14 — T4 translation file delivery
 
 Added user-initiated unencrypted translation export with readback and session recheck. 52 targeted tests passed. No live requests.
+
+## 2026-12-14 — Windows installer lookup
+
+Updated .github/workflows/build-windows.yml after two failed artifact lookups. Verify with hosted CI.

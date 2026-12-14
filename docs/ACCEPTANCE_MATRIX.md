@@ -1236,3 +1236,7 @@ Partial natural-language desktop task evidence for Arabic and English text to Wo
 ## 2026-12-14 — S3 profile reminders
 
 S3 partial evidence covers encrypted persistence, restart, fixed offsets, bounded repeats, stale acknowledgment, concurrent polls, pause, delete, silent mode, expiry and rollback. Real host sleep, reports, research and monitoring remain open.
+
+## 2026-12-14 — S3 local count reports
+
+S3 partial report acceptance covers local snapshots, changed counts, restart, pause, expiry, stale acknowledgment and absence of report reads by default. External monitoring and scheduled research remain open.

@@ -6,4 +6,12 @@ Choose whether to include this reminder in the sidebar count. The list remains a
 
 The unlocked desktop event loop checks about every 15 seconds. There is no system wake, background service after exit, phone push, sound or external write. Sleeping, locking or closing the app can delay notification. On return only the latest eligible occurrence per reminder appears. Pending entries survive restart and expire 24 hours after the last scheduled occurrence. A dash on the sidebar indicates unavailable storage. A selected row is held until refresh to avoid changing its target.
 
-Labels are inert text stored in the encrypted profile database. Reminders belong to the profile and are independent of chat history. The limit is 100 stored reminders, including completed and expired rows, with 1–365 occurrences per reminder. Remove old entries to free space. This feature does not run reports, research or monitoring.
+Labels are inert text stored in the encrypted profile database. Reminders belong to the profile and are independent of chat history. The limit is 100 stored reminders, including completed and expired rows, with 1–365 occurrences per reminder. Remove old entries to free space. Research, file monitoring and account monitoring are outside this feature.
+
+## Scheduled counts and change alerts
+
+The **Type** field defaults to a plain reminder. Select **Task and reminder count report** for a snapshot at every scheduled check. Select **Count changes from the second check** to receive a notice only when the counts differ. Choose daily or weekly and at least two occurrences for change alerts. The first check establishes a baseline. Unchanged checks consume an occurrence and leave an unread notice intact. Pausing clears the baseline, so the first check after resuming starts a new comparison.
+
+The three numbers are enabled and disabled scheduled task rules in this profile and unread ordinary reminders, including silent ones. Reports and alerts do not count themselves. Rule content, chat history, files and external services are never queried for this report. A change that leaves totals unchanged is invisible.
+
+Select a row to see the latest stored measurement and its actual timestamp. The list shows the scheduled time of a pending notice. After downtime the app samples current counts once, without inventing historical values. In change mode the measurement time reflects the baseline or last change. Acknowledgment clears the notice. Only the latest snapshot is kept in the encrypted profile until pause, deletion or the first poll after expiry.

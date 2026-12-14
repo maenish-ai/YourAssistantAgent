@@ -31,11 +31,25 @@ class Reminders:
                     budget INTEGER NOT NULL, expires INTEGER NOT NULL,
                     badge INTEGER NOT NULL, paused INTEGER DEFAULT 0,
                     consumed INTEGER DEFAULT 0, pending INTEGER)""")
+                con.execute("""CREATE TABLE IF NOT EXISTS local_schedule_reports(
+                    reminder_id TEXT PRIMARY KEY, mode TEXT NOT NULL, sampled_at INTEGER,
+                    enabled_rules INTEGER, disabled_rules INTEGER, due_reminders INTEGER)""")
                 yield con
                 if not self.active():
                     raise SecurityError('Profile changed')
 
-    def create(self, body, first, *, period=0, budget=1, grace_hours=24, badge=True):
+    @staticmethod
+    def _counts(con):
+        enabled, disabled = con.execute("""SELECT count(CASE WHEN enabled=1 THEN 1 END),
+            count(CASE WHEN enabled=0 THEN 1 END) FROM smart_rules""").fetchone()
+        pending = con.execute("""SELECT count(*) FROM local_reminders r
+            WHERE r.pending IS NOT NULL AND r.paused=0 AND NOT EXISTS
+            (SELECT 1 FROM local_schedule_reports s WHERE s.reminder_id=r.id)""").fetchone()[0]
+        return enabled, disabled, pending
+
+    def create(self, body, first, *, period=0, budget=1, grace_hours=24, badge=True, mode='reminder'):
+        if mode not in ('reminder', 'report', 'changes') or (mode == 'changes' and budget == 1):
+            raise ValueError('Change alerts need at least two scheduled checks')
         if (type(body) is not str or len(body) > 300 or not body.strip()
                 or any(ord(c) < 32 for c in body) or type(first) is not datetime
                 or first.utcoffset() is None or first.utcoffset().total_seconds() % 60
@@ -54,6 +68,8 @@ class Reminders:
             con.execute('''INSERT INTO local_reminders
                 (id,body,first_at,offset_minutes,period,budget,expires,badge) VALUES(?,?,?,?,?,?,?,?)''',
                         (token, body.strip(), start, offset, period, budget, expires, int(badge)))
+            if mode != 'reminder':
+                con.execute('INSERT INTO local_schedule_reports(reminder_id,mode) VALUES(?,?)', (token, mode))
         return token
 
     def poll(self, *, details=False):
@@ -62,16 +78,39 @@ class Reminders:
             now = int(self.clock())
             con.execute('''UPDATE local_reminders SET pending=NULL,consumed=budget
                 WHERE expires<=? AND (pending IS NOT NULL OR consumed<budget)''', (now,))
-            for row in con.execute('''SELECT id,first_at,period,budget,consumed FROM local_reminders
-                    WHERE paused=0 AND first_at<=? AND expires>? AND consumed<budget''', (now, now)).fetchall():
-                token, start, period, budget, consumed = row
+            con.execute("""UPDATE local_schedule_reports SET sampled_at=NULL, enabled_rules=NULL,
+                disabled_rules=NULL, due_reminders=NULL WHERE sampled_at IS NOT NULL AND reminder_id IN
+                (SELECT id FROM local_reminders WHERE expires<=?)""", (now,))
+            # Advance ordinary reminders first so simultaneous reports see the same inbox.
+            counts = None
+            rows = con.execute("""SELECT r.id,first_at,period,budget,consumed,s.mode,
+                s.enabled_rules,s.disabled_rules,s.due_reminders FROM local_reminders r
+                LEFT JOIN local_schedule_reports s ON s.reminder_id=r.id
+                WHERE paused=0 AND first_at<=? AND expires>? AND consumed<budget
+                ORDER BY s.mode IS NOT NULL""", (now, now)).fetchall()
+            for token, start, period, budget, consumed, mode, *previous in rows:
                 due = min(budget, 1 + (now-start)//period) if period else 1
-                if due > consumed:
-                    con.execute('UPDATE local_reminders SET consumed=?,pending=? WHERE id=?',
-                                (due, start + (due-1)*period, token))
+                if due <= consumed:
+                    continue
+                if mode is not None:
+                    if counts is None:
+                        counts = self._counts(con)
+                    if mode == 'changes' and tuple(previous) == counts:
+                        con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
+                        continue
+                    con.execute("""UPDATE local_schedule_reports SET sampled_at=?, enabled_rules=?,
+                        disabled_rules=?, due_reminders=? WHERE reminder_id=?""", (now, *counts, token))
+                    if mode == 'changes' and previous[0] is None:
+                        con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
+                        continue
+                con.execute('UPDATE local_reminders SET consumed=?,pending=? WHERE id=?',
+                            (due, start + (due-1)*period, token))
             if details:
-                return [dict(row) for row in con.execute(
-                    'SELECT * FROM local_reminders ORDER BY pending IS NULL, first_at, id')]
+                return [dict(row) for row in con.execute("""
+                    SELECT r.*,coalesce(s.mode,'reminder') AS mode,s.sampled_at,s.enabled_rules,
+                           s.disabled_rules,s.due_reminders FROM local_reminders r
+                    LEFT JOIN local_schedule_reports s ON s.reminder_id=r.id
+                    ORDER BY pending IS NULL, first_at, id""")]
             return con.execute('''SELECT count(*) FROM local_reminders
                                   WHERE pending IS NOT NULL AND paused=0 AND badge=1''').fetchone()[0]
 
@@ -94,8 +133,12 @@ class Reminders:
                 consumed = max(consumed, min(budget, 1 + (now-start)//period) if period else 1)
             con.execute('UPDATE local_reminders SET paused=?,consumed=?,pending=NULL WHERE id=?',
                         (int(paused), consumed, token))
+            if paused:
+                con.execute("""UPDATE local_schedule_reports SET sampled_at=NULL,enabled_rules=NULL,
+                    disabled_rules=NULL,due_reminders=NULL WHERE reminder_id=?""", (token,))
             return True
 
     def delete(self, token):
         with self._connection() as con:
+            con.execute('DELETE FROM local_schedule_reports WHERE reminder_id=?', (token,))
             return con.execute('DELETE FROM local_reminders WHERE id=?', (token,)).rowcount == 1

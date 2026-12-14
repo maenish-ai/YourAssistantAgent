@@ -1393,3 +1393,9 @@ Session deletion, private mode and consent revocation all removed retained bytes
 The owner requested integration of updates into main. PR #8 merged at a1daafde249b5c38263ffd654bc40b541deb293e. Its main Windows 49208842826 and Android 49208842811 checks passed. Windows artifact 16716476494 and Android artifact 16715589111 are GitHub metadata only. Independent download verification remains open.
 
 Development branch codex/cognitive-development advanced from that merge. A local user can stop a read when only projected step states disagree with authenticated receipts. A changed plan, tool, count or run state remains ineligible. Fetch the live branch and verify new PR checks before integration. Next review S1 end-to-end evidence against the acceptance matrix. Independent F3 review and physical Windows and Android testing remain open.
+
+## 2026-12-14 — S1 historical verification and T2 offline routing
+
+Owner requested continued goal work and integration into main. PR #9 merged at 7c642dda0cd328defa5587bc301734fe64d95596. Its Windows 49216020763 and Android 49216020765 builds passed. GitHub reported Windows artifact 16719835924 and Android 16718492883. Independent download verification remains open.
+
+On codex/cognitive-development the new desktop history control rechecks the latest conditional read after reopening the encrypted profile. Historical results give no execution authority. T2 now ranks reviewed offers and reserves local usage in the encrypted database. No network dispatch, live pricing verification, provider billing or account actions. Next: check the current PR and live head, then connect bounded failure handling and refreshed official observations to T2 before any T3 adapter. S1 mixed-workflow acceptance, independent F3 review and device validation remain open.

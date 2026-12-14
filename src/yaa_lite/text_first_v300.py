@@ -286,6 +286,9 @@ def apply_text_first_v300() -> None:
         self.detail_btn.pack_forget()
         self._v300_recovery_button = _btn(detail_row, self.t('استرداد قراءة متوقفة', 'Recover stopped read'), self._v300_recover_missing_branch, quiet=True)
         self._v300_recovery_button.pack(side='left')
+        self._v300_history_button = _btn(detail_row, self.t('تحقّق من آخر قراءة', 'Verify last read'),
+                                         self._v300_verify_last_read, quiet=True)
+        self._v300_history_button.pack(side='left', padx=4)
         self.detail_box = tk.Text(detail_row, height=3, state='disabled', wrap='word',
                                   bg=theme.PANEL, fg=theme.MUTED, font=('Consolas', 9), relief='flat')
 
@@ -682,6 +685,26 @@ def apply_text_first_v300() -> None:
         self._voice_turn_started = False
         return None
 
+    def verify_last_read(self):
+        from .storage.branch_receipt_store import latest_branch_history
+
+        if self.busy or self._v300_branch_cancel is not None or self._v300_mic_active:
+            return
+        sid = self.session_id
+        result = latest_branch_history(self.db, session_id=sid)
+        if self.session_id != sid or not self.winfo_exists():
+            return
+        if result is None:
+            message = self.t('لا توجد نتيجة نهائية يمكن التحقق منها لآخر قراءة مشروطة.',
+                             'No verifiable final result for the latest conditional read.')
+        elif result.outcome == 'done':
+            message = self.t(f'القراءة السابقة رقم {result.run_id} استوفت جميع المعايير ({result.criterion_count}).',
+                             f'Past read #{result.run_id} met all criteria ({result.criterion_count}).')
+        else:
+            message = self.t(f'القراءة السابقة رقم {result.run_id} لم تستوفِ جميع المعايير.',
+                             f'Past read #{result.run_id} did not meet all criteria.')
+        self.status.configure(text=message)
+
     def recover_missing_branch(self):
         """Explicit local discard of an unresolved read; never replay."""
         from .agent.read_branch_runner import (review_current_missing_branch, retire_reviewed_missing_branch,
@@ -827,6 +850,7 @@ def apply_text_first_v300() -> None:
     ChatWindow._v300_chat_menu = chat_menu
     ChatWindow._v300_copy_last_reply = copy_last_reply
     ChatWindow._v300_stop = stop
+    ChatWindow._v300_verify_last_read = verify_last_read
     ChatWindow._v300_recover_missing_branch = recover_missing_branch
     ChatWindow._v300_timeout = timeout
     ChatWindow._v300_refresh_approval = refresh_approval

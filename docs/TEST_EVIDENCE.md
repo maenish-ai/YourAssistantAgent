@@ -1113,3 +1113,10 @@ Base a1daafde249b5c38263ffd654bc40b541deb293e plus this patch. Linux, virtual X 
 - `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_*branch*.py tests/test_read_predicate.py tests/test_task_contract.py tests/test_read_workflow.py tests/test_review_voice_v270.py` passed 308, failed 0, skipped 0 (includes 26 initial focused cases).
 - `PYTHONPATH=src python tools/evaluate_task_contract_baseline.py` passed 13/13. `python -m pip check`, `python -m compileall -q src tests` and `git diff --cached --check` passed.
 - Prior main GitHub artifact digests reported by the API: Windows 835c091d2a2040a47f34e3dcc96ccf120d4ae862fc42971a238b9684bdecde8e, Android 6d7741eca859ecad4c756d4c2876c0409725591ec6d718efaeb0ba477eb56971. Fresh CI required for this patch.
+
+### S1 history and T2 — 2026-12-14
+Base 7c642dda0cd328defa5587bc301734fe64d95596 plus local changes, Linux Xvfb. Initial history tests called a nonexistent lock method. Corrected to exercise a locked SecurityManager.
+- `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_*branch*.py tests/test_read_predicate.py tests/test_task_contract.py tests/test_read_workflow.py tests/test_review_voice_v270.py` — 320 passed, 0 failed/skipped.
+- `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_capability*.py tests/test_source_validation.py tests/test_searxng_search.py tests/test_read_only_fetcher.py` — 121 passed, 0 failed/skipped.
+- `PYTHONPATH=src python tools/evaluate_task_contract_baseline.py` 13/13, `python -m compileall -q src tests`, `python -m pip check`, `git diff --cached --check` passed.
+- Prior main artifact digests, GitHub API only: Windows 91ff2598a1f3616f5f7f57cccfb97ddb2a9c34e7c23fb2bac5886a6b1437dc0c and Android dabee0cd61db69d567aa8c2bd61fce4647514fc5d20bcd846a2822871d393cf5.

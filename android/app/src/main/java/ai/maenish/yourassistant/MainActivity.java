@@ -14,7 +14,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -57,6 +59,7 @@ public final class MainActivity extends Activity {
     private SecureStore credentials;
     private ApiClient api;
     private EditText serverField, tokenField, composer;
+    private boolean verifyingDraft;
     private Button stopButton, taskStatusButton;
     private TextView status;
     private Button connectButton, disconnectButton, diagnosticsButton, sendButton, attachButton, newChatButton, desktopButton, filesButton, computerButton;
@@ -232,6 +235,10 @@ public final class MainActivity extends Activity {
         connectionFields=new LinearLayout(this);connectionFields.setOrientation(LinearLayout.VERTICAL);
         serverField=field("عنوان HTTPS — إعداد متقدم",false);serverField.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         tokenField=field("مفتاح الاقتران — إعداد متقدم",true);tokenField.setSaveEnabled(false);tokenField.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        serverField.setSaveEnabled(false);
+        serverField.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        watchPairingField(serverField);
+        watchPairingField(tokenField);
         connectionFields.addView(serverField,AppUi.space(this));connectionFields.addView(tokenField,AppUi.space(this));
         connectButton=button("حفظ واتصال",this::connect);connectionFields.addView(connectButton,AppUi.space(this));
         diagnosticsButton=AppUi.button(this,"تشخيص الاتصال",this::diagnostics,false);connectionFields.addView(diagnosticsButton,AppUi.space(this));
@@ -399,6 +406,26 @@ public final class MainActivity extends Activity {
         updateButtons();
     }
 
+    private void watchPairingField(EditText field) {
+        field.addTextChangedListener(new TextWatcher() {
+            private String previousAddress;
+
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+                if (field == serverField) previousAddress = text.toString();
+            }
+
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
+
+            @Override public void afterTextChanged(Editable text) {
+                if (field == serverField && text.toString().equals(previousAddress)) return;
+                // Invalidate pending manual callbacks before they can commit an obsolete draft.
+                // Automatic reconnect uses the saved pairing independently of these fields.
+                if (verifyingDraft) disconnect(false);
+                if (field == serverField && tokenField.length() != 0) tokenField.setText("");
+            }
+        });
+    }
+
     private void connect() { connect(false); }
     private void connect(boolean resume) {
         crashDiagnostics.stage("connecting");
@@ -438,6 +465,7 @@ public final class MainActivity extends Activity {
         final long after=preserveConversation?cursor:0;
         final String epoch=preserveConversation?eventEpoch:"";
         disconnect(false,preserveConversation);
+        verifyingDraft = !resume;
         api = client;
         final int requestGeneration = ++generation;
         busy = true;
@@ -449,6 +477,7 @@ public final class MainActivity extends Activity {
                 JSONObject permissions=client.capabilities();
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
+                    verifyingDraft = false;
                     if (!resume) {
                         try {
                             credentials.save(client.origin(), token);
@@ -464,6 +493,7 @@ public final class MainActivity extends Activity {
                             return;
                         }
                         serverField.setText(client.origin());
+                        tokenField.setText(token);
                     }
                     if (!resume || (url.contentEquals(serverField.getText()) && token.contentEquals(tokenField.getText()))) {
                         connectionFields.setVisibility(View.GONE);
@@ -483,6 +513,7 @@ public final class MainActivity extends Activity {
                 String error = e instanceof ApiClient.ApiException ? e.getMessage() : "تعذر حفظ إعدادات الاتصال بأمان.";
                 main.post(() -> {
                     if (!current(requestGeneration)) return;
+                    verifyingDraft = false;
                     if (e instanceof ApiClient.ApiException &&
                             pairingNeedsAttention((ApiClient.ApiException) e, reconnectAttempts)) {
                         showPairingRejected();
@@ -556,6 +587,7 @@ public final class MainActivity extends Activity {
     private void disconnect() { disconnect(true); }
     private void disconnect(boolean userRequested) { disconnect(userRequested,false); }
     private void disconnect(boolean userRequested, boolean preserveView) {
+        verifyingDraft = false;
         endCall();
         if(dictation!=null)dictation.cancel();
         microphoneRequest=null;

@@ -70,9 +70,9 @@ jobs:
           YAA_ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
           if [ -n "$YAA_ANDROID_KEYSTORE" ] || [ "$GITHUB_HEAD_REF" = "codex/cognitive-development" ] || [ "$GITHUB_REF" = "refs/heads/codex/cognitive-development" ]; then
-            gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+            gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest :app:assembleDebug :app:assembleRelease
           else
-            gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+            gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest :app:assembleDebug
           fi
       - name: Upload signed Android release
         if: env.YAA_ANDROID_KEYSTORE != ''
@@ -218,7 +218,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb logcat -c
-          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb install -r "$RUNNER_TEMP/verify-debug/app-debug.apk"
           adb shell am start -W -n ai.maenish.yourassistant/.MainActivity
           sleep 8
           pid="$(adb shell pidof ai.maenish.yourassistant | tr -d '\r')"
@@ -231,6 +231,18 @@ jobs:
             exit 1
           fi
           echo "MainActivity started successfully on API 35 emulator (pid $pid)"
+
+      - name: Exercise Arabic navigation and offline controls on Android 35
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb shell am force-stop ai.maenish.yourassistant
+          adb install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          timeout 180s adb shell am instrument -w -r \
+            ai.maenish.yourassistant.test/androidx.test.runner.AndroidJUnitRunner \
+            | python scripts/verify_android_instrumentation.py
 
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates

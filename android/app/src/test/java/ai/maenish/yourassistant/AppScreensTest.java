@@ -552,6 +552,52 @@ public class AppScreensTest {
         assertEquals(12000,MainActivity.reconnectDelayMs(2,1));
         assertEquals(30000,MainActivity.reconnectDelayMs(100,1.2));
     }
+    @Test public void changingPairingEndpointClearsOnlyItsDraftToken() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            android.widget.EditText server = ReflectionHelpers.getField(activity, "serverField");
+            android.widget.EditText token = ReflectionHelpers.getField(activity, "tokenField");
+            for (View field : new View[]{server, token}) {
+                assertFalse(field.isSaveEnabled());
+                assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO, field.getImportantForAutofill());
+            }
+            server.setText("relay+https://first.example");
+            token.setText("first draft");
+            server.setText("relay+https://first.example");
+            assertEquals("first draft", token.getText().toString());
+            server.getText().append("/changed");
+            assertEquals("", token.getText().toString());
+            server.setText("relay+https://second.example");
+            token.setText("second draft");
+            assertEquals("second draft", token.getText().toString());
+            assertNull(ReflectionHelpers.getField(activity, "api"));
+            controller.recreate();
+            activity = controller.get();
+            server = ReflectionHelpers.getField(activity, "serverField");
+            token = ReflectionHelpers.getField(activity, "tokenField");
+            assertEquals("", server.getText().toString());
+            assertEquals("", token.getText().toString());
+            assertEquals("", new SecureStore(activity).url());
+        }
+    }
+
+    @Test public void editingEitherPairingFieldInvalidatesPendingManualCallbacks() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            for (String name : new String[]{"serverField", "tokenField"}) {
+                android.widget.EditText field = ReflectionHelpers.getField(activity, name);
+                int generation = ReflectionHelpers.getField(activity, "generation");
+                ReflectionHelpers.setField(activity, "verifyingDraft", true);
+                ReflectionHelpers.setField(activity, "busy", true);
+                field.setText("new draft");
+                assertFalse((Boolean) ReflectionHelpers.getField(activity, "verifyingDraft"));
+                assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+                assertNotEquals(generation, (int) ReflectionHelpers.getField(activity, "generation"));
+                assertEquals("new draft", field.getText().toString());
+            }
+        }
+    }
+
     @Test public void automaticReconnectNeverUsesAnUnsavedPairingDraft() throws Exception {
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity = controller.get();

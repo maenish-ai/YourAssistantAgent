@@ -1248,3 +1248,7 @@ S3 partial file monitoring evidence covers explicit selection and confirmation, 
 ## 2026-12-14 — Android artifact visibility
 
 Android debug lookup failed after #25 despite later REST visibility. Retest current run lookup, APK readback and emulator startup. Physical Android acceptance remains open.
+
+## 2026-12-14 — S3 scheduled local text search
+
+S3 partial local search evidence includes Arabic matching, consent, encrypted restart, pause, replacement, size, encoding and expiry. Online research and native device trials remain open.

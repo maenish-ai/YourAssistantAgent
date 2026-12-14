@@ -1229,3 +1229,12 @@ On this baseline with S3 file monitoring, PYTHONPATH=src xvfb-run -a python -m p
 ## 2026-12-14 — Android artifact visibility
 
 [PR #25](https://github.com/maenish-ai/YourAssistantAgent/pull/25) codex/cognitive-development a7241950317c5d18344a918d7d0c3f27ee14c8e1 passed 49349129797, 49349129806 and 49349115226. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests --tb=short passed 2359 with 11 skipped. Main 7e55841d87c8250b08e5372016c19acb5ddc5840 passed 42 reminder, scheduling and artifact tests. Android run 49351266986 failed first debug ID lookup. The extracted Bash wait subsequently matched 16790941228 in the current run REST listing. Four simulated checks passed for delayed IDs, partial matches, missing signed ID and absent unsigned ID. tests/test_verify_uploaded_artifact.py passed all nine tests. Windows run 49351267169 pending at handoff.
+
+## 2026-12-14 — S3 scheduled local text search
+
+Main 7e55841d87c8250b08e5372016c19acb5ddc5840 after #25 passed Windows 49351267169 (16790024179 SHA256 232a7af13fa7cb6d3aa75745fedccb3c59e7e571f5d9e6f83fc012c71e26805c) and Android rerun 49351266986 (16791851341 SHA256 4593ebac4217f7b2c8f2f685360c63ec17be26aed154e435f01efbca5c7762eb).
+[PR #26](https://github.com/maenish-ai/YourAssistantAgent/pull/26) codex/cognitive-development e67d98b8e8d3a12b2b08a5a6f17a68224f3ae0a8 passed 49352098280, 49352098165 and 49352082760. Main c21d333772a52fa315917d69ac47e82dac2ce42a passed 42 reminder, scheduling and artifact tests, Android 35 emulator startup and hosted download checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49354519618/artifacts/16791364413) SHA256 bb5c339e6b03280b61ef4514dc611b9f320436774e60238f0c337c8075ad872a
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49354519443/artifacts/16789504099) SHA256 7b481b30f3f5a301ae22537ab5f85d929aec3cdd9d2c62d4f8a54e65b299b953
+
+On this baseline with S3 local search, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short passed 43 without skips. Temporary files, simulated clock and Tk with simulated picker and approval.

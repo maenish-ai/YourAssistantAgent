@@ -409,3 +409,7 @@ Bind each monitor to one selected path and compare size and modification time on
 ## 2026-12-14 — Android artifact visibility
 
 Use read-only Actions listing and bounded waits for Android uploads. Never substitute another attempt by name. Keep signing conditions and digest checks unchanged.
+
+## 2026-12-14 — S3 scheduled local text search
+
+Separate local search from metadata monitoring. Require explicit approval for a file identity and literal phrase. Report line numbers and digest without persisting source lines. Defer excess searches without spending their occurrence.

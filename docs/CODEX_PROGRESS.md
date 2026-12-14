@@ -1489,3 +1489,7 @@ Separated installed Windows checks onto a new hosted runner. Added same-version 
 ## 2026-12-14 — Windows 5.2 upgrade coverage
 
 Added a separate hosted Windows job for the transition from 5.2.0 to 6.0.0. Build the historical code in a clean checkout and retain the previous passing Windows evidence until upgrade checks pass.
+
+## 2026-12-14 — Android offline navigation and pairing drafts
+
+Cleared pending Android pairing credentials when their endpoint changes. Added named device tests for Arabic navigation, pairing edits, desktop drafts and offline file controls against the downloaded debug APK.

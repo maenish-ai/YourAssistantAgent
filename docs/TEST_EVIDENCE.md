@@ -1300,3 +1300,12 @@ PR #33 head 1dcce26b675abe238f755198b1186b244428c91b passed runs 49398417863, 49
 - Android Debug run 49401500210 artifact 16815315055 SHA-256 `af3dc941fc8d71b7a58d6d93945b9b6b8f638a9b53566fedb22e919a93484710`
 
 36 Linux tests passed across test_windows_upgrade_probe, test_windows_profile_probe and test_cleanup_workflow_runs. A separate Linux process using archived 001415df844579bb4a8e5e4365745ae475480396 sources created the legacy session and plaintext database. Current source verified cache removal, password prompt, migration and reopen.
+
+## 2026-12-14 — Android offline navigation and pairing drafts
+
+PR #34 head 5962377d94f3d23b3baeb21a61738fd466c841fd passed runs 49403821640, 49403821672 and 49403810693. Linux 2450 passed, 11 skipped. Main 980441075f127dd03497aed3c3f9b9c1fb6fac91 passed 45 targeted tests, both hosted downloads and Android 35 emulator startup. Windows same-version repair and upgrade from 5.2 rebuilt with current dependencies passed on PR and main, including source-level encrypted migration.
+
+- Windows run 49406945501 artifact 16817995277 SHA-256 `88b9741166c410a4b6b39c49523d229189b1bba5146aa3a6b1a87d4c93a3f2a6`
+- Android Debug run 49406945431 artifact 16816220892 SHA-256 `c0c7a751a7d51f9039e696bf227ceada81f29c68880fd2452b059dd7f3abd8f8`
+
+21 Linux tests passed across test_android_instrumentation and test_verify_uploaded_artifact. Device tests require the Android CI runner.

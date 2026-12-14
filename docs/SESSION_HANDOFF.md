@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Android offline navigation and pairing drafts
+
+[PR #34](https://github.com/maenish-ai/YourAssistantAgent/pull/34) merged at 9804410. Both Windows jobs including the rebuilt 5.2 installer upgrade passed on PR and main. Both main downloads verified and two old runs retired. Check the new Android 35 navigation and offline controls step on PR and main. Next pursue device pairing and network recovery. Physical devices, actual voice capture, live services and independent F3 review remain pending.
+
 ## 2026-12-14 — Windows 5.2 upgrade coverage
 
 [PR #33](https://github.com/maenish-ai/YourAssistantAgent/pull/33) merged at 24e5a50. Same-version Windows repair and profile verification after uninstall passed on PR and main. Retired two superseded main runs. Check the dedicated Windows 5.2 upgrade and encrypted migration job on PR and main. The old installer is rebuilt from pinned sources with current dependencies. Actual interactive migration and device acceptance, independent F3 review and live services remain open.

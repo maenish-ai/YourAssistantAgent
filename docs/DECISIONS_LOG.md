@@ -441,3 +441,7 @@ Run installation on a fresh hosted Windows machine because prior tests can popul
 ## 2026-12-14 — Windows 5.2 upgrade coverage
 
 No published 5.2 installer was available. Rebuild commit 001415df844579bb4a8e5e4365745ae475480396 using current build dependencies on a disposable hosted Windows runner with read-only repository permissions. Install only the verified current build over that installation. Keep the historical package local to the runner. Use separate source processes for synthetic profile creation and migration to avoid mixing module versions.
+
+## 2026-12-14 — Android offline navigation and pairing drafts
+
+Keep the stored Android pairing separate from the editable draft. Changing an address clears its draft token. Editing a pending manual verification invalidates its callback. Disable address autofill and saved state. Require named instrumentation completions in addition to adb process success and omit raw device output from the verification report.

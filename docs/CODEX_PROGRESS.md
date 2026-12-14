@@ -1445,3 +1445,7 @@ Added bilingual direct Word requests to github_upload_v430.py send dispatch, ui/
 ## 2026-12-14 — S3 profile reminders
 
 Added storage/reminders.py and ui/reminders.py, installed sidebar polling in ui/app.py and added tests/test_local_reminders.py. See LOCAL_REMINDERS.md for boundaries.
+
+## 2026-12-14 — S3 local count reports
+
+Extended storage/reminders.py, ui/reminders.py and tests/test_local_reminders.py with opt-in local count snapshots and change-only alerts. No network or file scanning.

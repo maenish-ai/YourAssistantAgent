@@ -397,3 +397,7 @@ Parse only an anchored conversion request with a clear body separator before att
 ## 2026-12-14 — S3 profile reminders
 
 Keep profile-local reminders independent of external action scheduling. Store one pending occurrence and consumed count per schedule. Coalesce missed intervals. Compare the displayed occurrence on acknowledgment. No automatic external writes.
+
+## 2026-12-14 — S3 local count reports
+
+Sample scheduled rule flags and due ordinary reminder counts in the same transaction after processing ordinary reminders. Exclude report rows from counts. Keep one measurement per schedule and distinguish scheduled time from actual sampling.

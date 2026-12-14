@@ -58,6 +58,10 @@ class ReminderWindow(tk.Toplevel):
         form = ttk.Frame(self)
         form.pack(fill='x', padx=10)
         form.columnconfigure(1, weight=1)
+        self.mode = ttk.Combobox(form, state='readonly', values=(
+            t('تذكير', 'Reminder'), t('تقرير أعداد المهام والتذكيرات', 'Task and reminder count report'),
+            t('تنبيه تغيّر الأعداد من الفحص الثاني', 'Count changes from the second check')))
+        self.mode.current(0)
         self.body = ttk.Entry(form, exportselection=False)
         self.start = ttk.Entry(form, exportselection=False)
         self.start.insert(0, (datetime.now().astimezone() + timedelta(hours=1)).isoformat(' ', timespec='minutes'))
@@ -67,14 +71,14 @@ class ReminderWindow(tk.Toplevel):
         self.budget = ttk.Spinbox(form, from_=1, to=365)
         self.budget.set('1')
         for i, (label, widget) in enumerate((
-                (t('النص', 'Text'), self.body), (t('البدء بتوقيت ثابت', 'Start with fixed UTC offset'), self.start),
+                (t('النوع', 'Type'), self.mode), (t('العنوان', 'Label'), self.body), (t('البدء بتوقيت ثابت', 'Start with fixed UTC offset'), self.start),
                 (t('التكرار', 'Frequency'), self.frequency), (t('عدد المرات', 'Occurrences'), self.budget))):
             ttk.Label(form, text=label).grid(row=i, column=0, sticky='w', padx=5)
             widget.grid(row=i, column=1, sticky='ew', pady=2)
         self.badge = tk.BooleanVar(self, True)
         ttk.Checkbutton(form, text=t('إظهار العدد في الشريط الجانبي', 'Show count in sidebar'),
-                        variable=self.badge).grid(row=4, column=1, sticky='w')
-        ttk.Button(form, text=t('إضافة', 'Add'), command=lambda: self.act('add')).grid(row=4, column=0)
+                        variable=self.badge).grid(row=5, column=1, sticky='w')
+        ttk.Button(form, text=t('إضافة', 'Add'), command=lambda: self.act('add')).grid(row=5, column=0)
         self.listing = tk.Listbox(self, width=86, height=8, exportselection=False)
         self.listing.pack(fill='both', expand=True, padx=10, pady=6)
         self.listing.bind('<<ListboxSelect>>', lambda _: self.describe())
@@ -96,7 +100,10 @@ class ReminderWindow(tk.Toplevel):
             self.destroy()
         else:
             self.ticks += 1
-            if self.ticks % 30 == 0 and not self.listing.curselection():
+            selected = self.listing.curselection()
+            if selected and self.rows[selected[0]]['expires'] <= self.store.clock():
+                self.describe()
+            if self.ticks % 30 == 0 and not selected:
                 self.act('refresh')
             self.after(500, self.monitor)
 
@@ -104,8 +111,17 @@ class ReminderWindow(tk.Toplevel):
         selection = self.listing.curselection()
         if selection:
             row = self.rows[selection[0]]
-            self.info.configure(text=row['body'] + '\n' + self.t('ينتهي ', 'Expires ')
-                                + stamp(row['expires'], row['offset_minutes']))
+            t = self.t
+            lines = [row['body']]
+            if row['sampled_at'] is not None and row['expires'] > self.store.clock():
+                lines.extend([
+                    t('وقت القياس ', 'Sampled ') + stamp(row['sampled_at'], row['offset_minutes']),
+                    t('مهام مفعلة ', 'Enabled rules ') + str(row['enabled_rules'])
+                    + t('، معطلة ', ', disabled ') + str(row['disabled_rules'])
+                    + t('، تذكيرات مستحقة ', ', due reminders ') + str(row['due_reminders']),
+                ])
+            lines.append(t('ينتهي ', 'Expires ') + stamp(row['expires'], row['offset_minutes']))
+            self.info.configure(text='\n'.join(lines))
 
     def act(self, action):
         t = self.t
@@ -113,7 +129,8 @@ class ReminderWindow(tk.Toplevel):
             if action == 'add':
                 first = datetime.fromisoformat(self.start.get().strip())
                 self.store.create(self.body.get(), first, period=(0, 86400, 604800)[self.frequency.current()],
-                                  budget=int(self.budget.get()), badge=self.badge.get())
+                                  budget=int(self.budget.get()), badge=self.badge.get(),
+                                  mode=('reminder', 'report', 'changes')[self.mode.current()])
                 self.body.delete(0, 'end')
             elif action != 'refresh':
                 if not self.listing.curselection():
@@ -145,7 +162,9 @@ class ReminderWindow(tk.Toplevel):
                     state = t('قادم', 'Next')
                     when = row['first_at'] + row['consumed'] * row['period']
                 date = stamp(when, row['offset_minutes']) if when is not None else ''
-                self.listing.insert('end', f"{state}  {date}  {row['body']}")
+                kind = {'reminder': '', 'report': t('تقرير', 'Report'),
+                        'changes': t('تغيّر', 'Changes')}[row['mode']]
+                self.listing.insert('end', f"{state}  {date}  {kind}  {row['body']}")
             self.update_badge()
         except _ERRORS:
             self.info.configure(text=t('تعذر التأكيد. تحقق من الموعد والعدد ثم حدّث القائمة.',

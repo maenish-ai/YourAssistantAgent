@@ -1209,3 +1209,11 @@ Linux after isolation passed 2324 tests with 11 skips. Windows 49315665490 repor
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49320957046/artifacts/16774031038) SHA256 a144330a9c48239b6524daa878ccf41a104c8481daf90ee0cc9004e025cd8002
 
 Local S3 reminder changes on this baseline passed PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short (17 passed, zero skipped). Synthetic clock, real encrypted database reopen and Tk dialog. No physical sleep test.
+
+## 2026-12-14 — S3 local count reports
+
+[PR #23](https://github.com/maenish-ai/YourAssistantAgent/pull/23) codex/cognitive-development 50f86524fed8403e7217fc42e536321a6fe04e01 passed 49324319406, 49324319353 and 49324304387. Linux full suite passed 2343 with 11 skipped. Main eb1a4dd37c7bc444d23d38618306d9c190c0b5cf passed 26 reminder, scheduling and artifact tests plus both hosted download checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49327230475/artifacts/16776077232) SHA256 94df23198d129c7277b886280b37a28ad0514f5ec8ce94f291166e712a6ca71a
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49327230582/artifacts/16775221803) SHA256 b71dc6860f0537087950249a2324aa981ad8be8364ba06896151134072331251
+
+On this baseline with S3 local count reports, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short passed 25 without skips. Includes encrypted reopen and Tk display tests.

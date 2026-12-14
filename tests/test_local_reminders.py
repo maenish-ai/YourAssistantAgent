@@ -106,7 +106,8 @@ def test_plain_database_and_naive_time_fail_closed(tmp_path, schedule):
         store.create('example', FIRST.replace(tzinfo=None))
 
 
-def test_reminder_window(schedule):
+@pytest.mark.parametrize('report', [False, True])
+def test_reminder_window(schedule, report):
     import tkinter as tk
     from yaa_lite.ui.reminders import ReminderWindow
 
@@ -118,6 +119,8 @@ def test_reminder_window(schedule):
     root.t = lambda ar, en: en
     try:
         window = ReminderWindow(root, store, lambda: None)
+        if report:
+            window.mode.current(1)
         window.body.insert(0, 'test reminder')
         window.start.delete(0, 'end')
         window.start.insert(0, FIRST.isoformat())
@@ -127,6 +130,8 @@ def test_reminder_window(schedule):
         window.act('refresh')
         assert 'Due' in window.listing.get(0)
         window.listing.selection_set(0)
+        window.describe()
+        assert ('Enabled rules 0' in window.info.cget('text')) == report
         window.act('read')
         assert 'Done' in window.listing.get(0)
     finally:
@@ -149,3 +154,92 @@ def test_old_reminder_controller_invalid_after_new_unlock(schedule):
     store.security.unlock_with_password('synthetic password')
     with pytest.raises(SecurityError):
         store.poll(details=True)
+
+
+def add_rule(store):
+    from yaa_lite.agent.legacy_smart import SmartPlan
+    return store.db.add_rule(SmartPlan(name='private rule', command_text='private command',
+                                      source_page_url='https://example.invalid/private',
+                                      run_once_at='2030-02-01T03:00:00'))
+
+
+def test_report_snapshot_is_atomic_and_excludes_reports(schedule):
+    store, now = schedule
+    token = store.create('summary', FIRST, period=DAY, budget=4, mode='report')
+    store.create('second', FIRST, mode='report')
+    store.create('silent', FIRST, badge=False)
+    rule = add_rule(store)
+    now[0] = START + 60
+    assert store.poll() == 2
+    rows = [row for row in store.poll(details=True) if row['mode'] == 'report']
+    assert len(rows) == 2
+    for row in rows:
+        assert row['due_reminders'] == row['enabled_rules'] == 1
+        assert row['disabled_rules'] == 0 and 'private' not in str(row)
+        assert row['sampled_at'] == now[0] and row['pending'] == START
+    store.db.set_rule_enabled(rule, False)
+    assert next(r for r in store.poll(details=True) if r['id'] == token)['enabled_rules'] == 1
+    now[0] += 2*DAY
+    row = next(r for r in store.poll(details=True) if r['id'] == token)
+    assert row['pending'] == START + 2*DAY and row['sampled_at'] == now[0]
+    assert (row['enabled_rules'], row['disabled_rules'], row['due_reminders']) == (0, 1, 0)
+    assert not store.acknowledge(token, START)
+
+
+def test_changes_survive_restart_skip_unchanged_and_delete(schedule):
+    store, now = schedule
+    token = store.create('alert', FIRST, period=DAY, budget=5, mode='changes')
+    now[0] = START
+    assert store.poll() == 0
+    db = store.db
+    db.close()
+    reopened = ChatDB(db.path, memory_security=store.security)
+    try:
+        resumed = Reminders(reopened, store.clock)
+        now[0] += DAY
+        assert resumed.poll() == 0
+        rule = add_rule(resumed)
+        now[0] += DAY
+        assert resumed.poll() == 1
+        now[0] += DAY
+        assert resumed.poll(details=True)[0]['pending'] == START + 2*DAY
+        assert resumed.acknowledge(token, START + 2*DAY)
+        reopened.set_rule_enabled(rule, False)
+        now[0] += DAY
+        assert resumed.poll() == 1
+        assert resumed.delete(token)
+        with reopened._connect() as con:
+            assert not con.execute('SELECT * FROM local_schedule_reports').fetchall()
+    finally:
+        reopened.close()
+
+
+def test_changes_reset_baseline_on_pause_and_clear_on_expiry(schedule):
+    store, now = schedule
+    token = store.create('changes', FIRST, period=DAY, budget=4, mode='changes')
+    now[0] = START
+    assert store.poll() == 0
+    assert store.pause(token, True)
+    add_rule(store)
+    assert store.poll(details=True)[0]['sampled_at'] is None
+    assert store.pause(token, False)
+    now[0] += DAY
+    assert store.poll() == 0
+    assert store.poll(details=True)[0]['enabled_rules'] == 1
+    now[0] += 3*DAY
+    assert store.poll(details=True)[0]['enabled_rules'] is None
+
+
+@pytest.mark.parametrize('mode', ['changes', 'external', None])
+def test_invalid_report_modes(schedule, mode):
+    store, _ = schedule
+    with pytest.raises(ValueError):
+        store.create('bad', FIRST, mode=mode)
+
+
+def test_no_report_queries_without_opt_in(schedule, monkeypatch):
+    store, now = schedule
+    monkeypatch.setattr(store, '_counts', lambda _: pytest.fail('unexpected report access'))
+    store.create('ordinary', FIRST)
+    now[0] = START
+    assert store.poll() == 1

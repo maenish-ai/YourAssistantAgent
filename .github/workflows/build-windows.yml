@@ -175,6 +175,26 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Wait for installer in this run's artifact list
+        shell: bash
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_ID: ${{ steps.upload_installer.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          [[ "$UPLOAD_ID" =~ ^[1-9][0-9]+$ ]] || exit 1
+          for attempt in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | .id' | grep -Fx "$UPLOAD_ID"; then
+              exit 0
+            fi
+            echo "Installer upload not yet visible (attempt $attempt of 12)"
+            sleep 5
+          done
+          echo "::error::Installer ID missing from the current run after bounded retries"
+          exit 1
+
       - name: Download installer artifact by ID
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

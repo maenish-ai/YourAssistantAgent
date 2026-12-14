@@ -1421,3 +1421,7 @@ Updated .github/workflows/build-windows.yml after two failed artifact lookups. V
 ## 2026-12-14 — T4 local document conversion
 
 Added capabilities/document.py, ui/document.py and chat menu entry in text_first_v300.py. Shared create-only publication with translation via capabilities/delivery.py. Added document tests and updated translation tests. See LOCAL_DOCUMENT.md.
+
+## 2026-12-14 — Bounded installer lookup
+
+Added bounded polling to .github/workflows/build-windows.yml after a repeated lookup failure. No new permissions.

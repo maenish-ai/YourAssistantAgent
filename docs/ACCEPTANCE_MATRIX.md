@@ -1272,3 +1272,7 @@ S3 partial restore acceptance covers encrypted backup, recovery, reopen, clock r
 ## 2026-12-14 — Installed Windows recovery check
 
 Hosted Windows installation requires a successful Install verified setup and test reminder recovery step. It exercises silent install, EXE hash equality, packaged startup and encrypted reminder recovery checks, silent uninstall and removal of the install directory. This leaves interactive setup, upgrade, physical hardware and independent security review open.
+
+## 2026-12-14 — Windows profile preservation
+
+The Windows reinstall and profile preservation job exercises same-version repair, installed EXE startup and separate source-level profile reads after repair and uninstall. A successful result supports silent installation on hosted Windows. It does not prove different-version migration, interactive desktop acceptance, ACL review or physical device readiness.

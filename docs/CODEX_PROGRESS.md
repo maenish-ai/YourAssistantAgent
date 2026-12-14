@@ -1481,3 +1481,7 @@ Validated actual encrypted backup and recovery through the storage and desktop i
 ## 2026-12-14 — Installed Windows recovery check
 
 Implemented a separate process for packaged reminder recovery with synthetic data. Added Windows CI installation, executable comparison, startup, recovery and removal after verifying the downloaded Setup artifact.
+
+## 2026-12-14 — Windows profile preservation
+
+Separated installed Windows checks onto a new hosted runner. Added same-version repair and verification of a synthetic encrypted profile after repair and removal. Test profile contains a bilingual session, message and pending reminder.

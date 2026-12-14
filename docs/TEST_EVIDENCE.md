@@ -1282,3 +1282,12 @@ PR #31 head e23da670a4fc3dfc562a3fc49c6e049cb003a562 passed runs 49379106081, 49
 - Android Debug run 49381287080 artifact 16803628700 SHA-256 `c9692782da151b3e400b359582cceae4e601acc948e9304c67a8f6b59024d6e8`
 
 21 Linux Xvfb tests passed in test_installed_recovery, test_entrypoints, test_restored_reminder_window, test_reminder_backup_lifecycle and test_verify_uploaded_artifact. PowerShell installation requires hosted Windows evidence.
+
+## 2026-12-14 — Windows profile preservation
+
+PR #32 head 17cf2f9c0f694ca46d4d95ac402eb00e907b29a7 passed runs 49383730693, 49383730184 and 49383717676. Linux 2430 passed and 11 skipped. Main d5ce823790faf237407cc8bec19fd95d7004676e passed 21 targeted tests, both hosted downloads and Android 35 emulator startup. The Windows installer, packaged recovery diagnostic and removal passed on PR and main.
+
+- Windows run 49386576005 artifact 16808595226 SHA-256 `5d1bc1cae30411d20cc31e115730a9f1b86b67c7f7d0b239c7b7b0297febec35`
+- Android Debug run 49386576153 artifact 16805853257 SHA-256 `e472d2d6216a1579472164924bed56cb3e8b14b87f63fd8e10823189eb4e4dcf`
+
+47 Linux tests passed across test_windows_profile_probe, test_installed_recovery, test_cleanup_workflow_runs, test_verify_uploaded_artifact and test_packaging_branding_v143.

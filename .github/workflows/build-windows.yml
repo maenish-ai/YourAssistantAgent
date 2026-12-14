@@ -27,6 +27,10 @@ jobs:
       actions: read
     runs-on: windows-latest
     timeout-minutes: 90
+    outputs:
+      installer_id: ${{ steps.upload_installer.outputs.artifact-id }}
+      setup_sha: ${{ steps.hashes.outputs.setup_sha }}
+      app_sha: ${{ steps.hashes.outputs.app_sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -158,11 +162,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Setup signing failed' }
 
       - name: Create SHA256
+        id: hashes
         shell: pwsh
         run: |
           $f = Get-ChildItem output\*.exe | Select-Object -First 1
           if (-not $f) { throw 'Installer EXE was not created' }
           $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          "setup_sha=$hash" >> $env:GITHUB_OUTPUT
+          $appHash = (Get-FileHash -LiteralPath 'dist/YourAssistantAgent/YourAssistantAgent.exe' -Algorithm SHA256).Hash
+          "app_sha=$appHash" >> $env:GITHUB_OUTPUT
           "$hash  $($f.Name)" | Set-Content ($f.FullName + '.sha256.txt')
 
       - uses: actions/upload-artifact@v7
@@ -209,10 +217,39 @@ jobs:
         shell: bash
         run: python scripts/verify_uploaded_artifact.py "output" "$RUNNER_TEMP/verify-installer"
 
+  installed_profile:
+    name: Windows reinstall and profile preservation
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install profile probe dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Download verified installer on a fresh runner
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          artifact-ids: ${{ needs.build.outputs.installer_id }}
+          path: ${{ runner.temp }}/verify-installer
+          merge-multiple: true
+          digest-mismatch: error
       - name: Install verified setup and test reminder recovery
         shell: pwsh
         timeout-minutes: 15
         env:
+          YAA_SETUP_SHA: ${{ needs.build.outputs.setup_sha }}
+          YAA_APP_SHA: ${{ needs.build.outputs.app_sha }}
           YAA_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: pwsh -NoProfile -NonInteractive -File scripts/test_installed_windows.ps1
 
@@ -244,7 +281,7 @@ jobs:
 
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates
-    needs: [build, security_audit]
+    needs: [build, installed_profile, security_audit]
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
     runs-on: ubuntu-latest
     permissions:

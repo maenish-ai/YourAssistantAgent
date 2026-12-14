@@ -199,6 +199,7 @@ def test_active_platform_runs_with_green_required_jobs_replace_old_successes():
     ]
     jobs = {
         2: [
+            {"name": "Windows reinstall and profile preservation", "status": "completed", "conclusion": "success"},
             {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
             {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
         ],
@@ -221,6 +222,7 @@ def test_active_windows_run_is_not_promoted_until_both_build_and_security_pass()
     ]
     jobs = {
         2: [
+            {"name": "Windows reinstall and profile preservation", "status": "completed", "conclusion": "success"},
             {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
             {"name": "Dependency and static security checks", "status": "completed", "conclusion": "failure"},
         ]
@@ -242,6 +244,7 @@ def test_green_active_run_on_another_branch_is_never_deleted():
     ]
     jobs = {
         1: [
+            {"name": "Windows reinstall and profile preservation", "status": "completed", "conclusion": "success"},
             {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
             {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
         ]
@@ -289,3 +292,18 @@ def test_all_active_runs_are_preserved_even_when_the_six_run_window_is_full():
     assert 7 not in {run["id"] for run in select_runs_to_delete(runs)}
 
 
+
+
+def test_preserve_previous_windows_evidence_while_reinstall_is_pending():
+    runs = [
+        _run(1, "2026-12-06T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-07T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
+    ]
+    jobs = {2: [
+        {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
+        {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
+        {"name": "Windows reinstall and profile preservation", "status": "in_progress", "conclusion": ""},
+    ]}
+    promote_active_runs_with_green_required_jobs(runs, jobs)
+    assert select_runs_to_keep(runs) == {1, 2}
+    assert select_runs_to_delete(runs) == []

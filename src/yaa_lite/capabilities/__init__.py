@@ -46,7 +46,13 @@ from .source_validation import (
 from .routing import QuotaSnapshot, ReviewedOffer, Route, RouteRequest, reserve_route
 from .source_routing import DiscoveryPolicy, Selection, SourceCheckedRouter
 
+from .translation import DeepLFreeTranslator, TranslationResult, TranslationReview, translation_secret_name
+
 __all__ = [
+    "DeepLFreeTranslator",
+    "TranslationResult",
+    "TranslationReview",
+    "translation_secret_name",
     "QuotaSnapshot",
     "DiscoveryPolicy",
     "Selection",

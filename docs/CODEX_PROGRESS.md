@@ -1402,3 +1402,6 @@ Added source_routing with shared transactional helpers from routing. Added Windo
 
 ### T2 — 2026-12-14
 Extended capabilities.routing, source_routing, read_only_fetcher and package exports. Added scoped quota readings, transaction-time expiry checks and optional discovery for translation, image generation and transcription. Added mock provider, search and redirect tests. No user task submitted.
+
+### T3 — 2026-12-14
+Added capabilities.translation, public package exports, synthetic adapter tests and the trusted controller contract. The adapter has no active UI registration or direct model access.

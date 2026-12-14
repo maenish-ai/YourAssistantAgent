@@ -354,3 +354,6 @@ Check the archive digest on the hosted runner and rehash extracted files against
 A trusted adapter must bind an external quota reading to the exact grant, provider, capability and unit. Limit age to 60 seconds and recheck inside the transaction. A decrease constrains subsequent local accounting even when the current request cannot fit. An increase cannot replenish the same grant ID. Offline accounting alone grants no external authority.
 
 A separate controller approval permits one public pricing search for an explicitly trusted publisher. The query uses a fixed category and the approved publisher domain. Up to three URL results may be checked. Page content, snippets, account information, task arguments and request tokens never supply search terms. A discovered pricing page is a review candidate only. It cannot register or execute an offer.
+
+### T3 — Translation API
+Use the documented api-free.deepl.com host only. Bind credentials to the reviewed allowance and encrypted profile. Check exact source evidence and authenticated quota before the one permitted POST. Use a stable request ID, reserve before submitting, and never retry uncertain delivery. Output is plain data. Scope is explicit Arabic/English pairs with no auto-detection or tool dispatch.

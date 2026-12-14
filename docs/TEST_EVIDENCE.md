@@ -1131,3 +1131,9 @@ On debef0f96b55ff2da777f016d612fe992fa027f8 plus changes, Linux Xvfb:
 Base cfccf669b7464b8500e4a02e67e7543834d26b70 plus patch on Linux. `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_capability*.py tests/test_source_validation.py tests/test_read_only_fetcher.py tests/test_searxng_search.py --tb=short` passed 155, failed 0, skipped 0. `python -m compileall -q src tests`, `python -m pip check` and `git diff --cached --check` passed. No live billing or provider calls.
 
 Prior main hosted verification succeeded for Windows installer artifact 16721389681 (archive SHA256 0a77c0a341e2cad2ad83ee2d93fc40bdffc3855e804a4902947a80cd5f05ddf5) and Android debug artifact 16722851631 (archive SHA256 8db63083ecace845270a4f13e6775ddebed0a49fd9ef369222beaa03e04ee018). The signed Android step was skipped.
+
+### 2026-12-14 — Translation adapter
+Base d3c1378976812514253f704a3c136a6f641bbae2 plus patch. Reviewed DeepLcom/openapi commit 2b5e50f83888960923bf7c842e75ef2dbf309e96, openapi.json Git blob f1029f7003e08ce82c3322bd3f6d9ad97f594ee2. No live service requests.
+- `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_translation_adapter.py tests/test_capability*.py tests/test_source_validation.py tests/test_read_only_fetcher.py tests/test_searxng_search.py --tb=short` — 192 passed, zero failed/skipped including six synthetic Tk dialog cases.
+- `python -m compileall -q src tests`, `python -m pip check` and `git diff --cached --check` passed.
+- Prior main downloaded files verified on their build runners. Windows artifact 16724416150 archive SHA256 6b67974df0847d47e457c1e62eb66b71e6a370bb0aacfb0e03eaf614bdf0ca44 and Android artifact 16722764095 archive SHA256 6e4a28854868d503e68ad778a1250d3f8043d7e3aa1548f4a32d4ec5b93a4733.

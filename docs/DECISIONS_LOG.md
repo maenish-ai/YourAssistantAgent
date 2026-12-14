@@ -343,3 +343,9 @@ A valid receipt chain can disagree with the local step table after interruption.
 Reconstruct a candidate goal solely for checking the authenticated v3 envelope. Keep live display approval checks separate. A newer unavailable result hides earlier success. Never expose the stored goal in history. Whole-profile rollback remains out of scope.
 
 Use a single encrypted transaction for the grant balance and opaque request digest. A crash after reservation conservatively consumes the allowance. Never retry an uncertain submission or increase a remaining grant from a stale snapshot. The reservation model assumes trusted reviewed descriptors and unique grant IDs. It does not synchronize balances across devices.
+
+### T2 — Rechecking sources
+Matching the reviewed snapshot never renews a price or a grant. Changed sources require review. The source checker caps external attempts at three per selection, checks at most six sources per offer and backs off for 60 seconds on a failed or changed source. These are local policy defaults. The controller must reuse a router for its profile and supply current consent. The offline API remains separate for offline accounting. No HTTP call holds a database lock.
+
+### CI — Download verification
+Check the archive digest on the hosted runner and rehash extracted files against original output. Use immutable upload IDs and the pinned download action. Runtime downloads from this workspace are independently subject to network policy.

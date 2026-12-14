@@ -1396,3 +1396,6 @@ Updated branch_receipt_store and text_first_v300 for owner-confirmed stopping wh
 
 ### S1/T2 — 2026-12-14
 Added latest-branch verification and a bilingual desktop action in read_branch_finalization, branch_receipt_store and text_first_v300. Added capabilities.routing, package exports, restart tests, isolated UI coverage, routing policy and rollback/concurrency tests. No provider adapter enabled.
+
+### 2026-12-14 — T2 and CI
+Added source_routing with shared transactional helpers from routing. Added Windows and Android artifact checks via scripts/verify_uploaded_artifact.py. Covered failure, rollback, timeout, changed content, invalid manifest and file sets with synthetic tests.

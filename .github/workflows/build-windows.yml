@@ -165,6 +165,7 @@ jobs:
           "$hash  $($f.Name)" | Set-Content ($f.FullName + '.sha256.txt')
 
       - uses: actions/upload-artifact@v7
+        id: upload_installer
         with:
           name: YourAssistantAgent-Windows-Setup-v6.0.0
           path: |
@@ -172,6 +173,17 @@ jobs:
             output/*.sha256.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Download installer artifact by ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.upload_installer.outputs.artifact-id }}
+          path: ${{ runner.temp }}/verify-installer
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Verify downloaded installer files
+        shell: bash
+        run: python scripts/verify_uploaded_artifact.py "output" "$RUNNER_TEMP/verify-installer"
 
   security_audit:
     name: Dependency and static security checks

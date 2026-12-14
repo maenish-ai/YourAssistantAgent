@@ -108,6 +108,16 @@ def reserve_route(db, registry: CapabilityRegistry, request: RouteRequest,
     No automatic reattempt after a reservation, even when delivery is uncertain.
     Fallback is pre-dispatch only. A fresh grant ID is required to replenish quota.
     """
+    _validate_request(request, reviews, request_id)
+    security = db._memory_security
+    if security is None or not security.unlocked or db._encrypted_store is None:
+        return None
+    generation = security.unlock_generation
+    return _reserve(db, registry, request, reviews, request_id, security, generation,
+                    lambda: datetime.now(timezone.utc) if now is None else now)
+
+
+def _validate_request(request, reviews, request_id):
     if (type(request) is not RouteRequest or type(reviews) is not tuple or len(reviews) > 16
             or type(request_id) is not str or not 1 <= len(request_id) <= 128 or not request_id.strip()
             or not _integer(request.units, 1) or not _integer(request.memory_mib)
@@ -117,19 +127,34 @@ def reserve_route(db, registry: CapabilityRegistry, request: RouteRequest,
             or any(type(value) is not str or not value for value in
                    (request.capability_id, request.input_type, request.output_type))):
         raise ValueError('Invalid route request')
-    security = db._memory_security
-    if security is None or not security.unlocked or db._encrypted_store is None:
-        return None
-    generation = security.unlock_generation
+
+
+def _tables(con):
+    con.execute('CREATE TABLE IF NOT EXISTS capability_reservations (request_hash TEXT PRIMARY KEY)')
+    con.execute('CREATE TABLE IF NOT EXISTS capability_balances (grant_hash TEXT PRIMARY KEY, '
+                'unit_hash TEXT NOT NULL, remaining INTEGER NOT NULL CHECK(remaining>=0))')
+
+
+def _balance(con, grant):
+    key = _key(grant.provider_id, grant.capability_id, grant.grant_id)
+    row = con.execute('SELECT unit_hash,remaining FROM capability_balances WHERE grant_hash=?',
+                      (key,)).fetchone()
+    available = grant.remaining_units
+    if row is not None:
+        if row[0] != _key(grant.unit) or not _integer(row[1]):
+            raise ValueError('Inconsistent grant balance')
+        available = min(available, row[1])
+    return key, available
+
+
+def _reserve(db, registry, request, reviews, request_id, security, generation, clock):
     with db._lock, db._connect() as con:
         con.execute('BEGIN IMMEDIATE')
-        instant = datetime.now(timezone.utc) if now is None else now
+        instant = clock()
         candidates, skipped = _rank(registry, request, reviews, instant)
         if not candidates:
             return None
-        con.execute('CREATE TABLE IF NOT EXISTS capability_reservations (request_hash TEXT PRIMARY KEY)')
-        con.execute('CREATE TABLE IF NOT EXISTS capability_balances (grant_hash TEXT PRIMARY KEY, '
-                    'unit_hash TEXT NOT NULL, remaining INTEGER NOT NULL CHECK(remaining>=0))')
+        _tables(con)
         token = _key(request_id)
         if con.execute('SELECT 1 FROM capability_reservations WHERE request_hash=?', (token,)).fetchone():
             return None
@@ -137,14 +162,7 @@ def reserve_route(db, registry: CapabilityRegistry, request: RouteRequest,
             grant = offer.cost.grant
             remaining = None
             if grant is not None:
-                key = _key(grant.provider_id, grant.capability_id, grant.grant_id)
-                row = con.execute('SELECT unit_hash,remaining FROM capability_balances WHERE grant_hash=?',
-                                  (key,)).fetchone()
-                available = grant.remaining_units
-                if row is not None:
-                    if row[0] != _key(grant.unit) or not _integer(row[1]):
-                        raise ValueError('Inconsistent grant balance')
-                    available = min(available, row[1])
+                key, available = _balance(con, grant)
                 if available < request.units:
                     skipped.append((offer.provider_id, 'quota'))
                     continue

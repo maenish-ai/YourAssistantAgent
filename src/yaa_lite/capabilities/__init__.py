@@ -44,8 +44,11 @@ from .source_validation import (
 )
 
 from .routing import ReviewedOffer, Route, RouteRequest, reserve_route
+from .source_routing import Selection, SourceCheckedRouter
 
 __all__ = [
+    "Selection",
+    "SourceCheckedRouter",
     "ReviewedOffer",
     "Route",
     "RouteRequest",

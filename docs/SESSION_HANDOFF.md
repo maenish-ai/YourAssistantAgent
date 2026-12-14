@@ -1399,3 +1399,9 @@ Development branch codex/cognitive-development advanced from that merge. A local
 Owner requested continued goal work and integration into main. PR #9 merged at 7c642dda0cd328defa5587bc301734fe64d95596. Its Windows 49216020763 and Android 49216020765 builds passed. GitHub reported Windows artifact 16719835924 and Android 16718492883. Independent download verification remains open.
 
 On codex/cognitive-development the new desktop history control rechecks the latest conditional read after reopening the encrypted profile. Historical results give no execution authority. T2 now ranks reviewed offers and reserves local usage in the encrypted database. No network dispatch, live pricing verification, provider billing or account actions. Next: check the current PR and live head, then connect bounded failure handling and refreshed official observations to T2 before any T3 adapter. S1 mixed-workflow acceptance, independent F3 review and device validation remain open.
+
+## 2026-12-14 — T2 source checks and platform artifact verification
+
+PR #10 merged into main at debef0f96b55ff2da777f016d612fe992fa027f8. Windows 49221308008 and Android 49221308030 passed. The cloud workspace received HTTP 403 fetching Android artifact 16720459317. New workflow steps download the exact current upload on its own runner, validate archive integrity and compare individual files with the build. This does not prove device compatibility or production signing.
+
+On codex/cognitive-development, SourceCheckedRouter is an opt-in pre-dispatch component. It limits probes and checks unchanged official content, consent, freshness, and local quota. No new service accounts, credentials, billing or live task submission. Fetch current branch and PR checks. Next verify artifact steps on hosted CI and continue T2 with independently verified service-specific quota evidence and request-time discovery. F3 review and physical platforms remain outstanding.

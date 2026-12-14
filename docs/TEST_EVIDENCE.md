@@ -1120,3 +1120,9 @@ Base 7c642dda0cd328defa5587bc301734fe64d95596 plus local changes, Linux Xvfb. In
 - `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_capability*.py tests/test_source_validation.py tests/test_searxng_search.py tests/test_read_only_fetcher.py` — 121 passed, 0 failed/skipped.
 - `PYTHONPATH=src python tools/evaluate_task_contract_baseline.py` 13/13, `python -m compileall -q src tests`, `python -m pip check`, `git diff --cached --check` passed.
 - Prior main artifact digests, GitHub API only: Windows 91ff2598a1f3616f5f7f57cccfb97ddb2a9c34e7c23fb2bac5886a6b1437dc0c and Android dabee0cd61db69d567aa8c2bd61fce4647514fc5d20bcd846a2822871d393cf5.
+
+### 2026-12-14 — T2 and artifact checks
+On debef0f96b55ff2da777f016d612fe992fa027f8 plus changes, Linux Xvfb:
+- `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_capability*.py tests/test_source_validation.py tests/test_searxng_search.py tests/test_read_only_fetcher.py --tb=short` — 136 passed, 0 failed/skipped.
+- `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_verify_uploaded_artifact.py tests/test_cleanup_workflow_runs.py tests/test_packaging_branding_v143.py tests/test_text_first_v300.py --tb=short` — 36 passed, 0 failed/skipped.
+- Prior main API metadata only: Windows artifact 16720449199 SHA256 ed002e2913a5b2bbd2a39ce90ec7ed0c0c2feb89c21f46c2621fe6d8169e3cd8, Android artifact 16720459317 SHA256 23aac81276837eed850c5e97a0a8d13dc189e056fcd539063879ffd28a8bf158. Hosted evidence required for new download steps.

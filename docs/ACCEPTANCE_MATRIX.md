@@ -1187,3 +1187,6 @@ Local tests cover the separate stop prompt, cancellation, concurrent confirmatio
 ### 2026-12-14 — S1 and T2 evidence update
 - S1 conditional reads have encrypted criterion evidence and a local history check. Restart, failure, consent revocation, modified ledger, lock changes and no fallback to older successful reads covered. This does not certify mixed writes or physical devices.
 - T2 local ranking and encrypted quota reservations tested. At most 16 reviewed offers, explicit external provider scope, deterministic pre-dispatch fallback and request deduplication. Live refresh, actual provider balances, circuit breakers and end-to-end adapter tests are outstanding.
+
+### T2 — Source checks and bounded pre-dispatch fallback
+Injected response tests cover cost expiry during refresh, duplicate requests, consent, unlock changes, altered source content or redirects, cooldown and scoped fallback. Each external offer needs current reviewed evidence. No live service balance or submission acceptance. Platform workflows now require download and comparison for uploaded APK and installer files.

@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — S3 selected file monitoring
+
+[PR #24](https://github.com/maenish-ai/YourAssistantAgent/pull/24) merged at 3a9721d. Both hosted downloads verified. [File monitoring](LOCAL_REMINDERS.md) covers one explicitly selected path per schedule. Next continue S3 scheduled research and installed desktop validation. Physical devices, live models and independent F3 review remain open.
+
 ## 2026-12-14 — S3 local count reports
 
 [PR #23](https://github.com/maenish-ai/YourAssistantAgent/pull/23) merged at eb1a4dd. Both hosted downloads verified. [Local reports](LOCAL_REMINDERS.md) cover task rule and reminder counts only. Next continue S3 scoped monitoring and scheduled research. Physical, live model and independent F3 acceptance remain open.

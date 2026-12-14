@@ -5,6 +5,7 @@ import time
 from uuid import uuid4
 
 from ..security.manager import SecurityError
+from . import file_watch
 
 
 class Reminders:
@@ -34,6 +35,9 @@ class Reminders:
                 con.execute("""CREATE TABLE IF NOT EXISTS local_schedule_reports(
                     reminder_id TEXT PRIMARY KEY, mode TEXT NOT NULL, sampled_at INTEGER,
                     enabled_rules INTEGER, disabled_rules INTEGER, due_reminders INTEGER)""")
+                con.execute("""CREATE TABLE IF NOT EXISTS local_file_watches(
+                    reminder_id TEXT PRIMARY KEY, path TEXT NOT NULL, signature TEXT,
+                    event TEXT, observed_at INTEGER)""")
                 yield con
                 if not self.active():
                     raise SecurityError('Profile changed')
@@ -47,8 +51,14 @@ class Reminders:
             (SELECT 1 FROM local_schedule_reports s WHERE s.reminder_id=r.id)""").fetchone()[0]
         return enabled, disabled, pending
 
-    def create(self, body, first, *, period=0, budget=1, grace_hours=24, badge=True, mode='reminder'):
-        if mode not in ('reminder', 'report', 'changes') or (mode == 'changes' and budget == 1):
+    def create(self, body, first, *, period=0, budget=1, grace_hours=24, badge=True, mode='reminder',
+               file=None, confirmed=False):
+        if mode == 'file':
+            if confirmed is not True or file is None:
+                raise ValueError('Explicit file selection required')
+        elif file is not None:
+            raise ValueError('Unexpected file')
+        if mode not in ('reminder', 'report', 'changes', 'file') or (mode == 'changes' and budget == 1):
             raise ValueError('Change alerts need at least two scheduled checks')
         if (type(body) is not str or len(body) > 300 or not body.strip()
                 or any(ord(c) < 32 for c in body) or type(first) is not datetime
@@ -68,6 +78,10 @@ class Reminders:
             con.execute('''INSERT INTO local_reminders
                 (id,body,first_at,offset_minutes,period,budget,expires,badge) VALUES(?,?,?,?,?,?,?,?)''',
                         (token, body.strip(), start, offset, period, budget, expires, int(badge)))
+            if mode == 'file':
+                signature = file_watch.snapshot(file)
+                con.execute('INSERT INTO local_file_watches(reminder_id,path,signature,observed_at) VALUES(?,?,?,?)',
+                            (token, str(file), signature, int(self.clock())))
             if mode != 'reminder':
                 con.execute('INSERT INTO local_schedule_reports(reminder_id,mode) VALUES(?,?)', (token, mode))
         return token
@@ -81,6 +95,8 @@ class Reminders:
             con.execute("""UPDATE local_schedule_reports SET sampled_at=NULL, enabled_rules=NULL,
                 disabled_rules=NULL, due_reminders=NULL WHERE sampled_at IS NOT NULL AND reminder_id IN
                 (SELECT id FROM local_reminders WHERE expires<=?)""", (now,))
+            con.execute("""DELETE FROM local_file_watches WHERE reminder_id IN
+                (SELECT id FROM local_reminders WHERE expires<=?)""", (now,))
             # Advance ordinary reminders first so simultaneous reports see the same inbox.
             counts = None
             rows = con.execute("""SELECT r.id,first_at,period,budget,consumed,s.mode,
@@ -92,7 +108,13 @@ class Reminders:
                 due = min(budget, 1 + (now-start)//period) if period else 1
                 if due <= consumed:
                     continue
-                if mode is not None:
+                if mode == 'file':
+                    if not self.active():
+                        raise SecurityError('Profile changed')
+                    if not file_watch.sample(con, token, now):
+                        con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
+                        continue
+                elif mode is not None:
                     if counts is None:
                         counts = self._counts(con)
                     if mode == 'changes' and tuple(previous) == counts:
@@ -108,7 +130,8 @@ class Reminders:
             if details:
                 return [dict(row) for row in con.execute("""
                     SELECT r.*,coalesce(s.mode,'reminder') AS mode,s.sampled_at,s.enabled_rules,
-                           s.disabled_rules,s.due_reminders FROM local_reminders r
+                           s.disabled_rules,s.due_reminders,w.path,w.event,w.observed_at FROM local_reminders r
+                    LEFT JOIN local_file_watches w ON w.reminder_id=r.id
                     LEFT JOIN local_schedule_reports s ON s.reminder_id=r.id
                     ORDER BY pending IS NULL, first_at, id""")]
             return con.execute('''SELECT count(*) FROM local_reminders
@@ -134,11 +157,14 @@ class Reminders:
             con.execute('UPDATE local_reminders SET paused=?,consumed=?,pending=NULL WHERE id=?',
                         (int(paused), consumed, token))
             if paused:
+                con.execute('UPDATE local_file_watches SET signature=NULL,event=NULL,observed_at=NULL WHERE reminder_id=?',
+                            (token,))
                 con.execute("""UPDATE local_schedule_reports SET sampled_at=NULL,enabled_rules=NULL,
                     disabled_rules=NULL,due_reminders=NULL WHERE reminder_id=?""", (token,))
             return True
 
     def delete(self, token):
         with self._connection() as con:
+            con.execute('DELETE FROM local_file_watches WHERE reminder_id=?', (token,))
             con.execute('DELETE FROM local_schedule_reports WHERE reminder_id=?', (token,))
             return con.execute('DELETE FROM local_reminders WHERE id=?', (token,)).rowcount == 1

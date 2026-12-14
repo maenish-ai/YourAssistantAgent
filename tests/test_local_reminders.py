@@ -243,3 +243,118 @@ def test_no_report_queries_without_opt_in(schedule, monkeypatch):
     store.create('ordinary', FIRST)
     now[0] = START
     assert store.poll() == 1
+
+
+def test_watch_file_change_loss_and_return(schedule, tmp_path):
+    store, now = schedule
+    path = tmp_path / 'ملف.txt'
+    path.write_text('original')
+    token = store.create('check', FIRST, period=DAY, budget=5, mode='file', file=path, confirmed=True)
+    now[0] = START
+    assert store.poll() == 0
+    path.write_text('updated text')
+    assert store.poll() == 0
+    now[0] += DAY
+    assert store.poll() == 1
+    row, = store.poll(details=True)
+    assert row['event'] == 'changed' and row['path'] == str(path)
+    assert store.acknowledge(token, row['pending'])
+    path.unlink()
+    now[0] += DAY
+    assert store.poll(details=True)[0]['event'] == 'unavailable'
+    assert store.acknowledge(token, now[0])
+    now[0] += DAY
+    assert store.poll() == 0
+    path.write_text('back')
+    now[0] += DAY
+    assert store.poll(details=True)[0]['event'] == 'restored'
+    now[0] += DAY
+    assert store.poll(details=True)[0]['path'] is None
+
+
+@pytest.mark.parametrize('confirmed', [False, 1, None])
+def test_no_file_probe_without_confirmation(schedule, tmp_path, monkeypatch, confirmed):
+    store, _ = schedule
+    monkeypatch.setattr('yaa_lite.storage.file_watch.snapshot', lambda _: pytest.fail('unexpected probe'))
+    with pytest.raises(ValueError):
+        store.create('test', FIRST, mode='file', file=tmp_path / 'x', confirmed=confirmed)
+
+
+def test_no_follow_or_folder_watch(schedule, tmp_path):
+    store, _ = schedule
+    with pytest.raises(ValueError):
+        store.create('test', FIRST, mode='file', file=tmp_path, confirmed=True)
+    path = tmp_path / 'target'
+    path.touch()
+    link = tmp_path / 'alias'
+    try:
+        link.symlink_to(path)
+    except OSError:
+        pytest.skip('Link creation unavailable')
+    with pytest.raises(ValueError):
+        store.create('test', FIRST, mode='file', file=link, confirmed=True)
+    assert store.poll(details=True) == []
+
+
+def test_watch_pause_delete_and_restart(schedule, tmp_path, monkeypatch):
+    store, now = schedule
+    path = tmp_path / 'private-watch-name.txt'
+    path.touch()
+    token = store.create('check', FIRST, period=DAY, budget=4, mode='file', file=path, confirmed=True)
+    db = store.db
+    db.close()
+    assert path.name.encode() not in db.path.read_bytes()
+    db = ChatDB(db.path, memory_security=store.security)
+    try:
+        store = Reminders(db, store.clock)
+        path.write_text('new')
+        now[0] = START + DAY
+        assert store.poll() == 1
+        assert store.pause(token, True)
+        monkeypatch.setattr('yaa_lite.storage.file_watch.snapshot', lambda _: pytest.fail('unexpected probe'))
+        now[0] += DAY
+        assert store.poll() == 0
+        assert store.delete(token)
+        now[0] += DAY
+        assert store.poll(details=True) == []
+        with db._connect() as con:
+            assert not con.execute('SELECT * FROM local_file_watches').fetchall()
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize('approve', [True, False])
+def test_file_confirmation_in_window(schedule, tmp_path, monkeypatch, approve):
+    import tkinter as tk
+    from yaa_lite.ui.reminders import ReminderWindow
+
+    store, now = schedule
+    path = tmp_path / 'chosen.txt'
+    path.touch()
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip('Tk unavailable')
+    root.t = lambda ar, en: en
+    prompts = []
+    monkeypatch.setattr('tkinter.filedialog.askopenfilename', lambda **kwargs: str(path))
+    monkeypatch.setattr('tkinter.messagebox.askyesno', lambda title, msg, **kw: prompts.append(msg) or approve)
+    try:
+        window = ReminderWindow(root, store, lambda: None)
+        window.mode.current(3)
+        window.body.insert(0, 'check file')
+        window.start.delete(0, 'end')
+        window.start.insert(0, FIRST.isoformat())
+        window.act('add')
+        assert len(prompts) == 1 and str(path) in prompts[0]
+        if not approve:
+            assert not store.poll(details=True)
+            return
+        path.write_text('test')
+        now[0] = START
+        window.act('refresh')
+        window.listing.selection_set(0)
+        window.describe()
+        assert 'modification time changed' in window.info.cget('text')
+    finally:
+        root.destroy()

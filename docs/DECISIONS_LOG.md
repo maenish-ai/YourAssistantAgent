@@ -401,3 +401,7 @@ Keep profile-local reminders independent of external action scheduling. Store on
 ## 2026-12-14 — S3 local count reports
 
 Sample scheduled rule flags and due ordinary reminder counts in the same transaction after processing ordinary reminders. Exclude report rows from counts. Keep one measurement per schedule and distinguish scheduled time from actual sampling.
+
+## 2026-12-14 — S3 selected file monitoring
+
+Bind each monitor to one selected path and compare size and modification time only. Reject linked paths. Distinguish unavailable from deleted. No directory traversal or content reads.

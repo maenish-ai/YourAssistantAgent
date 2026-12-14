@@ -109,6 +109,16 @@ def _concepts(tokens):
     return concepts
 
 
+def _article_form(token):
+    """Conservative Arabic article variants for reranking existing matches only."""
+    if len(token) >= 4 and re.fullmatch(r"[ء-ي]+", token):
+        for prefix in ("وال", "بال", "كال", "فال", "لل", "ال"):
+            if token.startswith(prefix) and len(token) >= len(prefix) + 4:
+                return token[len(prefix):]
+        return token
+    return None
+
+
 def rank_owner_notes(query, notes, *, limit=10):
     """Return visible active note rows ranked with BM25 and a lower-priority concept fallback."""
     if type(limit) is not int or not 1 <= limit <= 50:
@@ -122,6 +132,7 @@ def rank_owner_notes(query, notes, *, limit=10):
     query_phrase = " ".join(query_tokens)
     unique_query = tuple(dict.fromkeys(query_tokens))
     query_concepts = _concepts(unique_query)
+    arabic = {token: form for token in unique_query if (form := _article_form(token))}
     # Do not disclose an unrelated note based on a familiar word when the
     # query also specifies an unknown entity or other unrecognized constraint.
     allow_concept_only = bool(query_concepts) and all(
@@ -161,9 +172,13 @@ def rank_owner_notes(query, notes, *, limit=10):
             inverse_frequency = math.log(1.0 + (count - df + 0.5) / (df + 0.5))
             length_norm = 1.2 * (0.25 + 0.75 * length / average_length)
             score += inverse_frequency * (frequency * 2.2) / (frequency + length_norm)
-        concept_matches = len(query_concepts & _concepts(frequencies))
-        if not matched and (not allow_concept_only or concept_matches != len(query_concepts)):
+        if not matched and (not allow_concept_only or not query_concepts.issubset(_concepts(frequencies))):
             continue
+        if matched and arabic:
+            missing = {form for token, form in arabic.items() if token not in frequencies}
+            if missing:
+                variants = {_article_form(token) for token in frequencies if token not in unique_query}
+                score += 1.0 * len(missing & variants)
         score += 1.5 * matched / len(unique_query)
         # Lexical evidence always outranks a vocabulary-only match.
         if not matched:

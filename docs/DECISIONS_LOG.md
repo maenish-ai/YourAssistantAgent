@@ -385,3 +385,7 @@ Reject unrecognized PNG chunks and decode only bounded pixel data. Show both has
 ## 2026-12-14 — Local image generation controller
 
 Accept only a trusted preloaded local generator and policy. Never install from discovery. Require explicit single-image safety flags in the pipeline adapter. Keep quota debits after cancellation.
+
+## 2026-12-14 — Multilingual passage retrieval
+
+Compare lexical and local semantic retrieval with identical passage prefixes and candidate groups. Require pinned data hashes. Abort on model errors. Preserve candidate eligibility and avoid new disclosures through stemming.

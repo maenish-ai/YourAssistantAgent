@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Multilingual passage retrieval
+
+[PR #20](https://github.com/maenish-ai/YourAssistantAgent/pull/20) merged at 4fbc594. Both hosted download checks passed. [XQuAD lexical comparison](XQUAD_MEMORY.md) covers nine directions. No configured local embedding server or weights found. Hugging Face metadata returned 403. Next run the same protocol on a trusted offline model when available. F3, physical and live provider gates remain open.
+
 ## 2026-12-14 — Local image generation controller
 
 [PR #19](https://github.com/maenish-ai/YourAssistantAgent/pull/19) merged at 7e7be0a with both downloads verified. Optional [local image controller](IMAGE_DELIVERY.md) now connects a reviewed pipeline to desktop approval and delivery. No model installed. Next validate with authorized reviewed weights, real policy and hardware. Independent F3 and physical acceptance remain open.

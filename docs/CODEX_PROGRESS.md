@@ -1429,3 +1429,7 @@ Added bounded polling to .github/workflows/build-windows.yml after a repeated lo
 ## 2026-12-14 — Generated image delivery
 
 Added capabilities/image_delivery.py and ui/image_delivery.py, extended capabilities/delivery.py and covered PNG validation and desktop consent in tests/test_image_delivery.py.
+
+## 2026-12-14 — Local image generation controller
+
+Added capabilities/image_generation.py, ui/image_generation.py and tests/test_image_generation.py for reviewed local inference, separate desktop approval and PNG review.

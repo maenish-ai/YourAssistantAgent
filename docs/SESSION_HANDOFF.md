@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Local image generation controller
+
+[PR #19](https://github.com/maenish-ai/YourAssistantAgent/pull/19) merged at 7e7be0a with both downloads verified. Optional [local image controller](IMAGE_DELIVERY.md) now connects a reviewed pipeline to desktop approval and delivery. No model installed. Next validate with authorized reviewed weights, real policy and hardware. Independent F3 and physical acceptance remain open.
+
 ## 2026-12-14 — Generated image delivery
 
 PR #17 rerun failed installer download again. [PR #18](https://github.com/maenish-ai/YourAssistantAgent/pull/18) merged at 133cd3d and verified both hosted downloads. [Generated PNG review](IMAGE_DELIVERY.md) is an output stage only. Next bind to an authorized reviewed provider with a request-specific guard. Live trials, physical devices and independent F3 review remain open.

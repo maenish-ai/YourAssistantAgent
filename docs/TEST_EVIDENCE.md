@@ -1173,3 +1173,11 @@ Local conversion changes on this baseline passed PYTHONPATH=src xvfb-run -a pyth
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49290900496/artifacts/16752022923) SHA256 d266f1f572837eba18422cb3556704d7b7af9155797dd5a124cb7d7a99eb90e3
 
 On this baseline with image delivery changes, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_image_delivery.py tests/test_document_delivery.py tests/test_translation_adapter.py --tb=short passed 92 tests with zero skips using synthetic images.
+
+## 2026-12-14 — Local image generation controller
+
+[PR #19](https://github.com/maenish-ai/YourAssistantAgent/pull/19) codex/cognitive-development fb3bd6c1826166ae5747bf31c71076c2410fcbf5 passed 49293237087, 49293237109 and 49293224054. Linux full suite passed 2283 with 11 skipped. Main 7e7be0ae3d000c282a12d6536a3467297dcb314e passed 34 image and artifact checks plus both downloaded file checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49295751812/artifacts/16757810064) SHA256 96bb58107a2de0925037b0c5e1436479bc82d5f68705aa681516fa97d43dab36
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49295751572/artifacts/16754788296) SHA256 89d8ff2a00e190a2c6bb2eae35d8cf44b94d8253df15313a51d6b088b4a1b59a
+
+Local generation changes on this baseline passed PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_image_generation.py tests/test_image_delivery.py tests/test_capability_routing.py --tb=short (90 passed without skips). Synthetic generator only.

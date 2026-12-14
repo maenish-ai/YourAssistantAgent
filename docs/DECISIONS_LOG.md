@@ -381,3 +381,7 @@ Wait for exact non-expired ID in the current run before invoking the pinned down
 ## 2026-12-14 — Generated image delivery
 
 Reject unrecognized PNG chunks and decode only bounded pixel data. Show both hashes because the reviewed output excludes metadata. Do not infer prompt suitability from format checks.
+
+## 2026-12-14 — Local image generation controller
+
+Accept only a trusted preloaded local generator and policy. Never install from discovery. Require explicit single-image safety flags in the pipeline adapter. Keep quota debits after cancellation.

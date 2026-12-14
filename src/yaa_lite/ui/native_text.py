@@ -142,6 +142,9 @@ class WindowsText(tk.Frame):
             at+=utf16_length(paragraph)+1
         self._range(position+utf16_length(text));self._notify_scroll()
 
+    def edit_reset(self):
+        self._send(0x00cd)  # EM_EMPTYUNDOBUFFER
+
     def delete(self,start,end):
         self._range(0,-1);empty=self.c.create_unicode_buffer('');self._send(0x00c2,1,self.c.cast(empty,self.c.c_void_p).value);self._notify_scroll()
 

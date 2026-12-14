@@ -36,3 +36,20 @@ def goal_bound_context(tmp_path):
                 approved_goal_sha256=preview['goal_sha256'])
     yield db, raw, preview, args
     db.close()
+
+
+def pytest_exception_interact(node, call, report):
+    """Expose locations only when CI log downloads are unavailable."""
+    import os
+    import re
+    import sys
+    from pathlib import Path
+
+    if os.getenv('GITHUB_ACTIONS') != 'true':
+        return
+    entry = call.excinfo.traceback[-1]
+    filename = Path(str(entry.path)).name
+    name = node.name.split('[', 1)[0]
+    kind = call.excinfo.typename
+    if all(re.fullmatch(r'[A-Za-z0-9_.-]+', value) for value in (filename, name, kind)):
+        print(f'\n::error::{name} {kind} {filename} line {entry.lineno + 1}', file=sys.__stdout__, flush=True)

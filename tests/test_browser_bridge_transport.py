@@ -189,3 +189,33 @@ def test_bridge_without_encrypted_token_fails_closed():
         assert denied.value.code == 403
     finally:
         instance.stop()
+
+
+@pytest.mark.parametrize('decision', [False, 1, None, 'error'])
+def test_recheck_draft_permission_before_delivery(bridge, decision):
+    queued = threading.Event()
+    bridge.activity = lambda event, details: queued.set() if event == 'browser_command_queued' else None
+
+    def guard():
+        if decision == 'error':
+            raise RuntimeError('private detail')
+        return decision
+
+    with ThreadPoolExecutor() as executor:
+        work = executor.submit(bridge.execute, 'apply_chatgpt_draft', text='private', nonce='a'*32,
+                               delivery_guard=guard if decision is not None else None, timeout=3)
+        assert queued.wait(2)
+        assert request(bridge, '/next-command') == {'ok': True, 'command': None}
+        assert work.result(timeout=2) == {'ok': False, 'error': 'draft_changed'}
+    assert not bridge._delivery_guards and not bridge._commands
+
+
+def test_delivery_guard_is_never_serialized(bridge):
+    with ThreadPoolExecutor() as executor:
+        work = executor.submit(bridge.execute, 'apply_chatgpt_draft', text='draft', nonce='b'*32,
+                               delivery_guard=lambda: True, timeout=3)
+        message = next_command(bridge)
+        assert message['arguments'] == {'text': 'draft', 'nonce': 'b'*32}
+        request(bridge, '/command-result', {'id': message['id'], 'result': {'ok': True}})
+        assert work.result(timeout=2) == {'ok': True}
+    assert not bridge._delivery_guards

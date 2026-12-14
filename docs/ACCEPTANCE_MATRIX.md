@@ -1196,3 +1196,7 @@ Ranking, lower quota ceilings, expiry, concurrent debit, bounded fallback and op
 
 ### T3 — API adapter evidence
 Scoped Free translation API covered by simulated TLS responses. Negative cases include changed pricing documents, private sessions, exhausted quota, missing credentials, rotation, cancellation during connection, redirection, invalid responses, timeout, duplicate attempts and post-send revocation. No live quality or billing acceptance. The optional Tk review window is covered using synthetic requests. Trusted provider provisioning, permitted browser workflows and T4 live delivery remain open.
+
+## 2026-12-14 — T3 draft review and translation setup
+
+Partial evidence for T3 covers synthetic editor changes, expiry, replay, revocation and create-only credential races. Physical Android to Windows browser acceptance and live translation remain unverified.

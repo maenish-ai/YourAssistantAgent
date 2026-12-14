@@ -1405,3 +1405,7 @@ Extended capabilities.routing, source_routing, read_only_fetcher and package exp
 
 ### T3 — 2026-12-14
 Added capabilities.translation, public package exports, synthetic adapter tests and the trusted controller contract. The adapter has no active UI registration or direct model access.
+
+## 2026-12-14 — T3 draft review and translation setup
+
+Added Android screenshot and text confirmation, one-use browser editor binding, delivery checks and optional masked translation credential setup. Local targeted suites passed 324 tests. Hosted checks pending.

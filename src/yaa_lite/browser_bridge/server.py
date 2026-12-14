@@ -29,6 +29,8 @@ class BrowserBridge:
         self.tabs = 0
         self._lock = threading.RLock()
         self._commands: list[dict] = []
+        self._pairing_epoch = uuid.uuid4().hex
+        self._delivery_guards: dict[str, Callable[[], bool]] = {}
         self._results: dict[str, dict] = {}
         self._result_events: dict[str, threading.Event] = {}
         self._delivered_until: dict[str, float] = {}
@@ -49,10 +51,17 @@ class BrowserBridge:
             self.browser = ""
             self.tabs = 0
             self._commands.clear()
+            self._delivery_guards.clear()
+            self._pairing_epoch = uuid.uuid4().hex
             self._delivered_until.clear()
             for command_id, event in list(self._result_events.items()):
                 self._results[command_id] = {"ok": False, "error": "Browser bridge token rotated"}
                 event.set()
+
+    @property
+    def pairing_epoch(self) -> str:
+        with self._lock:
+            return self._pairing_epoch
 
     @property
     def connected(self) -> bool:
@@ -64,7 +73,7 @@ class BrowserBridge:
         return f"connected — {self.browser or 'browser'} — {self.tabs} tab(s)"
 
     def queue_command(self, action: str, **arguments) -> str:
-        if action not in {"open_url", "active_page", "extract_links", "click_text", "click_selector", "type_selector", "probe_url", "discover_facebook_groups", "facebook_session", "facebook_page_results", "open_facebook_page_result", "insert_chatgpt_draft"}:
+        if action not in {"open_url", "active_page", "extract_links", "click_text", "click_selector", "type_selector", "probe_url", "discover_facebook_groups", "facebook_session", "facebook_page_results", "open_facebook_page_result", "prepare_chatgpt_draft", "apply_chatgpt_draft"}:
             raise ValueError(f"Browser action not allowed: {action}")
         if action == "discover_facebook_groups":
             arguments["limit"] = max(1, min(int(arguments.get("limit", 500)), 1000))
@@ -77,7 +86,8 @@ class BrowserBridge:
         self.activity("browser_command_queued", f"{action}; id={cid[:8]}")
         return cid
 
-    def execute(self, action: str, timeout: float = 15.0, **arguments) -> dict:
+    def execute(self, action: str, timeout: float = 15.0, *,
+                delivery_guard: Callable[[], bool] | None = None, **arguments) -> dict:
         if not self.connected:
             raise RuntimeError("Normal browser extension is not connected")
         # Install the deadline while holding the same lock used by the HTTP
@@ -85,6 +95,8 @@ class BrowserBridge:
         with self._lock:
             cid = self.queue_command(action, **arguments)
             event = self._result_events[cid]
+            if delivery_guard is not None:
+                self._delivery_guards[cid] = delivery_guard
             duration = max(1.0, float(timeout))
             for command in self._commands:
                 if command["id"] == cid:
@@ -103,6 +115,7 @@ class BrowserBridge:
                 self._results.pop(cid, None)
                 self._result_events.pop(cid, None)
                 self._delivered_until.pop(cid, None)
+                self._delivery_guards.pop(cid, None)
 
     def start(self) -> bool:
         if self.thread and self.thread.is_alive():
@@ -168,6 +181,20 @@ class BrowserBridge:
                         bridge._commands = [c for c in bridge._commands
                                             if now < c.get("expires_at", c.get("created_at", now) + 60)]
                         cmd = bridge._commands.pop(0) if bridge._commands else None
+                        if cmd:
+                            cid = cmd["id"]
+                            guard = bridge._delivery_guards.pop(cid, None)
+                            # Never serialize callbacks. Drafts require a live check at dequeue.
+                            allowed = cmd["action"] != "apply_chatgpt_draft"
+                            if guard is not None:
+                                try:
+                                    allowed = guard() is True
+                                except Exception:
+                                    allowed = False
+                            if not allowed:
+                                bridge._results[cid] = {"ok": False, "error": "draft_changed"}
+                                bridge._result_events[cid].set()
+                                cmd = None
                         if cmd:
                             bridge._delivered_until[cmd["id"]] = cmd.get("expires_at", cmd["created_at"] + 60)
                     return self._send(200, {"ok": True, "command": cmd})
@@ -245,6 +272,15 @@ class BrowserBridge:
         return True
 
     def stop(self) -> None:
+        with self._lock:
+            self._pairing_epoch = uuid.uuid4().hex
+            self.last_seen = 0.0
+            self._commands.clear()
+            self._delivery_guards.clear()
+            self._delivered_until.clear()
+            for cid, event in self._result_events.items():
+                self._results[cid] = {"ok": False, "error": "bridge_stopped"}
+                event.set()
         if self.server:
             try:
                 self.server.shutdown(); self.server.server_close()

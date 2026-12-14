@@ -134,6 +134,10 @@ final class ApiClient {
         return request("GET", "/v1/desktop/task?id=" + query, null, null, null);
     }
 
+    JSONObject chatDraftTarget() throws ApiException {
+        return request("GET", "/v1/desktop?draft=chatgpt", null, null, null);
+    }
+
     JSONObject desktopTextStatus(String id) throws ApiException {
         return request("GET", "/v1/desktop/text?id=" + encode(id), null, null, null);
     }

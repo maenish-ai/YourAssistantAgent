@@ -443,3 +443,16 @@ def test_failed_start_releases_receipts_and_allows_retry(tmp_path):
         assert server._desktop_receipts is not None
     finally:
         server.stop()
+
+
+def test_chat_draft_preview_requires_pairing_and_desktop_access(companion):
+    server, handler = companion
+    calls = []
+    handler.check_desktop = lambda: calls.append('checked')
+    handler.prepare_chatgpt_draft = lambda: {'draft_ready': True, 'frame_id': 'bound'}
+    path = '/v1/desktop?draft=chatgpt'
+    assert request(server, path, token='wrong')[0] in (401, 403)
+    assert not calls
+    status, data, _ = request(server, path)
+    assert status == 200 and data == {'draft_ready': True, 'frame_id': 'bound'}
+    assert calls == ['checked']

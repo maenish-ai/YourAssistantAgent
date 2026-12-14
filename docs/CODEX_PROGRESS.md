@@ -1485,3 +1485,7 @@ Implemented a separate process for packaged reminder recovery with synthetic dat
 ## 2026-12-14 — Windows profile preservation
 
 Separated installed Windows checks onto a new hosted runner. Added same-version repair and verification of a synthetic encrypted profile after repair and removal. Test profile contains a bilingual session, message and pending reminder.
+
+## 2026-12-14 — Windows 5.2 upgrade coverage
+
+Added a separate hosted Windows job for the transition from 5.2.0 to 6.0.0. Build the historical code in a clean checkout and retain the previous passing Windows evidence until upgrade checks pass.

@@ -199,6 +199,7 @@ def test_active_platform_runs_with_green_required_jobs_replace_old_successes():
     ]
     jobs = {
         2: [
+            {"name": "Windows 5.2 upgrade and encrypted migration", "status": "completed", "conclusion": "success"},
             {"name": "Windows reinstall and profile preservation", "status": "completed", "conclusion": "success"},
             {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
             {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
@@ -222,6 +223,7 @@ def test_active_windows_run_is_not_promoted_until_both_build_and_security_pass()
     ]
     jobs = {
         2: [
+            {"name": "Windows 5.2 upgrade and encrypted migration", "status": "completed", "conclusion": "success"},
             {"name": "Windows reinstall and profile preservation", "status": "completed", "conclusion": "success"},
             {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
             {"name": "Dependency and static security checks", "status": "completed", "conclusion": "failure"},
@@ -244,6 +246,7 @@ def test_green_active_run_on_another_branch_is_never_deleted():
     ]
     jobs = {
         1: [
+            {"name": "Windows 5.2 upgrade and encrypted migration", "status": "completed", "conclusion": "success"},
             {"name": "Windows reinstall and profile preservation", "status": "completed", "conclusion": "success"},
             {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
             {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
@@ -303,7 +306,14 @@ def test_preserve_previous_windows_evidence_while_reinstall_is_pending():
         {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
         {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
         {"name": "Windows reinstall and profile preservation", "status": "in_progress", "conclusion": ""},
+        {"name": "Windows 5.2 upgrade and encrypted migration", "status": "completed", "conclusion": "success"},
     ]}
+    promote_active_runs_with_green_required_jobs(runs, jobs)
+    assert select_runs_to_keep(runs) == {1, 2}
+    assert select_runs_to_delete(runs) == []
+
+    jobs[2][-2].update(status="completed", conclusion="success")
+    jobs[2][-1].update(status="completed", conclusion="failure")
     promote_active_runs_with_green_required_jobs(runs, jobs)
     assert select_runs_to_keep(runs) == {1, 2}
     assert select_runs_to_delete(runs) == []

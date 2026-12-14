@@ -1291,3 +1291,12 @@ PR #32 head 17cf2f9c0f694ca46d4d95ac402eb00e907b29a7 passed runs 49383730693, 49
 - Android Debug run 49386576153 artifact 16805853257 SHA-256 `e472d2d6216a1579472164924bed56cb3e8b14b87f63fd8e10823189eb4e4dcf`
 
 47 Linux tests passed across test_windows_profile_probe, test_installed_recovery, test_cleanup_workflow_runs, test_verify_uploaded_artifact and test_packaging_branding_v143.
+
+## 2026-12-14 — Windows 5.2 upgrade coverage
+
+PR #33 head 1dcce26b675abe238f755198b1186b244428c91b passed runs 49398417863, 49398417872 and 49398404851. Linux 2443 passed, 11 skipped. Main 24e5a501e830e2f5a01f0e7f0bffdf89c0c4062b passed 47 targeted tests, both hosted downloads and Android 35 emulator startup. Windows same-version repair and synthetic profile verification after uninstall passed on PR and main.
+
+- Windows run 49401500451 artifact 16813731586 SHA-256 `fddc46f4a0044304e59a023c304f7aaaf7bb53667bc3c25b7f8776a251fd8681`
+- Android Debug run 49401500210 artifact 16815315055 SHA-256 `af3dc941fc8d71b7a58d6d93945b9b6b8f638a9b53566fedb22e919a93484710`
+
+36 Linux tests passed across test_windows_upgrade_probe, test_windows_profile_probe and test_cleanup_workflow_runs. A separate Linux process using archived 001415df844579bb4a8e5e4365745ae475480396 sources created the legacy session and plaintext database. Current source verified cache removal, password prompt, migration and reopen.

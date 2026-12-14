@@ -253,6 +253,51 @@ jobs:
           YAA_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: pwsh -NoProfile -NonInteractive -File scripts/test_installed_windows.ps1
 
+  upgrade_profile:
+    name: Windows 5.2 upgrade and encrypted migration
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out pinned 5.2.0 sources
+        uses: actions/checkout@v7
+        with:
+          ref: 001415df844579bb4a8e5e4365745ae475480396
+          path: legacy
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install build and migration dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+      - name: Install Inno Setup for legacy build
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Download verified installer on a fresh runner
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          artifact-ids: ${{ needs.build.outputs.installer_id }}
+          path: ${{ runner.temp }}/verify-installer
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Upgrade pinned 5.2 installation and verify encrypted migration
+        shell: pwsh
+        timeout-minutes: 25
+        env:
+          YAA_SETUP_SHA: ${{ needs.build.outputs.setup_sha }}
+          YAA_APP_SHA: ${{ needs.build.outputs.app_sha }}
+          YAA_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: pwsh -NoProfile -NonInteractive -File scripts/test_windows_upgrade.ps1
+
   security_audit:
     name: Dependency and static security checks
     permissions:
@@ -281,7 +326,7 @@ jobs:
 
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates
-    needs: [build, installed_profile, security_audit]
+    needs: [build, installed_profile, upgrade_profile, security_audit]
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
     runs-on: ubuntu-latest
     permissions:

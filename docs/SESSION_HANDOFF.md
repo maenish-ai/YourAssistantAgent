@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Windows 5.2 upgrade coverage
+
+[PR #33](https://github.com/maenish-ai/YourAssistantAgent/pull/33) merged at 24e5a50. Same-version Windows repair and profile verification after uninstall passed on PR and main. Retired two superseded main runs. Check the dedicated Windows 5.2 upgrade and encrypted migration job on PR and main. The old installer is rebuilt from pinned sources with current dependencies. Actual interactive migration and device acceptance, independent F3 review and live services remain open.
+
 ## 2026-12-14 — Windows profile preservation
 
 [PR #32](https://github.com/maenish-ai/YourAssistantAgent/pull/32) merged at d5ce823. Hosted Windows install, packaged startup, encrypted reminder recovery and uninstall passed on PR and main. Both main downloads verified and previous two builds retired. Check the new dedicated Windows reinstall job on PR and main for same-version repair and data preservation evidence. A different-version upgrade, physical devices, live services and independent F3 review remain pending.

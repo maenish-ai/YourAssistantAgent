@@ -10,6 +10,7 @@ from yaa_lite.capabilities import (CapabilityInterface, CapabilityProvider, Cost
                                    PrivacyImpact, PublisherTrust, ReviewedOffer, SourceKind,
                                    SourceObservation, UsageGrant)
 from yaa_lite.capabilities import translation as api
+from yaa_lite.capabilities import delivery
 
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
 HOUR = timedelta(hours=1)
@@ -421,14 +422,14 @@ def test_translation_delivery(tmp_path, monkeypatch, case):
     if case == 'unverified':
         result = replace(result, state='unverified')
     if case == 'collision':
-        token = api.uuid4()
-        monkeypatch.setattr(api, 'uuid4', lambda: token)
+        token = delivery.uuid4()
+        monkeypatch.setattr(delivery, "uuid4", lambda: token)
         existing = tmp_path / f'translation-{token.hex}.txt'
         existing.write_bytes(b'original')
     if case == 'disk':
         def fail(fd):
             raise OSError('disk full')
-        monkeypatch.setattr(api.os, 'fsync', fail)
+        monkeypatch.setattr(delivery.os, 'fsync', fail)
     with pytest.raises((ValueError, OSError)):
         api.save_translation(result, tmp_path, current=lambda: next(checks))
     assert [p.read_bytes() for p in tmp_path.iterdir()] == ([b'original'] if case == 'collision' else [])

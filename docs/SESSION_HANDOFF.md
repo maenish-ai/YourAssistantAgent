@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — T4 local document conversion
+
+[PR #16](https://github.com/maenish-ai/YourAssistantAgent/pull/16) merged at 7cd4e5e and both hosted download checks passed. T4 now includes local [plain text to Word](LOCAL_DOCUMENT.md). Next validate on Windows with Word. Image generation, live provider trials, physical acceptance and independent F3 review remain open.
+
 ## 2026-12-14 — Windows installer lookup
 
 PR #15 merged at df088de. Android download verified. Windows uploads were listed by REST but runner lookup failed twice. Verify the REST download fix on PR and main before relying on the installer.

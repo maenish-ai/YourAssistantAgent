@@ -1417,3 +1417,7 @@ Added user-initiated unencrypted translation export with readback and session re
 ## 2026-12-14 — Windows installer lookup
 
 Updated .github/workflows/build-windows.yml after two failed artifact lookups. Verify with hosted CI.
+
+## 2026-12-14 — T4 local document conversion
+
+Added capabilities/document.py, ui/document.py and chat menu entry in text_first_v300.py. Shared create-only publication with translation via capabilities/delivery.py. Added document tests and updated translation tests. See LOCAL_DOCUMENT.md.

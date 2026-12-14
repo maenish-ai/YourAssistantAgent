@@ -125,6 +125,13 @@ def _prepare_database_restore(snapshot: bytes, key: bytes) -> tuple[bool, bytes]
         raise ValueError("Damaged SQLite database in backup") from exc
 
 
+def _database_staging_file(name: str) -> bool:
+    # encrypted_sqlite._atomic_write stages unsanitized snapshots beside the
+    # live database. The backup key can also decrypt these transient copies.
+    name = name.casefold()
+    return name.startswith(".yaa-db-") and name.endswith(".tmp")
+
+
 def _zip_payload(include_attachments: bool = True, include_facebook_credentials: bool = False, *, key: bytes | None = None) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
@@ -141,6 +148,8 @@ def _zip_payload(include_attachments: bool = True, include_facebook_credentials:
             if not base.exists():
                 continue
             for p in base.rglob("*"):
+                if p.parent == base and _database_staging_file(p.name):
+                    continue
                 if (not p.is_file() or p.name.endswith(("-wal", "-shm", "-journal"))
                         or p.name.endswith(".yaa-lock")):
                     continue
@@ -267,6 +276,9 @@ def _restore_plain(plain: bytes, key: bytes) -> None:
                 raise ValueError("Unsafe path in backup")
             root = roots.get(parts[0])
             if root is None or entry.is_dir():
+                continue
+            if len(parts) == 2 and _database_staging_file(parts[1]):
+                # Older archives may carry interrupted database writes.
                 continue
             destination = root.joinpath(*parts[1:]).resolve()
             if root not in destination.parents:

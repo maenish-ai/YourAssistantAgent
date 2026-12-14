@@ -17,9 +17,19 @@ def install_reminders(app, parent):
     button = ttk.Button(parent, text=title)
     button.pack(fill='x', padx=10, pady=2)
 
+    def current_store():
+        # Refresh only the sidebar after a live restore. Existing dialogs keep
+        # their original snapshot binding and cannot act on restored rows.
+        nonlocal store
+        if not store.active() and app.db is store.db:
+            fresh = Reminders(app.db)
+            if fresh.security is store.security and fresh.epoch == store.epoch and fresh.active():
+                store = fresh
+        return store
+
     def update():
         try:
-            count = store.poll()
+            count = current_store().poll()
             button.configure(text=f'{title} ({count})' if count else title)
         except _ERRORS:
             button.configure(text=title + ' —')
@@ -29,8 +39,9 @@ def install_reminders(app, parent):
         button.after(15000, tick)
 
     def open_list():
-        if store.active():
-            ReminderWindow(app, store, update)
+        current = current_store()
+        if current.active():
+            ReminderWindow(app, current, update)
 
     button.configure(command=open_list)
     button.after(100, tick)

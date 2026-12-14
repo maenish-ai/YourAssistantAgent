@@ -1264,3 +1264,12 @@ PR #29 head fbbb41493813f995ceff4a6928c728d7d39b763b passed 49368468943, 4936846
 - Android Debug run 49371295669 artifact 16798724591 SHA-256 `6d3d6673224e6c592bd85bbfc225afd6f544e6b836109b63929d44b15a621c0a`
 
 109 tests passed together under Linux Xvfb across test_local_reminders, test_reminder_request, test_reminder_coalesced_ui and test_document_request, including migration from the prior table layout.
+
+## 2026-12-14 — Reminder recovery after live restore
+
+PR #30 head c53e15494648d80f23a30fe63529a8890dbcd762 passed runs 49373960454, 49373960187 and 49373946874. Linux suite 2419 passed and 11 skipped. Main cceb3b66d7c40eda597226423ae7b35fc68d8e3d passed 94 targeted tests, both hosted artifact download checks and Android 35 emulator startup.
+
+- Windows run 49375950110 artifact 16802154371 SHA-256 `73a6fc7e76eaf51f0e7e414902fa3c1628ef72ac95661df1ce9070f2ec85affe`
+- Android Debug run 49375949826 artifact 16802271889 SHA-256 `0b09aaab54a01edb298ed0002d65a96868a6373a5c02fe6889b1ef1304507571`
+
+103 Linux Xvfb tests passed across test_restored_reminder_window, test_reminder_backup_lifecycle, test_local_reminders, test_reminder_request, test_backup_memory_snapshot, test_backup and test_backup_db_staging.

@@ -13,10 +13,14 @@ class Reminders:
         self.db = db
         self.security = db._memory_security
         self.epoch = getattr(self.security, 'unlock_generation', None)
+        self.database = db._encrypted_store
+        self.generation = getattr(self.database, "restore_generation", None)
         self.clock = clock
 
     def active(self):
-        return (self.epoch is not None and self.db._encrypted_store is not None
+        return (self.epoch is not None and self.database is not None
+                and self.db._encrypted_store is self.database and not self.database.poisoned
+                and self.database.restore_generation == self.generation
                 and self.db._memory_security is self.security and self.security.unlocked
                 and self.security.unlock_generation == self.epoch and not self.db._closed)
 

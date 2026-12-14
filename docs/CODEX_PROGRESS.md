@@ -1473,3 +1473,7 @@ Added Arabic and English one-off reminders from the desktop composer, with local
 ## 2026-12-14 — Skipped schedule occurrences
 
 Three agents split reminder validation, desktop testing and scheduler persistence. Integrated their changes with an older database upgrade regression. Verified the PR #29 post-merge installers before retiring the previous builds.
+
+## 2026-12-14 — Reminder recovery after live restore
+
+Validated actual encrypted backup and recovery through the storage and desktop interfaces. Covered restored schedule counts, acknowledgement, paused file access and locked windows. Added live restore invalidation and excluded database staging files.

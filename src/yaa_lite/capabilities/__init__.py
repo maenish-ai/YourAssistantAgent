@@ -43,10 +43,12 @@ from .source_validation import (
     validate_source_observation,
 )
 
-from .routing import ReviewedOffer, Route, RouteRequest, reserve_route
-from .source_routing import Selection, SourceCheckedRouter
+from .routing import QuotaSnapshot, ReviewedOffer, Route, RouteRequest, reserve_route
+from .source_routing import DiscoveryPolicy, Selection, SourceCheckedRouter
 
 __all__ = [
+    "QuotaSnapshot",
+    "DiscoveryPolicy",
     "Selection",
     "SourceCheckedRouter",
     "ReviewedOffer",

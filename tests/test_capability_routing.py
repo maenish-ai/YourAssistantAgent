@@ -8,7 +8,7 @@ from yaa_lite.capabilities.registry import (
     CapabilityInterface, CapabilityProvider, CapabilityRegistry, CostEvidence, CostState,
     PrivacyImpact, UsageGrant,
 )
-from yaa_lite.capabilities.routing import ReviewedOffer, RouteRequest, reserve_route
+from yaa_lite.capabilities.routing import QuotaSnapshot, ReviewedOffer, RouteRequest, reserve_route
 from yaa_lite.capabilities.source_validation import PublisherTrust, SourceKind, SourceObservation
 
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
@@ -138,12 +138,18 @@ def test_rollback_does_not_burn_units(db):
     assert reserve(db, [offer('a')], 'two').remaining_units == 1
 
 
+def quota(provider):
+    grant = provider.cost.grant
+    return QuotaSnapshot(provider.provider_id, provider.capability_id, grant.grant_id,
+                         grant.unit, grant.remaining_units, NOW)
+
+
 class FakeSources:
     def __init__(self):
         self.calls = []
         self.failure = None
 
-    def fetch(self, url, publisher, kind, *, now):
+    def fetch(self, url, publisher, kind, *, now, is_current=None):
         self.calls.append(url)
         if self.failure:
             self.failure(url)
@@ -163,7 +169,7 @@ def select(router, db, offers, *, token='one', consent=lambda offer: True, revie
 def checked():
     from yaa_lite.capabilities import SourceCheckedRouter
     sources = FakeSources()
-    router = SourceCheckedRouter(fetcher=sources, clock=lambda: NOW)
+    router = SourceCheckedRouter(quota_reader=quota, fetcher=sources, clock=lambda: NOW)
     return router, sources
 
 
@@ -209,7 +215,7 @@ def test_circuit_breaker_and_probe_after_cooldown(db):
     from yaa_lite.capabilities import SourceCheckedRouter
     timer = [0]
     sources = FakeSources()
-    router = SourceCheckedRouter(fetcher=sources, clock=lambda: NOW, timer=lambda: timer[0])
+    router = SourceCheckedRouter(quota_reader=quota, fetcher=sources, clock=lambda: NOW, timer=lambda: timer[0])
     offers = [offer(pid, local=False) for pid in 'abcd']
 
     def fail(url):
@@ -252,7 +258,7 @@ def test_revoke_during_get_never_reserves_or_falls_back(db, checked):
 def test_expiry_during_refresh_prevents_reservation(db):
     from yaa_lite.capabilities import SourceCheckedRouter
     sources = FakeSources()
-    router = SourceCheckedRouter(fetcher=sources, clock=lambda: NOW + HOUR if len(sources.calls) == 4 else NOW)
+    router = SourceCheckedRouter(quota_reader=quota, fetcher=sources, clock=lambda: NOW + HOUR if len(sources.calls) == 4 else NOW)
     assert select(router, db, [offer('remote', local=False)]).route is None
 
 
@@ -303,7 +309,7 @@ def test_real_fetcher_uses_only_public_reviewed_urls(db):
     sources = tuple(replace(item, content_sha256=hashlib.sha256(body).hexdigest(),
                             content_length=len(body)) for item in reviewed.sources)
     extra = replace(sources[0], requested_url=BASE+'extra', final_url=BASE+'extra')
-    router = SourceCheckedRouter(fetcher=ReadOnlySourceFetcher(session_factory=Session), clock=lambda: NOW)
+    router = SourceCheckedRouter(quota_reader=quota, fetcher=ReadOnlySourceFetcher(session_factory=Session), clock=lambda: NOW)
     result = select(router, db, [provider], token='private-request',
                     reviews=(replace(reviewed, sources=(*sources, extra)),))
     assert result.route.provider_id == 'remote'
@@ -313,7 +319,7 @@ def test_real_fetcher_uses_only_public_reviewed_urls(db):
 def test_expiry_mid_fetch_stops_further_reads(db):
     from yaa_lite.capabilities import SourceCheckedRouter
     sources = FakeSources()
-    router = SourceCheckedRouter(fetcher=sources, clock=lambda: NOW + HOUR if sources.calls else NOW)
+    router = SourceCheckedRouter(quota_reader=quota, fetcher=sources, clock=lambda: NOW + HOUR if sources.calls else NOW)
     result = select(router, db, [offer('remote', local=False)])
     assert result.skipped == (('remote', 'evidence_expired'),)
     assert len(sources.calls) == 1
@@ -327,3 +333,147 @@ def test_changed_unlock_prevents_further_reads_and_debit(db, checked):
     assert len(sources.calls) == 1
     sources.failure = None
     assert select(router, db, offers).route.remaining_units == 3
+
+
+@pytest.mark.parametrize('change', [
+    {'provider_id': 'other'}, {'capability_id': 'other'}, {'grant_id': 'another'},
+    {'unit': 'tokens'}, {'remaining_units': True}, {'remaining_units': -1},
+    {'observed_at': NOW - timedelta(seconds=61)}, {'observed_at': NOW + HOUR},
+    {'observed_at': NOW.replace(tzinfo=None)},
+])
+def test_quota_requires_current_scoped_provider_evidence(db, change):
+    from yaa_lite.capabilities import SourceCheckedRouter
+    provider = offer('remote', local=False)
+    reader = lambda item: replace(quota(item), **change)
+    router = SourceCheckedRouter(fetcher=FakeSources(), quota_reader=reader, clock=lambda: NOW)
+    assert select(router, db, [provider]).skipped == (('remote', 'quota_unavailable'),)
+    assert reserve(db, [provider], request=replace(REQUEST, external_providers=('remote',))).remaining_units == 3
+
+
+def test_external_grant_needs_explicit_reader_before_any_get(db):
+    from yaa_lite.capabilities import SourceCheckedRouter
+    sources = FakeSources()
+    router = SourceCheckedRouter(fetcher=sources, clock=lambda: NOW)
+    assert select(router, db, [offer('remote', local=False)]).skipped == (('remote', 'quota_unavailable'),)
+    assert not sources.calls
+
+
+def test_minimum_balance_survives_newer_high_reading(db):
+    from yaa_lite.capabilities import SourceCheckedRouter
+    balances = iter([3, 5])
+    router = SourceCheckedRouter(fetcher=FakeSources(), clock=lambda: NOW,
+                                 quota_reader=lambda item: replace(quota(item), remaining_units=next(balances)))
+    provider = offer('remote', local=False)
+    assert select(router, db, [provider]).route.remaining_units == 1
+    assert select(router, db, [provider], token='two').skipped == (('remote', 'quota'),)
+    assert next(balances) == 5
+
+
+def test_insufficient_remote_balance_persists_and_falls_back(db):
+    from yaa_lite.capabilities import SourceCheckedRouter
+    providers = [offer(name, local=False) for name in ('a', 'b')]
+    calls = []
+
+    def reader(item):
+        calls.append(item.provider_id)
+        return replace(quota(item), remaining_units=0 if item.provider_id == 'a' else 4)
+
+    router = SourceCheckedRouter(fetcher=FakeSources(), quota_reader=reader, clock=lambda: NOW)
+    result = select(router, db, providers)
+    assert result.route.provider_id == 'b' and result.route.remaining_units == 2
+    assert result.skipped == (('a', 'quota'),)
+    assert select(router, db, providers[:1], token='two').route is None
+    assert calls == ['a', 'b']
+
+
+class Search:
+    def __init__(self):
+        self.queries = []
+
+    def search_urls(self, query, *, limit):
+        self.queries.append((query, limit))
+        return ['https://untrusted.example.test/search', BASE+'pricing', BASE+'pricing']
+
+
+def alternatives(db, router, search, offers, *, allow=lambda *_: True, request=REQUEST):
+    from yaa_lite.capabilities import DiscoveryPolicy, ReadOnlySourceDiscovery
+    provider_ids = tuple(item.provider_id for item in offers)
+    return router.select(
+        db, CapabilityRegistry(offers), replace(request, external_providers=provider_ids),
+        tuple(review(item) for item in offers), request_id='private-request',
+        authorized=lambda _: True,
+        discovery=DiscoveryPolicy(ReadOnlySourceDiscovery(search, FakeSources()), TRUST, allow),
+    )
+
+
+def test_exhaustion_searches_public_topic_without_registering_or_reserving(db, checked):
+    router, _ = checked
+    search = Search()
+    result = alternatives(db, router, search, [offer('limited', units=1)])
+    assert result.route is None and result.discovery_status == 'review_required'
+    assert len(result.candidates) == 1
+    assert result.candidates[0].final_url == BASE+'pricing'
+    assert search.queries == [('site:provider.example.test translation API pricing free quota', 3)]
+    assert alternatives(db, router, search, [offer('local')]).route.provider_id == 'local'
+    assert alternatives(db, router, search, []).discovery_status == 'duplicate'
+    assert len(search.queries) == 1
+
+
+def test_discovery_denied_or_unsupported_never_searches(db, checked):
+    router, _ = checked
+    search = Search()
+    assert alternatives(db, router, search, [], allow=lambda *_: 1).discovery_status == 'consent'
+    assert alternatives(db, router, search, [], request=replace(REQUEST, capability_id='private-text')).discovery_status == 'unsupported'
+    assert not search.queries
+
+
+def test_consent_loss_after_search_suppresses_results(db, checked):
+    router, _ = checked
+    search = Search()
+    result = alternatives(db, router, search, [], allow=lambda *_: not search.queries)
+    assert len(search.queries) == 1
+    assert result.discovery_status == 'consent' and not result.candidates
+
+
+def test_search_failure_is_redacted(db, checked):
+    router, _ = checked
+
+    class Unavailable:
+        def search_urls(self, query, *, limit):
+            raise OSError('private network message')
+
+    result = alternatives(db, router, Unavailable(), [])
+    assert result.discovery_status == 'unavailable' and 'private' not in repr(result)
+
+
+def test_snapshot_expires_while_waiting_for_commit(db):
+    from yaa_lite.capabilities import SourceCheckedRouter
+    now = [NOW]
+    read = [False]
+
+    def reader(provider):
+        read[0] = True
+        return quota(provider)
+
+    def consent(_):
+        if read[0]:
+            now[0] = NOW + timedelta(seconds=61)
+        return True
+
+    router = SourceCheckedRouter(fetcher=FakeSources(), clock=lambda: now[0], quota_reader=reader)
+    provider = offer('remote', local=False)
+    result = select(router, db, [provider], consent=consent)
+    assert result.route is None and read[0]
+    assert reserve(db, [provider], request=replace(REQUEST, external_providers=('remote',))).remaining_units == 3
+
+
+def test_no_reader_output_or_task_data_in_reason(db):
+    from yaa_lite.capabilities import SourceCheckedRouter
+
+    def unavailable(provider):
+        raise OSError('private quota account')
+
+    router = SourceCheckedRouter(fetcher=FakeSources(), clock=lambda: NOW, quota_reader=unavailable)
+    result = select(router, db, [offer('remote', local=False)])
+    assert result.skipped == (('remote', 'quota_unavailable'),)
+    assert 'private' not in repr(result)

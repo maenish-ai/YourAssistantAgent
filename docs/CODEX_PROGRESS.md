@@ -1399,3 +1399,6 @@ Added latest-branch verification and a bilingual desktop action in read_branch_f
 
 ### 2026-12-14 — T2 and CI
 Added source_routing with shared transactional helpers from routing. Added Windows and Android artifact checks via scripts/verify_uploaded_artifact.py. Covered failure, rollback, timeout, changed content, invalid manifest and file sets with synthetic tests.
+
+### T2 — 2026-12-14
+Extended capabilities.routing, source_routing, read_only_fetcher and package exports. Added scoped quota readings, transaction-time expiry checks and optional discovery for translation, image generation and transcription. Added mock provider, search and redirect tests. No user task submitted.

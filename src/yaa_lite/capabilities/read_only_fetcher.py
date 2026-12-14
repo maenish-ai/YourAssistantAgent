@@ -55,6 +55,7 @@ class ReadOnlySourceFetcher:
         kind: SourceKind,
         *,
         now: datetime | None = None,
+        is_current: Callable[[], bool] | None = None,
     ) -> SourceObservation:
         validate_publisher_trust(publisher)
         if not isinstance(kind, SourceKind):
@@ -89,6 +90,8 @@ class ReadOnlySourceFetcher:
         seen = {current}
         try:
             while True:
+                if is_current is not None and is_current() is not True:
+                    raise SourceFetchError(current, SourceRejection.MISSING_EVIDENCE)
                 try:
                     response = session.get(
                         current,
@@ -207,6 +210,7 @@ class ReadOnlySourceDiscovery:
         *,
         limit: int = 5,
         now: datetime | None = None,
+        is_current: Callable[[], bool] | None = None,
     ) -> DiscoveryReport:
         validate_publisher_trust(publisher)
         if (not isinstance(query, str) or not 3 <= len(query.strip()) <= 300
@@ -214,6 +218,8 @@ class ReadOnlySourceDiscovery:
             raise ValueError("Read-only discovery query or source kind is invalid")
         if type(limit) is not int or not 1 <= limit <= 10:
             raise ValueError("Read-only discovery limit is outside the safe bound")
+        if is_current is not None and is_current() is not True:
+            return DiscoveryReport((), ())
         candidates = self._searcher.search_urls(query.strip(), limit=limit)
         if not isinstance(candidates, (tuple, list)) or len(candidates) > limit:
             raise ValueError("Search backend returned an invalid candidate list")
@@ -224,6 +230,8 @@ class ReadOnlySourceDiscovery:
         rejected: list[tuple[str, SourceRejection]] = []
         seen: set[str] = set()
         for candidate in candidates:
+            if is_current is not None and is_current() is not True:
+                return DiscoveryReport((), ())
             if not isinstance(candidate, str):
                 rejected.append(("<invalid-candidate>", SourceRejection.INSECURE_URL))
                 continue
@@ -238,7 +246,13 @@ class ReadOnlySourceDiscovery:
                 rejected.append((candidate, SourceRejection.UNAPPROVED_DOMAIN))
                 continue
             try:
-                observations.append(self._fetcher.fetch(candidate, publisher, kind, now=now))
+                if is_current is None:
+                    observation = self._fetcher.fetch(candidate, publisher, kind, now=now)
+                else:
+                    observation = self._fetcher.fetch(candidate, publisher, kind, now=now, is_current=is_current)
+                observations.append(observation)
             except SourceFetchError as exc:
                 rejected.append((candidate, exc.reason))
+        if is_current is not None and is_current() is not True:
+            return DiscoveryReport((), ())
         return DiscoveryReport(tuple(observations), tuple(rejected))

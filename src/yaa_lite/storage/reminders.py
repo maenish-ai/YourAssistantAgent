@@ -172,6 +172,12 @@ class Reminders:
                               (token, int(paused))).fetchone()
             if not row:
                 return False
+            if not paused and con.execute("""SELECT 1 FROM local_schedule_reports s
+                    WHERE s.reminder_id=? AND (
+                    (s.mode='file' AND NOT EXISTS (SELECT 1 FROM local_file_watches WHERE reminder_id=?))
+                    OR (s.mode='search' AND NOT EXISTS (SELECT 1 FROM local_searches WHERE reminder_id=?)))""",
+                    (token, token, token)).fetchone():
+                return False
             start, period, budget, consumed = row
             now = int(self.clock())
             if now >= start:

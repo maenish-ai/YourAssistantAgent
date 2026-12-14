@@ -116,6 +116,10 @@ class ReminderWindow(tk.Toplevel):
             row = self.rows[selection[0]]
             t = self.t
             lines = [row['body']]
+            if (row['paused'] and row['mode'] in ('file', 'search')
+                    and not row['path'] and not row['search_path']):
+                lines.append(t('لم تنتقل صلاحية الملف. أنشئ جدولًا جديدًا واختر الملف من جديد.',
+                               'File access was not transferred. Add a new schedule and select the file again.'))
             if row['search_path'] and row['expires'] > self.store.clock():
                 lines.extend([row['search_path'], t('عبارة البحث ', 'Search phrase ') + row['phrase']])
                 if row['checked_at'] is not None:
@@ -188,7 +192,9 @@ class ReminderWindow(tk.Toplevel):
                     if messagebox.askyesno(self.title(), t('حذف التذكير؟', 'Delete reminder?'), parent=self):
                         self.store.delete(token)
                 elif action in ('pause', 'resume'):
-                    self.store.pause(token, action == 'pause')
+                    if not self.store.pause(token, action == 'pause') and action == 'resume':
+                        self.describe()
+                        return
             self.rows = self.store.poll(details=True)
             self.listing.delete(0, 'end')
             self.info.configure(text='')

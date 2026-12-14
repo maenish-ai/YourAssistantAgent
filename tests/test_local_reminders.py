@@ -470,3 +470,60 @@ def test_search_review_window(schedule, tmp_path, monkeypatch, approve):
         assert 'First line numbers 2' in info and 'private words' not in info
     finally:
         root.destroy()
+
+
+@pytest.mark.parametrize('legacy', [False, True])
+def test_portable_backup_never_transfers_file_access(schedule, tmp_path, monkeypatch, legacy):
+    import io
+    import zipfile
+    from yaa_lite.backup import crypto_backup
+
+    store, now = schedule
+    path = tmp_path / 'private-source-name.txt'
+    path.write_text('private-query-token')
+    options = dict(file=path, confirmed=True, period=DAY, budget=3)
+    search = store.create('search label', FIRST, mode='search', phrase='private-query-token', **options)
+    watch = store.create('watch label', FIRST, mode='file', **options)
+    ordinary = store.create('ordinary', FIRST)
+    path.write_text('private-query-token and additional text')
+    now[0] = START
+    assert store.poll() == 3
+    key = store.security.master_key()
+    if legacy:
+        with store.db._connect() as con:
+            snapshot = con.serialize()
+        assert b'private-query-token' in snapshot
+    else:
+        snapshot = crypto_backup._assistant_database_snapshot(store.db.path, key)
+        assert b'private-query-token' not in snapshot
+        assert b'private-source-name.txt' not in snapshot
+    assert store.poll() == 3
+    assert any(r['phrase'] == 'private-query-token' for r in store.poll(details=True))
+
+    target = tmp_path / 'target'
+    target.mkdir()
+    monkeypatch.setattr(crypto_backup, 'data_dir', lambda: target)
+    monkeypatch.setattr(crypto_backup, 'config_dir', lambda: target)
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, 'w') as archive:
+        archive.writestr('data/assistant.sqlite3', snapshot)
+        archive.writestr('config/security.json', b'{}')
+    crypto_backup._restore_plain(archive_bytes.getvalue(), key)
+    monkeypatch.setattr('yaa_lite.storage.file_watch.snapshot', lambda _: pytest.fail('unexpected probe'))
+    monkeypatch.setattr('yaa_lite.storage.scheduled_search.sample', lambda *a: pytest.fail('unexpected read'))
+    restored_db = ChatDB(target / 'assistant.sqlite3', memory_security=store.security)
+    try:
+        restored = Reminders(restored_db, store.clock)
+        rows = {row['id']: row for row in restored.poll(details=True)}
+        assert rows[ordinary]['pending'] == START
+        assert restored.poll() == 1
+        for token in (search, watch):
+            row = rows[token]
+            assert row['paused'] and row['pending'] is None
+            assert not row['path'] and not row['search_path'] and not row['phrase']
+            assert not restored.pause(token, False)
+        now[0] += DAY
+        assert restored.poll() == 0
+        assert restored.delete(search) and restored.delete(watch)
+    finally:
+        restored_db.close()

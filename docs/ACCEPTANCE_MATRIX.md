@@ -1252,3 +1252,7 @@ Android debug lookup failed after #25 despite later REST visibility. Retest curr
 ## 2026-12-14 — S3 scheduled local text search
 
 S3 partial local search evidence includes Arabic matching, consent, encrypted restart, pause, replacement, size, encoding and expiry. Online research and native device trials remain open.
+
+## 2026-12-14 — File consent after restore
+
+S3 backup scope tests cover legacy and new snapshots, withheld file access after restore, blocked resume, unchanged live schedules and ordinary reminder retention. Installed device restore and independent review remain open.

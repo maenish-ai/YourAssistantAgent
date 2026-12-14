@@ -84,10 +84,19 @@ class BackupView(ttk.Frame):
         self._busy=False; self.status.config(text=msg); self.refresh(local_only=True)
         if error: messagebox.showerror(self.t("خطأ","Error"),msg,parent=self)
 
+    def _confirm_restore(self, remote=False):
+        source = self.t("سيتم تنزيل نسخة Drive. ", "The Drive backup will be downloaded. ") if remote else ""
+        warning = self.t(
+            "ستُستبدل بيانات التطبيق الحالية. ستتوقف جداول مراقبة الملفات والبحث فيها. "
+            "أنشئها من جديد لاختيار الملفات ومنح الإذن. هل تتابع؟",
+            "Restore will replace current app data. File watches and file searches will be paused. "
+            "Create new schedules to select and authorize files again. Continue?")
+        return messagebox.askyesno(self.t("تأكيد الاستعادة", "Confirm restore"), source + warning, parent=self)
+
     def restore_local(self):
         path=filedialog.askopenfilename(title=self.t("اختر نسخة احتياطية","Choose backup"),filetypes=[("YAA Backup","*.yaa-backup"),("All files","*.*")])
         if not path:return
-        if not messagebox.askyesno(self.t("تأكيد الاستعادة","Confirm restore"),self.t("الاستعادة ستكتب فوق بيانات البرنامج الحالية. هل تكمل؟","Restore will replace current app data. Continue?"),parent=self):return
+        if not self._confirm_restore():return
         try:
             self.backup.restore_local_backup(Path(path)); self.status.config(text=self.t("تمت الاستعادة. أعد تشغيل البرنامج.","Restored. Restart the app."))
         except Exception as exc: messagebox.showerror(self.t("خطأ","Error"),str(exc),parent=self)
@@ -97,7 +106,7 @@ class BackupView(ttk.Frame):
         if not sel:
             messagebox.showinfo(self.t("استعادة","Restore"),self.t("اختر نسخة من قائمة Drive أولًا.","Select a Drive backup first."),parent=self);return
         rid=sel[0]
-        if not messagebox.askyesno(self.t("تأكيد الاستعادة","Confirm restore"),self.t("سيتم تنزيل النسخة واستعادة بياناتها. هل تكمل؟","Download and restore this version?"),parent=self):return
+        if not self._confirm_restore(remote=True):return
         def work():
             try:
                 try:

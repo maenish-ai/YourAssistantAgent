@@ -1238,3 +1238,11 @@ Main 7e55841d87c8250b08e5372016c19acb5ddc5840 after #25 passed Windows 493512671
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49354519443/artifacts/16789504099) SHA256 7b481b30f3f5a301ae22537ab5f85d929aec3cdd9d2c62d4f8a54e65b299b953
 
 On this baseline with S3 local search, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short passed 43 without skips. Temporary files, simulated clock and Tk with simulated picker and approval.
+
+## 2026-12-14 — File consent after restore
+
+[PR #27](https://github.com/maenish-ai/YourAssistantAgent/pull/27) codex/cognitive-development 65840f1130d845fcc1da8f8c27078048657271dc passed 49356982813, 49356982892 and 49356966066. Linux full suite passed 2369 with 11 skipped. Main 61ba3af4417090b08055a83e2f6ffaee5ca99cda passed 52 reminder, scheduling and artifact tests, Android 35 emulator startup and hosted download checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49359726627/artifacts/16794943721) SHA256 90306982a78c16ab4b2326a35d30ddf9eacc86caa7e1d2c845fa9997549d2157
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49359726990/artifacts/16793537478) SHA256 972cc77917039c128565db87218890bac2a1883e0f451eb631bc5826c74b5ff9
+
+On this baseline with file permission isolation, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_backup.py tests/test_backup_memory_snapshot.py tests/test_local_reminders.py --tb=short passed 59 without skips. Synthetic legacy and current snapshots restored into separate encrypted databases. No Drive network operation.

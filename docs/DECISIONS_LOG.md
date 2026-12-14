@@ -413,3 +413,7 @@ Use read-only Actions listing and bounded waits for Android uploads. Never subst
 ## 2026-12-14 — S3 scheduled local text search
 
 Separate local search from metadata monitoring. Require explicit approval for a file identity and literal phrase. Report line numbers and digest without persisting source lines. Defer excess searches without spending their occurrence.
+
+## 2026-12-14 — File consent after restore
+
+Treat backup portability separately from local file consent. Strip file bindings from snapshots and again before restoration. Keep paused schedule metadata and require fresh selection via Add.

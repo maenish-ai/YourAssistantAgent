@@ -1193,3 +1193,6 @@ Injected response tests cover cost expiry during refresh, duplicate requests, co
 
 ### T2 — Mocked provider evidence
 Ranking, lower quota ceilings, expiry, concurrent debit, bounded fallback and optional request-time discovery covered with synthetic sources. Tests reject incorrect scope and unit, old and future readings, duplicates, revoked consent and untrusted search domains. Disabled by default without a trusted reader and approved search configuration. Live adapter and device results remain unverified.
+
+### T3 — API adapter evidence
+Scoped Free translation API covered by simulated TLS responses. Negative cases include changed pricing documents, private sessions, exhausted quota, missing credentials, rotation, cancellation during connection, redirection, invalid responses, timeout, duplicate attempts and post-send revocation. No live quality or billing acceptance. The optional Tk review window is covered using synthetic requests. Trusted provider provisioning, permitted browser workflows and T4 live delivery remain open.

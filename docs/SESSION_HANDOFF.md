@@ -1411,3 +1411,9 @@ On codex/cognitive-development, SourceCheckedRouter is an opt-in pre-dispatch co
 PR #11 merged at cfccf669b7464b8500e4a02e67e7543834d26b70. Main Windows 49224293730 and Android 49224293704 passed including hosted installer and debug APK download verification. This supersedes the earlier hosted artifact check pending status.
 
 Branch codex/cognitive-development adds mock-tested external grant readings, consent across redirects and optional request-time pricing discovery. A quota reader is required for external grants. No public search endpoint or live account is configured. Fetch the live head and check PR and main CI. Next implement a reviewed T3 adapter and its privacy and output validation tests. Do not expose unreviewed offers to dispatch. Physical device, independent F3 and live T4 acceptance remain open.
+
+## 2026-12-14 — T3 scoped translation API
+
+PR #12 merged at d3c1378976812514253f704a3c136a6f641bbae2. Windows 49227687347 and Android 49227687414 passed including downloaded installer and debug APK checks. The next development batch introduces an opt-in DeepL API Free adapter with synthetic tests and docs/TRANSLATION_ADAPTER.md. No live account setup, translation submission, key or default provider was added.
+
+Fetch current PR and main checks. The opt-in ui.translation installer includes local confirmation, cancellation and session-isolation tests. Next review the T3 browser path and scoped provider provisioning. Keep actual submissions disabled without an independently reviewed offer, owner-authorized credential and per-text approval. Live T4, independent F3 review and physical device acceptance remain outstanding.

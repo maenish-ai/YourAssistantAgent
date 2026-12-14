@@ -1284,3 +1284,7 @@ Windows 5.2 upgrade and encrypted migration covers two installer versions in one
 ## 2026-12-14 — Android offline navigation and pairing drafts
 
 S5 Android 35 instrumentation covers unpaired screen navigation and recreation, draft endpoint changes, desktop controls and files while offline. It exercises view actions on an emulator. Physical input, paired network sessions, real microphone capture and external relay validation remain separate.
+
+## 2026-12-14 — Android pinned TLS recovery
+
+Partial S5 network coverage exercises HomeProfile, actual Android HTTPS requests, pin mismatch rejection, closed clients, a synthetic 503 and cursor continuity after reconnect. The fixture uses desktop TLS and scripted events. Real desktop sessions, physical networks, interactive pairing and relay remain separate.

@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Android pinned TLS recovery
+
+[PR #35](https://github.com/maenish-ai/YourAssistantAgent/pull/35) merged at 2c8de07. Four named Android navigation, pairing draft and offline interactions passed on PR and main, along with both Windows jobs. Two older runs retired. Check the pinned TLS instrumentation step on PR and main. Next validate the paired activity lifecycle. Real LAN, external relay, physical devices, live models and independent F3 review remain open.
+
 ## 2026-12-14 — Android offline navigation and pairing drafts
 
 [PR #34](https://github.com/maenish-ai/YourAssistantAgent/pull/34) merged at 9804410. Both Windows jobs including the rebuilt 5.2 installer upgrade passed on PR and main. Both main downloads verified and two old runs retired. Check the new Android 35 navigation and offline controls step on PR and main. Next pursue device pairing and network recovery. Physical devices, actual voice capture, live services and independent F3 review remain pending.

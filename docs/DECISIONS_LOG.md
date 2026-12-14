@@ -445,3 +445,7 @@ No published 5.2 installer was available. Rebuild commit 001415df844579bb4a8e5e4
 ## 2026-12-14 — Android offline navigation and pairing drafts
 
 Keep the stored Android pairing separate from the editable draft. Changing an address clears its draft token. Editing a pending manual verification invalidates its callback. Disable address autofill and saved state. Require named instrumentation completions in addition to adb process success and omit raw device output from the verification report.
+
+## 2026-12-14 — Android pinned TLS recovery
+
+Use adb reverse only on the disposable hosted emulator. The read-only fixture listens on loopback and returns synthetic data with no remote controls. Pass the generated public certificate digest to instrumentation and remove the forwarding rule on exit. Keep the last transient HTTP status for caller classification without echoing server content.

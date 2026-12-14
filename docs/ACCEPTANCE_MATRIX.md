@@ -1190,3 +1190,6 @@ Local tests cover the separate stop prompt, cancellation, concurrent confirmatio
 
 ### T2 — Source checks and bounded pre-dispatch fallback
 Injected response tests cover cost expiry during refresh, duplicate requests, consent, unlock changes, altered source content or redirects, cooldown and scoped fallback. Each external offer needs current reviewed evidence. No live service balance or submission acceptance. Platform workflows now require download and comparison for uploaded APK and installer files.
+
+### T2 — Mocked provider evidence
+Ranking, lower quota ceilings, expiry, concurrent debit, bounded fallback and optional request-time discovery covered with synthetic sources. Tests reject incorrect scope and unit, old and future readings, duplicates, revoked consent and untrusted search domains. Disabled by default without a trusted reader and approved search configuration. Live adapter and device results remain unverified.

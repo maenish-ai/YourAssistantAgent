@@ -1405,3 +1405,9 @@ On codex/cognitive-development the new desktop history control rechecks the late
 PR #10 merged into main at debef0f96b55ff2da777f016d612fe992fa027f8. Windows 49221308008 and Android 49221308030 passed. The cloud workspace received HTTP 403 fetching Android artifact 16720459317. New workflow steps download the exact current upload on its own runner, validate archive integrity and compare individual files with the build. This does not prove device compatibility or production signing.
 
 On codex/cognitive-development, SourceCheckedRouter is an opt-in pre-dispatch component. It limits probes and checks unchanged official content, consent, freshness, and local quota. No new service accounts, credentials, billing or live task submission. Fetch current branch and PR checks. Next verify artifact steps on hosted CI and continue T2 with independently verified service-specific quota evidence and request-time discovery. F3 review and physical platforms remain outstanding.
+
+## 2026-12-14 — T2 scoped quota and discovery
+
+PR #11 merged at cfccf669b7464b8500e4a02e67e7543834d26b70. Main Windows 49224293730 and Android 49224293704 passed including hosted installer and debug APK download verification. This supersedes the earlier hosted artifact check pending status.
+
+Branch codex/cognitive-development adds mock-tested external grant readings, consent across redirects and optional request-time pricing discovery. A quota reader is required for external grants. No public search endpoint or live account is configured. Fetch the live head and check PR and main CI. Next implement a reviewed T3 adapter and its privacy and output validation tests. Do not expose unreviewed offers to dispatch. Physical device, independent F3 and live T4 acceptance remain open.

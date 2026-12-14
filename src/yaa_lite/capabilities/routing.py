@@ -6,12 +6,12 @@ A reservation is a conservative local debit, never permission to submit data.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 
 from .registry import (
-    CapabilityInterface, CapabilityProvider, CapabilityRegistry, PrivacyImpact, evaluate_zero_cost,
+    CapabilityInterface, CapabilityProvider, CapabilityRegistry, PrivacyImpact, UsageGrant, evaluate_zero_cost,
 )
 from .source_validation import PublisherTrust, SourceObservation, validate_provider_provenance
 
@@ -24,6 +24,25 @@ class ReviewedOffer:
     memory_mib: int
     latency_ms: int
     quality_percent: int
+
+
+@dataclass(frozen=True)
+class QuotaSnapshot:
+    """One provider reading from a trusted adapter, without billing credentials."""
+    provider_id: str
+    capability_id: str
+    grant_id: str
+    unit: str
+    remaining_units: int
+    observed_at: datetime
+
+    def matches(self, grant: UsageGrant, instant: datetime) -> bool:
+        return (self.provider_id == grant.provider_id and self.capability_id == grant.capability_id
+                and self.grant_id == grant.grant_id and self.unit == grant.unit
+                and _integer(self.remaining_units)
+                and type(self.observed_at) is datetime and self.observed_at.utcoffset() is not None
+                and grant.issued_at <= self.observed_at <= instant < grant.expires_at
+                and instant - self.observed_at <= timedelta(seconds=60))
 
 
 @dataclass(frozen=True)
@@ -147,9 +166,16 @@ def _balance(con, grant):
     return key, available
 
 
-def _reserve(db, registry, request, reviews, request_id, security, generation, clock):
+def _save_balance(con, key, unit, remaining):
+    con.execute('INSERT INTO capability_balances VALUES(?,?,?) ON CONFLICT(grant_hash) '
+                'DO UPDATE SET remaining=excluded.remaining', (key, _key(unit), remaining))
+
+
+def _reserve(db, registry, request, reviews, request_id, security, generation, clock, *, snapshot=None):
     with db._lock, db._connect() as con:
         con.execute('BEGIN IMMEDIATE')
+        if db._memory_security is not security or not security.unlocked or security.unlock_generation != generation:
+            return None
         instant = clock()
         candidates, skipped = _rank(registry, request, reviews, instant)
         if not candidates:
@@ -163,12 +189,23 @@ def _reserve(db, registry, request, reviews, request_id, security, generation, c
             remaining = None
             if grant is not None:
                 key, available = _balance(con, grant)
+                if snapshot is not None:
+                    if type(snapshot) is not QuotaSnapshot or not snapshot.matches(grant, instant):
+                        return None
+                    if snapshot.remaining_units < available:
+                        available = snapshot.remaining_units
+                        # Persist a lower ceiling even when this request cannot fit.
+                        # A later stale high reading must not restore spent units.
+                        if available < request.units:
+                            _save_balance(con, key, grant.unit, available)
+                            if (db._memory_security is not security or not security.unlocked
+                                    or security.unlock_generation != generation):
+                                raise ValueError('Unlock changed during quota refresh')
                 if available < request.units:
                     skipped.append((offer.provider_id, 'quota'))
                     continue
                 remaining = available - request.units
-                con.execute('INSERT INTO capability_balances VALUES(?,?,?) ON CONFLICT(grant_hash) '
-                            'DO UPDATE SET remaining=excluded.remaining', (key, _key(grant.unit), remaining))
+                _save_balance(con, key, grant.unit, remaining)
             con.execute('INSERT INTO capability_reservations VALUES(?)', (token,))
             if db._memory_security is not security or not security.unlocked or security.unlock_generation != generation:
                 raise ValueError('Unlock changed during reservation')

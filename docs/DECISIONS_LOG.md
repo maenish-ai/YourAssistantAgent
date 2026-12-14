@@ -349,3 +349,8 @@ Matching the reviewed snapshot never renews a price or a grant. Changed sources 
 
 ### CI — Download verification
 Check the archive digest on the hosted runner and rehash extracted files against original output. Use immutable upload IDs and the pinned download action. Runtime downloads from this workspace are independently subject to network policy.
+
+### T2 — Authoritative balance and alternative discovery
+A trusted adapter must bind an external quota reading to the exact grant, provider, capability and unit. Limit age to 60 seconds and recheck inside the transaction. A decrease constrains subsequent local accounting even when the current request cannot fit. An increase cannot replenish the same grant ID. Offline accounting alone grants no external authority.
+
+A separate controller approval permits one public pricing search for an explicitly trusted publisher. The query uses a fixed category and the approved publisher domain. Up to three URL results may be checked. Page content, snippets, account information, task arguments and request tokens never supply search terms. A discovered pricing page is a review candidate only. It cannot register or execute an offer.

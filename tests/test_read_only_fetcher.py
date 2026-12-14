@@ -240,3 +240,13 @@ def test_discovery_rejects_invalid_query_limit_and_overfull_search_results():
         ReadOnlySourceDiscovery(_Searcher(["https://provider.example.test/1"] * 3), fetcher).discover(
             "docs", TRUST, SourceKind.DOCUMENTATION, limit=2
         )
+
+
+def test_consent_rechecked_before_each_redirect():
+    first = _Response(status=302, headers={'Location': '/second'})
+    session = _Session([first, _Response()])
+    with pytest.raises(SourceFetchError):
+        _fetcher(session).fetch('https://provider.example.test/docs', TRUST, SourceKind.DOCUMENTATION,
+                                now=NOW, is_current=lambda: not session.calls)
+    assert len(session.calls) == 1
+    assert first.closed and session.closed

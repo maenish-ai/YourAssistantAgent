@@ -309,6 +309,9 @@ class App(tk.Tk):
         self._nav_button(sb, self.t("⌂  الرئيسية", "⌂  Home"), lambda: self.navigate("home"), "home").pack(fill="x", padx=10, pady=2)
         self._nav_button(sb, self.t("＋  محادثة جديدة", "＋  New chat"), self.new_chat, "new").pack(fill="x", padx=10, pady=(4, 6))
 
+        from .reminders import install_reminders
+        install_reminders(self, sb)
+
         search_row = tk.Frame(sb, bg=theme.SIDEBAR)
         search_row.pack(fill="x", padx=12, pady=(0, 5))
         self.session_search_var = tk.StringVar()

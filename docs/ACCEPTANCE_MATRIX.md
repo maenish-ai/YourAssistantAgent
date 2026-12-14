@@ -1232,3 +1232,7 @@ Real public multilingual corpus evaluated with lexical ranking only. [Protocol](
 ## 2026-12-14 — Direct Word requests and recovery
 
 Partial natural-language desktop task evidence for Arabic and English text to Word. Configured Tk chat saved a reviewed DOCX and recovered from a simulated disk error. Native Windows and Word remain unverified.
+
+## 2026-12-14 — S3 profile reminders
+
+S3 partial evidence covers encrypted persistence, restart, fixed offsets, bounded repeats, stale acknowledgment, concurrent polls, pause, delete, silent mode, expiry and rollback. Real host sleep, reports, research and monitoring remain open.

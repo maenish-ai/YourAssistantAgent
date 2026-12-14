@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — S3 profile reminders
+
+[PR #22](https://github.com/maenish-ai/YourAssistantAgent/pull/22) merged at 6b008f0. Hosted Windows and Android download checks passed. [S3 local reminders](LOCAL_REMINDERS.md) add an encrypted profile inbox. Next verify installed desktop sleep/resume, then continue S3 reports and monitoring. Independent F3 review, live models and physical acceptance remain open.
+
 ## 2026-12-14 — Direct Word requests and recovery
 
 [PR #21](https://github.com/maenish-ai/YourAssistantAgent/pull/21) merged at 66123db with identical XQuAD rerun and both downloads verified. [Desktop Word requests](LOCAL_DOCUMENT.md) cover local review and retry. Next validate native Windows input, undo clearing and Word rendering. Physical, live model and independent F3 gates remain open.

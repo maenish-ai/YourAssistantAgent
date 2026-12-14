@@ -1228,3 +1228,7 @@ T4 synthetic Arabic prompt through reservation, generation callback, desktop pre
 ## 2026-12-14 — Multilingual passage retrieval
 
 Real public multilingual corpus evaluated with lexical ranking only. [Protocol](XQUAD_MEMORY.md). Model and embedding evaluation remains open.
+
+## 2026-12-14 — Direct Word requests and recovery
+
+Partial natural-language desktop task evidence for Arabic and English text to Word. Configured Tk chat saved a reviewed DOCX and recovered from a simulated disk error. Native Windows and Word remain unverified.

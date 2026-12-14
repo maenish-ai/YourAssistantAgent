@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Direct Word requests and recovery
+
+[PR #21](https://github.com/maenish-ai/YourAssistantAgent/pull/21) merged at 66123db with identical XQuAD rerun and both downloads verified. [Desktop Word requests](LOCAL_DOCUMENT.md) cover local review and retry. Next validate native Windows input, undo clearing and Word rendering. Physical, live model and independent F3 gates remain open.
+
 ## 2026-12-14 — Multilingual passage retrieval
 
 [PR #20](https://github.com/maenish-ai/YourAssistantAgent/pull/20) merged at 4fbc594. Both hosted download checks passed. [XQuAD lexical comparison](XQUAD_MEMORY.md) covers nine directions. No configured local embedding server or weights found. Hugging Face metadata returned 403. Next run the same protocol on a trusted offline model when available. F3, physical and live provider gates remain open.

@@ -1189,3 +1189,11 @@ Local generation changes on this baseline passed PYTHONPATH=src xvfb-run -a pyth
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49301288717/artifacts/16759372378) SHA256 8dd9a7815e8d8451f5e9b3f628fbdba24271eb6382dd7fd7be0564e354a5592d
 
 On this baseline with lexical reranking, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_xquad_memory.py tests/test_memory_retrieval.py tests/test_lexical_memory_evaluation.py --tb=short passed 33 without skips. [XQuAD commands and nine-direction results](XQUAD_MEMORY.md) cover 4824 rankings before and after.
+
+## 2026-12-14 — Direct Word requests and recovery
+
+[PR #21](https://github.com/maenish-ai/YourAssistantAgent/pull/21) codex/cognitive-development 328270b7ec157b2efda1b921604c104a29679805 passed 49304338900, 49304338933 and 49304327907. Linux full suite passed 2310 with 11 skipped. Main 66123db0c1904f0948a5139df98c5dee0f43b545 passed 33 retrieval tests, reproduced XQuAD report byte-for-byte and passed both hosted download checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49307528388/artifacts/16764060370) SHA256 891e0c59373db078ca4c3d2c95d4588afee8125ebd95e8ae2b03d5f0ef37d5a7
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49307521098/artifacts/16762237315) SHA256 751e4df3cdb83c104e4a9344be4ead06b002438bb5abaf1457fef70aa8d615d0
+
+On this baseline with desktop Word requests, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_document_request.py tests/test_document_delivery.py tests/test_github_upload_v430.py --tb=short passed 86 without skips under Linux Tk.

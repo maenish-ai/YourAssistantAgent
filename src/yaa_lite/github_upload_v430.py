@@ -656,8 +656,11 @@ def apply_v430_ui() -> None:
     def send(self):
         if getattr(self,'_v300_mic_active',False):
             self._v300_finish_dictation();return
-        text = self.input.get('1.0', 'end-1c').strip()
-        if is_upload_request(text):
+        from .ui.document import handle_document
+        raw = self.input.get('1.0', 'end-1c')
+        if handle_document(self, raw):
+            return
+        if is_upload_request(raw.strip()):
             return upload(self)
         return old_send(self)
 

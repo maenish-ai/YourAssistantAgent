@@ -1437,3 +1437,7 @@ Added capabilities/image_generation.py, ui/image_generation.py and tests/test_im
 ## 2026-12-14 — Multilingual passage retrieval
 
 Added tools/evaluate_xquad_memory.py and tests/test_xquad_memory.py. Updated agent/memory_retrieval.py to rerank existing lexical matches for Arabic article forms. Top-1 hits rose by 13 on 536 Arabic questions.
+
+## 2026-12-14 — Direct Word requests and recovery
+
+Added bilingual direct Word requests to github_upload_v430.py send dispatch, ui/document.py review and ui/native_text.py undo clearing. Configured ChatWindow tests in tests/test_document_request.py cover literal upload text, blocking and manual recovery.

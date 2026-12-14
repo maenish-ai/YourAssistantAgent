@@ -389,3 +389,7 @@ Accept only a trusted preloaded local generator and policy. Never install from d
 ## 2026-12-14 — Multilingual passage retrieval
 
 Compare lexical and local semantic retrieval with identical passage prefixes and candidate groups. Require pinned data hashes. Abort on model errors. Preserve candidate eligibility and avoid new disclosures through stemming.
+
+## 2026-12-14 — Direct Word requests and recovery
+
+Parse only an anchored conversion request with a clear body separator before attachment or upload routing. Preserve literal body content. Require a separate save decision. Allow manual retry after failure and disable repeat writes after success.

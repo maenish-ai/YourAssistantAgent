@@ -1,5 +1,6 @@
 """Owner-entered text only. Never read chat history or submit to a provider."""
 from pathlib import Path
+import re
 import sqlite3
 import tkinter as tk
 from tkinter import filedialog, ttk
@@ -7,6 +8,47 @@ from tkinter.scrolledtext import ScrolledText
 
 from ..capabilities.document import save_document
 from ..security.manager import SecurityError
+from ..agent.intent import normalized_command
+
+
+_REQUEST = re.compile(
+    r"(?:(?:please )?(?:convert|save|export)(?: (?:this|the)(?: text)?)? (?:to|as) (?:a )?"
+    r"(?:word|docx)(?: document| file)?|"
+    r"(?:من فضلك )?(?:حول|احفظ|صدر)(?: (?:هذا النص|النص|هالنص))? (?:الى|الي|ل|بصيغة|ك)"
+    r" *(?:ملف *)?(?:وورد|ورد|word|docx))"
+)
+
+
+def document_request(raw):
+    """Normalize only the command. The body is literal, including embedded commands."""
+    separator = re.search(r'[:：\n]', raw[:161])
+    if separator is None or not _REQUEST.fullmatch(normalized_command(raw[:separator.start()])):
+        return None
+    body = raw[separator.end():]
+    if separator.group() != '\n':
+        body = body.removeprefix(' ') if body.startswith(' ') else body.removeprefix('\n')
+    return body
+
+
+def handle_document(chat, raw):
+    body = document_request(raw)
+    if body is None:
+        return False
+    if getattr(chat, 'attachments', None):
+        chat.status.configure(text=chat.t('أزل المرفقات أولًا. التحويل للنص فقط.',
+                                          'Remove attachments first. Only typed text can be converted.'))
+    elif getattr(chat, 'busy', False) or getattr(chat, '_v300_branch_cancel', None) is not None:
+        chat.status.configure(text=chat.t('انتظر انتهاء المهمة الحالية.', 'Wait for the current task.'))
+    elif len(body) > 20000 or '\x00' in body:
+        chat.status.configure(text=chat.t('تحقق من النص وحدّ ٢٠ ألف محرف.',
+                                          'Check the text and the 20,000 character limit.'))
+    else:
+        dialog = DocumentDialog(chat)
+        if dialog.winfo_exists():
+            dialog.content.insert('1.0', body)
+            chat.input.delete('1.0', 'end')
+            chat.input.edit_reset()
+    return True
 
 
 class DocumentDialog(tk.Toplevel):
@@ -63,6 +105,7 @@ class DocumentDialog(tk.Toplevel):
             self.status.configure(text=self.chat.t('أدخل نصًا من ١ إلى ٢٠ ألف محرف.',
                                                    'Enter 1 to 20,000 characters.'))
             return
+        saved = False
         self.save.configure(state='disabled')
         self.content.configure(state='disabled')
         try:
@@ -70,7 +113,11 @@ class DocumentDialog(tk.Toplevel):
             if not folder or not self._current():
                 return
             path, digest = save_document(text, Path(folder), current=self._current)
-            self.status.configure(text=self.chat.t('حُفظ ', 'Saved ') + path.name + '\nSHA-256 ' + digest)
+            saved = True
+            message = self.chat.t('حُفظ ', 'Saved ') + path.name
+            self.status.configure(text=message + '\nSHA-256 ' + digest)
+            if hasattr(self.chat, 'status'):
+                self.chat.status.configure(text=message)
         except (ValueError, OSError, RuntimeError, tk.TclError):
             if self.winfo_exists():
                 self.status.configure(text=self.chat.t('تعذر تأكيد الحفظ.', 'Save unconfirmed.'))
@@ -78,6 +125,6 @@ class DocumentDialog(tk.Toplevel):
             if self.winfo_exists():
                 if not self._current():
                     self.destroy()
-                else:
+                elif not saved:
                     self.content.configure(state='normal')
                     self.save.configure(state='normal')

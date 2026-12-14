@@ -1197,3 +1197,5 @@ On this baseline with lexical reranking, PYTHONPATH=src xvfb-run -a python -m py
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49307521098/artifacts/16762237315) SHA256 751e4df3cdb83c104e4a9344be4ead06b002438bb5abaf1457fef70aa8d615d0
 
 On this baseline with desktop Word requests, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_document_request.py tests/test_document_delivery.py tests/test_github_upload_v430.py --tb=short passed 86 without skips under Linux Tk.
+
+PR #22 initial f0414be failed Windows test step 49310763895. The first Linux full run had 12 failures in test_smart_agent_v160.py, 2318 passes and 11 skips. Desktop bootstrap patches persisted into later unit tests. Moved the seven configured desktop cases to tests/desktop_document_cases.py under an isolated pytest interpreter. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_document_request.py tests/test_smart_agent_v160.py --tb=short passed all 27 parent tests, including the wrapper checking seven nested passes.

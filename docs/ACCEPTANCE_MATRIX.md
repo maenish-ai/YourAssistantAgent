@@ -1220,3 +1220,7 @@ A failed installer download blocks verification even if the REST listing later s
 ## 2026-12-14 — Generated image delivery
 
 T4 partial output stage and T5 malformed PNG tests. Synthetic results only. Transport, authorized live generation and Windows/Android acceptance remain open.
+
+## 2026-12-14 — Local image generation controller
+
+T4 synthetic Arabic prompt through reservation, generation callback, desktop preview and PNG save. T5 replay, cancellation, missing safety results and expired review. Live model and device acceptance remain open.

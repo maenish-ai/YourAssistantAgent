@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — File consent after restore
+
+[PR #27](https://github.com/maenish-ai/YourAssistantAgent/pull/27) merged at 61ba3af with both downloads verified. [Backup boundaries](LOCAL_REMINDERS.md) prevent portable schedules from inheriting file access. Next validate restore on installed systems. Online research, physical, live model and independent F3 gates remain open.
+
 ## 2026-12-14 — S3 scheduled local text search
 
 [PR #26](https://github.com/maenish-ai/YourAssistantAgent/pull/26) merged at c21d333 with both hosted downloads verified. [Scheduled local search](LOCAL_REMINDERS.md) covers an approved text file. Scheduled online research requires a reviewed provider and scoped authorization. Physical devices, live models and independent F3 review remain open.

@@ -1461,3 +1461,7 @@ Updated .github/workflows/build-android.yml to wait for current-run IDs for each
 ## 2026-12-14 — S3 scheduled local text search
 
 Added storage/scheduled_search.py, extended storage/reminders.py and ui/reminders.py and tested explicit content-read consent and bounded local search in tests/test_local_reminders.py.
+
+## 2026-12-14 — File consent after restore
+
+Updated backup/crypto_backup.py, storage/reminders.py, ui/reminders.py and ui/backup_view.py. Added backup and restore coverage to tests/test_local_reminders.py.

@@ -31,6 +31,20 @@ def generate_recovery_key() -> str:
     return base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
 
 
+def _remove_file_permissions(database, tables):
+    """A portable profile cannot authorize future access to files on this host."""
+    before = database.total_changes
+    if {'local_reminders', 'local_schedule_reports'} <= tables:
+        database.execute("""UPDATE local_reminders SET paused=1,pending=NULL
+            WHERE (paused<>1 OR pending IS NOT NULL) AND id IN
+            (SELECT reminder_id FROM local_schedule_reports WHERE mode IN ('file','search'))""")
+    if 'local_file_watches' in tables:
+        database.execute('DELETE FROM local_file_watches')
+    if 'local_searches' in tables:
+        database.execute('DELETE FROM local_searches')
+    return database.total_changes != before
+
+
 def _assistant_database_snapshot(path: Path, key: bytes | None = None) -> bytes:
     """Capture a fresh SQLite snapshot and exclude legacy memory without a public source."""
     with closing(sqlite3.connect(":memory:")) as snapshot:
@@ -47,6 +61,7 @@ def _assistant_database_snapshot(path: Path, key: bytes | None = None) -> bytes:
                 source.backup(snapshot)
         with snapshot:
             tables = set(row[0] for row in snapshot.execute("SELECT name FROM sqlite_master WHERE type='table'"))
+            _remove_file_permissions(snapshot, tables)
             if {"memory_items", "sessions"} <= tables:
                 memory_columns = {row[1] for row in snapshot.execute("PRAGMA table_info(memory_items)")}
                 session_columns = {row[1] for row in snapshot.execute("PRAGMA table_info(sessions)")}
@@ -81,7 +96,8 @@ def _verify_owner_note_database_key(database: sqlite3.Connection, key: bytes | N
     raise ValueError("Backup key does not match protected owner notes")
 
 
-def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> bool:
+def _prepare_database_restore(snapshot: bytes, key: bytes) -> tuple[bool, bytes]:
+    original = snapshot
     # Legacy backups copied a standalone database image with a WAL header.
     # The archived image has no WAL to recover, so read those pages in rollback mode.
     if snapshot.startswith(b"SQLite format 3\0") and snapshot[18:20] == b"\x02\x02":
@@ -97,7 +113,14 @@ def _validate_owner_note_backup(snapshot: bytes, key: bytes) -> bool:
             ).fetchone() if database.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_note_security'"
             ).fetchone() else None
-            return bool(has_key_marker)
+            tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            database.execute("PRAGMA temp_store=MEMORY")
+            with database:
+                changed = _remove_file_permissions(database, tables)
+            if changed:
+                database.execute("VACUUM")
+                return bool(has_key_marker), database.serialize()
+            return bool(has_key_marker), original
     except sqlite3.Error as exc:
         raise ValueError("Damaged SQLite database in backup") from exc
 
@@ -290,7 +313,7 @@ def _restore_plain(plain: bytes, key: bytes) -> None:
             if len(database_entries) != 1:
                 raise ValueError("Backup contains conflicting SQLite database entries")
             database_snapshot = archive.read(database_entries[0])
-            protected_marker = _validate_owner_note_backup(database_snapshot, key)
+            protected_marker, database_snapshot = _prepare_database_restore(database_snapshot, key)
             if protected_marker and not database_has_security_config:
                 raise ValueError("Protected database backup is missing its security metadata")
             database_requires_encryption = protected_marker or database_requires_encryption

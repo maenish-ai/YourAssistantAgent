@@ -31,3 +31,9 @@ Select **Search inside a local text file**. Set a label and schedule, choose **A
 Search compares NFC-normalized, case-folded text line by line. A line counts once. CSV is treated as plain text. There is no regular expression, web query, model call or command execution. Select the row to see the latest check time, matching line count, first ten line numbers and SHA-256 of the checked bytes. Line contents are not stored. The path, phrase, file identity and results reside in the encrypted profile. Pause clears results. Delete or expiry clears the search scope on deletion or the next expiry poll.
 
 Each check uses the original filesystem identity. Editors that replace files on save may require a new approval. Unavailable, oversized, invalid UTF-8, NUL-containing or replaced sources produce an unavailable result, distinct from zero matches. Each poll processes up to four due searches. Additional searches wait for later polls within the expiry window. Use only trusted local folders. Network mount detection on non-Windows systems and filesystem identity reuse are limitations. This is local text search only.
+
+## Backup and restore
+
+File permissions belong to the current installation. New backups preserve file schedule labels, timing and counters, but omit the dedicated file paths, search phrases, file identities, measurements and results. Avoid putting sensitive values in labels. The original schedules continue unchanged. Ordinary reminders and count reports keep their existing settings.
+
+Local and Drive restore also remove file permissions from earlier snapshots. This does not rewrite existing archives. Restored file schedules appear paused. Resume cannot grant file access. Use Add to choose a file and confirm a new schedule, then delete the old entry when no longer needed. This applies to app-managed backups. Raw database copies are outside the restore workflow.

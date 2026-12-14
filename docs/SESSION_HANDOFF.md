@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Windows installer lookup
+
+PR #15 merged at df088de. Android download verified. Windows uploads were listed by REST but runner lookup failed twice. Verify the REST download fix on PR and main before relying on the installer.
+
 ## 2026-12-14 — T4 translation file delivery
 
 [PR #14](https://github.com/maenish-ai/YourAssistantAgent/pull/14) merged at e21a8aa. Both hosted builds and downloaded file checks passed. T4 local translation export is under test. Next verify hosted artifacts and continue remaining T4 categories. Live tests, physical trials and independent F3 review are open.

@@ -1216,3 +1216,7 @@ T4 additional category partial evidence covers local text to DOCX conversion, fi
 ## 2026-12-14 — Bounded installer lookup
 
 A failed installer download blocks verification even if the REST listing later shows the artifact. Test delayed publication and missing IDs.
+
+## 2026-12-14 — Generated image delivery
+
+T4 partial output stage and T5 malformed PNG tests. Synthetic results only. Transport, authorized live generation and Windows/Android acceptance remain open.

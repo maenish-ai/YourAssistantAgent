@@ -1425,3 +1425,7 @@ Added capabilities/document.py, ui/document.py and chat menu entry in text_first
 ## 2026-12-14 — Bounded installer lookup
 
 Added bounded polling to .github/workflows/build-windows.yml after a repeated lookup failure. No new permissions.
+
+## 2026-12-14 — Generated image delivery
+
+Added capabilities/image_delivery.py and ui/image_delivery.py, extended capabilities/delivery.py and covered PNG validation and desktop consent in tests/test_image_delivery.py.

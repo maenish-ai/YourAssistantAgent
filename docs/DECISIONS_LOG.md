@@ -377,3 +377,7 @@ Offer offline text conversion through an empty owner-controlled editor. Keep gen
 ## 2026-12-14 — Bounded installer lookup
 
 Wait for exact non-expired ID in the current run before invoking the pinned downloader. Never fall back to a name match.
+
+## 2026-12-14 — Generated image delivery
+
+Reject unrecognized PNG chunks and decode only bounded pixel data. Show both hashes because the reviewed output excludes metadata. Do not infer prompt suitability from format checks.

@@ -1457,3 +1457,7 @@ Added storage/file_watch.py, integrated storage/reminders.py and ui/reminders.py
 ## 2026-12-14 — Android artifact visibility
 
 Updated .github/workflows/build-android.yml to wait for current-run IDs for each successful APK upload before pinned downloads.
+
+## 2026-12-14 — S3 scheduled local text search
+
+Added storage/scheduled_search.py, extended storage/reminders.py and ui/reminders.py and tested explicit content-read consent and bounded local search in tests/test_local_reminders.py.

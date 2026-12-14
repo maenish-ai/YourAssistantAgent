@@ -358,3 +358,115 @@ def test_file_confirmation_in_window(schedule, tmp_path, monkeypatch, approve):
         assert 'modification time changed' in window.info.cget('text')
     finally:
         root.destroy()
+
+
+def test_search_after_restart_and_expiry(schedule, tmp_path):
+    store, now = schedule
+    path = tmp_path / 'source.md'
+    path.write_text('سطر\nمعلومة سرية\n' + 'معلومة\n' * 12, encoding='utf-8')
+    token = store.create('index', FIRST, mode='search', file=path, phrase='معلومة',
+                         confirmed=True, period=DAY, budget=3)
+    db = store.db
+    db.close()
+    assert 'معلومة'.encode() not in db.path.read_bytes()
+    db = ChatDB(db.path, memory_security=store.security)
+    try:
+        resumed = Reminders(db, store.clock)
+        now[0] = START + DAY + 10
+        row, = resumed.poll(details=True)
+        assert row['matched'] == 13 and 'سرية' not in str(row)
+        assert row['line_numbers'] == ', '.join(map(str, range(2, 12)))
+        assert row['checked_at'] == now[0] and row['pending'] == START + DAY
+        assert resumed.acknowledge(token, row['pending'])
+        path.write_text('none', encoding='utf-8')
+        assert resumed.poll() == 0
+        now[0] += DAY
+        assert resumed.poll(details=True)[0]['matched'] == 0
+        now[0] += DAY
+        assert resumed.poll(details=True)[0]['phrase'] is None
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize('case', ['replacement', 'large', 'binary', 'encoding', 'missing'])
+def test_unsafe_search_result_is_not_zero(schedule, tmp_path, case):
+    store, now = schedule
+    path = tmp_path / 'file.txt'
+    path.write_text('data')
+    store.create('check', FIRST, mode='search', file=path, phrase='data', confirmed=True)
+    if case == 'replacement':
+        path.rename(tmp_path / 'old.txt')
+        path.write_text('data')
+    elif case == 'missing':
+        path.unlink()
+    else:
+        path.write_bytes({'large': b'x'*262145, 'encoding': b'\xff', 'binary': b'\0'}[case])
+    now[0] = START
+    row, = store.poll(details=True)
+    assert row['pending'] == START and row['matched'] is None and row['digest'] is None
+
+
+def test_search_scope_and_pause(schedule, tmp_path, monkeypatch):
+    store, now = schedule
+    file = tmp_path / 'file.txt'
+    file.write_text('text')
+    with pytest.raises(ValueError):
+        store.create('test', FIRST, file=file, mode='search', phrase='text')
+    with pytest.raises(ValueError):
+        store.create('test', FIRST, file=file, mode='file', phrase='text', confirmed=True)
+    token = store.create('test', FIRST, file=file, mode='search', phrase='text', confirmed=True)
+    assert store.pause(token, True)
+    monkeypatch.setattr('yaa_lite.storage.scheduled_search.sample', lambda *a: pytest.fail('unexpected search'))
+    now[0] = START
+    assert store.poll() == 0
+    assert store.delete(token) and store.poll(details=True) == []
+
+
+def test_search_batch_limit_preserves_deferred_schedules(schedule, tmp_path):
+    store, now = schedule
+    path = tmp_path / 'data.csv'
+    path.write_text('NAME,number')
+    for number in range(5):
+        store.create(str(number), FIRST, mode='search', file=path, confirmed=True, phrase='name')
+    now[0] = START
+    assert store.poll() == 4
+    assert store.poll() == 5
+    assert all(r['matched'] == 1 for r in store.poll(details=True))
+
+
+@pytest.mark.parametrize('approve', [True, False])
+def test_search_review_window(schedule, tmp_path, monkeypatch, approve):
+    import tkinter as tk
+    from yaa_lite.ui.reminders import ReminderWindow
+
+    store, now = schedule
+    path = tmp_path / 'source.txt'
+    path.write_text('one\nTwo private words')
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip('Tk unavailable')
+    root.t = lambda ar, en: en
+    prompts = []
+    monkeypatch.setattr('tkinter.filedialog.askopenfilename', lambda **kw: str(path))
+    monkeypatch.setattr('tkinter.simpledialog.askstring', lambda *a, **kw: 'two')
+    monkeypatch.setattr('tkinter.messagebox.askyesno', lambda title, msg, **kw: prompts.append(msg) or approve)
+    try:
+        window = ReminderWindow(root, store, lambda: None)
+        window.mode.current(4)
+        window.body.insert(0, 'check')
+        window.start.delete(0, 'end')
+        window.start.insert(0, FIRST.isoformat())
+        window.act('add')
+        assert str(path) in prompts[0] and 'two' in prompts[0] and 'scheduled local reads' in prompts[0]
+        if not approve:
+            assert store.poll(details=True) == []
+            return
+        now[0] = START
+        window.act('refresh')
+        window.listing.selection_set(0)
+        window.describe()
+        info = window.info.cget('text')
+        assert 'First line numbers 2' in info and 'private words' not in info
+    finally:
+        root.destroy()

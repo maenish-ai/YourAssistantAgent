@@ -5,7 +5,7 @@ import time
 from uuid import uuid4
 
 from ..security.manager import SecurityError
-from . import file_watch
+from . import file_watch, scheduled_search
 
 
 class Reminders:
@@ -38,6 +38,9 @@ class Reminders:
                 con.execute("""CREATE TABLE IF NOT EXISTS local_file_watches(
                     reminder_id TEXT PRIMARY KEY, path TEXT NOT NULL, signature TEXT,
                     event TEXT, observed_at INTEGER)""")
+                con.execute("""CREATE TABLE IF NOT EXISTS local_searches(
+                    reminder_id TEXT PRIMARY KEY, path TEXT NOT NULL, identity TEXT NOT NULL,
+                    phrase TEXT NOT NULL, matched INTEGER, line_numbers TEXT, digest TEXT, checked_at INTEGER)""")
                 yield con
                 if not self.active():
                     raise SecurityError('Profile changed')
@@ -52,13 +55,15 @@ class Reminders:
         return enabled, disabled, pending
 
     def create(self, body, first, *, period=0, budget=1, grace_hours=24, badge=True, mode='reminder',
-               file=None, confirmed=False):
-        if mode == 'file':
+               file=None, confirmed=False, phrase=None):
+        if mode != 'search' and phrase is not None:
+            raise ValueError('Unexpected search phrase')
+        if mode in ('file', 'search'):
             if confirmed is not True or file is None:
                 raise ValueError('Explicit file selection required')
         elif file is not None:
             raise ValueError('Unexpected file')
-        if mode not in ('reminder', 'report', 'changes', 'file') or (mode == 'changes' and budget == 1):
+        if mode not in ('reminder', 'report', 'changes', 'file', 'search') or (mode == 'changes' and budget == 1):
             raise ValueError('Change alerts need at least two scheduled checks')
         if (type(body) is not str or len(body) > 300 or not body.strip()
                 or any(ord(c) < 32 for c in body) or type(first) is not datetime
@@ -82,6 +87,10 @@ class Reminders:
                 signature = file_watch.snapshot(file)
                 con.execute('INSERT INTO local_file_watches(reminder_id,path,signature,observed_at) VALUES(?,?,?,?)',
                             (token, str(file), signature, int(self.clock())))
+            if mode == 'search':
+                identity = scheduled_search.authorize(file, phrase)
+                con.execute('INSERT INTO local_searches(reminder_id,path,identity,phrase) VALUES(?,?,?,?)',
+                            (token, str(file), identity, phrase))
             if mode != 'reminder':
                 con.execute('INSERT INTO local_schedule_reports(reminder_id,mode) VALUES(?,?)', (token, mode))
         return token
@@ -97,8 +106,11 @@ class Reminders:
                 (SELECT id FROM local_reminders WHERE expires<=?)""", (now,))
             con.execute("""DELETE FROM local_file_watches WHERE reminder_id IN
                 (SELECT id FROM local_reminders WHERE expires<=?)""", (now,))
+            con.execute("""DELETE FROM local_searches WHERE reminder_id IN
+                (SELECT id FROM local_reminders WHERE expires<=?)""", (now,))
             # Advance ordinary reminders first so simultaneous reports see the same inbox.
             counts = None
+            searches_left = 4
             rows = con.execute("""SELECT r.id,first_at,period,budget,consumed,s.mode,
                 s.enabled_rules,s.disabled_rules,s.due_reminders FROM local_reminders r
                 LEFT JOIN local_schedule_reports s ON s.reminder_id=r.id
@@ -114,6 +126,13 @@ class Reminders:
                     if not file_watch.sample(con, token, now):
                         con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
                         continue
+                elif mode == 'search':
+                    if not searches_left:
+                        continue
+                    searches_left -= 1
+                    if not self.active():
+                        raise SecurityError('Profile changed')
+                    scheduled_search.sample(con, token, now)
                 elif mode is not None:
                     if counts is None:
                         counts = self._counts(con)
@@ -130,7 +149,10 @@ class Reminders:
             if details:
                 return [dict(row) for row in con.execute("""
                     SELECT r.*,coalesce(s.mode,'reminder') AS mode,s.sampled_at,s.enabled_rules,
-                           s.disabled_rules,s.due_reminders,w.path,w.event,w.observed_at FROM local_reminders r
+                           s.disabled_rules,s.due_reminders,w.path,w.event,w.observed_at,
+                           q.path AS search_path,q.phrase,q.matched,q.line_numbers,q.digest,q.checked_at
+                    FROM local_reminders r
+                    LEFT JOIN local_searches q ON q.reminder_id=r.id
                     LEFT JOIN local_file_watches w ON w.reminder_id=r.id
                     LEFT JOIN local_schedule_reports s ON s.reminder_id=r.id
                     ORDER BY pending IS NULL, first_at, id""")]
@@ -157,6 +179,8 @@ class Reminders:
             con.execute('UPDATE local_reminders SET paused=?,consumed=?,pending=NULL WHERE id=?',
                         (int(paused), consumed, token))
             if paused:
+                con.execute("""UPDATE local_searches SET matched=NULL,line_numbers=NULL,digest=NULL,
+                    checked_at=NULL WHERE reminder_id=?""", (token,))
                 con.execute('UPDATE local_file_watches SET signature=NULL,event=NULL,observed_at=NULL WHERE reminder_id=?',
                             (token,))
                 con.execute("""UPDATE local_schedule_reports SET sampled_at=NULL,enabled_rules=NULL,
@@ -165,6 +189,7 @@ class Reminders:
 
     def delete(self, token):
         with self._connection() as con:
+            con.execute('DELETE FROM local_searches WHERE reminder_id=?', (token,))
             con.execute('DELETE FROM local_file_watches WHERE reminder_id=?', (token,))
             con.execute('DELETE FROM local_schedule_reports WHERE reminder_id=?', (token,))
             return con.execute('DELETE FROM local_reminders WHERE id=?', (token,)).rowcount == 1

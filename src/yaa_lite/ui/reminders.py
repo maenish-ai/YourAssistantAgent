@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import sqlite3
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..security.manager import SecurityError
 from ..storage.reminders import Reminders
@@ -62,7 +62,8 @@ class ReminderWindow(tk.Toplevel):
         self.mode = ttk.Combobox(form, state='readonly', values=(
             t('تذكير', 'Reminder'), t('تقرير أعداد المهام والتذكيرات', 'Task and reminder count report'),
             t('تنبيه تغيّر الأعداد من الفحص الثاني', 'Count changes from the second check'),
-            t('مراقبة حجم وتاريخ تعديل ملف', 'Watch file size and modification time')))
+            t('مراقبة حجم وتاريخ تعديل ملف', 'Watch file size and modification time'),
+            t('بحث داخل ملف نصي محلي', 'Search inside a local text file')))
         self.mode.current(0)
         self.body = ttk.Entry(form, exportselection=False)
         self.start = ttk.Entry(form, exportselection=False)
@@ -115,6 +116,18 @@ class ReminderWindow(tk.Toplevel):
             row = self.rows[selection[0]]
             t = self.t
             lines = [row['body']]
+            if row['search_path'] and row['expires'] > self.store.clock():
+                lines.extend([row['search_path'], t('عبارة البحث ', 'Search phrase ') + row['phrase']])
+                if row['checked_at'] is not None:
+                    lines.append(t('وقت الفحص ', 'Checked ') + stamp(row['checked_at'], row['offset_minutes']))
+                    if row['matched'] is None:
+                        lines.append(t('تعذّر فحص الملف الأصلي. تحقق من المسار والحجم والترميز.',
+                                       'Cannot check original file. Verify path, size and encoding.'))
+                    else:
+                        lines.append(t('عدد الأسطر المطابقة ', 'Matching lines ') + str(row['matched']))
+                        if row['line_numbers']:
+                            lines.append(t('أول أرقام الأسطر ', 'First line numbers ') + row['line_numbers'])
+                        lines.append('SHA-256 ' + row['digest'])
             if row['path'] and row['expires'] > self.store.clock():
                 lines.append(row['path'])
                 if row['observed_at'] is not None:
@@ -138,11 +151,12 @@ class ReminderWindow(tk.Toplevel):
         try:
             if action == 'add':
                 first = datetime.fromisoformat(self.start.get().strip())
-                mode = ('reminder', 'report', 'changes', 'file')[self.mode.current()]
+                mode = ('reminder', 'report', 'changes', 'file', 'search')[self.mode.current()]
                 period = (0, 86400, 604800)[self.frequency.current()]
                 budget = int(self.budget.get())
                 path = None
-                if mode == 'file':
+                phrase = None
+                if mode in ('file', 'search'):
                     chosen = filedialog.askopenfilename(parent=self, title=t('اختر ملفًا محليًا', 'Choose a local file'))
                     if not chosen or not self.store.active():
                         return
@@ -150,10 +164,18 @@ class ReminderWindow(tk.Toplevel):
                     prompt = t('مراقبة الحجم ووقت التعديل فقط وحفظ المسار في الملف الشخصي المشفر؟',
                                'Watch size and modification time only and store this path in the encrypted profile?')
                     details = f'{path}\n{first.isoformat()} · {self.frequency.get()} × {budget}'
+                    if mode == 'search':
+                        phrase = simpledialog.askstring(self.title(), t('عبارة البحث الحرفية', 'Literal search phrase'),
+                                                        parent=self)
+                        if not phrase or not self.store.active():
+                            return
+                        prompt = t('السماح بقراءة الملف محليًا في المواعيد المحددة وحفظ المسار والعبارة والنتائج المشفرة؟',
+                                   'Allow scheduled local reads and encrypted storage of path, phrase and results?')
+                        details += '\nUTF-8 · TXT / MD / CSV · 256 KiB\n' + phrase
                     if not messagebox.askyesno(self.title(), prompt + '\n' + details, parent=self):
                         return
                 self.store.create(self.body.get(), first, period=period, budget=budget,
-                                  badge=self.badge.get(), mode=mode, file=path, confirmed=path is not None)
+                                  badge=self.badge.get(), mode=mode, file=path, confirmed=path is not None, phrase=phrase)
                 self.body.delete(0, 'end')
             elif action != 'refresh':
                 if not self.listing.curselection():
@@ -186,7 +208,8 @@ class ReminderWindow(tk.Toplevel):
                     when = row['first_at'] + row['consumed'] * row['period']
                 date = stamp(when, row['offset_minutes']) if when is not None else ''
                 kind = {'reminder': '', 'report': t('تقرير', 'Report'),
-                        'changes': t('تغيّر', 'Changes'), 'file': t('ملف', 'File')}[row['mode']]
+                        'changes': t('تغيّر', 'Changes'), 'file': t('ملف', 'File'),
+                        'search': t('بحث', 'Search')}[row['mode']]
                 self.listing.insert('end', f"{state}  {date}  {kind}  {row['body']}")
             self.update_badge()
         except _ERRORS:

@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — S3 scheduled local text search
+
+[PR #26](https://github.com/maenish-ai/YourAssistantAgent/pull/26) merged at c21d333 with both hosted downloads verified. [Scheduled local search](LOCAL_REMINDERS.md) covers an approved text file. Scheduled online research requires a reviewed provider and scoped authorization. Physical devices, live models and independent F3 review remain open.
+
 ## 2026-12-14 — Android artifact visibility
 
 PR #25 merged at 7e55841. Android download lookup failed on attempt one. Check the original rerun and verify the bounded Android listing wait on PR and main. Continue S3 scheduled research. Device, live provider and independent F3 acceptance remain open.

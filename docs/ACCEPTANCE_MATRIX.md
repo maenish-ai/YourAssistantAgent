@@ -1180,3 +1180,6 @@ PARTIAL / NOT ACCEPTED: reauthenticate terminal receipt evidence at display time
 
 ### S1 — Unauthenticated interrupted reads
 Local only. Cover explicit cancel/confirm, changed bytes and steps, busy dispatch, stale session, invalid format, oversized or missing payload, rollback, retained ciphertext and refusal to verify. Physical Windows validation and independent review remain outstanding.
+
+### S1 — Authenticated step-state disagreement
+Local tests cover the separate stop prompt, cancellation, concurrent confirmations, stale approval, ciphertext retention, unknown outcomes, new review and rejection of structural changes. No physical-device acceptance.

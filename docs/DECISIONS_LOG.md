@@ -335,3 +335,6 @@ Repeat is a fixed integer 1–3 only for the existing app read allowlist; the fi
 ## S1 — Preserve unauthenticated ciphertext
 
 An invalid tag may indicate a key mismatch. Never infer corruption from a generic decryption error. Offer a local stop only after both supported AAD checks specifically fail with InvalidTag, and bind approval to the exact opaque bytes and ledger snapshot. The stopped record is not a backup or a way to resume execution. Normal privacy deletion policies still apply.
+
+## 2026-12-14 — Quarantine is distinct from repairing a ledger
+A valid receipt chain can disagree with the local step table after interruption. Certifying either projection or automatically rebuilding it could hide tampering. Require matching goal, plan, run state, step numbering and tools before offering a state-only stop. Bind the confirmation to the reason and exact evidence. Leave ordinary reads and finalization strict.

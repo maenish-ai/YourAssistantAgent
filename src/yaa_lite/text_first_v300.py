@@ -713,7 +713,11 @@ def apply_text_first_v300() -> None:
         message = self.t(
             f'سجل القراءة رقم {review.run_id} غير مكتمل التحقق ({review.step_count} خطوات). إيقافه سيحذف أدلة التنفيذ المتبقية ويجعل جميع النتائج غير مؤكدة، ولن يعيد تشغيله. يلزم اعتماد معاينة جديدة لأي قراءة لاحقة. هل تريد إيقافه؟',
             f'Read record {review.run_id} is unresolved ({review.step_count} steps). Stopping it removes remaining execution evidence, marks all results unknown and never replays it. A new review is required for any later read. Stop it?')
-        if retire is quarantine_reviewed_branch:
+        if retire is quarantine_reviewed_branch and review.state_mismatch:
+            message = self.t(
+                f'تختلف حالات الخطوات في سجل القراءة {review.run_id} عن الدليل المشفّر. هل تريد إيقاف السجل وحذف الخطة مع الاحتفاظ بالدليل؟ ستصبح جميع النتائج غير مؤكدة ولن تُعاد القراءة.',
+                f'Step states in read {review.run_id} disagree with the encrypted evidence. Stop this record, clear the plan and keep the evidence? All results become unknown. No read will be replayed.')
+        elif retire is quarantine_reviewed_branch:
             message = self.t(
                 f'تعذّر التحقق من سجل القراءة {review.run_id}. قد يكون المفتاح مختلفًا. هل تريد إيقاف السجل والاحتفاظ بالبيانات المشفرة وحذف الخطة؟ ستصبح جميع النتائج غير مؤكدة ولن تُعاد القراءة.',
                 f'Cannot authenticate read {review.run_id}. The key may differ. Stop this record, keep the encrypted data and clear the plan? All results become unknown. No read will be replayed.')

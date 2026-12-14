@@ -1165,3 +1165,11 @@ Local conversion changes on this baseline passed PYTHONPATH=src xvfb-run -a pyth
 ## 2026-12-14 — Bounded installer lookup
 
 [PR #17](https://github.com/maenish-ai/YourAssistantAgent/pull/17) codex/cognitive-development 2e89ccde0f5966341da32a40a99cb1bfc74cb77b passed 49285306481, 49285306596 and 49285295552. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests --tb=short passed 2258 with 11 skipped. Main 69aff575c2fcb88b7367350484e23bd824231d49 passed 74 targeted tests. [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49287187591/artifacts/16751009557) verified SHA256 48b5556b08e49875b24a055ac95a294c68247e799e961d97df7f9d4f909ae6e8. [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49287187573) first lookup failed for 16752070950. Extracted Bash step found it later with gh api. Simulated visibility on third call, absent ID after twelve calls and empty ID passed. tests/test_verify_uploaded_artifact.py passed all nine tests.
+
+## 2026-12-14 — Generated image delivery
+
+[PR #18](https://github.com/maenish-ai/YourAssistantAgent/pull/18) codex/cognitive-development 1fa6d80843330093d9b16887056ffa846510c6f1 passed 49289260976, 49289261082 and 49289250426. Main 133cd3d1f50a9e4c584efc3881380a3b7ad33f77 passed 24 artifact and document checks plus both downloaded file checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49290900529/artifacts/16754200166) SHA256 2a550012cbe5a5cbdaa9450fa6f970b825e58c6a67fc0571ed9f97f1f89c6d1a
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49290900496/artifacts/16752022923) SHA256 d266f1f572837eba18422cb3556704d7b7af9155797dd5a124cb7d7a99eb90e3
+
+On this baseline with image delivery changes, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_image_delivery.py tests/test_document_delivery.py tests/test_translation_adapter.py --tb=short passed 92 tests with zero skips using synthetic images.

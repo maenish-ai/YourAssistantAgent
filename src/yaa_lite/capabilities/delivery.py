@@ -6,9 +6,9 @@ from uuid import uuid4
 
 
 def publish(data: bytes, directory: Path, *, kind: str, current) -> Path:
-    if kind not in ('translation', 'document') or current() is not True:
+    if kind not in ('translation', 'document', 'image') or current() is not True:
         raise ValueError('Delivery unavailable')
-    suffix = 'txt' if kind == 'translation' else 'docx'
+    suffix = {'translation': 'txt', 'document': 'docx', 'image': 'png'}[kind]
     folder = directory.resolve(strict=True)
     destination = folder / f'{kind}-{uuid4().hex}.{suffix}'
     stream = tempfile.NamedTemporaryFile(dir=folder, delete=False)

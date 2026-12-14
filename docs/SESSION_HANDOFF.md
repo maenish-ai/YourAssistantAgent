@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Generated image delivery
+
+PR #17 rerun failed installer download again. [PR #18](https://github.com/maenish-ai/YourAssistantAgent/pull/18) merged at 133cd3d and verified both hosted downloads. [Generated PNG review](IMAGE_DELIVERY.md) is an output stage only. Next bind to an authorized reviewed provider with a request-specific guard. Live trials, physical devices and independent F3 review remain open.
+
 ## 2026-12-14 — Bounded installer lookup
 
 PR #17 merged at 69aff57. Android verified. Windows first attempt failed to find the exact ID despite REST mode. Retry started. Verify bounded listing wait before accepting new Windows output.

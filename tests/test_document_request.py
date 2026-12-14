@@ -25,10 +25,12 @@ def test_ordinary_chat(text):
     assert document_request(text) is None
 
 
-def test_configured_document_requests_in_isolated_process():
+@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize'])
+def test_configured_document_requests_in_isolated_process(case):
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
-        [sys.executable, '-m', 'pytest', '-q', '--import-mode=importlib', 'tests/desktop_document_cases.py'],
+        [sys.executable, '-m', 'pytest', '-q', '--import-mode=importlib',
+         f'tests/desktop_document_cases.py::test_configured_desktop_document_flow[{case}]'],
         cwd=root, env=dict(os.environ, PYTHONPATH=str(root / 'src'), PYTHONUTF8='1'),
         capture_output=True, encoding="utf-8", errors="replace", timeout=90,
     )
@@ -38,6 +40,6 @@ def test_configured_document_requests_in_isolated_process():
             if re.fullmatch(r"::error::[A-Za-z0-9_. -]+", line):
                 print(line, file=sys.__stdout__, flush=True)
     assert result.returncode == 0, output
-    if '7 skipped' in output:
+    if '1 skipped' in output:
         pytest.skip('Tk display unavailable in isolated interpreter')
-    assert '7 passed' in output, output
+    assert '1 passed' in output, output

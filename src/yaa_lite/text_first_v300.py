@@ -13,7 +13,7 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .agent.memory_retrieval import rank_owner_notes
 from .agent.orchestrator import AgentResponse
@@ -21,7 +21,7 @@ from .agent.semantic_memory import SemanticMemoryError, rank_semantic_notes
 from .ai.profiles import QWEN
 from .ai.runtime import GROQ_MODEL
 from .config import Settings
-from .review_voice_v270 import pending_signature, pending_is_fresh
+from .review_voice_v270 import pending_signature, pending_is_fresh, pending_branch_review_text
 from .stability_v260 import _CANCEL, TurnCancelled, _check_cancel, local_github_status, open_github_desktop
 from .ui import theme
 from .ui.native_text import text_widget
@@ -209,6 +209,9 @@ def apply_text_first_v300() -> None:
         self._fast_stream_active = False
         self._v270_preview_cancel = None
         self._v270_last_review = ''
+        self._v300_branch_cancel = None
+        self._v300_branch_ready = False
+        self._v300_branch_result = queue.Queue()
         self._v300_mic_active = False
         self._v300_mic_finishing = False
         self._v300_mic_generation = 0
@@ -281,6 +284,8 @@ def apply_text_first_v300() -> None:
         self.detail_btn = ttk.Button(detail_row, text=self.t('تفاصيل', 'Details'), command=self._toggle_details)
         self.detail_btn.pack(side='right')
         self.detail_btn.pack_forget()
+        self._v300_recovery_button = _btn(detail_row, self.t('استرداد قراءة متوقفة', 'Recover stopped read'), self._v300_recover_missing_branch, quiet=True)
+        self._v300_recovery_button.pack(side='left')
         self.detail_box = tk.Text(detail_row, height=3, state='disabled', wrap='word',
                                   bg=theme.PANEL, fg=theme.MUTED, font=('Consolas', 9), relief='flat')
 
@@ -361,7 +366,7 @@ def apply_text_first_v300() -> None:
     def update_buttons(self):
         try:
             self.send_btn.configure(state='disabled' if self.busy or getattr(self,'_v300_mic_active',False) else 'normal')
-            self._v270_approve_button.configure(state='disabled' if self.busy else 'normal')
+            self._v270_approve_button.configure(state='disabled' if self.busy or (getattr(self, '_v300_branch_review', False) and not self._v300_branch_ready) else 'normal')
             self._v300_mic_button.configure(state='disabled' if getattr(self,'_v300_mic_finishing',False) else 'normal')
             self._v300_mic_button.configure(text=_visual_arabic(self.t('■ إنهاء الإملاء', '■ Stop dictation') if self._v300_mic_active
                                               else self.t('🎙 إملاء نص', '🎙 Dictate text')))
@@ -378,6 +383,10 @@ def apply_text_first_v300() -> None:
         self._append('assistant', local_github_status())
 
     def stop(self):
+        if self._v300_branch_cancel is not None:
+            self._v300_branch_cancel.set()
+            self.status.configure(text=self.t('طلبت إيقاف القراءة؛ لن تتكرر تلقائيًا.', 'Read cancellation requested; no automatic replay.'))
+            return
         if self._v300_mic_active:
             self._v300_stop_dictation()
         if getattr(self, '_v260_cancel_event', None) is not None:
@@ -385,6 +394,8 @@ def apply_text_first_v300() -> None:
         self._v300_update_buttons()
 
     def send(self):
+        if getattr(self, '_v300_branch_cancel', None) is not None:
+            return
         if getattr(self,'_v300_mic_active',False):
             self._v300_finish_dictation();return
         text = self.input.get('1.0', 'end-1c').strip()
@@ -490,6 +501,28 @@ def apply_text_first_v300() -> None:
 
     def poll(self):
         try:
+            cancel, sid, pending, result, generation = self._v300_branch_result.get_nowait()
+        except queue.Empty:
+            pass
+        else:
+            if cancel is self._v300_branch_cancel:
+                self._v300_branch_cancel = None
+                self.busy = False
+                self._v300_next_approval_check = 0
+                self._v270_last_review = ''
+                self._v300_update_buttons()
+                if sid == self.session_id:
+                    from .review_voice_v270 import verified_local_branch_display_state
+                    state = ('unverified' if cancel.is_set() else
+                             verified_local_branch_display_state(self.db, sid, pending, result, generation))
+                    messages = {
+                        'done': self.t('اكتملت القراءة المحلية وتحققت المعايير.', 'Local reads completed; criteria verified.'),
+                        'failed': self.t('انتهت القراءة دون تحقيق المعايير.', 'Reads ended; criteria not met.'),
+                        'not_approved': self.t('المعاينة غير صالحة؛ راجعها من جديد.', 'Review invalid; review again.'),
+                        'busy': self.t('عملية أخرى قيد التنفيذ.', 'Another operation is active.'),
+                    }
+                    self.status.configure(text=messages.get(state, self.t('النتيجة غير مؤكدة؛ لا تكرر المهمة تلقائيًا.', 'Outcome unverified; do not replay automatically.')))
+        try:
             while True:
                 kind, serial, value = self.result_q.get_nowait()
                 if serial != self._v260_serial:
@@ -529,21 +562,28 @@ def apply_text_first_v300() -> None:
             self.after(110 if self.busy or self._v300_mic_active else 1100, self._poll_results)
 
     def refresh_approval(self):
+        if self._v300_branch_cancel is not None:
+            return
         now = time.monotonic()
         if now < getattr(self, '_v300_next_approval_check', 0):
             return
         self._v300_next_approval_check = now + (0.8 if self.busy else 3.0)
         try:
             pending = self.db.get_pending_action(self.session_id)
-            sig = pending_signature(pending) if pending_is_fresh(pending) else ''
+            branch_kind = bool(pending and pending.get('tool_name') == 'approve_app_read_branch')
+            branch_review = pending_branch_review_text(pending, local_ready=True)
+            self._v300_branch_review = branch_kind
+            self._v300_branch_ready = bool(branch_review and 'local read only /' in branch_review.split('\n', 1)[0])
+            self._v270_branch_review_session = self.session_id if branch_review else None
+            sig = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if sig != self._v270_last_review:
                 self._v270_last_review = sig
                 if sig:
-                    self._v270_review_text.configure(text=_visual_arabic(str(pending.get('summary') or '')[:2000]))
+                    self._v270_review_text.configure(text=branch_review or _visual_arabic(str(pending.get('summary') or '')[:2000]))
                     self._v270_review_frame.grid()
                 else:
                     self._v270_review_frame.grid_remove()
-            self._v270_approve_button.configure(state='disabled' if self.busy else 'normal')
+            self._v270_approve_button.configure(state='disabled' if self.busy or (branch_kind and not self._v300_branch_ready) else 'normal')
         except (tk.TclError, AttributeError, ValueError):
             pass
 
@@ -642,7 +682,88 @@ def apply_text_first_v300() -> None:
         self._voice_turn_started = False
         return None
 
+    def recover_missing_branch(self):
+        """Explicit local discard of an unresolved read; never replay."""
+        from .agent.read_branch_runner import (review_current_missing_branch, retire_reviewed_missing_branch,
+                                               review_interrupted_branch, retire_reviewed_interrupted_branch,
+                                               review_quarantine, quarantine_reviewed_branch)
+
+        sid = self.session_id
+
+        def current():
+            try:
+                return bool(self.winfo_exists() and self.session_id == sid and not self.busy
+                            and self._v300_branch_cancel is None and not self._v300_mic_active)
+            except tk.TclError:
+                return False
+
+        if not current():
+            return
+        review = review_current_missing_branch(self.db, session_id=sid)
+        retire = retire_reviewed_missing_branch
+        if review is None:
+            review = review_interrupted_branch(self.db, session_id=sid)
+            retire = retire_reviewed_interrupted_branch
+        if review is None:
+            review = review_quarantine(self.db, session_id=sid)
+            retire = quarantine_reviewed_branch
+        if review is None:
+            self.status.configure(text=self.t('لا يوجد سجل قراءة قابل للإيقاف الآن.', 'No eligible read record now.'))
+            return
+        message = self.t(
+            f'سجل القراءة رقم {review.run_id} غير مكتمل التحقق ({review.step_count} خطوات). إيقافه سيحذف أدلة التنفيذ المتبقية ويجعل جميع النتائج غير مؤكدة، ولن يعيد تشغيله. يلزم اعتماد معاينة جديدة لأي قراءة لاحقة. هل تريد إيقافه؟',
+            f'Read record {review.run_id} is unresolved ({review.step_count} steps). Stopping it removes remaining execution evidence, marks all results unknown and never replays it. A new review is required for any later read. Stop it?')
+        if retire is quarantine_reviewed_branch:
+            message = self.t(
+                f'تعذّر التحقق من سجل القراءة {review.run_id}. قد يكون المفتاح مختلفًا. هل تريد إيقاف السجل والاحتفاظ بالبيانات المشفرة وحذف الخطة؟ ستصبح جميع النتائج غير مؤكدة ولن تُعاد القراءة.',
+                f'Cannot authenticate read {review.run_id}. The key may differ. Stop this record, keep the encrypted data and clear the plan? All results become unknown. No read will be replayed.')
+        confirmed = messagebox.askyesno(self.t('إيقاف سجل قراءة', 'Stop read record'), message, parent=self)
+        if confirmed is not True or not current():
+            return
+        stopped = retire(self.db, session_id=sid, run_id=review.run_id,
+                         expected_signature=review.signature, is_current=current)
+        if current():
+            self._v300_next_approval_check = 0
+            self._v300_refresh_approval()
+            self.status.configure(text=self.t('أوقف السجل؛ النتائج غير مؤكدة.', 'Record stopped; results unknown.') if stopped else
+                                  self.t('تغيّر السجل أو بدأت عملية أخرى؛ راجعه مجددًا.', 'Record changed or operation active; review again.'))
+
     def approve(self):
+        if self.busy or self._v300_branch_cancel is not None or self._v300_mic_active:
+            return
+        pending = self.db.get_pending_action(self.session_id)
+        if pending and pending.get('tool_name') == 'approve_app_read_branch':
+            review = pending_branch_review_text(pending, local_ready=True)
+            sig = pending_signature(pending)
+            if (not self._v300_branch_ready or not review
+                    or 'local read only /' not in review.split('\n', 1)[0]
+                    or self._v270_branch_review_session != self.session_id
+                    or sig != self._v270_last_review):
+                self.status.configure(text=self.t('راجع المعاينة مجددًا.', 'Review the preview again.'))
+                return
+            from .review_voice_v270 import execute_reviewed_local_branch
+            from .agent.read_branch_runner import BranchRunResult
+            sid = self.session_id
+            security = self.db._memory_security
+            generation = security.unlock_generation if security is not None else None
+            cancel = threading.Event()
+            self._v300_branch_cancel = cancel
+            self.controller._v270_authorization = None
+            self.busy = True
+            self._v300_update_buttons()
+            self._v270_review_frame.grid_remove()
+            self.status.configure(text=self.t('تنفيذ قراءة محلية معتمدة…', 'Running approved local reads…'))
+
+            def work():
+                try:
+                    result = execute_reviewed_local_branch(self.controller, sid, sig,
+                        is_current=lambda: not cancel.is_set() and self.session_id == sid)
+                except Exception:
+                    result = BranchRunResult('unverified')
+                self._v300_branch_result.put((cancel, sid, pending, result, generation))
+
+            threading.Thread(target=work, daemon=True, name='yaa-reviewed-local-branch').start()
+            return
         # Reuse deterministic v2.7 authorization signature and action gate.
         pending = self.db.get_pending_action(self.session_id)
         if self.busy or not pending or not pending_is_fresh(pending):
@@ -657,14 +778,29 @@ def apply_text_first_v300() -> None:
         self.prefill_and_send('نعم')
 
     def reject(self):
+        if self._v300_branch_cancel is not None:
+            self._v300_stop()
+            return
         if self.busy:
             return
         self.controller._v270_authorization = None
+        if getattr(self, '_v270_branch_review_session', None) is not None:
+            from .storage.branch_receipt_store import cancel_reviewed_branch_preview
+            cancelled = (self.session_id == self._v270_branch_review_session and
+                         cancel_reviewed_branch_preview(self.db, session_id=self.session_id,
+                                                        expected_signature=self._v270_last_review))
+            self._v300_next_approval_check = 0
+            self._v300_refresh_approval()
+            self.status.configure(text=self.t('ألغيت المعاينة.', 'Preview cancelled.') if cancelled else
+                                  self.t('تغيّرت المعاينة؛ راجعها مجددًا.', 'Preview changed; review again.'))
+            return
         self.db.clear_pending_action(self.session_id)
         self._v300_refresh_approval()
         self.status.configure(text=self.t('ألغيت العملية.', 'Action cancelled.'))
 
     def destroy(self):
+        if getattr(self, '_v300_branch_cancel', None) is not None:
+            self._v300_branch_cancel.set()
         try:
             if self._v300_mic_active:
                 self._v300_stop_dictation()
@@ -687,6 +823,7 @@ def apply_text_first_v300() -> None:
     ChatWindow._v300_chat_menu = chat_menu
     ChatWindow._v300_copy_last_reply = copy_last_reply
     ChatWindow._v300_stop = stop
+    ChatWindow._v300_recover_missing_branch = recover_missing_branch
     ChatWindow._v300_timeout = timeout
     ChatWindow._v300_refresh_approval = refresh_approval
     ChatWindow._v300_toggle_dictation = start_or_stop_dictation

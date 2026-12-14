@@ -1,5 +1,7 @@
+import scripts.cleanup_workflow_runs as cleanup
 from scripts.cleanup_workflow_runs import (
     REQUIRED_WORKFLOW_PATHS,
+    promote_active_runs_with_green_required_jobs,
     select_runs_to_delete,
     select_runs_to_keep,
 )
@@ -8,15 +10,17 @@ from scripts.cleanup_workflow_runs import (
 WINDOWS = ".github/workflows/build-windows.yml"
 ANDROID = ".github/workflows/build-android.yml"
 SECURITY = ".github/workflows/security-audit.yml"
+BOOTSTRAP = ".github/workflows/bootstrap-development-checkout.yml"
 
 
 def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-development",
-         path=WINDOWS, conclusion="success", name=None):
+         path=WINDOWS, conclusion="success", name=None, head_repo="maenish-ai/YourAssistantAgent"):
     if name is None:
         name = {
             WINDOWS: "Build Windows Setup",
             ANDROID: "Build Android Companion",
             SECURITY: "Security and Workflow Validation",
+            BOOTSTRAP: "Bootstrap exact development checkout",
         }.get(path, "Unrelated workflow")
     return {
         "id": run_id,
@@ -24,6 +28,7 @@ def _run(run_id, created_at, *, status="completed", branch="codex/cognitive-deve
         "created_at": created_at,
         "status": status,
         "head_branch": branch,
+        "head_repository": {"full_name": head_repo},
         "path": path,
         "conclusion": conclusion,
     }
@@ -42,18 +47,40 @@ def test_retention_keeps_exactly_newest_windows_and_android_runs_independently()
     assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 2, 3}
 
 
-def test_retention_considers_all_branches_but_ignores_unrelated_workflows():
+def test_api_run_listing_filters_every_workflow_to_development_branch_and_repo(monkeypatch):
+    runs = [
+        _run(1, "2026-12-07T00:00:01Z", branch="codex/cognitive-development", path=WINDOWS),
+        _run(2, "2026-12-07T00:00:02Z", branch="main", path=WINDOWS),
+        _run(3, "2026-12-07T00:00:03Z", branch="release", path=ANDROID),
+        _run(4, "2026-12-07T00:00:04Z", branch="main", path=SECURITY),
+        _run(5, "2026-12-07T00:00:05Z", branch="codex/cognitive-development", path=WINDOWS,
+             head_repo="someone-fork/YourAssistantAgent"),
+    ]
+    monkeypatch.setattr(cleanup, "_request", lambda url, token: {"workflow_runs": runs})
+
+    selected = cleanup.list_required_runs("maenish-ai/YourAssistantAgent", "test-token")
+
+    assert [run["id"] for run in selected] == [1]
+
+
+def test_retention_is_scoped_to_development_branch_and_preserves_other_branches():
     runs = [
         _run(1, "2026-11-30T00:00:01Z", branch="codex/cognitive-development", path=WINDOWS),
         _run(2, "2026-11-30T00:00:02Z", branch="codex/cognitive-development", path=ANDROID),
+        _run(5, "2026-11-30T00:00:03Z", branch="codex/cognitive-development", path=WINDOWS),
         _run(3, "2026-12-01T00:00:03Z", branch="main", path=WINDOWS),
         _run(4, "2026-12-01T00:00:04Z", branch="release", path=ANDROID),
         _run(99, "2026-12-02T00:00:00Z", branch="main", path=".github/workflows/release.yml"),
+        _run(100, "2026-12-02T00:00:01Z", branch="release", path=SECURITY),
+        _run(101, "2026-12-02T00:00:02Z", branch="codex/cognitive-development", path=WINDOWS,
+             head_repo="someone-fork/YourAssistantAgent"),
     ]
 
-    assert select_runs_to_keep(runs) == {3, 4}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 2}
-    assert REQUIRED_WORKFLOW_PATHS == {WINDOWS, ANDROID}
+    # The cleanup job owns only development-branch evidence from this repository.
+    assert select_runs_to_keep(runs) == {2, 5}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {1}
+    assert 101 not in {run["id"] for run in select_runs_to_delete(runs)}
+    assert REQUIRED_WORKFLOW_PATHS == {WINDOWS, ANDROID, BOOTSTRAP}
 
 
 def test_cancelled_runs_count_as_completed_workflow_runs():
@@ -90,8 +117,9 @@ def test_retention_preserves_success_failure_and_active_attempt_for_each_platfor
         _run(6, "2026-12-01T00:00:02Z", path=ANDROID, conclusion="cancelled"),
     ]
 
-    assert select_runs_to_keep(runs) == {1, 2, 3, 5, 6}
-    assert {run["id"] for run in select_runs_to_delete(runs)} == {4}
+    # The six-run evidence window retains all three newest diagnostics here.
+    assert select_runs_to_keep(runs) == {1, 2, 3, 4, 5, 6}
+    assert select_runs_to_delete(runs) == []
 
 
 def test_malformed_workflow_file_runs_are_deleted_not_retained_as_failures():
@@ -119,3 +147,145 @@ def test_retired_security_workflow_runs_are_removed_after_checks_move_to_windows
 
     assert select_runs_to_keep(runs) == {1, 2}
     assert {run["id"] for run in select_runs_to_delete(runs)} == {3, 4}
+
+
+
+def test_bootstrap_retains_latest_exact_checkout_and_deletes_old_bundles():
+    runs = [
+        _run(10, "2026-12-05T00:00:01Z", path=BOOTSTRAP),
+        _run(11, "2026-12-06T00:00:01Z", path=BOOTSTRAP),
+        _run(12, "2026-12-06T12:00:01Z", path=BOOTSTRAP, conclusion="failure"),
+        _run(13, "2026-12-07T00:00:01Z", path=BOOTSTRAP, status="in_progress", conclusion=""),
+        _run(20, "2026-12-07T00:00:02Z", path=WINDOWS),
+        _run(21, "2026-12-07T00:00:03Z", path=ANDROID),
+    ]
+
+    assert select_runs_to_keep(runs) == {11, 12, 13, 20, 21}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {10}
+
+
+def test_bootstrap_failed_run_does_not_displace_last_successful_checkout():
+    runs = [
+        _run(1, "2026-12-06T00:00:01Z", path=BOOTSTRAP),
+        _run(2, "2026-12-07T00:00:01Z", path=BOOTSTRAP, conclusion="failure"),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2}
+    assert select_runs_to_delete(runs) == []
+
+
+
+def test_bootstrap_runs_on_other_branches_are_not_managed_or_deleted():
+    runs = [
+        _run(1, "2026-12-06T00:00:01Z", path=BOOTSTRAP),
+        _run(2, "2026-12-07T00:00:01Z", path=BOOTSTRAP, branch="main"),
+        _run(3, "2026-12-07T00:00:02Z", path=WINDOWS),
+        _run(4, "2026-12-07T00:00:03Z", path=ANDROID),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 3, 4}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == set()
+
+
+
+def test_active_platform_runs_with_green_required_jobs_replace_old_successes():
+    runs = [
+        _run(1, "2026-12-06T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-07T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
+        _run(3, "2026-12-06T00:00:02Z", path=ANDROID),
+        _run(4, "2026-12-07T00:00:02Z", path=ANDROID, status="in_progress", conclusion=""),
+        _run(5, "2026-12-06T00:00:03Z", path=BOOTSTRAP),
+        _run(6, "2026-12-07T00:00:03Z", path=BOOTSTRAP, status="in_progress", conclusion=""),
+    ]
+    jobs = {
+        2: [
+            {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
+            {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
+        ],
+        4: [{"name": "Build Android companion", "status": "completed", "conclusion": "success"}],
+        6: [{"name": "Export exact Git checkout bundle", "status": "completed", "conclusion": "success"}],
+    }
+
+    promote_active_runs_with_green_required_jobs(runs, jobs)
+
+    assert {run["id"] for run in runs if run.get("_required_jobs_green")} == {2, 4, 6}
+    assert all(run["status"] == "in_progress" and run["conclusion"] == "" for run in runs if run["id"] in {2, 4, 6})
+    assert select_runs_to_keep(runs) == {2, 4, 6}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {1, 3, 5}
+
+
+def test_active_windows_run_is_not_promoted_until_both_build_and_security_pass():
+    runs = [
+        _run(1, "2026-12-06T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-07T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
+    ]
+    jobs = {
+        2: [
+            {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
+            {"name": "Dependency and static security checks", "status": "completed", "conclusion": "failure"},
+        ]
+    }
+
+    promote_active_runs_with_green_required_jobs(runs, jobs)
+
+    assert runs[1]["status"] == "in_progress"
+    assert select_runs_to_keep(runs) == {1, 2}
+    assert select_runs_to_delete(runs) == []
+
+
+def test_green_active_run_on_another_branch_is_never_deleted():
+    runs = [
+        _run(1, "2026-12-07T07:00:00Z", path=WINDOWS, status="in_progress", conclusion="", branch="main"),
+        _run(2, "2026-12-07T08:00:00Z", path=WINDOWS, conclusion="success", branch="codex/cognitive-development"),
+        _run(3, "2026-12-07T08:00:01Z", path=ANDROID, conclusion="success"),
+        _run(4, "2026-12-07T08:00:02Z", path=BOOTSTRAP, conclusion="success"),
+    ]
+    jobs = {
+        1: [
+            {"name": "Build Windows v6.0.0", "status": "completed", "conclusion": "success"},
+            {"name": "Dependency and static security checks", "status": "completed", "conclusion": "success"},
+        ]
+    }
+
+    promote_active_runs_with_green_required_jobs(runs, jobs)
+
+    assert runs[0]["status"] == "in_progress"
+    assert runs[0]["conclusion"] == ""
+    assert "_required_jobs_green" not in runs[0]
+    assert select_runs_to_keep(runs) == {2, 3, 4}
+    assert select_runs_to_delete(runs) == []
+    assert runs[0] not in select_runs_to_delete(runs)
+
+def test_completed_evidence_window_is_capped_at_six_and_keeps_latest_green_per_workflow():
+    runs = [
+        _run(1, "2026-12-01T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-01T00:00:02Z", path=ANDROID),
+        _run(3, "2026-12-01T00:00:03Z", path=BOOTSTRAP),
+        _run(4, "2026-12-02T00:00:01Z", path=WINDOWS, conclusion="failure"),
+        _run(5, "2026-12-02T00:00:02Z", path=ANDROID, conclusion="failure"),
+        _run(6, "2026-12-02T00:00:03Z", path=BOOTSTRAP, conclusion="failure"),
+        _run(7, "2026-12-03T00:00:01Z", path=WINDOWS, conclusion="cancelled"),
+        _run(8, "2026-12-03T00:00:02Z", path=ANDROID, conclusion="failure"),
+        _run(9, "2026-12-03T00:00:03Z", path=BOOTSTRAP, conclusion="failure"),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2, 3, 7, 8, 9}
+    assert {run["id"] for run in select_runs_to_delete(runs)} == {4, 5, 6}
+
+
+def test_all_active_runs_are_preserved_even_when_the_six_run_window_is_full():
+    runs = [
+        _run(1, "2026-12-01T00:00:01Z", path=WINDOWS),
+        _run(2, "2026-12-01T00:00:02Z", path=ANDROID),
+        _run(3, "2026-12-01T00:00:03Z", path=BOOTSTRAP),
+        _run(4, "2026-12-02T00:00:01Z", path=WINDOWS, conclusion="failure"),
+        _run(5, "2026-12-02T00:00:02Z", path=ANDROID, conclusion="failure"),
+        _run(6, "2026-12-02T00:00:03Z", path=BOOTSTRAP, conclusion="failure"),
+        _run(7, "2026-12-04T00:00:01Z", path=WINDOWS, status="in_progress", conclusion=""),
+    ]
+
+    assert select_runs_to_keep(runs) == {1, 2, 3, 5, 6, 7}
+    assert 4 in {run["id"] for run in select_runs_to_delete(runs)}
+    assert 7 not in {run["id"] for run in select_runs_to_delete(runs)}
+
+

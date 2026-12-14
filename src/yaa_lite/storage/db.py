@@ -15,6 +15,11 @@ from ..security.manager import SecurityError, SecurityManager
 from .encrypted_sqlite import get_encrypted_store, is_encrypted_database, release_encrypted_store
 
 
+# These tools are read-only only within the validated app-read ledger kinds.
+# Do not globally exempt a tool name from desktop mutation reconciliation.
+_APP_READ_KINDS = "('app_read_workflow','app_read_branch')"
+_APP_READ_TOOLS = "('app_status','facebook_status','list_tasks','backup_status')"
+
 _DESKTOP_READ_ONLY_TOOLS = (
     "observe_desktop", "wait_for_ui", "list_files", "find_recent_uploads",
     "list_windows", "list_browser_tabs", "list_applications",
@@ -54,6 +59,7 @@ class ChatDB:
         elif is_encrypted_database(self.path):
             raise SecurityError("Unlock the app before opening its encrypted database")
         self._closed = False
+        self._branch_preview_epoch = uuid.uuid4().hex
         try:
             if self._encrypted_store is not None:
                 self._verify_existing_security_marker()
@@ -457,7 +463,16 @@ class ChatDB:
                 self._delete_desktop_runs(con, int(session_id))
                 con.execute("DELETE FROM reviewed_skills WHERE session_id=?", (int(session_id),))
                 con.execute("DELETE FROM reviewed_procedures WHERE session_id=?", (int(session_id),))
+            if is_private or memory_enabled is False:
+                con.execute("DELETE FROM pending_actions WHERE session_id=? AND tool_name='approve_app_read_branch'", (sid,))
             if memory_enabled is False:
+                # Revocation is an explicit stop, never a successful run. No
+                # pending conditional read may be resumed after consent returns.
+                con.execute("UPDATE desktop_run_steps SET state='unknown' WHERE state='pending' AND run_id IN "
+                            "(SELECT id FROM desktop_runs WHERE session_id=? AND kind='app_read_branch' "
+                            "AND state IN ('running','unverified'))", (sid,))
+                con.execute("UPDATE desktop_runs SET state='stopped',finished_at=CURRENT_TIMESTAMP,graph_json=NULL "
+                            "WHERE session_id=? AND kind='app_read_branch' AND state IN ('running','unverified','done','failed')", (sid,))
                 con.execute("DELETE FROM desktop_run_payloads WHERE run_id IN "
                             "(SELECT id FROM desktop_runs WHERE session_id=?)", (int(session_id),))
 
@@ -1829,7 +1844,7 @@ class ChatDB:
         with self._lock, self._connect() as con:
             cursor = con.execute(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) "
-                "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' "
+                "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' AND kind<>'app_read_branch' "
                 "AND (kind='general' OR EXISTS (SELECT 1 FROM desktop_run_steps "
                 "WHERE run_id=desktop_runs.id AND step=? AND tool=?)) "
                 "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state "
@@ -1842,7 +1857,7 @@ class ChatDB:
     def finish_desktop_run(self, run_id: int, state: str) -> None:
         with self._lock, self._connect() as con:
             cursor = con.execute(
-                "UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running'",
+                "UPDATE desktop_runs SET state=?,finished_at=CURRENT_TIMESTAMP WHERE id=? AND state='running' AND kind<>'app_read_branch'",
                 (state, run_id),
             )
             if cursor.rowcount and state == "done":
@@ -1881,7 +1896,9 @@ class ChatDB:
                 f"AND tool NOT IN ({placeholders}) AND EXISTS ("
                 "SELECT 1 FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.id=desktop_run_steps.run_id AND r.session_id=? "
-                "AND sessions.is_private=0 AND r.state IN ('running','failed','stopped','unverified'))",
+                "AND sessions.is_private=0 AND r.kind<>'app_read_branch' "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND desktop_run_steps.tool IN {_APP_READ_TOOLS}) "
+                "AND r.state IN ('running','failed','stopped','unverified'))",
                 (state, int(run_id), step, *read_only, int(session_id)),
             )
             return bool(cursor.rowcount)
@@ -1901,6 +1918,7 @@ class ChatDB:
                 "JOIN sessions ON sessions.id=r.session_id "
                 f"WHERE r.session_id=? AND sessions.is_private=0 AND s.state IN ('pending','unknown') "
                 f"AND s.tool NOT IN ({placeholders}) "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND s.tool IN {_APP_READ_TOOLS}) "
                 "ORDER BY r.id DESC,s.step DESC LIMIT 1",
                 (int(session_id), *read_only),
             ).fetchone()
@@ -1934,7 +1952,8 @@ class ChatDB:
             rows = con.execute(
                 "SELECT r.id,r.kind,r.state,r.source_run_id,"
                 "(SELECT min(step) FROM desktop_run_steps s WHERE s.run_id=r.id "
-                f"AND s.state IN ('pending','unknown') AND s.tool NOT IN ({placeholders})) AS uncertain_step "
+                f"AND s.state IN ('pending','unknown') AND s.tool NOT IN ({placeholders}) "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND s.tool IN {_APP_READ_TOOLS})) AS uncertain_step "
                 "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
                 "WHERE r.session_id=? AND sessions.is_private=0 "
                 "AND r.state IN ('running','failed','stopped','unverified') "
@@ -1944,6 +1963,40 @@ class ChatDB:
                 (*_DESKTOP_READ_ONLY_TOOLS, session_id, limit),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def desktop_run_checkpoint(self, session_id: int, run_id: int, *, before: int | None = None) -> dict | None:
+        """Read bounded recovery metadata without loading plan inputs or outputs."""
+        placeholders = ",".join("?" for _ in _DESKTOP_READ_ONLY_TOOLS)
+        with self._lock, self._connect() as con:
+            con.execute("BEGIN")
+            run = con.execute(
+                "SELECT r.id,r.kind,r.state,r.source_run_id,"
+                "EXISTS (SELECT 1 FROM desktop_run_payloads p WHERE p.run_id=r.id) AS has_resume_payload,"
+                "(SELECT child.id FROM desktop_runs child WHERE child.source_run_id=r.id "
+                "AND child.session_id=r.session_id) AS continuation_id "
+                "FROM desktop_runs r JOIN sessions ON sessions.id=r.session_id "
+                "WHERE r.session_id=? AND r.id=? AND sessions.is_private=0",
+                (session_id, run_id),
+            ).fetchone()
+            if run is None:
+                return None
+            counts = con.execute(
+                "SELECT count(*) AS step_count, count(CASE WHEN state='returned' THEN 1 END) AS returned_count,"
+                f"min(CASE WHEN state IN ('pending','unknown') AND tool NOT IN ({placeholders}) "
+                f"AND NOT (? IN {_APP_READ_KINDS} AND tool IN {_APP_READ_TOOLS}) "
+                "THEN step END) AS uncertain_step FROM desktop_run_steps WHERE run_id=?",
+                (*_DESKTOP_READ_ONLY_TOOLS, run['kind'], run_id),
+            ).fetchone()
+            recent = con.execute(
+                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? "
+                "AND (? IS NULL OR step<?) ORDER BY step DESC LIMIT 9",
+                (run_id, before, before),
+            ).fetchall()
+            return {
+                **dict(run), **dict(counts),
+                'steps': [dict(step) for step in reversed(recent[:8])],
+                'before': recent[7]['step'] if len(recent) > 8 else None,
+            }
 
     def latest_desktop_run(self, session_id: int) -> dict | None:
         return self.get_desktop_run(session_id)

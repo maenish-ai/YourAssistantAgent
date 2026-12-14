@@ -200,7 +200,7 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color
 
   cleanup_runs:
-    name: Retain one Windows and one Android CI run
+    name: Retain required CI evidence and delete duplicates
     needs: [build, security_audit]
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
     runs-on: ubuntu-latest
@@ -212,7 +212,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
-      - name: Keep only the newest Windows and Android runs
+      - name: Keep latest required evidence; delete older completed duplicates
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

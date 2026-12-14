@@ -185,6 +185,14 @@ def _license_expression_is_valid(expression: object) -> bool:
     return _parse_spdx_expression(expression) is not None
 
 
+def normalize_spdx_expression(expression: object) -> str:
+    """Validate and canonicalize one strict SPDX License-Expression."""
+    parsed = _parse_spdx_expression(expression)
+    if parsed is None:
+        raise TrustedCatalogError("SPDX license expression is invalid or unsupported.")
+    return str(parsed)
+
+
 def _license_expression_identifiers(expression: str) -> frozenset[str]:
     parsed = _parse_spdx_expression(expression)
     if parsed is None:
@@ -485,5 +493,6 @@ __all__ = [
     "catalog_metadata_for_lock",
     "evaluate_dependency_catalog",
     "normalize_package_name",
+    "normalize_spdx_expression",
     "verify_signed_catalog",
 ]

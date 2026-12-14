@@ -591,6 +591,9 @@ def _install_personal_controller() -> None:
             return AgentResponse(reply.text, used_model=True)
 
         if pending and _CONFIRM_RE.match(normalized):
+            if pending.get("tool_name") == "approve_app_read_branch":
+                return AgentResponse(self.t("خطة القراءة الشرطية لا تزال غير مفعّلة للتنفيذ.",
+                                            "Conditional read execution is not enabled yet."))
             self._activity("agent_action_confirmed", pending.get("tool_name", ""), status,
                            self.t("تمت الموافقة — جاري التنفيذ", "Approved — executing"))
             result = self.tools.execute(pending["tool_name"], pending.get("arguments") or {})

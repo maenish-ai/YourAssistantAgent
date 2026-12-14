@@ -365,11 +365,11 @@ class MobileServer:
                     snapshot = getattr(companion.handler, 'recovery_task_snapshot', None)
                     if not callable(snapshot):
                         return self._send(404, {'error': 'not_found'})
-                    match = re.fullmatch(r'id=([1-9][0-9]{0,17})', parsed.query)
+                    match = re.fullmatch(r'id=([1-9][0-9]{0,17})(?:&before=([1-9][0-9]{0,17}))?', parsed.query)
                     if not match:
                         return self._send(400, {'error': 'invalid_task_id'})
                     try:
-                        task = snapshot(int(match[1]))
+                        task = snapshot(int(match[1]), before=int(match[2]) if match[2] else None)
                     except Exception:
                         return self._send(503, {'error': 'task_queue_unavailable'})
                     return self._send(200, task) if task else self._send(404, {'error': 'task_not_found'})

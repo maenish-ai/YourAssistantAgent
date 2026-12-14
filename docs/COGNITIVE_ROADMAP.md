@@ -410,3 +410,94 @@ Next bounded work:
 ### SPDX metadata correctness gate
 
 Before implementing the live publisher, strict SPDX identifier validation is required. The candidate now uses pinned `license-expression==30.4.4` / `boolean.py==5.0`, SPDX List 3.26, canonical alias normalization and exception-aware allowlisting. Custom LicenseRef/DocumentRef remains unsupported in catalog v1. Exact-head CI and pip-audit are pending.
+
+
+## 2026-12-06 — Software Factory F2.1 operational design correction
+
+The older statement that strict SPDX CI is pending is superseded for the code-bearing source `95e1080d1387f3a1f2307649b1a73788d6ffaff5`: exact-head hosted CI on `ee8eb7e65d5cccebe06d6a2896c873aae528df40` passed Windows/security (1,437 passed, 2 skipped, 0 failed) and Android tests/lint/builds/API 35 emulator startup. Later documentation-only heads must be rechecked independently.
+
+The next F2.1 implementation gate is an artifact-aware catalog schema and live publisher. A PyPI release may contain multiple distributions with distinct file hashes and Core Metadata; `License-Expression` belongs to each distribution archive, not the project overall. The publisher must verify the per-file hash and PEP 658/714 metadata-sidecar hash, match the manifest's exact SHA-256 to one artifact, preserve unknown/ambiguous metadata as blocking, and reconcile advisory records from OSV/PyPI with freshness and source provenance.
+
+After that, implement protected per-catalog anti-rollback state storing both sequence and payload digest (reject lower sequence and same-sequence/different-digest equivocation), offline root and protected online signing-key separation, audited rotation, emergency revocation and deterministic recovery tests. Do not enable package installation or generated-code execution. F3 remains the separate mandatory OS-isolation gate and must receive independent security review before execution is enabled.
+
+
+## 2026-12-06 — software factory exact-head verification and next gate
+
+The current documentation-only head `4c0bc9fe2d9b1a27b1ecf418785e74c675d7fece` passed exact-head Windows/security and Android hosted CI. Windows: 1,435 passed, 4 skipped, 0 failed; pip-audit, Bandit, compileall, actionlint, application startup and packaging passed. Android: Gradle tests, lint, Debug/Release builds and API 35 emulator startup passed. Exact artifact hashes are recorded in `docs/TEST_EVIDENCE.md`. The code-bearing source remains `95e1080d1387f3a1f2307649b1a73788d6ffaff5`.
+
+The next implementation task remains the F2.1 artifact-aware catalog and authoritative publisher with verified per-file hashes/Core Metadata, advisory reconciliation, durable sequence-plus-payload-digest anti-rollback/equivocation state, protected trust-root lifecycle, rotation and emergency revocation. This session has no exact local checkout, so no executable source change is permitted under root `AGENTS.md`. Keep package acquisition/execution disabled and F3 OS isolation as a mandatory independent gate.
+
+## 2026-12-06 — F2.1 artifact-specific catalog v2 development checkpoint
+
+The artifact-specific schema-v2 verifier and its dependency-gate/SBOM integration are implemented on the development candidate and pass the focused local factory and ZIP/file/backup regression selections (201 + 136 tests). The new schema binds per-artifact hashes/Core Metadata, PyPI/OSV source provenance, exact OSV request scope and alias evidence. Exact-head hosted CI is pending. The production publisher, key custody/trust-bundle lifecycle, independent monotonic anti-rollback/equivocation anchor and F3 OS isolation/review remain mandatory; no dependency installation or generated-code execution is enabled.
+
+## 2026-12-06 — F2.1 catalog v2 hosted CI confirmation
+
+The artifact-specific schema-v2 implementation passed exact-head Windows/security CI (1511 passed, 3 skipped) and Android Gradle/emulator startup CI. The next dependency-security milestone is the signed trust-bundle lifecycle, protected signer-key rotation/revocation and durable ledger coordinated with an independent monotonic anchor; the dependency release gate must reject catalogs lacking an anchor-accepted receipt. Production package acquisition/execution remains disabled until F2.1 trust operations and F3 OS isolation/review are complete.
+
+
+## 2026-12-06 — F2.1 sequence/digest acceptance checkpoint
+
+The dependency release path now requires an anchor-accepted v2 catalog receipt. A local encrypted ledger records sequence and payload digest, while an injected atomic-CAS anchor is the only authority for rollback/equivocation resistance. Tests cover restart/interruption recovery and older profile-snapshot restoration. This is a protocol/ledger foundation only: there is no production hardware-backed or independently operated anchor adapter yet. Next: implement and threat-review the real anchor plus signed trust-bundle/root/signer lifecycle; keep package acquisition and execution disabled until those gates and F3 are accepted.
+
+## 2026-12-06 — F2.1 trust-bundle lifecycle candidate
+
+The local development worktree adds a strict offline-root-signed trust-bundle verifier and signer lifecycle: signer validity windows and catalog scopes, signer revocation/rotation, root pin fingerprint checks, out-of-band root rotation, bundle sequence+digest anchoring, crash recovery and release-gate revalidation of current bundle/catalog anchor receipts. Local regression selection passes (217 factory tests; 353 combined factory/ZIP/file/backup tests). This candidate is based on `8b8a94b` and has not yet been published or run through exact-head CI.
+
+F2.1 remains incomplete until the authoritative PyPI/OSV/license publisher, production root custody/distribution, genuine independent monotonic-anchor adapter and independent security review are accepted. F3 OS isolation remains mandatory before package installation or generated-code execution. Keep those capabilities disabled.
+
+## 2026-12-06 — trust-bundle CI acceptance and catalog publisher preparation
+
+Trust-bundle lifecycle commit `3a8f46e` is now on `codex/cognitive-development`. Exact-head Windows/security CI passed 1,528 tests (2 skipped, 0 failed); exact-head Android CI passed Gradle tests/lint/build and API 35 emulator startup. A follow-on local candidate adds a typed-evidence catalog release-preparation pipeline: exact OSV coverage and duplicate checks, artifact-level catalog construction, injected-key signing, current trust-bundle verification and independent-anchor acceptance. It does not upload the catalog or enable package execution. The local candidate passes 220 factory tests and 356 combined regressions; exact-head hosted CI is pending publication.
+
+F2.1 remains incomplete until the authoritative publication/refresh service, production root custody and signer operations, genuine independent monotonic-anchor adapter and independent security review are accepted. F3 OS isolation remains mandatory before installation or generated-code execution.
+
+
+## 2026-12-07 — F3 anchor receipt and VM lifecycle design checkpoint
+
+A provider-neutral Ed25519 verifier now checks provider-signed worker-run state transitions, key/provider/namespace scope, revocation, record and transition digests, and the complete per-nonce `consumed → publishing → published` chain. This is cryptographic verification code only. No production provider, independent witness/monitor, durable CAS, anti-rollback recovery or audit integration exists.
+
+The Hyper-V/VSOCK lifecycle-broker contract now specifies fixed-profile requests, host-owned VM identity, per-run disposable overlays, authenticated output transfer, host/guest agent separation, external egress/resource enforcement, cancellation and host-restart reconciliation. It is design-only; no VM or worker backend is implemented.
+
+Next gates: exact-head CI for the verifier batch; then implement the host lifecycle broker in small fail-closed slices without registering or launching a worker; evaluate production CAS/witness options only after operational approval and independent security review. Keep package acquisition/installation and generated-code execution disabled; F3 remains NOT ACCEPTED.
+
+## 2026-12-07 — F3 signed receipt and lifecycle reducer checkpoint
+
+The provider-signed worker-run receipt verifier and pure VM lifecycle reducer are published and exact-head Windows/security and Android CI verified on 838ce711. This closes only the local cryptographic verifier and deterministic state-reducer prototype gates. It does not establish a production provider, independent monotonic witness, Hyper-V/VSOCK transport, actual VM isolation, resource/no-egress enforcement or independent F3 review.
+
+A reusable signed provider-adapter conformance helper with a test-only SQLite signer now covers exact signed reads/CAS, 32-client reservation races, idempotent retries and lost-response reconciliation; exact-head CI is the immediate gate. After that, host broker adapter work requires an available Windows/Hyper-V environment and separate security review. Provider selection/deployment remains a separately approved operational decision. Keep execution disabled.
+
+## 2026-12-07 — F3 readiness checkpoint
+
+- The provider-neutral signed-anchor conformance harness and VM lifecycle reducer remain implemented and are covered by the exact-head Windows test suite.
+- The exact-head Windows/Android CI and artifact verification passed on commit `4d627b6`.
+- F3 is **not accepted for execution**: a real Hyper-V host broker has not been validated on a Windows/Hyper-V host, and a production independent CAS/witness provider has not been selected or approved.
+- Next unblocked implementation slice after exact-checkout bootstrap: extend Windows backend-source measurement to nested relative paths using no-follow opens for every directory component; reject directory and file reparse points; add Windows-specific tests. Keep worker execution disabled until host broker, independent witness and review gates are complete.
+
+## 2026-12-07 — Extended T0–T5 and S0–S7 dependency roadmap
+
+See ACCEPTANCE_MATRIX.md for the 14 new open gates and reproducible evidence requirements. Preserve existing phases and reuse existing contracts; do not create a duplicate orchestration engine.
+
+- First safe parallelizable lanes: inventory existing provider/tool contracts for T0, existing task/receipt contracts for S0; implement both in matching authorized checkout with focused tests.
+- T0 → T1 → T2 → T3 → T4 → T5. S0 → S1; S1 → S2, S3 and S5; S1 + T3 → S4; S1 + T2 → S6; S1–S6 + T5 + applicable F0–F6 → S7.
+- Any execution of discovered or generated third-party code remains gated by F3. External approvals, physical-device tests and independent security review are not waived. All gates remain open until evidence is recorded.
+
+
+## 2026-12-08 — T0/S0 implementation candidate
+
+- T0 now has an offline typed capability registry and strict zero-cost eligibility evaluator. It records official-source/terms or license metadata, publisher, API/browser/local interface, supported inputs/outputs, privacy impact, account/quota requirements, bounded grant expiry, last cost verification and optional measured reliability. Unknown/paid costs and non-guaranteed or expired grants fail closed. No discovery, provider activation or external execution is included yet.
+- S0 now has a unified typed goal/task contract with dependencies, approval state, step receipts, digest-bound success-criterion evidence and fail-closed recovery checks. Adapters reuse the existing read-workflow, mixed-DAG and desktop SQLite receipt contracts; no second orchestration engine or execution path was added.
+- The deterministic S0 contract baseline passed 13/13 cases. Focused local integration selection now passes 295 tests / 1 skipped. Windows, Android and exact-checkout bootstrap passed for T0/S0 source commit `e6bed6a`; the current T1 commit `1480cec` has new hosted CI pending. Full local Linux suite timed out at 300 seconds after 12% and is inconclusive.
+- T1 now includes exact official host allowlists, bounded redirects, HTTPS/MIME/size/hash/freshness, provider docs/pricing/terms/license/privacy evidence, pinned GitHub repository metadata, and a bounded anonymous GET-only fetcher for known allowlisted URLs. It disables credentials/cookies/proxies, manually validates redirects, and never retains or executes source bodies. A URL-only discovery boundary filters results from an injected search adapter, but no concrete search backend is wired. T1 remains open.
+- Next: finish T1 read-only discovery/source acquisition and verify the current T1 head CI; then S1 should integrate the contract with the current orchestrator while retaining existing approval, encryption and recovery gates. F3 production execution remains closed.
+
+## 2026-12-08 — T1 search adapter and S1 contract-binding slice
+
+- T1 now includes an explicit `SearXNGSearchURLProvider` that returns URL strings only. It requires an owner-configured HTTPS endpoint and exact host; there is no default public instance or API key. Strict SafeSearch, no redirects, no credentials/cookies/proxies and bounded JSON are enforced. Live search remains disabled until the endpoint operator, upstream-query disclosure, terms and privacy are reviewed.
+- `ReadOnlySourceDiscovery` remains the authority for exact publisher/terms-domain filtering; search output cannot supply titles, snippets, page text or instructions to the planner.
+- S1 now projects typed goal/task/approval/receipt contracts into the existing SmartAgent read-workflow and RemoteAssistant mixed-DAG paths. The SQLite ledger and encrypted resume payload remain the source of truth. Unverified source runs and pending/unknown write receipts are rejected before replanning; fresh approval is still required.
+- This is an integration slice, not S1 acceptance. Conditional branch predicates, bounded-loop semantics, durable criterion digests and broader interruption/recovery acceptance remain open. Do not create a parallel executor.
+- Exact-head Windows, Android, security, bootstrap and retention CI passed on `8d85d7c`; the Windows installer ZIP and embedded EXE SHA-256 sidecar were independently verified. Next: complete T1's owner-reviewed endpoint and pricing/terms evidence. Continue S1 by specifying safe branch/loop semantics over the existing DAG, with loops restricted to bounded read-only work until explicit write-approval semantics are designed.
+
+## 2026-12-10 — S1 iteration slice
+Fixed-count read iteration now compiles to existing DAG before approval. Retain five-read total bound and explicit success dependencies. Next: typed conditional predicates and deliberate skip vs failure semantics, tested across restart/reapproval; then digest-bound criterion evidence. No writes in loops. No second executor. S1 still OPEN.

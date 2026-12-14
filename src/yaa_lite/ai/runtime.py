@@ -637,8 +637,18 @@ class _GroqProvider:
             },
             json=payload,
             timeout=max(10, int(timeout)),
+            allow_redirects=False,
         )
 
+        # Never forward a credential-bearing completion request to a redirect
+        # target, even when the redirect remains on the same host.
+        response_status = getattr(r, "status_code", None)
+        if type(response_status) is int and 300 <= response_status < 400:
+            write_log(f"GroqCloud redirect refused; status={response_status}")
+            raise LocalAIError(
+                "GroqCloud returned a redirect; automatic redirects are not allowed.",
+                code="provider_redirect",
+            )
         if not r.ok:
             error = _groq_http_error(r)
             write_log(f"GroqCloud HTTP {r.status_code}; code={error.code}")

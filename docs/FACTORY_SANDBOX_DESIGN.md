@@ -1,6 +1,6 @@
 # Autonomous Software Factory — Sandbox Design
 
-**Status:** Architecture proposal only — not implemented or accepted.  
+**Status:** F0–F2.1 inert implementation foundations exist in the development branch; F3 isolation is not implemented or accepted. This document remains the architecture and security-acceptance specification.  
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Design baseline:** `b92350b02ad0271ab0fc11a8ddbe2b5a6099fb67`  
 **Owner:** Autonomous Software Factory workstream, supervised by the central project integrator.
@@ -162,15 +162,11 @@ No gate is complete merely because its interface or documentation exists. Do not
 
 ## 7. Immediate next engineering slice
 
-After a local checkout matching the current development head is available:
+The earlier F0-only proposal below is historical and has been superseded by the F0–F2.1 implementation checkpoints recorded later in this document and in `SESSION_HANDOFF.md`.
 
-1. Implement F0 only: manifest dataclasses/schema validation, fixed profile registry and backend protocol.
-2. Add unit tests for strict schema, path normalization, capability discovery and fail-closed behavior.
-3. Keep the backend implementation unavailable by default; verify that no source can execute through the existing app process.
-4. Run focused tests, then the complete Windows/Android/security CI on the exact new SHA.
-5. Review the full diff and record evidence before the next coherent publication batch.
+Current next gates are production publisher/refresh operations, protected root/signer custody and a genuine independent monotonic anti-rollback anchor. F3 remains a separate mandatory OS-isolation implementation and independent security-review gate. Keep the execution backend unavailable and fail closed until those gates are accepted.
 
-**Current decision:** F0 is a proposed next task, not an implemented feature. The software factory remains **OPEN / NOT ACCEPTED**.
+**Current decision:** F0–F2.1 development foundations are implemented, but the software factory remains **OPEN / NOT ACCEPTED**; F3–F6 and production acceptance remain incomplete.
 
 ## F0–F2 implementation checkpoint — 2026-12-04
 
@@ -186,3 +182,59 @@ No network access, dependency download/extraction/installation, subprocess, proj
 ## F2.1 verifier core — development acceptance
 
 The Ed25519 signed-catalog verifier, caller-supplied SPDX LicensePolicy, exact lock hash matching, fail-closed release gate and SPDX metadata enrichment are integrated at `01468df` and passed exact-head Windows/security and Android CI. This is not an authoritative catalog service. Publisher ingestion, independent source reconciliation, production key custody, durable anti-rollback storage, audited rotation/revocation and emergency revocation remain open. F3 OS-isolated execution remains mandatory before dependency or generated-code execution.
+
+## 2026-12-07 — source-refresh orchestration checkpoint
+
+The development branch now contains the artifact-specific catalog v2, offline-root-signed trust-bundle lifecycle, anchor-accepted release gate and release-preparation composition. A follow-up local batch adds \`acquire_and_prepare_catalog_v2_release\`, which validates a bounded normalized package set, retrieves PyPI release/sidecar metadata, collects paginated OSV query evidence, resolves OSV vulnerability details/aliases, and feeds the evidence into the existing signer/trust/anchor pipeline. It performs no remote catalog upload, package download, installation or execution.
+
+Local evidence on exact source base \`64aacf8\` plus the follow-up patch: 123 focused catalog/trust/source tests and 359 combined factory/ZIP/file/backup regressions passed; compileall, launcher self-test, browser-extension syntax and diff checks passed. Exact-head hosted CI is required after publishing the new source SHA.
+
+Remaining gates: actual remote publication and operational refresh/reconciliation, production offline-root and online-signer custody/distribution, a genuine independent monotonic anchor, independent security review and F3 OS isolation. Keep package acquisition, installation and generated-code execution disabled.
+
+
+## F3 backend trust-boundary review — 2026-12-07
+
+A source review of `src/yaa_lite/factory/contract.py` found that `require_backend_ready()` validates the structure and policy values of `BackendCapabilities`, but the backend supplies the review booleans, review ID/hash and worker image digest. The existing fake-backend test deliberately demonstrates that plausible self-reported values can satisfy this shape validator. This is acceptable as a non-executing F0 contract test only; it is not proof of backend identity or independent security approval.
+
+No F3 execution path is currently enabled: `DEFAULT_BUILD_BACKEND` remains `UnavailableBuildBackend`. Before registering any real backend, require a code-owned backend registry, measured implementation and worker-image digests, a separately signed review attestation rooted outside ordinary profile backups, runtime verification of actual isolation/network/resource settings, a bounded export protocol, and independent adversarial review.
+
+See [F3_BACKEND_FEASIBILITY.md](F3_BACKEND_FEASIBILITY.md) for the implementation sequence and acceptance tests. Windows Sandbox is a prototype candidate only: networking and clipboard are enabled by default, mapped writable folders persist and expose host risk, it is unavailable on Windows Home, and it permits only one concurrent instance. A disposable versioned Hyper-V VM with a reviewed host/guest export channel is the preferred production direction for Windows evaluation; Android builds need a separate pinned Linux VM. Neither backend is implemented or accepted.
+
+
+## F3 implementation checkpoint — 2026-12-07
+
+Added non-executing prototypes for scoped Ed25519 review attestations, an intentionally empty code-owned backend registry with no-follow source measurement, an injected external CAS review-epoch protocol, a read-only Windows Hyper-V/Linux KVM host preflight, and a bounded non-extracting worker-output ZIP validator. The output validator assumes a separately authenticated receipt transport; it does not create one.
+
+None of these components is wired to `DEFAULT_BUILD_BACKEND` or `require_backend_ready()`. No worker, dependency installation, package download, extraction, artifact publication or generated-code execution is enabled. F3 remains OPEN / NOT ACCEPTED until real VM isolation, authenticated transport, runtime measurement, resource/network enforcement, adversarial tests and independent review pass.
+
+
+## F3 authenticated worker-channel receipt checkpoint — 2026-12-07
+
+Added `worker_channel.py`: a host challenge binds the run, nonce, manifest, worker image/policy, transport binding and exact output manifest. The guest agent proves possession of a one-time HMAC session secret for its ephemeral Ed25519 key, then signs the output receipt. The host verifies the receipt before the existing non-extracting archive validator checks archive bytes.
+
+The actual Hyper-V socket/AF_VSOCK adapter, VMID/CID validation, session-secret delivery, agent/build identity separation, one-use nonce store and VM lifecycle broker are not implemented. See `F3_WORKER_CHANNEL_PROTOCOL.md`. This is protocol-verifier code only; no worker is registered or executed.
+
+
+## F3 source measurement and replay protection — 2026-12-07
+
+The backend source measurement prototype uses race-resistant no-follow reads (POSIX dir_fd/O_NOFOLLOW; Windows CreateFileW/FILE_FLAG_OPEN_REPARSE_POINT with restrictive sharing and identity recheck). Windows supports only top-level implementation files at this stage. A separate worker-run replay protocol consumes validated receipt nonces through an injected atomic CAS provider before publication. Neither protocol has a production provider; neither creates or launches a worker. F3 remains blocked on real VM isolation, authenticated transport, durable independent anchors, publication reconciliation and independent security review.
+
+
+## F3 output publication recovery protocol — 2026-12-07
+
+After receipt and archive validation, the same independent linearizable CAS anchor is intended to record the run lifecycle: `consumed`, `publishing`, then `published`. The record binds the nonce, run ID, manifest, receipt and archive digests, deterministic artifact ID and final verified artifact SHA-256. Non-executing POSIX and native Windows host quarantine publisher prototypes now use exclusive no-follow/no-overwrite creation, verify existing bytes during crash recovery, and only then request the `published` transition. Exact retries are idempotent; conflicting artifact identity or bytes fail closed. No production anchor provider exists yet.
+
+
+## F3 signed anchor receipt and VM lifecycle design checkpoint — 2026-12-07
+
+A provider-neutral Ed25519 receipt verifier now authenticates a provider's immutable worker-run transition statements and verifies the exact per-nonce sequence/digest chain. It is deliberately separate from the guest's signed output receipt. This proves only that a pinned provider key signed a particular statement; it does not establish provider independence, durable CAS, linearizability or anti-rollback. No provider adapter or key is configured.
+
+The host/guest lifecycle design is extended in [F3_WORKER_CHANNEL_PROTOCOL.md](F3_WORKER_CHANNEL_PROTOCOL.md) with a fixed-profile broker contract, host-owned VM identity, Hyper-V VMID/service-GUID and VSOCK CID/port checks, per-run disposable overlays, measured no-egress/resource policy, guest-agent/build identity separation, cancellation and host-restart reconciliation. It is a design only: no VM is created or launched, no transport adapter or guest agent exists, and no backend is registered.
+
+The POSIX and native Windows quarantine publishers remain non-executing prototypes. The built-in backend registry stays empty; dependency acquisition/installation and generated-code execution remain disabled. F3 is OPEN / NOT ACCEPTED pending a real independently reviewed VM backend, production signed CAS provider plus witness/monitor, measured runtime controls, adversarial escape tests and independent security review.
+
+## F3 host VM lifecycle reducer prototype — 2026-12-07
+
+A pure state reducer now codifies the future host broker lifecycle in `src/yaa_lite/factory/worker_vm_lifecycle.py`. It validates closed event schemas, host-owned VM/overlay identity, image and profile digests, no-uplink/no-egress/resource-policy evidence, exact Hyper-V VMID/service-GUID or VSOCK CID/port binding, agent/build identity separation, frozen output, verified archive receipt and cleanup confirmation. Failures and host restart quarantine the run; quarantined VMs cannot resume. Cleanup must prove VM/overlay absence, channel closure and session-secret disposal.
+
+This is a state-machine prototype only. It performs no hypervisor, process, socket, filesystem or network operation, and its typed events are not authenticated measurements. The future broker must source evidence from trusted OS/hypervisor adapters and persist it in the independent monotonic journal. No backend is registered and no dependency installation or generated-code execution is enabled.

@@ -117,3 +117,65 @@ def test_workflow_dependencies_are_topologically_ordered_and_gate_dependents():
 def test_invalid_workflow_dependencies_are_rejected(steps):
     with pytest.raises(ValueError):
         validate_read_workflow({"steps": steps})
+
+
+def test_fixed_repeat_compiles_to_serial_receipts_and_rewrites_dependencies():
+    plan = {"steps": [dict(step("poll", "app_status"), repeat=3),
+                      dict(step("report", "list_tasks"), depends_on=["poll"])]}
+    expanded = validate_read_workflow(plan)
+    assert [s["id"] for s in expanded] == ["poll_r1", "poll_r2", "poll_r3", "report"]
+    assert [s["depends_on"] for s in expanded] == [[], ["poll_r1"], ["poll_r2"], ["poll_r3"]]
+    assert validate_read_workflow({"steps": list(expanded)}) == expanded
+    assert all("repeat" not in s for s in expanded)
+
+
+@pytest.mark.parametrize("repeat", [0, -1, 4, True, False, 1.0, "2", None, [], {}])
+def test_repeat_rejects_invalid_counts(repeat):
+    with pytest.raises(ValueError):
+        validate_read_workflow({"steps": [dict(step("a", "app_status"), repeat=repeat)]})
+
+
+@pytest.mark.parametrize("steps", [
+    [dict(step("a", "app_status"), repeat=3), dict(step("b", "list_tasks"), repeat=3)],
+    [dict(step("a", "app_status"), repeat=2), step("a_r1", "list_tasks")],
+    [dict(step("abcdefghijklmn", "app_status"), repeat=2)],
+    [dict(step("a", "run_facebook_rule_now"), repeat=2)],
+    [dict(step("a", "app_status"), repeat=2, depends_on=["b"]), dict(step("b", "list_tasks"), depends_on=["a"])],
+    [dict(step("a", "app_status"), repeat=2, depends_on=["a_r1"])],
+])
+def test_repeat_rejects_budget_collisions_writes_and_cycles(steps):
+    with pytest.raises(ValueError):
+        validate_read_workflow({"steps": steps})
+
+
+def test_repeat_stops_after_failed_iteration_and_skips_dependent():
+    calls, receipts = [], []
+    plan = {"steps": [dict(step("poll", "app_status"), repeat=3),
+                      dict(step("report", "list_tasks"), depends_on=["poll"])]}
+    def execute(name, args):
+        calls.append(name)
+        return ToolExecution(len(calls) == 1, "untrusted result")
+    ok, _ = execute_read_workflow(plan, execute, checkpoint=lambda *args: receipts.append(args) or True)
+    assert not ok and calls == ["app_status", "app_status"]
+    assert receipts == [(1, "app_status", "pending"), (1, "app_status", "returned"),
+                        (2, "app_status", "pending"), (2, "app_status", "rejected"),
+                        (3, "app_status", "skipped"), (4, "list_tasks", "skipped")]
+
+
+@pytest.mark.parametrize("state", ["pending", "returned"])
+def test_checkpoint_failure_stops_dispatch(state):
+    calls = []
+    plan = {"steps": [dict(step("poll", "app_status"), repeat=3)]}
+    with pytest.raises(ValueError, match="checkpoint"):
+        execute_read_workflow(plan, lambda name, args: calls.append(name) or ToolExecution(True, "ok"),
+                              checkpoint=lambda ordinal, tool, status: status != state)
+    assert calls == ([] if state == "pending" else ["app_status"])
+
+
+@pytest.mark.parametrize("completed", [{"poll_r2"}, {"missing"}])
+def test_repeat_resume_rejects_inconsistent_completed_receipts(completed):
+    calls = []
+    with pytest.raises(ValueError, match="contradict"):
+        execute_read_workflow({"steps": [dict(step("poll", "app_status"), repeat=3)]},
+                              lambda *args: calls.append(args), completed_steps=completed)
+    assert not calls

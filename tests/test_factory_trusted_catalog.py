@@ -333,7 +333,7 @@ def _real_dependency_lock():
     return create_dependency_lock(parse_manifest(json.dumps(payload)))
 
 
-def test_existing_dependency_release_gate_accepts_only_verified_catalog_metadata():
+def test_dependency_release_gate_rejects_legacy_catalog_for_release_authorization():
     from yaa_lite.factory.dependency_lock import evaluate_dependency_release_gate
 
     lock = _real_dependency_lock()
@@ -341,12 +341,12 @@ def test_existing_dependency_release_gate_accepts_only_verified_catalog_metadata
     raw, keys = _signed()
     catalog = _verify(raw, keys)
     result = evaluate_dependency_release_gate(lock, catalog=catalog, license_policy=_license_policy())
-    assert result.allowed is True
-    assert result.blockers == ()
+    assert result.allowed is False
+    assert "anchor-accepted v2" in result.blockers[0]
     assert result.lock_sha256 == lock.lock_sha256
 
 
-def test_release_gate_blocks_catalog_digest_mismatch_and_forged_catalog():
+def test_release_gate_rejects_legacy_catalog_and_forged_catalog():
     from yaa_lite.factory.dependency_lock import evaluate_dependency_release_gate
 
     lock = _real_dependency_lock()
@@ -354,7 +354,7 @@ def test_release_gate_blocks_catalog_digest_mismatch_and_forged_catalog():
     catalog = _verify(raw, keys)
     result = evaluate_dependency_release_gate(lock, catalog=catalog, license_policy=_license_policy())
     assert result.allowed is False
-    assert "digest does not match" in result.blockers[0]
+    assert "anchor-accepted v2" in result.blockers[0]
     forged = SimpleNamespace(catalog_id="fake", sequence=7, packages=())
     result = evaluate_dependency_release_gate(lock, catalog=forged)
     assert result.allowed is False

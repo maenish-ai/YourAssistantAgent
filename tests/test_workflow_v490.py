@@ -176,3 +176,42 @@ def test_finish_dictation_does_not_invalidate_the_final_phrase(tmp_path,monkeypa
         assert chat.input.get('1.0','end-1c')=='آخر جملة بالعربي'
         assert not chat._v300_mic_active
     finally:chat.destroy();root.destroy()
+
+
+def test_bootstrapped_branch_preview_stays_non_executable(tmp_path, monkeypatch):
+    from yaa_lite.bootstrap import configure_application
+    configure_application()
+    from yaa_lite.agent.orchestrator import SmartAgentController
+    from yaa_lite.ai.engine import ChatEngine
+    from yaa_lite.ai.profiles import QWEN
+    from yaa_lite.config import Settings
+    from yaa_lite.review_voice_v270 import pending_signature, execute_reviewed_action
+    from yaa_lite.storage.db import ChatDB
+    from yaa_lite.storage.branch_receipt_store import stage_branch_preview
+    from yaa_lite.security.manager import SecurityManager
+    import time
+    security = SecurityManager(tmp_path / 'security')
+    security.setup('synthetic bootstrapped branch preview passphrase')
+    db = ChatDB(tmp_path / 'db.sqlite', memory_security=security)
+    try:
+        sid = db.create_session('hammer')
+        runtime = SimpleNamespace(native_turn=lambda *a, **k: pytest.fail('Preview must not reach model'))
+        controller = SmartAgentController(db, Settings(), ChatEngine(runtime), SimpleNamespace())
+        raw = {'steps': [dict(id='check', tool='app_status', arguments={}, depends_on=[]),
+                         dict(id='report', tool='list_tasks', arguments={}, depends_on=['check'],
+                              when={'step_outcome': {'step_id': 'check', 'equals': 'returned'}})]}
+        assert stage_branch_preview(db, raw, session_id=sid)
+        pending = db.get_pending_action(sid)
+        signature = pending_signature(pending)
+        monkeypatch.setattr(controller.tools, 'execute', lambda *a: pytest.fail('No conditional dispatch'))
+        assert not controller.handle(QWEN, [], 'yes', sid, 128, 5).used_tools
+        # The legacy click token cannot authorize the reserved conditional action.
+        assert stage_branch_preview(db, raw, session_id=sid)
+        signature = pending_signature(db.get_pending_action(sid))
+        controller._v270_authorization = (signature, time.monotonic() + 30)
+        assert not controller.handle(QWEN, [], 'yes', sid, 128, 5).used_tools
+        assert not execute_reviewed_action(controller, sid, signature).ok
+        with db._lock, db._connect() as con:
+            assert con.execute('SELECT COUNT(*) FROM desktop_runs WHERE session_id=?', (sid,)).fetchone()[0] == 0
+    finally:
+        db.close()

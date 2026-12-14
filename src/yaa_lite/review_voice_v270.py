@@ -65,6 +65,58 @@ def pending_is_fresh(pending: dict | None, now: datetime | None = None) -> bool:
         return False
 
 
+def pending_branch_review_text(pending: dict | None, *, local: bool = True, local_ready: bool = False) -> str:
+    """Render a validated branch draft without granting execution authority.
+
+    The plan is closed, bounded and contains no free-text tool arguments.
+    Never show the correlation token, unlock generation, or stored summary.
+    This is a disabled review surface until goal-bound dispatch is integrated.
+    """
+    from .agent.read_branch_plan import branch_plan_sha256, normalize_branch_plan
+    from .agent.task_contract import GoalContract, branch_goal_sha256
+    import unicodedata
+
+    if not pending or pending.get('tool_name') != 'approve_app_read_branch':
+        return ''
+    try:
+        args = pending.get('arguments')
+        if type(args) is not dict:
+            return ''
+        plan = args['plan']
+        steps = normalize_branch_plan(plan)
+        digest = branch_plan_sha256(plan)
+        if digest != args.get('plan_sha256') or not any('when' in step or 'join' in step for step in steps):
+            return ''
+        goal_review = ''
+        if 'goal' in args or 'goal_sha256' in args:
+            raw = args.get('goal')
+            if (type(raw) is not dict or set(raw) != {'goal_id', 'outcome', 'success_criteria', 'constraints', 'privacy_scope'}
+                    or type(raw['success_criteria']) is not list or type(raw['constraints']) is not list):
+                return ''
+            goal = GoalContract(raw['goal_id'], raw['outcome'], tuple(raw['success_criteria']),
+                                tuple(raw['constraints']), raw['privacy_scope'])
+            goal_digest = branch_goal_sha256(plan, goal)
+            if goal_digest != args.get('goal_sha256'):
+                return ''
+            # Do not send free-text goal contents into the remote relay/event stream.
+            if not local:
+                return 'Conditional read preview — execution disabled / راجع الهدف محليًا على الكمبيوتر؛ التنفيذ غير مفعّل'
+            rendered = json.dumps(raw, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+            # Escape format controls (including bidi overrides) to prevent a goal
+            # string from impersonating the surrounding trusted review labels.
+            rendered = ''.join(json.dumps(c, ensure_ascii=True)[1:-1] if unicodedata.category(c) in {'Cf', 'Zl', 'Zp'} else c for c in rendered)
+            goal_review = 'Goal SHA-256: ' + goal_digest + '\nGoal (data): ' + rendered + '\n'
+        heading = ('Conditional read preview — local read only / قراءة محلية فقط'
+                   if local and local_ready and goal_review else
+                   'Conditional read preview — execution disabled / معاينة فقط؛ التنفيذ غير مفعّل')
+        return (heading + '\n'
+                + 'SHA-256: ' + digest + '\n' + goal_review
+                + '\n'.join(json.dumps(step, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+                            for step in steps))
+    except (KeyError, TypeError, ValueError):
+        return ''
+
+
 def permitted_mutation(tool_name: str, arguments: dict | None = None) -> bool:
     """Never let model-controlled tool arguments grant their own permission."""
     if tool_name in _READ_ONLY_TOOLS:
@@ -104,6 +156,83 @@ def execute_reviewed_action(controller, session_id: int, signature: str):
         _LOCAL_APPROVAL.details = None
 
 
+def execute_reviewed_local_branch(controller, session_id: int, signature: str, *, is_current):
+    """Trusted desktop-only controller boundary; not a model or mobile tool.
+
+    Accept only the reviewed signature. Dispatch exact local read implementations,
+    not the general registry wrapper (which can perform a live Facebook check or
+    turn an exception into a rejected result). No raw output leaves the runner.
+    The caller must verify a real local click and supply its cancellation guard.
+    """
+    from .agent.orchestrator import SmartAgentController
+    from .agent.read_branch_runner import BranchRunResult, run_reviewed_branch
+    from .agent.tools import (AppStatusTool, BackupStatusTool, FacebookStatusTool,
+                              ListTasksTool, ToolExecution, ToolRegistry)
+
+    if (type(controller) is not SmartAgentController or type(controller.tools) is not ToolRegistry
+            or not callable(is_current)):
+        return BranchRunResult('not_approved')
+    registry = controller.tools
+    if getattr(registry, '_yaa_db', None) is not controller.db:
+        return BranchRunResult('not_approved')
+    allowed = {'app_status': AppStatusTool, 'facebook_status': FacebookStatusTool,
+               'list_tasks': ListTasksTool, 'backup_status': BackupStatusTool}
+
+    def execute(name, arguments):
+        expected = allowed.get(name)
+        if expected is None or type(arguments) is not dict or arguments:
+            raise ValueError('Not an approved local read')
+        tool = registry.tools.get(name)
+        if type(tool) is not expected:
+            raise ValueError('Unexpected local read implementation')
+        if name == 'app_status':
+            result = tool._summary(strict=True)
+        else:
+            result = tool.forward()
+        if type(result) is not str:
+            raise ValueError('Invalid local read result')
+        # The branch predicates are outcome-only, not result-text predicates.
+        # Never retain private result content in the approval or receipt path.
+        return ToolExecution(True, '')
+
+    return run_reviewed_branch(controller.db, session_id=session_id,
+                               expected_signature=signature, execute=execute, is_current=is_current)
+
+
+def verified_local_branch_display_state(db, session_id, pending, result, generation):
+    """Recheck terminal evidence at display time, not only worker completion.
+
+    The pending snapshot is the exact reviewed local row captured before claim.
+    Only a previously authenticated terminal result can be displayed as such.
+    Neither raw tool output nor a generic SQL state is used as evidence.
+    """
+    from .agent.read_branch_runner import BranchRunResult
+    from .agent.task_contract import GoalContract
+    from .storage.branch_receipt_store import read_branch_finalization
+
+    if type(result) is not BranchRunResult:
+        return 'unverified'
+    if result.state not in {'done', 'failed'}:
+        return result.state
+    security = db._memory_security
+    if security is None or not security.unlocked or security.unlock_generation != generation:
+        return 'unverified'
+    try:
+        args = pending['arguments']
+        raw = args['goal']
+        goal = GoalContract(raw['goal_id'], raw['outcome'], tuple(raw['success_criteria']),
+                            tuple(raw['constraints']), raw['privacy_scope'])
+        verified = read_branch_finalization(db, args['plan'], session_id=session_id, run_id=result.run_id,
+            approved_sha256=args['plan_sha256'], goal=goal, approved_goal_sha256=args['goal_sha256'])
+        if (verified == (result.state, result.evidence) and security.unlocked
+                and security.unlock_generation == generation):
+            return result.state
+    except Exception:
+        # The status surface must fail closed if the evidence cannot be read.
+        pass
+    return 'unverified'
+
+
 def install_execution_boundary():
     from .agent.tools import ToolExecution, ToolRegistry
     from .agent.orchestrator import AgentResponse, SmartAgentController
@@ -114,7 +243,13 @@ def install_execution_boundary():
     def execute(self, name, arguments=None):
         if not permitted_mutation(name, arguments):
             return ToolExecution(False, 'BLOCKED: هذا إجراء حساس يحتاج موافقة صريحة من زر «موافق» على تفاصيل هذه العملية.')
-        return old_execute(self, name, arguments)
+        from .agent.read_branch_runner import _SLOT
+        if not _SLOT.acquire(blocking=False):
+            return ToolExecution(False, 'BUSY: another reviewed operation is active.')
+        try:
+            return old_execute(self, name, arguments)
+        finally:
+            _SLOT.release()
     ToolRegistry.execute = execute
     ToolRegistry._yaa_v270_mutation_guard = True
 
@@ -267,6 +402,13 @@ def install_voice_and_approval_ui():
         if self.busy:
             return
         self.controller._v270_authorization = None
+        if getattr(self, '_v270_branch_review_session', None) is not None:
+            from .storage.branch_receipt_store import cancel_reviewed_branch_preview
+            cancelled = (self.session_id == self._v270_branch_review_session and
+                         cancel_reviewed_branch_preview(self.db, session_id=self.session_id,
+                                                        expected_signature=self._v270_last_review))
+            self.status.config(text='ألغيت المعاينة.' if cancelled else 'تغيّرت المعاينة؛ راجعها مجددًا.')
+            return
         self.prefill_and_send('إلغاء')
 
     def _poll(self):
@@ -280,15 +422,17 @@ def install_voice_and_approval_ui():
             pass
         try:
             pending = self.db.get_pending_action(self.session_id)
-            signature = pending_signature(pending) if pending_is_fresh(pending) else ''
+            branch_review = pending_branch_review_text(pending)
+            self._v270_branch_review_session = self.session_id if branch_review else None
+            signature = pending_signature(pending) if branch_review or pending_is_fresh(pending) else ''
             if signature != self._v270_last_review:
                 self._v270_last_review = signature
                 if signature:
-                    self._v270_review_text.config(text=str(pending.get('summary') or '')[:3000])
+                    self._v270_review_text.config(text=branch_review or str(pending.get('summary') or '')[:3000])
                     self._v270_review_frame.grid()
                 else:
                     self._v270_review_frame.grid_remove()
-            self._v270_approve_button.state(['disabled'] if self.busy else ['!disabled'])
+            self._v270_approve_button.state(['disabled'] if self.busy or branch_review else ['!disabled'])
         except Exception:
             pass
         return result

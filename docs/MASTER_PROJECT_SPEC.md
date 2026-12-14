@@ -2,7 +2,7 @@
 
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
-**Integration target:** `codex/cognitive-development`; keep `main` unchanged until explicit owner release approval  
+**Integration target:** one final reviewed PR to `main` only after the complete project is accepted. All development remains on `codex/cognitive-development`; no intermediate milestone merges. Never push directly to `main`.  
 **Status:** Active development; not yet accepted as production-ready
 
 ## 1. Product objective
@@ -82,16 +82,16 @@ Each checkpoint records current phase, completed/incomplete capabilities, source
 
 1. Inspect repository and exact source state.
 2. Analyze requirements and acceptance criteria.
-3. Assign the three workstreams and establish disjoint ownership.
-4. Implement in an authorized local checkout; parallelize only where safe.
-5. Integrate locally and resolve conflicts.
-6. Run focused tests, security/static checks and regression tests.
+3. Coordinate the three workstreams and establish clear file/interface ownership.
+4. Implement in an authorized local checkout; parallelize only where safe and actually supported.
+5. Integrate coherent changes within `codex/cognitive-development`.
+6. Run focused tests, security/static checks and regression tests on the development branch.
 7. Review the complete diff and artifact integrity.
-8. Publish a coherent batch through a PR to `main`.
-9. Verify CI on the exact PR/merge SHA.
-10. Record the checkpoint and continue.
+8. Commit and publish each coherent development batch to `codex/cognitive-development`; preserve a single Draft integration PR as the eventual final review vehicle.
+9. Verify applicable CI on the exact development-branch head and record evidence.
+10. Update the checkpoint and continue to the next unblocked task automatically.
 
-Batch interval: minimum 15 minutes, normal/default 20 minutes, maximum 30 minutes. Do not publish unfinished/unverified code just to meet the interval. Emergency publication is limited to critical security, data-integrity or release-blocking fixes and still requires appropriate validation. No force-push, no secret publication, no duplicate/empty commits, no unnecessary CI runs and no unverified release.
+All code, tests, fixes, documentation and milestones remain on `codex/cognitive-development` while the project is being built. Do not merge individual milestones or standalone features into `main`, and do not create intermediate PRs targeting `main`. Keep existing PR #8 Draft as the current candidate for the single final integration PR. Only after the complete product satisfies the full definition of completion—including F0–F6, physical/platform acceptance, independent F3 security review, verified artifacts and all required checks—prepare one final reviewed PR from `codex/cognitive-development` to `main` and merge it once after exact-head CI, reviews and branch protection pass. Verify post-merge `main` build/smoke checks and record the final merge SHA and artifacts. Never push directly to `main` or bypass required reviews. Production releases/deployments/signing, purchases, destructive actions and external submissions still require separate approval.
 
 ## 9. Testing and final acceptance
 
@@ -115,3 +115,8 @@ Production readiness additionally requires real local/Arabic embedding-model eva
 12. Production readiness.
 
 A phase is complete only when its acceptance criteria have reproducible evidence.
+
+
+## 11. Canonical development prompt and cross-chat continuity
+
+The single full operating prompt is `docs/CONTINUOUS_DEVELOPMENT_PROMPT.md`. Root `AGENTS.md` is the automatic repository-workspace entry point and requires every new session to read that prompt and then `docs/SESSION_HANDOFF.md`. The master prompt defines enduring requirements and execution rules; the handoff defines the changing current state and next action. Do not maintain competing prompt copies or rely on chat history as the project memory.

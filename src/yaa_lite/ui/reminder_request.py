@@ -7,11 +7,14 @@ from tkinter import TclError, messagebox
 
 from .reminders import Reminders, _ERRORS
 
-_PREFIX = re.compile(r'(?:(?:please\s+)?remind\s+me\s+in|ذ[\u064b-\u0652]*ك[\u064b-\u0652]*ر[\u064b-\u0652]*ني\s+بعد)\b', re.I)
+_PREFIX = re.compile(r'(?:(?:please\s+)?remind\s+me\s+in|ذ[\u064b-\u0652]*ك[\u064b-\u0652]*ر[\u064b-\u0652]*ن[\u064b-\u0652]*ي\s+بعد)(?=\b|\d)', re.I)
 _UNITS = {'minute': 60, 'minutes': 60, 'دقيقة': 60, 'دقائق': 60,
           'hour': 3600, 'hours': 3600, 'ساعة': 3600, 'ساعات': 3600,
           'day': 86400, 'days': 86400, 'يوم': 86400, 'أيام': 86400, 'ايام': 86400}
-_DELAY = re.compile(r' +(?:(\d{1,6}) +)?(' + '|'.join(_UNITS) + r') +(.+)', re.I)
+_DELAY = re.compile(r' +(?:(\d{1,6}) +)?((?ai:' + '|'.join(_UNITS) + r')) +(.+)')
+_EXTRA_DELAY = re.compile(
+    r'[,،+ ]*(?:و *\d|(?:و *|and +)?(?:\d+ *(?:' + '|'.join(_UNITS) + r')\b|'
+    r'نصف|نص |ربع|ثلث|ساعة|ساعتين|دقيقة|دقيقتين|يومين|يوم\b|إلا |الا |half\b|quarter\b))', re.I)
 
 
 def reminder_request(raw):
@@ -19,6 +22,10 @@ def reminder_request(raw):
     text = raw.strip()
     prefix = _PREFIX.match(text)
     if not prefix:
+        # A direction mark inside a command must not route its content to chat.
+        clean = ''.join(c for c in text[:400] if unicodedata.category(c) != 'Cf')
+        if _PREFIX.match(clean):
+            raise ValueError
         return None
     if len(raw) > 400 or any(unicodedata.category(c) in ('Cc', 'Cf', 'Zl', 'Zp') for c in raw):
         raise ValueError
@@ -29,12 +36,15 @@ def reminder_request(raw):
     if count is None and unit not in ('دقيقة', 'ساعة', 'يوم'):
         raise ValueError
     delay = int(count or 1) * _UNITS[unit.lower()]
-    if prefix.group().isascii():
+    english = prefix.group()[0] != 'ذ'
+    if english != unit.isascii():
+        raise ValueError
+    if english:
         if not re.match('to +', label, re.I):
             raise ValueError
         label = label[3:].strip()
     if (not 0 < delay <= 365 * 86400 or not 1 <= len(label) <= 300
-            or re.match(r'(?:و *\d|ونصف|و نصف|و *ربع|و *دقيق|و *ساع|و *يوم)', label)):
+            or _EXTRA_DELAY.match(label)):
         raise ValueError
     return delay, label
 
@@ -51,6 +61,7 @@ def handle_reminder(chat, raw):
     if request is None:
         return False
     delay, label = request
+    composer = chat.input
     sid = chat.session_id
     store = Reminders(chat.db)
 
@@ -58,7 +69,8 @@ def handle_reminder(chat, raw):
         if (not chat.winfo_exists() or not chat.winfo_manager() or chat.session_id != sid
                 or chat.db is not store.db or not store.active() or getattr(chat, 'busy', False)
                 or getattr(chat, 'attachments', None) or getattr(chat, '_v300_branch_cancel', None) is not None
-                or chat.input.get('1.0', 'end-1c') != raw):
+                or getattr(chat, '_v300_mic_active', False) or chat.input is not composer
+                or composer.get('1.0', 'end-1c') != raw):
             return False
         session = store.db.get_session(sid)
         return session and not session.get('is_private') and session.get('memory_enabled')

@@ -1260,3 +1260,7 @@ S3 backup scope tests cover legacy and new snapshots, withheld file access after
 ## 2026-12-14 — Direct local reminders
 
 Partial S1/S3 desktop evidence in test_reminder_request and the isolated configured desktop case. A command-like label remains inert. Installed device checks and wider proactive acceptance remain pending.
+
+## 2026-12-14 — Skipped schedule occurrences
+
+Partial S3 evidence includes restart, simultaneous polling, deferred search, paused dates, legacy upgrade and localized schedule details. Configured desktop tests cover cancellation and changes to the active session or unlock generation during confirmation. Physical Windows acceptance remains pending.

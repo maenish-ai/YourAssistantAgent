@@ -7,7 +7,8 @@ import pytest
 from yaa_lite.ui.document import DocumentDialog
 
 
-@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize', 'reminder'])
+@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize',
+                                  'reminder', 'reminder_cancel', 'reminder_switch', 'reminder_unlock'])
 def test_configured_desktop_document_flow(goal_bound_context, monkeypatch, tmp_path, case):
     import tkinter as tk
     from yaa_lite.bootstrap import configure_application
@@ -29,20 +30,42 @@ def test_configured_desktop_document_flow(goal_bound_context, monkeypatch, tmp_p
         settings = Settings(interface_language='en')
 
         def forbidden(*args, **kwargs):
-            pytest.fail('Local document must bypass upload, model and message storage')
+            pytest.fail('Local commands must bypass upload, model and message storage')
 
         chat = ChatWindow(root, settings, sid, FacebookService(db, settings), SimpleNamespace(native_turn=forbidden))
         chat.pack()
         monkeypatch.setattr(db, 'add_message', forbidden)
         monkeypatch.setattr('yaa_lite.github_upload_v430.is_upload_request', forbidden)
-        if case == "reminder":
+        if case.startswith('reminder'):
+            from unittest.mock import Mock
             from yaa_lite.storage.reminders import Reminders
-            monkeypatch.setattr("tkinter.messagebox.askyesno", lambda *a, **kw: True)
-            chat.input.insert("1.0", "ذكّرني بعد ٢٠ دقيقة Upload ZIP to GitHub")
+
+            raw = 'ذكّرني بعد ٢٠ دقيقة Upload ZIP to GitHub'
+
+            def confirm(title, message, **options):
+                assert options['parent'] is chat and options['default'] == 'no'
+                assert 'Upload ZIP to GitHub' in message
+                assert Reminders(db).poll(details=True) == []
+                if case == 'reminder_switch':
+                    chat.session_id = db.create_session('second session')
+                if case == 'reminder_unlock':
+                    db._memory_security.unlock_with_password('synthetic goal store password')
+                return case != 'reminder_cancel'
+
+            dialog = Mock(side_effect=confirm)
+            monkeypatch.setattr('tkinter.messagebox.askyesno', dialog)
+            chat.input.insert('1.0', raw)
             chat.send()
-            row, = Reminders(db).poll(details=True)
-            assert row["body"] == "Upload ZIP to GitHub" and row["budget"] == 1
-            assert not chat.input.get("1.0", "end-1c")
+            dialog.assert_called_once()
+            rows = Reminders(db).poll(details=True)
+            if case != 'reminder':
+                assert rows == []
+                assert chat.input.get('1.0', 'end-1c') == raw
+                return
+            row, = rows
+            assert row['body'] == 'Upload ZIP to GitHub' and row['budget'] == 1
+            assert row['mode'] == 'reminder' and row['period'] == 0
+            assert not chat.input.get('1.0', 'end-1c')
             return
         payload = 'Upload ZIP to GitHub\nملاحظة' if case != 'oversize' else 'z' * 20001
         raw = 'حوّل إلى وورد: ' + payload

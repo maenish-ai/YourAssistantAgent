@@ -421,3 +421,7 @@ Treat backup portability separately from local file consent. Strip file bindings
 ## 2026-12-14 — Direct local reminders
 
 Reserve explicit relative reminder prefixes before upload and chat dispatch. Bind confirmation to the exact draft, session and encrypted profile generation. Store only a plain reminder using the existing scheduler. Resolve the offset at the due instant to handle changes in daylight saving time.
+
+## 2026-12-14 — Skipped schedule occurrences
+
+Increment the skipped count in the same transaction that consumes the latest due occurrence. Preserve pending notices on silent checks. Avoid reconstructing missed events from ambiguous historical totals. Reject ambiguous durations and revalidate the composer identity and dictation state before saving.

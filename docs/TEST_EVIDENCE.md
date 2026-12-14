@@ -1255,3 +1255,12 @@ PR #28 head 522af6ba99adf51512a2ea2a4cdb52eaffd0064c passed runs 49362785254, 49
 
 - [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49365049140/artifacts/16798467870) SHA-256 `69c897b863c31214e0c3b57f5eaffc6b4da91715e8a39aed883428000f30793a`
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49365049330/artifacts/16797521096) SHA-256 `57b4958864818005123e2422d4647520da1f0d67ad362bdd4e5ed101308aa1c5`
+
+## 2026-12-14 — Skipped schedule occurrences
+
+PR #29 head fbbb41493813f995ceff4a6928c728d7d39b763b passed 49368468943, 49368468918 and 49368452571. Linux 2393 passed, 11 skipped. Main 9eb31a3944901c2c4b1fbed5e2c4269759cd7b69 passed 71 targeted tests, hosted download checks and Android 35 emulator startup. Historical artifact URLs can expire or be removed during owner-requested workflow cleanup.
+
+- Windows run 49371295772 artifact 16799562848 SHA-256 `de52bbcb370eb39abc741547f8a079d0f7971fa207a2d57d3d19846431ebec74`
+- Android Debug run 49371295669 artifact 16798724591 SHA-256 `6d3d6673224e6c592bd85bbfc225afd6f544e6b836109b63929d44b15a621c0a`
+
+109 tests passed together under Linux Xvfb across test_local_reminders, test_reminder_request, test_reminder_coalesced_ui and test_document_request, including migration from the prior table layout.

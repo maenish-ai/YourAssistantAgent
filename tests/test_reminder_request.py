@@ -32,7 +32,7 @@ def test_boundaries():
         reminder_request('ذكرني بعد ساعة و ٢٠ دقيقة بالموعد')
 
 
-@pytest.mark.parametrize('case', ['cancel', 'busy', 'session', 'memory', 'attachment', 'edit', 'reenter'])
+@pytest.mark.parametrize('case', ['cancel', 'busy', 'session', 'memory', 'attachment', 'edit', 'composer', 'mic', 'reenter'])
 def test_confirmation(goal_bound_context, monkeypatch, case):
     db, _, _, ctx = goal_bound_context
     raw = 'Remind me in 5 minutes to Read'
@@ -48,6 +48,11 @@ def test_confirmation(goal_bound_context, monkeypatch, case):
             db.update_session(chat.session_id, memory_enabled=False)
         if case == 'attachment':
             chat.attachments = ['local']
+        if case == 'mic':
+            chat._v300_mic_active = True
+        if case == 'composer':
+            chat.input = Mock()
+            chat.input.get.return_value = raw
         if case == 'edit':
             chat.input.get.return_value = 'changed'
         if case == 'reenter':
@@ -62,3 +67,21 @@ def test_confirmation(goal_bound_context, monkeypatch, case):
     assert len(Reminders(db).poll(details=True)) == int(case == 'reenter')
     assert chat.input.delete.called == (case == 'reenter')
     assert not chat._confirming_reminder
+
+
+@pytest.mark.parametrize('raw', [
+    'ذكّرني بعد ساعة ٣٠ دقيقة بالاتصال', 'ذكّرني بعد ساعة وثلث بالاتصال',
+    'ذكرني بعد ساعة إلا ربع بالاتصال', 'ذكّرني بعد ساعة و  نصف بالاتصال',
+    'ذكّرني بعد ساعة and 20 minutes بالاتصال', 'ذكّرني بعد ساعة، و١٠ دقائق بالاتصال',
+    'ذكرني بعد ١ hour بالاتصال', 'Remind me in 1 ساعة to call',
+    'Remind me in 2 mİnutes to call', 'Remind me in5 minutes to call',
+    'Remind me in 1 hour to 30 minutes to call', 'Remind me\u200e in 1 hour to call',
+])
+def test_malformed_or_compound_stays_local(raw):
+    chat = SimpleNamespace(status=Mock(), t=lambda ar, en: en)
+    assert handle_reminder(chat, raw)
+    chat.status.configure.assert_called_once()
+
+
+def test_fully_vocalized_command():
+    assert reminder_request('ذَكِّرْنِي بعد ١٠ دقائق بشراء ٢ لتر ماء') == (600, 'بشراء ٢ لتر ماء')

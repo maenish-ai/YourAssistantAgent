@@ -43,3 +43,7 @@ Local and Drive restore also remove file permissions from earlier snapshots. Thi
 In an unlocked, non-private desktop chat with memory enabled and no attachments, type `ذكّرني بعد ٢٠ دقيقة بشرب الماء` or `Remind me in 20 minutes to drink water`. Use one positive whole number of minutes, hours or days up to 365 days and a single line with a label of 1–300 characters. Arabic singular forms such as `بعد ساعة` work without a number. Use the sidebar for repeats.
 
 Check the literal label and local date, time and UTC offset before choosing Yes. The countdown starts when the preview opens. A day means 24 elapsed hours. Cancel keeps the draft. Confirming creates one profile reminder with the sidebar count enabled, independent of the conversation and included in profile backups. The desktop handles these explicit commands locally, including invalid attempts with the recognized prefix. Other wording can go to ordinary chat.
+
+## 2026-12-14 — Skipped schedule occurrences
+
+Select a schedule to see how many earlier occurrences the app skipped when processing the latest due occurrence. For example, if three daily checks come due between polls, the app performs one check and adds two to the total. This count survives restart. A zero count is hidden. It excludes paused dates, expired schedules without a final check and checks still waiting for a search slot. Older profiles start counting at upgrade because earlier records cannot distinguish pauses from missed checks.

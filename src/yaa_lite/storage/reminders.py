@@ -31,7 +31,11 @@ class Reminders:
                     offset_minutes INTEGER NOT NULL, period INTEGER NOT NULL,
                     budget INTEGER NOT NULL, expires INTEGER NOT NULL,
                     badge INTEGER NOT NULL, paused INTEGER DEFAULT 0,
-                    consumed INTEGER DEFAULT 0, pending INTEGER)""")
+                    consumed INTEGER DEFAULT 0, pending INTEGER,
+                    coalesced INTEGER NOT NULL DEFAULT 0)""")
+                if not any(col[1] == 'coalesced' for col in con.execute('PRAGMA table_info(local_reminders)')):
+                    # Old consumed totals include paused slots, so history cannot be reconstructed.
+                    con.execute('ALTER TABLE local_reminders ADD COLUMN coalesced INTEGER NOT NULL DEFAULT 0')
                 con.execute("""CREATE TABLE IF NOT EXISTS local_schedule_reports(
                     reminder_id TEXT PRIMARY KEY, mode TEXT NOT NULL, sampled_at INTEGER,
                     enabled_rules INTEGER, disabled_rules INTEGER, due_reminders INTEGER)""")
@@ -120,12 +124,11 @@ class Reminders:
                 due = min(budget, 1 + (now-start)//period) if period else 1
                 if due <= consumed:
                     continue
+                notify = True
                 if mode == 'file':
                     if not self.active():
                         raise SecurityError('Profile changed')
-                    if not file_watch.sample(con, token, now):
-                        con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
-                        continue
+                    notify = file_watch.sample(con, token, now)
                 elif mode == 'search':
                     if not searches_left:
                         continue
@@ -136,16 +139,15 @@ class Reminders:
                 elif mode is not None:
                     if counts is None:
                         counts = self._counts(con)
-                    if mode == 'changes' and tuple(previous) == counts:
-                        con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
-                        continue
-                    con.execute("""UPDATE local_schedule_reports SET sampled_at=?, enabled_rules=?,
-                        disabled_rules=?, due_reminders=? WHERE reminder_id=?""", (now, *counts, token))
-                    if mode == 'changes' and previous[0] is None:
-                        con.execute('UPDATE local_reminders SET consumed=? WHERE id=?', (due, token))
-                        continue
-                con.execute('UPDATE local_reminders SET consumed=?,pending=? WHERE id=?',
-                            (due, start + (due-1)*period, token))
+                    unchanged = mode == 'changes' and tuple(previous) == counts
+                    if not unchanged:
+                        con.execute("""UPDATE local_schedule_reports SET sampled_at=?, enabled_rules=?,
+                            disabled_rules=?, due_reminders=? WHERE reminder_id=?""", (now, *counts, token))
+                    notify = mode != 'changes' or (not unchanged and previous[0] is not None)
+                # Only the latest due slot ran. A silent check preserves an older unread event.
+                occurrence = start + (due-1)*period if notify else None
+                con.execute("""UPDATE local_reminders SET consumed=?,coalesced=coalesced+?,
+                    pending=coalesce(?,pending) WHERE id=?""", (due, due-consumed-1, occurrence, token))
             if details:
                 return [dict(row) for row in con.execute("""
                     SELECT r.*,coalesce(s.mode,'reminder') AS mode,s.sampled_at,s.enabled_rules,

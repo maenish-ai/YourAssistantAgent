@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Skipped schedule occurrences
+
+[PR #29](https://github.com/maenish-ai/YourAssistantAgent/pull/29) merged at 9eb31a3 with both downloads verified. Removed 42 superseded main workflow runs at owner request. Older artifact links in evidence are historical and may be unavailable. [Schedule details](LOCAL_REMINDERS.md) now explain skipped occurrences. Continue installed desktop and restore acceptance. Live providers, devices and independent F3 review remain open.
+
 ## 2026-12-14 — Direct local reminders
 
 [PR #28](https://github.com/maenish-ai/YourAssistantAgent/pull/28) merged at 1f73b5b with both downloads verified. [Direct desktop reminders](LOCAL_REMINDERS.md) support confirmed one-off intervals. Next verify the installed reminder workflow including lock and restore. Online research, physical devices, live models and independent F3 review remain open.

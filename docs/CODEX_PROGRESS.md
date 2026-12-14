@@ -1469,3 +1469,7 @@ Updated backup/crypto_backup.py, storage/reminders.py, ui/reminders.py and ui/ba
 ## 2026-12-14 — Direct local reminders
 
 Added Arabic and English one-off reminders from the desktop composer, with local preview and session checks. Tested cancellation, stale drafts, duplicate sends and dispatch precedence.
+
+## 2026-12-14 — Skipped schedule occurrences
+
+Three agents split reminder validation, desktop testing and scheduler persistence. Integrated their changes with an older database upgrade regression. Verified the PR #29 post-merge installers before retiring the previous builds.

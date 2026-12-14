@@ -39,13 +39,19 @@ def test_encrypted_restart_coalesces_and_ack_survives(schedule):
         row, = resumed.poll(details=True)
         assert row['consumed'] == 3 and row['pending'] == START + 2*DAY
         assert row['offset_minutes'] == 180
+        assert row['coalesced'] == 2
         assert resumed.acknowledge(token, row['pending'])
         assert not resumed.acknowledge(token, row['pending'])
     finally:
         db.close()
     db = ChatDB(path, memory_security=security)
     try:
-        assert Reminders(db, store.clock).poll() == 0
+        restored = Reminders(db, store.clock)
+        assert restored.poll() == 0
+        assert restored.poll(details=True)[0]['coalesced'] == 2
+        now[0] = START + 4*DAY
+        row, = restored.poll(details=True)
+        assert (row['consumed'], row['coalesced'], row['pending']) == (5, 3, START + 4*DAY)
     finally:
         db.close()
 
@@ -64,6 +70,18 @@ def test_concurrent_poll_and_stale_ack(schedule):
     assert store.poll() == 0
 
 
+def test_concurrent_catchup_counts_each_missed_slot_once(schedule):
+    store, now = schedule
+    store.create('daily', FIRST, period=DAY, budget=8)
+    now[0] = START + 4*DAY
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        rows = list(workers.map(lambda _: store.poll(details=True)[0], range(8)))
+    assert all((row['consumed'], row['coalesced'], row['pending']) == (5, 4, now[0]) for row in rows)
+    now[0] += 4*DAY
+    row, = store.poll(details=True)
+    assert (row['consumed'], row['coalesced'], row['pending']) == (8, 4, None)
+
+
 def test_pause_resume_skips_paused_slots_and_delete(schedule):
     store, now = schedule
     token = store.create('weekly', FIRST, period=DAY*7, budget=4)
@@ -73,6 +91,7 @@ def test_pause_resume_skips_paused_slots_and_delete(schedule):
     assert store.poll() == 0
     now[0] = START + 14*DAY
     assert store.poll() == 1
+    assert store.poll(details=True)[0]['coalesced'] == 0
     assert store.delete(token) and store.poll(details=True) == []
 
 
@@ -427,10 +446,13 @@ def test_search_batch_limit_preserves_deferred_schedules(schedule, tmp_path):
     path = tmp_path / 'data.csv'
     path.write_text('NAME,number')
     for number in range(5):
-        store.create(str(number), FIRST, mode='search', file=path, confirmed=True, phrase='name')
-    now[0] = START
-    assert store.poll() == 4
+        store.create(str(number), FIRST, mode='search', file=path, confirmed=True, phrase='name',
+                     period=DAY, budget=3)
+    now[0] = START + 2*DAY
+    rows = store.poll(details=True)
+    assert sorted((r['consumed'], r['coalesced']) for r in rows) == [(0, 0)] + [(3, 2)] * 4
     assert store.poll() == 5
+    assert all(r['coalesced'] == 2 for r in store.poll(details=True))
     assert all(r['matched'] == 1 for r in store.poll(details=True))
 
 
@@ -527,3 +549,23 @@ def test_portable_backup_never_transfers_file_access(schedule, tmp_path, monkeyp
         assert restored.delete(search) and restored.delete(watch)
     finally:
         restored_db.close()
+
+
+def test_upgrade_preserves_unread_without_guessing_skipped_history(schedule):
+    store, now = schedule
+    with store.db._connect() as con:
+        con.execute("""CREATE TABLE local_reminders(
+            id TEXT PRIMARY KEY, body TEXT NOT NULL, first_at INTEGER NOT NULL,
+            offset_minutes INTEGER NOT NULL, period INTEGER NOT NULL,
+            budget INTEGER NOT NULL, expires INTEGER NOT NULL,
+            badge INTEGER NOT NULL, paused INTEGER DEFAULT 0,
+            consumed INTEGER DEFAULT 0, pending INTEGER)""")
+        con.execute("INSERT INTO local_reminders VALUES('old','Legacy',?,180,?,6,?,1,0,3,?)",
+                    (START, DAY, START + 6 * DAY, START + 2 * DAY))
+    now[0] = START + 2 * DAY
+    row, = store.poll(details=True)
+    assert row['pending'] == now[0] and row['coalesced'] == 0
+    now[0] += 2 * DAY
+    for _ in range(2):
+        row, = store.poll(details=True)
+        assert row['pending'] == now[0] and row['coalesced'] == 1

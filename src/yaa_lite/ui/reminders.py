@@ -116,6 +116,10 @@ class ReminderWindow(tk.Toplevel):
             row = self.rows[selection[0]]
             t = self.t
             lines = [row['body']]
+            if row.get('coalesced', 0):
+                lines.append(t('إجمالي المواعيد السابقة التي تم تخطيها لمعالجة أحدث موعد مستحق فقط ',
+                               'Total earlier occurrences skipped when processing only the latest due occurrence ')
+                             + str(row['coalesced']))
             if (row['paused'] and row['mode'] in ('file', 'search')
                     and not row['path'] and not row['search_path']):
                 lines.append(t('لم تنتقل صلاحية الملف. أنشئ جدولًا جديدًا واختر الملف من جديد.',

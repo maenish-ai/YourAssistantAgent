@@ -1246,3 +1246,12 @@ On this baseline with S3 local search, PYTHONPATH=src xvfb-run -a python -m pyte
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49359726990/artifacts/16793537478) SHA256 972cc77917039c128565db87218890bac2a1883e0f451eb631bc5826c74b5ff9
 
 On this baseline with file permission isolation, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_backup.py tests/test_backup_memory_snapshot.py tests/test_local_reminders.py --tb=short passed 59 without skips. Synthetic legacy and current snapshots restored into separate encrypted databases. No Drive network operation.
+
+## 2026-12-14 — Direct local reminders
+
+83 passed under Linux Xvfb across test_reminder_request.py, test_document_request.py and test_local_reminders.py. Configured desktop isolation forbids upload routing, chat writes and model calls.
+
+PR #28 head 522af6ba99adf51512a2ea2a4cdb52eaffd0064c passed runs 49362785254, 49362785225 and 49362772690. Linux suite 2371 passed, 11 skipped. Main 1f73b5b95724126dd27ca045bfa080563d7ae46e passed 68 targeted tests, hosted download checks and Android API 35 emulator smoke.
+
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49365049140/artifacts/16798467870) SHA-256 `69c897b863c31214e0c3b57f5eaffc6b4da91715e8a39aed883428000f30793a`
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49365049330/artifacts/16797521096) SHA-256 `57b4958864818005123e2422d4647520da1f0d67ad362bdd4e5ed101308aa1c5`

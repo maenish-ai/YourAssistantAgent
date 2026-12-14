@@ -1256,3 +1256,7 @@ S3 partial local search evidence includes Arabic matching, consent, encrypted re
 ## 2026-12-14 — File consent after restore
 
 S3 backup scope tests cover legacy and new snapshots, withheld file access after restore, blocked resume, unchanged live schedules and ordinary reminder retention. Installed device restore and independent review remain open.
+
+## 2026-12-14 — Direct local reminders
+
+Partial S1/S3 desktop evidence in test_reminder_request and the isolated configured desktop case. A command-like label remains inert. Installed device checks and wider proactive acceptance remain pending.

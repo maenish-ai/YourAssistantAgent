@@ -25,7 +25,7 @@ def test_ordinary_chat(text):
     assert document_request(text) is None
 
 
-@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize'])
+@pytest.mark.parametrize('case', ['save', 'retry', 'cancel', 'attachment', 'private', 'busy', 'oversize', 'reminder'])
 def test_configured_document_requests_in_isolated_process(case):
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(

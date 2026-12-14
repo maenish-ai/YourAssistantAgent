@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Direct local reminders
+
+[PR #28](https://github.com/maenish-ai/YourAssistantAgent/pull/28) merged at 1f73b5b with both downloads verified. [Direct desktop reminders](LOCAL_REMINDERS.md) support confirmed one-off intervals. Next verify the installed reminder workflow including lock and restore. Online research, physical devices, live models and independent F3 review remain open.
+
 ## 2026-12-14 — File consent after restore
 
 [PR #27](https://github.com/maenish-ai/YourAssistantAgent/pull/27) merged at 61ba3af with both downloads verified. [Backup boundaries](LOCAL_REMINDERS.md) prevent portable schedules from inheriting file access. Next validate restore on installed systems. Online research, physical, live model and independent F3 gates remain open.

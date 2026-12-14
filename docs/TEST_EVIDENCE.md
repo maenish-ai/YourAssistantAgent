@@ -1153,3 +1153,11 @@ On this baseline with changes to capabilities/translation.py, ui/translation.py 
 ## 2026-12-14 — Windows installer lookup
 
 [PR #15](https://github.com/maenish-ai/YourAssistantAgent/pull/15) codex/cognitive-development 6537d3a75a5bd77cb86aeda266c5e542e1977033 passed 49275775620, 49275775313 and 49275764216. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests --tb=short passed 2243 with 11 skipped. Main df088deef3bd04d2bae754d2b66e0d29dd3947b3 passed 52 translation tests. [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49277392433/artifacts/16747965207) verified SHA256 97a587cd09ab3fc0100f9ca05c516eeb287ad1641c4d22ba813dcf11bb86081b. [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49277392432) attempts 1 and 2 failed download lookup for 16746782433 and 16746498960 respectively. Both listed via REST. Neither accepted.
+
+## 2026-12-14 — T4 local document conversion
+
+[PR #16](https://github.com/maenish-ai/YourAssistantAgent/pull/16) codex/cognitive-development e83de22c5d29a08cf823ab9faf4df333d3068653 passed runs 49280620131, 49280619855 and 49280611441. Main 7cd4e5e7c1c79778a757e3bbd807d80744d6341b passed 61 translation and artifact tests and both hosted download checks.
+- [Windows installer](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49282528738/artifacts/16749434706) SHA256 ef7835116266e2e6111c8f2921687d275ddf9654194cd41c69db9ee59451f986
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49282528484/artifacts/16749576246) SHA256 6bb06fbadc84f64206a970fc28ca40cfc763ce0c0b58e6edf21b9ce4d369212e
+
+Local conversion changes on this baseline passed PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_document_delivery.py tests/test_text_first_v300.py tests/test_translation_adapter.py --tb=short (74 passed, zero skipped). Independent python-docx 1.2.0 in an isolated test directory recovered Arabic, English, a tab, blank line, emoji, XML characters and trailing spaces exactly. No Word or device test claimed.

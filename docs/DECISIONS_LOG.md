@@ -369,3 +369,7 @@ Use generated names and same-directory hard links for create-only publication af
 ## 2026-12-14 — Windows installer lookup
 
 Use the read-only GitHub Actions REST listing for the current run and exact upload ID. Keep archive digest and installer readback mandatory even when reruns have identical artifact names.
+
+## 2026-12-14 — T4 local document conversion
+
+Offer offline text conversion through an empty owner-controlled editor. Keep generated packages limited to a document, content types and an internal relationship. Require explicit unencrypted export. No third-party runtime dependency.

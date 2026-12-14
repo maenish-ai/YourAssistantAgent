@@ -337,9 +337,12 @@ def apply_text_first_v300() -> None:
         self.chat.see('end')
 
     def chat_menu(self, event):
+        from .ui.document import DocumentDialog
         menu = tk.Menu(self, tearoff=0)
         menu.add_command(label=_visual_arabic(self.t('نسخ آخر رد كامل', 'Copy latest reply')),
                          command=self._v300_copy_last_reply)
+        menu.add_command(label=_visual_arabic(self.t("تحويل نص إلى Word", "Convert text to Word")),
+                         command=lambda: DocumentDialog(self))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:

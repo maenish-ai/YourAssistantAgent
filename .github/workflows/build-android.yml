@@ -24,6 +24,7 @@ jobs:
     name: Build Android companion
     permissions:
       contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -101,9 +102,44 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Wait for Android uploads in this run's artifact list
+        shell: bash
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEBUG_ID: ${{ steps.upload_debug.outputs.artifact-id }}
+          UNSIGNED_ID: ${{ steps.upload_unsigned.outputs.artifact-id }}
+          SIGNED_ID: ${{ steps.upload_signed.outputs.artifact-id }}
+          EXPECT_UNSIGNED: ${{ steps.upload_unsigned.outcome == 'success' }}
+          EXPECT_SIGNED: ${{ steps.upload_signed.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          required=("$DEBUG_ID")
+          if [[ "$EXPECT_UNSIGNED" == true ]]; then required+=("$UNSIGNED_ID"); fi
+          if [[ "$EXPECT_SIGNED" == true ]]; then required+=("$SIGNED_ID"); fi
+          for id in "${required[@]}"; do
+            [[ "$id" =~ ^[1-9][0-9]+$ ]] || exit 1
+          done
+          for attempt in {1..12}; do
+            if ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | .id'); then
+              ready=true
+              for id in "${required[@]}"; do
+                grep -Fxq "$id" <<< "$ids" || ready=false
+              done
+              if [[ "$ready" == true ]]; then exit 0; fi
+            fi
+            echo "Waiting for Android uploads (attempt $attempt of 12)"
+            sleep 5
+          done
+          echo "::error::Missing Android artifact ID in this run after bounded retries"
+          exit 1
+
       - name: Download debug artifact by ID
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           artifact-ids: ${{ steps.upload_debug.outputs.artifact-id }}
           path: ${{ runner.temp }}/verify-debug
           merge-multiple: true
@@ -115,6 +151,8 @@ jobs:
         if: steps.upload_unsigned.outcome == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           artifact-ids: ${{ steps.upload_unsigned.outputs.artifact-id }}
           path: ${{ runner.temp }}/verify-unsigned
           merge-multiple: true
@@ -127,6 +165,8 @@ jobs:
         if: steps.upload_signed.outcome == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
           artifact-ids: ${{ steps.upload_signed.outputs.artifact-id }}
           path: ${{ runner.temp }}/verify-signed
           merge-multiple: true

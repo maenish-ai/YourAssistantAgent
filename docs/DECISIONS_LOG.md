@@ -405,3 +405,7 @@ Sample scheduled rule flags and due ordinary reminder counts in the same transac
 ## 2026-12-14 — S3 selected file monitoring
 
 Bind each monitor to one selected path and compare size and modification time only. Reject linked paths. Distinguish unavailable from deleted. No directory traversal or content reads.
+
+## 2026-12-14 — Android artifact visibility
+
+Use read-only Actions listing and bounded waits for Android uploads. Never substitute another attempt by name. Keep signing conditions and digest checks unchanged.

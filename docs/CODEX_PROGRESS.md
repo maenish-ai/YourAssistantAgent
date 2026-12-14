@@ -1453,3 +1453,7 @@ Extended storage/reminders.py, ui/reminders.py and tests/test_local_reminders.py
 ## 2026-12-14 — S3 selected file monitoring
 
 Added storage/file_watch.py, integrated storage/reminders.py and ui/reminders.py and extended tests/test_local_reminders.py for explicitly approved file metadata checks.
+
+## 2026-12-14 — Android artifact visibility
+
+Updated .github/workflows/build-android.yml to wait for current-run IDs for each successful APK upload before pinned downloads.

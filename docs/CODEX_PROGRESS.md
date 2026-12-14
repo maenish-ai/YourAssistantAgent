@@ -1409,3 +1409,7 @@ Added capabilities.translation, public package exports, synthetic adapter tests 
 ## 2026-12-14 — T3 draft review and translation setup
 
 Added Android screenshot and text confirmation, one-use browser editor binding, delivery checks and optional masked translation credential setup. Local targeted suites passed 324 tests. Hosted checks pending.
+
+## 2026-12-14 — T4 translation file delivery
+
+Added user-initiated unencrypted translation export with readback and session recheck. 52 targeted tests passed. No live requests.

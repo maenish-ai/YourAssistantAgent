@@ -8,6 +8,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from hashlib import sha256
+import os
+from pathlib import Path
+import tempfile
+from uuid import uuid4
 from http.client import HTTPSConnection, HTTPException
 import json
 import re
@@ -69,6 +73,33 @@ def _validate_text(text, limit):
             or any(ord(c) < 32 and c not in '\r\n\t' for c in text)):
         raise ValueError('Invalid text')
     return text.encode('utf-8')
+
+
+def save_translation(result: TranslationResult, directory: Path, *, current) -> Path:
+    """Publish verified UTF-8 bytes only on explicit local export."""
+    if result.state != 'received' or current() is not True:
+        raise ValueError('Translation unavailable')
+    data = _validate_text(result.text, 20000)
+    if sha256(data).hexdigest() != result.sha256:
+        raise ValueError('Translation digest mismatch')
+    folder = directory.resolve(strict=True)
+    destination = folder / f'translation-{uuid4().hex}.txt'
+    stream = tempfile.NamedTemporaryFile(dir=folder, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.seek(0)
+            if stream.read(len(data) + 1) != data:
+                raise OSError('Translation verification failed')
+        if current() is not True:
+            raise ValueError('Session changed')
+        os.link(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return destination
 
 
 def _exchange(secret, body, current):

@@ -209,6 +209,13 @@ jobs:
         shell: bash
         run: python scripts/verify_uploaded_artifact.py "output" "$RUNNER_TEMP/verify-installer"
 
+      - name: Install verified setup and test reminder recovery
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          YAA_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: pwsh -NoProfile -NonInteractive -File scripts/test_installed_windows.ps1
+
   security_audit:
     name: Dependency and static security checks
     permissions:

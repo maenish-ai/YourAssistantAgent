@@ -1268,3 +1268,7 @@ Partial S3 evidence includes restart, simultaneous polling, deferred search, pau
 ## 2026-12-14 — Reminder recovery after live restore
 
 S3 partial restore acceptance covers encrypted backup, recovery, reopen, clock rollback, old action rejection, sidebar reopening, file access consent and Tk window closure. Linux Xvfb and hosted checks do not establish installed Windows acceptance or an independent security review.
+
+## 2026-12-14 — Installed Windows recovery check
+
+Hosted Windows installation requires a successful Install verified setup and test reminder recovery step. It exercises silent install, EXE hash equality, packaged startup and encrypted reminder recovery checks, silent uninstall and removal of the install directory. This leaves interactive setup, upgrade, physical hardware and independent security review open.

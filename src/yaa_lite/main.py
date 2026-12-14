@@ -59,6 +59,17 @@ def _upgrade_old_visible_labels(widget) -> None:
 
 
 def main() -> int:
+    if '--self-test-reminder-recovery' in sys.argv[1:]:
+        if sys.argv[1:] != ['--self-test-reminder-recovery']:
+            return 2
+        # Keep the isolated diagnostic outside normal profile and UI startup.
+        try:
+            from .reminder_self_test import run
+            run()
+        except Exception:
+            # Windowed PyInstaller exceptions would otherwise block unattended CI.
+            return 1
+        return 0
     from .bootstrap import configure_application
     configure_application()
     _set_windows_app_id()

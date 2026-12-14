@@ -1477,3 +1477,7 @@ Three agents split reminder validation, desktop testing and scheduler persistenc
 ## 2026-12-14 — Reminder recovery after live restore
 
 Validated actual encrypted backup and recovery through the storage and desktop interfaces. Covered restored schedule counts, acknowledgement, paused file access and locked windows. Added live restore invalidation and excluded database staging files.
+
+## 2026-12-14 — Installed Windows recovery check
+
+Implemented a separate process for packaged reminder recovery with synthetic data. Added Windows CI installation, executable comparison, startup, recovery and removal after verifying the downloaded Setup artifact.

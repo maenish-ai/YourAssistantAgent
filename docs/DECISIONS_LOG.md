@@ -429,3 +429,7 @@ Increment the skipped count in the same transaction that consumes the latest due
 ## 2026-12-14 — Reminder recovery after live restore
 
 A live restore can replace a database without changing the unlock generation. Bind reminder operations to the encrypted store instance and its restore generation under the existing store lock. Allow the sidebar to reopen within the same unlock generation. Skip reserved database staging names at the profile roots on import and export. Preserve similarly named attachments.
+
+## 2026-12-14 — Installed Windows recovery check
+
+The installed recovery diagnostic runs before normal application startup with temporary data and configuration paths. It accepts no external profile or file path. The installer can stop a running copy by image name, so the installation script requires GitHub-hosted Windows and refuses an existing application process. Use the verified download and compare the installed EXE with the build on the same runner.

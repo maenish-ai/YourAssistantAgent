@@ -18,3 +18,7 @@ Only `received` carries plain text. The response was structurally validated, mat
 ## Evidence still required
 
 The tests use synthetic encrypted profiles, provider offers and TLS responses. Live use needs independently reviewed current terms, an authorized matching Free account and explicit consent to submit each text. Physical platform checks and translation quality evaluation remain open.
+
+## 2026-12-14 — T4 translation file delivery
+
+After receipt, Save unencrypted text opens a directory chooser. Choose a trusted private folder on a filesystem supporting hard links. Staging and final files contain plaintext. A crash can leave a staging file. The saved UTF-8 file persists after locking. Cancel to leave the translation in the dialog. Check the displayed SHA-256 against the saved file. This validates bytes only.

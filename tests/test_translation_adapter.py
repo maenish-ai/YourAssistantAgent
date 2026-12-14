@@ -261,8 +261,8 @@ def test_modified_source_prevents_authenticated_requests(setup):
     assert not network.calls
 
 
-@pytest.mark.parametrize('action', ['receive', 'decline', 'tamper', 'switch', 'revoke', 'cancel'])
-def test_local_dialog_handling(setup, action):
+@pytest.mark.parametrize('action', ['receive', 'export_revoke', 'decline', 'tamper', 'switch', 'revoke', 'cancel'])
+def test_local_dialog_handling(setup, action, monkeypatch, tmp_path):
     import tkinter as tk
     import threading
     import time
@@ -321,8 +321,28 @@ def test_local_dialog_handling(setup, action):
             if dialog.winfo_exists() and 'SHA-256' in dialog.status.cget('text'):
                 break
             time.sleep(.02)
-        if action == 'receive':
+        if action in ('receive', 'export_revoke'):
             assert dialog.content.get('1.0', 'end-1c') == 'Hello'
+            folder = tmp_path / 'exports'
+            folder.mkdir()
+            if action == 'export_revoke':
+                def revoke(**kwargs):
+                    db.update_session(root.session_id, memory_enabled=False)
+                    return str(folder)
+                monkeypatch.setattr('tkinter.filedialog.askdirectory', revoke)
+                dialog.export.invoke()
+                assert not list(folder.iterdir()) and not dialog.winfo_exists()
+                assert len(network.calls) == 2
+                return
+            monkeypatch.setattr('tkinter.filedialog.askdirectory', lambda **kw: '')
+            dialog.export.invoke()
+            assert not list(folder.iterdir())
+            monkeypatch.setattr('tkinter.filedialog.askdirectory', lambda **kw: str(folder))
+            dialog.export.invoke()
+            dialog.export.invoke()
+            saved, = folder.iterdir()
+            assert saved.read_bytes() == b'Hello'
+            assert saved.name in dialog.status.cget('text')
             assert len(network.calls) == 2
             db.update_session(root.session_id, memory_enabled=False)
             dialog._monitor_result()
@@ -384,3 +404,31 @@ def test_local_credential_dialog_masks_and_never_calls_provider(setup, save):
         assert not network.calls and not network.fetches
     finally:
         root.destroy()
+
+
+@pytest.mark.parametrize('case', ['success', 'revoked', 'corrupt', 'unverified', 'collision', 'disk'])
+def test_translation_delivery(tmp_path, monkeypatch, case):
+    text = 'ترجمة\r\nHello 🌍'
+    result = api.TranslationResult('received', text, 5, sha256(text.encode()).hexdigest())
+    checks = iter([True, case != 'revoked'])
+    if case == 'success':
+        saved = api.save_translation(result, tmp_path, current=lambda: next(checks))
+        assert saved.suffix == '.txt' and saved.read_bytes() == text.encode()
+        assert list(tmp_path.iterdir()) == [saved]
+        return
+    if case == 'corrupt':
+        result = replace(result, text='changed')
+    if case == 'unverified':
+        result = replace(result, state='unverified')
+    if case == 'collision':
+        token = api.uuid4()
+        monkeypatch.setattr(api, 'uuid4', lambda: token)
+        existing = tmp_path / f'translation-{token.hex}.txt'
+        existing.write_bytes(b'original')
+    if case == 'disk':
+        def fail(fd):
+            raise OSError('disk full')
+        monkeypatch.setattr(api.os, 'fsync', fail)
+    with pytest.raises((ValueError, OSError)):
+        api.save_translation(result, tmp_path, current=lambda: next(checks))
+    assert [p.read_bytes() for p in tmp_path.iterdir()] == ([b'original'] if case == 'collision' else [])

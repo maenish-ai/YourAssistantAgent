@@ -1141,3 +1141,11 @@ Base d3c1378976812514253f704a3c136a6f641bbae2 plus patch. Reviewed DeepLcom/open
 ## 2026-12-14 — T3 draft review and translation setup
 
 On main 5f86c226405915baa06f0f2565c64f937bac3da7, Windows run 49231346314 artifact 16725717322 SHA256 1d77db26eb75be9644ea55c970a717952d72b07721939327bdd0b69987f8a678 and Android run 49231346374 artifact 16725905171 SHA256 f7eefd0fad703e478a973479bd03d10509fe452a45338a3e01790fa55806a16c passed hosted verification. Local T3 development checks under Xvfb with PYTHONPATH=src and pytest --import-mode=importlib -q passed 273 tests in tests/test_{browser_extension_worker,browser_bridge_transport,remote_service,mobile_server,relay}.py and 51 in tests/test_{security_secret_store,translation_adapter}.py. Node syntax, compileall and pip check passed. Synthetic data only.
+
+## 2026-12-14 — T4 translation file delivery
+
+[PR #14](https://github.com/maenish-ai/YourAssistantAgent/pull/14) from codex/cognitive-development 7d75684647b77105a9695137a175a01d481d6ef6 passed runs 49271998771, 49272011465 and 49272011487. Linux pytest --import-mode=importlib -q tests passed 2236 with 11 skipped. Main e21a8aa2d5c02fc3f84e55f43584868b2d507b0e passed 72 smoke tests and both downloaded artifact checks.
+- [Windows run 49273824620](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49273824620/artifacts/16743419208) SHA256 f7da177f10f35528e99edf5a269532d5180e7f9d380cd79c6dca9cb2f3413d4c
+- [Android debug run 49273824584](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49273824584/artifacts/16744081381) SHA256 3dbc46d6da39c029ba4983b8f80021299ac9644c79fd044a3ea402e4d8d96253
+
+On this baseline with changes to capabilities/translation.py, ui/translation.py and tests/test_translation_adapter.py, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_translation_adapter.py --tb=short passed 52 with zero skips. Synthetic provider only.

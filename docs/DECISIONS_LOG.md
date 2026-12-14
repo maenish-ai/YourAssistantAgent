@@ -361,3 +361,7 @@ Use the documented api-free.deepl.com host only. Bind credentials to the reviewe
 ## 2026-12-14 — T3 draft review and translation setup
 
 Bind ChatGPT insertion to the reviewed frame, pairing epoch, document, focused editor and selection for at most 15 seconds. Reject stale requests without fallback or automatic replay. Provision a reviewed translation grant separately from submission using atomic create-only encrypted storage.
+
+## 2026-12-14 — T4 translation file delivery
+
+Use generated names and same-directory hard links for create-only publication after readback and a fresh session check. Fail on unsupported filesystems. No export by default.

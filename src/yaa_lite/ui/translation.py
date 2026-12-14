@@ -1,16 +1,17 @@
 """Optional local approval window. No chat, remote or model submission hook."""
 from __future__ import annotations
 
+from pathlib import Path
 import queue
 import sqlite3
 import threading
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 from tkinter.scrolledtext import ScrolledText
 from uuid import uuid4
 
 from ..security.manager import SecurityError
-from ..capabilities.translation import DeepLFreeTranslator, TranslationResult
+from ..capabilities.translation import DeepLFreeTranslator, TranslationResult, save_translation
 
 
 def install_translation(chat, review):
@@ -138,6 +139,9 @@ class TranslationDialog(tk.Toplevel):
         buttons.grid(row=3, column=0, sticky='ew', padx=12, pady=8)
         self.action = ttk.Button(buttons, text=chat.t('مراجعة', 'Review'), command=self._advance)
         self.action.pack(side='right')
+        self.export = ttk.Button(buttons, text=chat.t(
+            'حفظ نص غير مشفّر…', 'Save unencrypted text…'), command=self._export, state='disabled')
+        self.export.pack(side='right', padx=6)
         ttk.Button(buttons, text=chat.t('إغلاق', 'Close'), command=self.destroy).pack(side='left')
         self.grab_set()
         self.after(80, self._poll)
@@ -193,6 +197,26 @@ class TranslationDialog(tk.Toplevel):
             return False
         return bool(session and not session.get('is_private') and session.get('memory_enabled') and self._active())
 
+    def _export(self):
+        if not self._visible():
+            self.destroy()
+            return
+        directory = filedialog.askdirectory(parent=self, mustexist=True, title=self.chat.t(
+            'اختر مجلدًا لحفظ الترجمة دون تشفير', 'Choose a folder for the unencrypted translation'))
+        if not self._active() or not directory:
+            return
+        try:
+            saved = save_translation(self.received, Path(directory), current=self._visible)
+        except (OSError, ValueError, RuntimeError):
+            if not self._visible():
+                self.destroy()
+                return
+            message = self.chat.t('تعذّر تأكيد الحفظ. تحقق من المجلد.', 'Save unconfirmed. Check the folder.')
+        else:
+            self.export.configure(state='disabled')
+            message = self.chat.t('حُفظ الملف ', 'Saved ') + saved.name
+        self.status.configure(text=message + '\nSHA-256 ' + self.received.sha256)
+
     def _monitor_result(self):
         if not self._visible():
             self.destroy()
@@ -213,6 +237,8 @@ class TranslationDialog(tk.Toplevel):
             return
         self.after(1000, self._monitor_result)
         if result.state == 'received':
+            self.received = result
+            self.export.configure(state='normal')
             self.content.configure(state='normal')
             self.content.delete('1.0', 'end')
             self.content.insert('1.0', result.text)

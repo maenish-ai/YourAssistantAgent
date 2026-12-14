@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — T4 translation file delivery
+
+[PR #14](https://github.com/maenish-ai/YourAssistantAgent/pull/14) merged at e21a8aa. Both hosted builds and downloaded file checks passed. T4 local translation export is under test. Next verify hosted artifacts and continue remaining T4 categories. Live tests, physical trials and independent F3 review are open.
+
 ## 2026-12-14 — T3 draft review and translation setup
 
 Main baseline #13 passed both hosted builds. Pending T3 changes require desktop, Android and reloaded extension 2.0.6 together. Next verify both hosted builds and downloaded artifacts, then exercise cancellation, expiry and draft insertion on authorized devices. Physical trials, live provider validation and independent security review remain open.

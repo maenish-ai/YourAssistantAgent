@@ -1200,3 +1200,7 @@ Scoped Free translation API covered by simulated TLS responses. Negative cases i
 ## 2026-12-14 — T3 draft review and translation setup
 
 Partial evidence for T3 covers synthetic editor changes, expiry, replay, revocation and create-only credential races. Physical Android to Windows browser acceptance and live translation remain unverified.
+
+## 2026-12-14 — T4 translation file delivery
+
+T4 partial translation delivery verified with synthetic responses through desktop review and UTF-8 export. Covers cancellation, privacy revocation during folder selection, collision, digest mismatch and disk errors. Live interoperability and other categories remain open.

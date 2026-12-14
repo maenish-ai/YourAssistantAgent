@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Android artifact visibility
+
+PR #25 merged at 7e55841. Android download lookup failed on attempt one. Check the original rerun and verify the bounded Android listing wait on PR and main. Continue S3 scheduled research. Device, live provider and independent F3 acceptance remain open.
+
 ## 2026-12-14 — S3 selected file monitoring
 
 [PR #24](https://github.com/maenish-ai/YourAssistantAgent/pull/24) merged at 3a9721d. Both hosted downloads verified. [File monitoring](LOCAL_REMINDERS.md) covers one explicitly selected path per schedule. Next continue S3 scheduled research and installed desktop validation. Physical devices, live models and independent F3 review remain open.

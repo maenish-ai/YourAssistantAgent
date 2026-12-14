@@ -1225,3 +1225,7 @@ On this baseline with S3 local count reports, PYTHONPATH=src xvfb-run -a python 
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49332891205/artifacts/16778336984) SHA256 5aa1833ca85172b7a68f75fd60d16db8822ba0e34a7ba674c6e179324a62f69e
 
 On this baseline with S3 file monitoring, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short passed 33 without skips. Temporary files and synthetic clock, encrypted reopen, Tk with simulated chooser and approval.
+
+## 2026-12-14 — Android artifact visibility
+
+[PR #25](https://github.com/maenish-ai/YourAssistantAgent/pull/25) codex/cognitive-development a7241950317c5d18344a918d7d0c3f27ee14c8e1 passed 49349129797, 49349129806 and 49349115226. PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests --tb=short passed 2359 with 11 skipped. Main 7e55841d87c8250b08e5372016c19acb5ddc5840 passed 42 reminder, scheduling and artifact tests. Android run 49351266986 failed first debug ID lookup. The extracted Bash wait subsequently matched 16790941228 in the current run REST listing. Four simulated checks passed for delayed IDs, partial matches, missing signed ID and absent unsigned ID. tests/test_verify_uploaded_artifact.py passed all nine tests. Windows run 49351267169 pending at handoff.

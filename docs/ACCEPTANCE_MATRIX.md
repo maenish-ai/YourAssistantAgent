@@ -1244,3 +1244,7 @@ S3 partial report acceptance covers local snapshots, changed counts, restart, pa
 ## 2026-12-14 — S3 selected file monitoring
 
 S3 partial file monitoring evidence covers explicit selection and confirmation, decline, changes, unavailable and recovered paths, pause, restart, deletion and expiry. Native file picker and host sleep remain unverified.
+
+## 2026-12-14 — Android artifact visibility
+
+Android debug lookup failed after #25 despite later REST visibility. Retest current run lookup, APK readback and emulator startup. Physical Android acceptance remains open.

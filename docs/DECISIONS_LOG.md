@@ -373,3 +373,7 @@ Use the read-only GitHub Actions REST listing for the current run and exact uplo
 ## 2026-12-14 — T4 local document conversion
 
 Offer offline text conversion through an empty owner-controlled editor. Keep generated packages limited to a document, content types and an internal relationship. Require explicit unencrypted export. No third-party runtime dependency.
+
+## 2026-12-14 — Bounded installer lookup
+
+Wait for exact non-expired ID in the current run before invoking the pinned downloader. Never fall back to a name match.

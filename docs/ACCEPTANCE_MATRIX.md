@@ -1212,3 +1212,7 @@ Windows download verification failed on df088de. A successful build alone does n
 ## 2026-12-14 — T4 local document conversion
 
 T4 additional category partial evidence covers local text to DOCX conversion, file readback, cancellation, privacy revocation and independent parser compatibility. Native Word rendering and live provider acceptance remain open.
+
+## 2026-12-14 — Bounded installer lookup
+
+A failed installer download blocks verification even if the REST listing later shows the artifact. Test delayed publication and missing IDs.

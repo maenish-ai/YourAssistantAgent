@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Bounded installer lookup
+
+PR #17 merged at 69aff57. Android verified. Windows first attempt failed to find the exact ID despite REST mode. Retry started. Verify bounded listing wait before accepting new Windows output.
+
 ## 2026-12-14 — T4 local document conversion
 
 [PR #16](https://github.com/maenish-ai/YourAssistantAgent/pull/16) merged at 7cd4e5e and both hosted download checks passed. T4 now includes local [plain text to Word](LOCAL_DOCUMENT.md). Next validate on Windows with Word. Image generation, live provider trials, physical acceptance and independent F3 review remain open.

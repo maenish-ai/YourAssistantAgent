@@ -53,3 +53,7 @@ Select a schedule to see how many earlier occurrences the app skipped when proce
 After restoring over an open profile, reopen Reminders from the sidebar. The previous list closes and pending confirmations from the old database cannot change the restored schedules. Check the restored due dates and unread notices. Restore returns acknowledgements and paused schedules to their state at backup time. Set up file monitoring and searches again only if still wanted.
 
 The backup excludes temporary database writes named `.yaa-db-*.tmp` at the top level of the data and configuration directories. Restore ignores these entries in older archives. Existing archives are unchanged. Keep them private because an interrupted database write may contain file paths or queries omitted from the normal backup snapshot.
+
+## 2026-12-14 — Installed Windows recovery check
+
+The installed desktop diagnostic `YourAssistantAgent.exe --self-test-reminder-recovery` uses a fresh temporary profile, a generated password and a synthetic file. It creates and restores an encrypted backup, opens it twice and checks that a pending reminder survives while file monitoring remains paused without its path or permission. Exit code 0 means success, 1 indicates failure and 2 indicates extra arguments. Run it as a separate process. It does not validate a personal backup.

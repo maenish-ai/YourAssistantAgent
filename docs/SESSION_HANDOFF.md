@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-14 — Installed Windows recovery check
+
+[PR #31](https://github.com/maenish-ai/YourAssistantAgent/pull/31) merged at e5f6997. Post-merge downloads verified. Two previous main runs retired. Check the new Windows job step “Install verified setup and test reminder recovery” for both PR and main before crediting hosted installation. Next address upgrade and preserved user data across reinstall on isolated Windows. Physical devices, live providers, model evaluation and independent F3 acceptance remain pending.
+
 ## 2026-12-14 — Reminder recovery after live restore
 
 [PR #30](https://github.com/maenish-ai/YourAssistantAgent/pull/30) merged at cceb3b6. Both post-merge artifact downloads passed. Retired two superseded main runs after verification. Live restore now invalidates old reminder actions and excludes staged database writes. Linux Tk and encrypted profile tests cover backup and recovery. Continue installed Windows verification with an isolated test profile, including a restored file schedule. Physical devices, live models, provider interoperability and independent F3 review remain open.

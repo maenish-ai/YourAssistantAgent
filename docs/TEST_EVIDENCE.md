@@ -1107,3 +1107,9 @@ Source base eccc4e7cd5f44517c13421ea817edcad9d19fdb1 plus this patch, Linux with
 - `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_*branch*.py tests/test_read_predicate.py tests/test_task_contract.py tests/test_read_workflow.py tests/test_review_voice_v270.py` — 298 passed, zero failed/skipped.
 - After adding three privacy deletion cases, `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_interrupted_branch_retirement.py` — 18 passed, zero failed/skipped, 15 overlapping.
 - `PYTHONPATH=src python tools/evaluate_task_contract_baseline.py` — 13/13. `python -m pip check`, `python -m compileall -q src tests`, `git diff --cached --check` passed. New hosted checks, independent security review and devices unverified.
+
+### 2026-12-14 — S1 state disagreement
+Base a1daafde249b5c38263ffd654bc40b541deb293e plus this patch. Linux, virtual X display, synthetic data.
+- `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_*branch*.py tests/test_read_predicate.py tests/test_task_contract.py tests/test_read_workflow.py tests/test_review_voice_v270.py` passed 308, failed 0, skipped 0 (includes 26 initial focused cases).
+- `PYTHONPATH=src python tools/evaluate_task_contract_baseline.py` passed 13/13. `python -m pip check`, `python -m compileall -q src tests` and `git diff --cached --check` passed.
+- Prior main GitHub artifact digests reported by the API: Windows 835c091d2a2040a47f34e3dcc96ccf120d4ae862fc42971a238b9684bdecde8e, Android 6d7741eca859ecad4c756d4c2876c0409725591ec6d718efaeb0ba477eb56971. Fresh CI required for this patch.

@@ -180,7 +180,7 @@ def test_missing_read_recovery_requires_exact_confirmation(goal_bound_context, m
         facebook.shutdown()
 
 
-@pytest.mark.parametrize('damaged', [False, True])
+@pytest.mark.parametrize('damaged', [False, True, 'states'])
 def test_interrupted_read_recovery_requires_confirmation(goal_bound_context, monkeypatch, damaged):
     import tkinter as tk
     from yaa_lite.bootstrap import configure_application
@@ -197,7 +197,10 @@ def test_interrupted_read_recovery_requires_confirmation(goal_bound_context, mon
     run, _ = store.claim_branch_preview(db, preview_id=preview['preview_id'], **args)
     ctx = dict(args, run_id=run)
     assert store.append_branch_receipt(db, plan, **ctx, expected_tail=None, step_id='a', state='pending')
-    if damaged:
+    if damaged == 'states':
+        with db._lock, db._connect() as con:
+            con.execute("UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=1", (run,))
+    elif damaged:
         with db._lock, db._connect() as con:
             con.execute('UPDATE desktop_run_payloads SET payload=? WHERE run_id=?', (b'YAA2'+bytes(64), run))
     try:
@@ -212,8 +215,12 @@ def test_interrupted_read_recovery_requires_confirmation(goal_bound_context, mon
     chat = ChatWindow(root, settings, sid, facebook, SimpleNamespace(native_turn=forbidden))
     chat.pack()
     try:
-        monkeypatch.setattr(text_first_v300.messagebox, 'askyesno', lambda *a, **k: False)
+        prompts = []
+        monkeypatch.setattr(text_first_v300.messagebox, 'askyesno',
+                            lambda title, message, **kwargs: prompts.append(message) or False)
         chat._v300_recovery_button.invoke()
+        assert len(prompts) == 1
+        assert ('disagree' in prompts[0]) == (damaged == 'states')
         if damaged:
             assert store.review_quarantine(db, session_id=sid)
         else:

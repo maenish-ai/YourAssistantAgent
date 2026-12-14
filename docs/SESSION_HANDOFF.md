@@ -1387,3 +1387,9 @@ Development branch `codex/cognitive-development`, base `eccc4e7cd5f44517c13421ea
 Local stop now offers separate confirmation for bounded YAA2 blobs failing authentication under both known receipt contexts. The operation retains the opaque ciphertext, clears the graph and marks all steps unknown. No replay or proof of success. Unknown formats and authenticated but inconsistent records stay blocked. See TEST_EVIDENCE.md for verification.
 
 Session deletion, private mode and consent revocation all removed retained bytes in tests. Next: verify the new head's CI and review S1 acceptance for authenticated but inconsistent projections. Keep main unchanged. F3 independent review and real Windows/Android acceptance remain open.
+
+## 2026-12-14 — S1 authenticated step-state disagreement
+
+The owner requested integration of updates into main. PR #8 merged at a1daafde249b5c38263ffd654bc40b541deb293e. Its main Windows 49208842826 and Android 49208842811 checks passed. Windows artifact 16716476494 and Android artifact 16715589111 are GitHub metadata only. Independent download verification remains open.
+
+Development branch codex/cognitive-development advanced from that merge. A local user can stop a read when only projected step states disagree with authenticated receipts. A changed plan, tool, count or run state remains ineligible. Fetch the live branch and verify new PR checks before integration. Next review S1 end-to-end evidence against the acceptance matrix. Independent F3 review and physical Windows and Android testing remain open.

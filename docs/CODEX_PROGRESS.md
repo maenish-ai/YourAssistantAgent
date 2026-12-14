@@ -1390,3 +1390,6 @@ Terminal display rechecks authenticated evidence; closing chat and consent revoc
 
 ### S1 — Local quarantine
 Extended branch_receipt_store, read_branch_runner and text_first_v300 with a separate owner-confirmed stop path for bounded tag failures. Added isolated Tk and transactional tests. No change to remote commands or model tools.
+
+### 2026-12-14 — S1
+Updated branch_receipt_store and text_first_v300 for owner-confirmed stopping when a projected step state disagrees with a verified receipt. Added storage tests and isolated Tk coverage. No new remote or model action.

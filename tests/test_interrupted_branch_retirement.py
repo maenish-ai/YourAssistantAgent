@@ -156,3 +156,48 @@ def test_quarantined_bytes_follow_privacy_deletion(interrupted, action):
     with db._lock, db._connect() as con:
         assert con.execute('SELECT 1 FROM desktop_run_payloads WHERE run_id=?',
                            (original.run_id,)).fetchone() is None
+
+
+def test_only_state_mismatch_can_be_stopped_without_repair(interrupted):
+    db, plan, ctx, _, original = interrupted
+    sid, rid = original.session_id, original.run_id
+    with db._lock, db._connect() as con:
+        payload = con.execute('SELECT payload FROM desktop_run_payloads WHERE run_id=?', (rid,)).fetchone()[0]
+        con.execute("UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=1", (rid,))
+    assert not retire(db, original)
+    assert store.read_branch_run(db, plan, **ctx) is None
+    assert runner.review_interrupted_branch(db, session_id=sid) is None
+    review = runner.review_quarantine(db, session_id=sid)
+    assert review and review.state_mismatch
+    assert not quarantine(db, review, current=False)
+    with db._lock, db._connect() as con:
+        con.execute("UPDATE desktop_run_steps SET state='unknown' WHERE run_id=? AND step=1", (rid,))
+    assert not quarantine(db, review)
+    fresh = runner.review_quarantine(db, session_id=sid)
+    assert fresh and fresh.signature != review.signature
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert sum(pool.map(lambda _: quarantine(db, fresh), range(8))) == 1
+    assert store.read_branch_finalization(db, plan, **ctx) is None
+    with db._lock, db._connect() as con:
+        assert con.execute('SELECT payload FROM desktop_run_payloads WHERE run_id=?', (rid,)).fetchone()[0] == payload
+        assert tuple(con.execute('SELECT state,graph_json FROM desktop_runs WHERE id=?', (rid,)).fetchone()) == ('stopped', None)
+        assert [row[0] for row in con.execute('SELECT state FROM desktop_run_steps WHERE run_id=?',
+                                              (rid,))] == ['unknown', 'unknown']
+    assert store.stage_branch_preview(db, plan, session_id=sid, goal=ctx['goal'])
+
+
+@pytest.mark.parametrize('change', [
+    "UPDATE desktop_runs SET state='unverified' WHERE id=?",
+    "UPDATE desktop_runs SET graph_json='[]' WHERE id=?",
+    "DELETE FROM desktop_run_steps WHERE run_id=? AND step=2",
+    "UPDATE desktop_run_steps SET tool='other' WHERE run_id=? AND step=2",
+    "UPDATE desktop_run_steps SET state='invalid' WHERE run_id=? AND step=2",
+])
+def test_step_state_disagreement_never_masks_other_damage(interrupted, change):
+    db, _, _, _, original = interrupted
+    with db._lock, db._connect() as con:
+        con.execute("UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=1", (original.run_id,))
+        con.execute(change, (original.run_id,))
+    assert runner.review_quarantine(db, session_id=original.session_id) is None
+    assert runner.review_interrupted_branch(db, session_id=original.session_id) is None
+    assert not retire(db, original)

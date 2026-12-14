@@ -13,6 +13,7 @@ import pytest
     'test_missing_read_recovery_requires_exact_confirmation',
     'test_interrupted_read_recovery_requires_confirmation[False]',
     'test_interrupted_read_recovery_requires_confirmation[True]',
+    'test_interrupted_read_recovery_requires_confirmation[states]',
     'test_closing_chat_cancels_local_read_before_new_chat',
     'test_revocation_before_poll_suppresses_terminal_success',
 ])

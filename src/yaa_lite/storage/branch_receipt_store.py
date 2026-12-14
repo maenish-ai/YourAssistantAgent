@@ -57,6 +57,10 @@ def _goal_binding(arguments, goal, approved_goal_sha256):
     return {"goal": goal, "approved_goal_sha256": approved_goal_sha256}
 
 
+class _StepStateMismatch(ValueError):
+    """Only the projected step states disagree with the verified receipts."""
+
+
 def _load(con, security, arguments, session_id, run_id, approved_sha256, binding=None):
     steps, encoded = _plan(arguments, approved_sha256)
     row = con.execute(
@@ -73,12 +77,15 @@ def _load(con, security, arguments, session_id, run_id, approved_sha256, binding
                       approved_sha256=approved_sha256, payload=row["payload"], **binding)
     status = validate_branch_receipts(arguments, run_id=run_id, approved_sha256=approved_sha256,
                                       receipts=receipts)
-    projection = [tuple(item) for item in con.execute(
-        "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step", (run_id,))]
-    if projection != _projection(steps, receipts):
-        raise ValueError("Conditional run projection mismatch")
     if row["state"] != ("unverified" if status == "unverified" else "running"):
         raise ValueError("Conditional run state mismatch")
+    projection = [tuple(item) for item in con.execute(
+        "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step LIMIT 6", (run_id,))]
+    expected = _projection(steps, receipts)
+    if projection != expected:
+        if [item[:2] for item in projection] == [item[:2] for item in expected]:
+            raise _StepStateMismatch("Conditional run step state mismatch")
+        raise ValueError("Conditional run projection mismatch")
     return steps, receipts, status
 
 
@@ -508,6 +515,7 @@ class MissingBranchReview:
     state: str
     step_count: int
     signature: str
+    state_mismatch: bool = False
 
 
 def _unverified_review(db, con, security, session_id, run_id, *, quarantine=False):
@@ -525,22 +533,31 @@ def _unverified_review(db, con, security, session_id, run_id, *, quarantine=Fals
         return None
     evidence = con.execute(
         "SELECT length(payload),typeof(payload) FROM desktop_run_payloads WHERE run_id=?", (run_id,)).fetchone()
+    state_mismatch = False
     if quarantine:
         from cryptography.exceptions import InvalidTag
-        from ..agent.read_branch_payload import _aad, _goal_aad, _GOAL_MAX_BYTES
+        from ..agent.read_branch_payload import _aad, _GOAL_MAX_BYTES
 
-        # A failed tag can also indicate a key mismatch. Preserve the bytes.
         if evidence is None or evidence[1] != 'blob' or not 33 <= evidence[0] <= _GOAL_MAX_BYTES + 32:
             return None
         payload = con.execute("SELECT payload FROM desktop_run_payloads WHERE run_id=?", (run_id,)).fetchone()[0]
-        for aad in (_goal_aad(session_id, run_id), _aad(session_id, run_id)):
+        try:
+            _interrupted_branch_review(db, con, security, session_id)
+        except _StepStateMismatch:
+            state_mismatch = True
+        except SecurityError as exc:
+            # A failed v2 tag might mean a legacy envelope or a key mismatch.
+            if not isinstance(exc.__cause__, InvalidTag):
+                return None
             try:
-                security.decrypt(payload, aad)
-            except SecurityError as exc:
-                if not isinstance(exc.__cause__, InvalidTag):
+                security.decrypt(payload, _aad(session_id, run_id))
+            except SecurityError as legacy_error:
+                if not isinstance(legacy_error.__cause__, InvalidTag):
                     return None
             else:
                 return None
+        else:
+            return None
     elif evidence is not None:
         return None
     graph = row['graph_json']
@@ -559,9 +576,9 @@ def _unverified_review(db, con, security, session_id, run_id, *, quarantine=Fals
     snapshot = [db._branch_preview_epoch, security.unlock_generation, session_id, run_id,
                 list(row), steps]
     if quarantine:
-        snapshot.extend(["quarantine", hashlib.sha256(payload).hexdigest()])
+        snapshot.extend(["quarantine", state_mismatch, hashlib.sha256(payload).hexdigest()])
     digest = hashlib.sha256(json.dumps(snapshot, ensure_ascii=True, separators=(',', ':')).encode()).hexdigest()
-    return MissingBranchReview(session_id, run_id, row['state'], len(steps), digest)
+    return MissingBranchReview(session_id, run_id, row['state'], len(steps), digest, state_mismatch)
 
 
 def review_missing_branch_run(db, *, session_id: int, run_id: int) -> MissingBranchReview | None:
@@ -607,7 +624,7 @@ def _review_unverified(db, session_id, *, quarantine) -> MissingBranchReview | N
                 return None
             review = _unverified_review(db, con, security, session_id, runs[0]['id'], quarantine=quarantine)
             return review if security.unlocked and security.unlock_generation == generation else None
-    except (SecurityError, ValueError, TypeError, sqlite3.Error):
+    except (SecurityError, ValueError, TypeError, RecursionError, sqlite3.Error):
         return None
 
 
@@ -654,7 +671,7 @@ def _stop_unverified(db, session_id, run_id, expected_signature, *, quarantine):
                     or security.unlock_generation != generation):
                 raise ValueError('Unverified branch retirement checkpoint rejected')
             return True
-    except (SecurityError, ValueError, TypeError, sqlite3.Error):
+    except (SecurityError, ValueError, TypeError, RecursionError, sqlite3.Error):
         return False
 
 

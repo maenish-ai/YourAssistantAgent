@@ -1137,3 +1137,7 @@ Base d3c1378976812514253f704a3c136a6f641bbae2 plus patch. Reviewed DeepLcom/open
 - `PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_translation_adapter.py tests/test_capability*.py tests/test_source_validation.py tests/test_read_only_fetcher.py tests/test_searxng_search.py --tb=short` — 192 passed, zero failed/skipped including six synthetic Tk dialog cases.
 - `python -m compileall -q src tests`, `python -m pip check` and `git diff --cached --check` passed.
 - Prior main downloaded files verified on their build runners. Windows artifact 16724416150 archive SHA256 6b67974df0847d47e457c1e62eb66b71e6a370bb0aacfb0e03eaf614bdf0ca44 and Android artifact 16722764095 archive SHA256 6e4a28854868d503e68ad778a1250d3f8043d7e3aa1548f4a32d4ec5b93a4733.
+
+## 2026-12-14 — T3 draft review and translation setup
+
+On main 5f86c226405915baa06f0f2565c64f937bac3da7, Windows run 49231346314 artifact 16725717322 SHA256 1d77db26eb75be9644ea55c970a717952d72b07721939327bdd0b69987f8a678 and Android run 49231346374 artifact 16725905171 SHA256 f7eefd0fad703e478a973479bd03d10509fe452a45338a3e01790fa55806a16c passed hosted verification. Local T3 development checks under Xvfb with PYTHONPATH=src and pytest --import-mode=importlib -q passed 273 tests in tests/test_{browser_extension_worker,browser_bridge_transport,remote_service,mobile_server,relay}.py and 51 in tests/test_{security_secret_store,translation_adapter}.py. Node syntax, compileall and pip check passed. Synthetic data only.

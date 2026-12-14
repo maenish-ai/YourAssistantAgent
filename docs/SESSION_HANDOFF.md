@@ -1,9 +1,13 @@
 # SESSION HANDOFF — authoritative cross-chat state
 
-**Last verified:** 2026-12-13 (UTC)  
+**Last verified:** 2026-12-14 (UTC)
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
+
+## 2026-12-14 — T3 draft review and translation setup
+
+Main baseline #13 passed both hosted builds. Pending T3 changes require desktop, Android and reloaded extension 2.0.6 together. Next verify both hosted builds and downloaded artifacts, then exercise cancellation, expiry and draft insertion on authorized devices. Physical trials, live provider validation and independent security review remain open.
 **Canonical operating prompt:** [docs/CONTINUOUS_DEVELOPMENT_PROMPT.md](CONTINUOUS_DEVELOPMENT_PROMPT.md) — the single full master prompt; root AGENTS.md requires every new workspace session to read it.
 
 > This file is the compact, current handoff for every new ChatGPT/Codex chat. Read it after the canonical master prompt and root `AGENTS.md`. It supersedes older status statements when they conflict, but always verify the live GitHub state before acting.

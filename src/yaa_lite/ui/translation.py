@@ -14,17 +14,75 @@ from ..capabilities.translation import DeepLFreeTranslator, TranslationResult
 
 
 def install_translation(chat, review):
-    """Trusted desktop setup only, after review and separate vault provisioning."""
+    """Trusted desktop setup only, after independent review of the provider offer."""
     translator = DeepLFreeTranslator(chat.db, review)
     button = ttk.Button(chat._v300_history_button.master, text=chat.t('ترجمة', 'Translate'))
 
     def open_dialog():
         if not chat.busy and not chat._v300_mic_active and chat._v300_branch_cancel is None:
-            TranslationDialog(chat, translator)
+            try:
+                if translator.needs_credential():
+                    CredentialDialog(chat, translator)
+                else:
+                    TranslationDialog(chat, translator)
+            except SecurityError:
+                chat.status.configure(text=chat.t('تعذّر فتح الخزنة.', 'Unable to open the vault.'))
 
     button.configure(command=open_dialog)
     button.pack(side='left', padx=4)
     return button
+
+
+class CredentialDialog(tk.Toplevel):
+    """One explicit save. Never prefill, reveal, echo or send the credential."""
+
+    def __init__(self, chat, translator):
+        super().__init__(chat)
+        self.chat = chat
+        self.translator = translator
+        self.sid = chat.session_id
+        self.security = chat.db._memory_security
+        self.generation = self.security.unlock_generation
+        self.transient(chat.winfo_toplevel())
+        self.title(chat.t('إعداد الترجمة', 'Translation setup'))
+        ttk.Label(self, wraplength=400, text=chat.t(
+            'أدخل مفتاح DeepL API Free للحساب المعتمد فقط. سيُحفظ مشفّرًا في هذا الملف الشخصي. لا تُرسل أي بيانات عند الحفظ.',
+            'Enter the DeepL API Free key for the reviewed account. It will be encrypted in this profile. Saving sends no data.'
+        )).pack(padx=16, pady=10)
+        self.entry = ttk.Entry(self, show='*', width=42, exportselection=False)
+        self.entry.pack(padx=16, pady=8)
+        controls = ttk.Frame(self)
+        controls.pack(fill='x', padx=16, pady=10)
+        self.save = ttk.Button(controls, text=chat.t('حفظ مشفّر', 'Save encrypted'), command=self._save)
+        self.save.pack(side='right')
+        ttk.Button(controls, text=chat.t('إلغاء', 'Cancel'), command=self.destroy).pack(side='left')
+        self.bind('<Escape>', lambda _: self.destroy())
+        self.grab_set()
+        self.entry.focus_set()
+        self.after(250, self._check)
+
+    def _active(self):
+        return (self.chat.session_id == self.sid and self.chat.db._memory_security is self.security
+                and self.security.unlocked and self.security.unlock_generation == self.generation)
+
+    def _check(self):
+        if not self._active():
+            self.destroy()
+        else:
+            self.after(250, self._check)
+
+    def _save(self):
+        value = self.entry.get()
+        self.entry.delete(0, 'end')
+        if self._active():
+            saved = self.translator.provision(value, session_id=self.sid, security=self.security,
+                                              generation=self.generation, confirmed=True)
+            self.chat.status.configure(text=self.chat.t(
+                'حُفظ المفتاح محليًا. افتح الترجمة لمراجعة النص.', 'Key stored locally. Reopen Translate to review text.'
+            ) if saved else self.chat.t(
+                'تعذّر حفظ المفتاح. تحقق من نوعه وصلاحية الحساب.', 'Could not save the key. Check key type and account eligibility.'
+            ))
+        self.destroy()
 
 
 def _run(translator, prompt, cancelled, results, security, generation):

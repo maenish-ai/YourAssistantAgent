@@ -944,10 +944,14 @@ def test_expired_chatgpt_draft_reports_definitive_failure(conversation, monkeypa
     assistant = conversation.assistant
     conversation.settings.remote_desktop_enabled = True
     monkeypatch.setattr(assistant.desktop, 'check_text_window', lambda _: None)
+    monkeypatch.setattr(assistant.desktop, 'frame', lambda: {'frame_id': 'confirmed'})
     monkeypatch.setattr(assistant.facebook, 'browser_bridge', SimpleNamespace(
-        connected=True,
-        execute=lambda *args, **kwargs: {'ok': False, 'error': 'draft_expired'},
+        connected=True, pairing_epoch='one',
+        execute=lambda action, **kwargs: ({'ok': True, 'nonce': kwargs['nonce']}
+                                          if action == 'prepare_chatgpt_draft'
+                                          else {'ok': False, 'error': 'draft_expired'}),
     ), raising=False)
+    assistant.prepare_chatgpt_draft()
     result = assistant.desktop_text({'chatgpt': True, 'text': 'مسودة', 'frame_id': 'confirmed'})
     assert result['state'] == 'failed'
     assert 'قبل الكتابة' in result['message']
@@ -3168,3 +3172,43 @@ def test_goal_bound_draft_stays_local_and_never_issues_mobile_approval(conversat
     assert 'private-correlation' not in str(conversation.events)
     assert not event.get('approval_token') and conversation.assistant._approval is None
     assert not conversation.controller.executed
+
+
+@pytest.mark.parametrize('change', ['none', 'wrong_frame', 'disabled', 'different_bridge', 'changed', 'ambiguous', 'stop', 'rotate'])
+def test_draft_review_binds_frame_and_bridge(conversation, monkeypatch, change):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    calls = []
+
+    def execute(action, **kwargs):
+        calls.append((action, kwargs))
+        if action == 'prepare_chatgpt_draft':
+            assert 'text' not in kwargs
+            return {'ok': True, 'nonce': kwargs['nonce']}
+        assert action == 'apply_chatgpt_draft' and kwargs['nonce'] == calls[0][1]['nonce']
+        if change == 'changed':
+            return {'ok': False, 'error': 'draft_changed'}
+        return {'ok': 1 if change == 'ambiguous' else True}
+
+    monkeypatch.setattr(assistant.desktop, 'check_text_window', lambda _: None)
+    monkeypatch.setattr(assistant.desktop, 'frame', lambda: {'frame_id': 'fresh', 'image_b64': 'preview'})
+    bridge = SimpleNamespace(connected=True, execute=execute, pairing_epoch='one')
+    monkeypatch.setattr(assistant.facebook, 'browser_bridge', bridge, raising=False)
+    data = {'frame_id': 'fresh', 'chatgpt': True, 'text': 'مسودة'}
+    assert assistant.desktop_text(data)['state'] == 'failed'
+    assert not calls
+    assert assistant.prepare_chatgpt_draft() == {'frame_id': 'fresh', 'image_b64': 'preview', 'draft_ready': True}
+    if change == 'rotate':
+        bridge.pairing_epoch = 'two'
+    if change == 'stop':
+        assistant.stop_desktop_task()
+    if change == 'wrong_frame':
+        data['frame_id'] = 'stale'
+    if change == 'disabled':
+        conversation.settings.remote_desktop_enabled = False
+    if change == 'different_bridge':
+        assistant.facebook.browser_bridge = SimpleNamespace(connected=True, execute=execute, pairing_epoch='one')
+    expected = {'none': 'verified', 'ambiguous': 'unknown'}.get(change, 'failed')
+    assert assistant.desktop_text(data)['state'] == expected
+    assert assistant.desktop_text(data)['state'] == 'failed'
+    assert len(calls) == (2 if change in ('none', 'ambiguous', 'changed') else 1)

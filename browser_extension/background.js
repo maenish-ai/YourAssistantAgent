@@ -203,28 +203,107 @@ async function openFacebookPageResult(args) {
   return {ok:confirmed, url:confirmed ? actual.origin + actual.pathname : ""};
 }
 
+// Keep the document ID inside this worker. A restart invalidates the review.
+let draftTarget = null;
+
+async function chatDraft(command) {
+  const x = command.arguments || {};
+  const preparing = command.action === "prepare_chatgpt_draft";
+  const previous = draftTarget;
+  draftTarget = null;
+  const changed = {ok:false, error:"draft_changed"};
+  const expired = {ok:false, error:"draft_expired"};
+  if (typeof x.nonce !== "string" || !/^[a-f0-9]{32}$/.test(x.nonce)) return changed;
+  if (!Number.isFinite(command.expires_at) || Date.now() >= command.expires_at * 1000) return expired;
+  const tab = await activeTab();
+  if (!tab || typeof tab.url !== "string" || new URL(tab.url).origin !== "https://chatgpt.com") return changed;
+  if (preparing) {
+    const deadline = Date.now() + 15000;
+    const [frame] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id, frameIds:[0]}, world:"ISOLATED",
+      args:[x.nonce, tab.url, deadline, command.expires_at],
+      func:(nonce, url, deadline, expiresAt) => {
+        if (location.href !== url || location.origin !== "https://chatgpt.com" ||
+            !document.hasFocus() || Date.now() >= expiresAt * 1000) return false;
+        const selector = '#prompt-textarea[contenteditable="true"], textarea#prompt-textarea';
+        const editor = document.querySelector(selector);
+        if (!editor || editor !== document.activeElement || editor.disabled || editor.readOnly) return false;
+        const read = () => (editor.tagName === "TEXTAREA" ? editor.value : editor.innerText).replace(/\r\n/g, "\n");
+        const before = read();
+        if (before.length > 32000) return false;
+        const textarea = editor.tagName === "TEXTAREA";
+        const selection = textarea ? null : document.getSelection();
+        if (textarea ? editor.selectionStart !== editor.selectionEnd :
+            !selection?.isCollapsed || !editor.contains(selection.anchorNode)) return false;
+        const caret = textarea ? editor.selectionStart : selection.anchorOffset;
+        const node = selection?.anchorNode;
+        globalThis.__yaaDraftReview?.clear();
+        const clear = () => {
+          if (globalThis.__yaaDraftReview?.nonce === nonce) delete globalThis.__yaaDraftReview;
+          editor.removeEventListener("blur", clear);
+          editor.removeEventListener("input", clear);
+          globalThis.removeEventListener("pagehide", clear);
+          globalThis.removeEventListener("blur", clear);
+        };
+        const insert = (text, expires) => {
+          clear();
+          const current = textarea ? null : document.getSelection();
+          if (Date.now() >= Math.min(deadline, expires * 1000)) return {ok:false, error:"draft_expired"};
+          if (!document.hasFocus() || location.href !== url || editor !== document.activeElement ||
+              editor !== document.querySelector(selector) || editor.disabled || editor.readOnly ||
+              read() !== before || (textarea ? editor.selectionStart !== caret || editor.selectionEnd !== caret :
+                !current?.isCollapsed || current.anchorNode !== node || current.anchorOffset !== caret)) {
+            return {ok:false, error:"draft_changed"};
+          }
+          const inserted = document.execCommand("insertText", false, text);
+          const after = read();
+          const normalized = text.replace(/\r\n/g, "\n");
+          if (!inserted || location.href !== url || document.querySelector(selector) !== editor ||
+              after.length !== before.length + normalized.length) return {ok:false};
+          if (textarea) return {ok:after === before.slice(0, caret) + normalized + before.slice(caret)};
+          // Verify that removing exactly the inserted text restores the original.
+          let prefix = 0;
+          while (prefix < before.length && before[prefix] === after[prefix]) prefix++;
+          const offset = after.lastIndexOf(normalized, prefix);
+          return {ok:offset >= 0 && before === after.slice(0, offset) + after.slice(offset + normalized.length)};
+        };
+        globalThis.__yaaDraftReview = {nonce, clear, insert};
+        editor.addEventListener("blur", clear);
+        editor.addEventListener("input", clear);
+        globalThis.addEventListener("pagehide", clear);
+        globalThis.addEventListener("blur", clear);
+        setTimeout(clear, 15000);
+        return true;
+      },
+    });
+    if (frame?.result !== true || !frame.documentId || frame.frameId !== 0) {
+      return {ok:false, error:"editor_not_focused"};
+    }
+    draftTarget = {nonce:x.nonce, tabId:tab.id, url:tab.url, documentId:frame.documentId, deadline};
+    setTimeout(() => {
+      if (draftTarget?.nonce === x.nonce) draftTarget = null;
+    }, 15000);
+    return {ok:true, nonce:x.nonce};
+  }
+  if (!previous || previous.nonce !== x.nonce || previous.tabId !== tab.id || previous.url !== tab.url) return changed;
+  if (Date.now() >= previous.deadline) return expired;
+  if (typeof x.text !== "string" || !x.text || x.text.length > 4000 || x.text.includes("\0")) return changed;
+  const [frame] = await chrome.scripting.executeScript({
+    target:{tabId:tab.id, documentIds:[previous.documentId]}, world:"ISOLATED",
+    args:[x.nonce, x.text, command.expires_at],
+    func:(nonce, text, expires) => {
+      const review = globalThis.__yaaDraftReview;
+      if (!review || review.nonce !== nonce) return {ok:false, error:"draft_changed"};
+      return review.insert(text, expires);
+    },
+  });
+  return frame?.result || {ok:false};
+}
+
 async function execute(command) {
   const a = command.action;
   const x = command.arguments || {};
-  if (a === "insert_chatgpt_draft") {
-    const tab = await activeTab();
-    if (new URL(tab.url).origin !== "https://chatgpt.com") return {ok:false, error:"editor_not_focused"};
-    const text = String(x.text || "");
-    if (!text || text.length > 4000) return {ok:false, error:"invalid_draft"};
-    return await inTab(tab.id, (text, expiresAt) => {
-      if (expiresAt && Date.now() / 1000 >= expiresAt) return {ok:false, error:"draft_expired"};
-      const editor = document.querySelector('#prompt-textarea[contenteditable="true"], textarea#prompt-textarea');
-      if (location.origin !== "https://chatgpt.com" || !document.hasFocus() || !editor
-          || (document.activeElement !== editor && !editor.contains(document.activeElement))) {
-        return {ok:false, error:"editor_not_focused"};
-      }
-      const readEditor = () => (editor.tagName === "TEXTAREA" ? editor.value : editor.innerText).replace(/\r\n/g, "\n");
-      const before = readEditor();
-      const inserted = document.execCommand("insertText", false, text);
-      const after = readEditor();
-      return {ok:inserted && after !== before && after.includes(text.replace(/\r\n/g, "\n"))};
-    }, [text, command.expires_at || 0]) || {ok:false};
-  }
+  if (a === "prepare_chatgpt_draft" || a === "apply_chatgpt_draft") return chatDraft(command);
   if (a === "facebook_page_results") return facebookPageResults(x.name, command.expires_at);
   if (a === "open_facebook_page_result") return openFacebookPageResult(x);
   if (a === "open_url") {

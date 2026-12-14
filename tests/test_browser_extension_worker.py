@@ -226,49 +226,107 @@ assert.equal(updates.length, 2);
 """)
 
 
-def test_chatgpt_draft_checks_active_editor_and_does_not_submit():
-    run_worker(r"""
+DRAFT_SETUP = r"""
 const worker = makeWorker();
 await flush();
 const ctx = worker.context;
-const editor = {innerText:'قبل ', contains: () => false};
-ctx.location = {origin:'https://chatgpt.com'};
-ctx.chrome.tabs.query = async () => [{id:1, url:'https://chatgpt.com/c/example'}];
-let calls = 0;
+ctx.setTimeout = () => 1;
+ctx.addEventListener = () => {};
+ctx.removeEventListener = () => {};
+const url = 'https://chatgpt.com/c/example';
+ctx.location = {origin:'https://chatgpt.com',href:url};
+let tabId = 1, writes = 0, focus = true;
+let docId = 'document-A';
+const listeners = {};
+const editor = {
+  tagName:'TEXTAREA', value:'قبل ', selectionStart:5, selectionEnd:5,
+  addEventListener: (key, f) => {listeners[key] = f;},
+  removeEventListener: (key, f) => {if (listeners[key] === f) delete listeners[key];},
+};
+editor.selectionStart = editor.selectionEnd = editor.value.length;
+ctx.chrome.tabs.query = async () => [{id:tabId, url:ctx.location.href}];
+ctx.chrome.scripting.executeScript = async ({func, target, world, args}) => {
+  assert.equal(world, 'ISOLATED');
+  assert.equal(target.tabId, tabId);
+  if (target.documentIds) {
+    if (target.documentIds[0] !== docId) return [];
+  } else {
+    assert.equal(target.frameIds[0], 0);
+    assert.equal(JSON.stringify(args).includes('نص عربي'), false);
+  }
+  return [{result:func(...args), documentId:docId, frameId:0}];
+};
 ctx.document = {
-  activeElement: editor,
-  hasFocus: () => true,
-  querySelector: () => editor,
-  execCommand: (command, unused, text) => {
+  activeElement:editor, hasFocus:()=>focus, querySelector:()=>editor,
+  execCommand:(command, unused, text)=>{
     assert.equal(command, 'insertText');
-    calls++;
-    editor.innerText += text;
+    writes++;
+    if (editor.tagName === 'TEXTAREA') editor.value += text;
+    else editor.innerText += text;
     return true;
   },
 };
-assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'نص عربي'}})).ok, true);
-assert.equal(editor.innerText, 'قبل نص عربي');
+const nonce = 'b'.repeat(32);
+const prepare = () => ctx.execute({action:'prepare_chatgpt_draft',
+  arguments:{nonce}, expires_at:Date.now()/1000+4});
+const apply = (key=nonce, expires=Date.now()/1000+4) => ctx.execute({action:'apply_chatgpt_draft',
+  arguments:{nonce:key,text:'نص عربي'}, expires_at:expires});
+"""
+
+
+def test_chatgpt_draft_checks_active_editor_and_does_not_submit():
+    run_worker(DRAFT_SETUP + r"""
+assert.equal((await apply()).ok,false);
+const ready = await prepare();
+assert.equal(ready.nonce, nonce);
+assert.equal(JSON.stringify(ready).includes('قبل'),false);
+assert.equal((await apply()).ok,true);
+assert.equal((await apply()).ok,false);
+assert.equal(editor.value,'قبل نص عربي');
+assert.equal(writes,1);
 ctx.document.activeElement = {};
-assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'مرفوض'}})).error, 'editor_not_focused');
-assert.equal(calls, 1);
-const textarea = {tagName: 'TEXTAREA', value: 'قبل ', contains: () => false};
-ctx.document.activeElement = textarea;
-ctx.document.querySelector = selector => {
-  assert.ok(selector.includes('textarea#prompt-textarea'));
-  return textarea;
-};
-ctx.document.execCommand = (command, unused, text) => {
-  assert.equal(command, 'insertText');
-  calls++;
-  textarea.value += text;
-  return true;
-};
-assert.equal((await ctx.execute({action:'insert_chatgpt_draft', arguments:{text:'نص آخر'}})).ok, true);
-assert.equal(textarea.value, 'قبل نص آخر');
-assert.equal((await ctx.execute({
-  action:'insert_chatgpt_draft', arguments:{text:'متأخر'}, expires_at: Date.now() / 1000 - 1,
-})).error, 'draft_expired');
-assert.equal(calls, 2);
+assert.equal((await prepare()).error, 'editor_not_focused');
+ctx.document.activeElement = editor;
+editor.tagName = 'DIV';
+editor.innerText = 'قبل ';
+editor.contains = node => node === editor;
+ctx.document.getSelection = () => ({isCollapsed:true,anchorNode:editor,anchorOffset:0});
+assert.equal((await prepare()).ok,true);
+assert.equal((await apply()).ok,true);
+assert.equal(editor.innerText, 'قبل نص عربي');
+assert.equal(writes,2);
+await assert.rejects(ctx.execute({action:'insert_chatgpt_draft',arguments:{text:'legacy'}}));
+""")
+
+
+@pytest.mark.parametrize('change', [
+    'tabId = 2', "docId = 'document-B'", "ctx.location.href += '/new'",
+    'focus = false', 'listeners.blur()', 'listeners.input()', 'editor.readOnly = true',
+    'editor.selectionStart = 0', "editor.value = 'changed'", 'ctx.document.activeElement = {}',
+    'ctx.document.querySelector = () => ({})',
+])
+def test_reviewed_draft_rejects_target_changes(change):
+    run_worker(DRAFT_SETUP + """
+assert.equal((await prepare()).ok,true);
+""" + change + """
+assert.equal((await apply()).ok,false);
+assert.equal(writes,0);
+""")
+
+
+def test_draft_is_single_attempt_and_never_infers_success_from_existing_text():
+    run_worker(DRAFT_SETUP + r"""
+assert.equal((await prepare()).ok,true);
+assert.equal((await apply('a'.repeat(32))).ok,false);
+assert.equal((await apply()).ok,false);
+assert.equal((await prepare()).ok,true);
+assert.equal((await apply(nonce,Date.now()/1000-1)).error,'draft_expired');
+assert.equal(writes,0);
+editor.value = 'نص عربي';
+editor.selectionStart = editor.selectionEnd = editor.value.length;
+ctx.document.execCommand = () => {editor.value += 'other';return true;};
+assert.equal((await prepare()).ok,true);
+assert.equal((await apply()).ok,false);
 """)
 
 

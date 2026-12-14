@@ -134,6 +134,29 @@ public class AppScreensTest {
             assertNull(text(activity,"بث الميكروفون إلى Windows • 10 ثوانٍ"));
         }
     }
+    @Test public void draftReviewShowsExactTextAndExpiresOnPauseWithoutQueueing() {
+        try (ActivityController<DesktopActivity> controller =
+                     Robolectric.buildActivity(DesktopActivity.class).setup()) {
+            DesktopActivity activity = controller.get();
+            android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(
+                    40, 30, android.graphics.Bitmap.Config.ARGB_8888);
+            String draft = "مسودة عربية 123";
+            ReflectionHelpers.callInstanceMethod(activity, "showChatDraftReview",
+                    ReflectionHelpers.ClassParameter.from(String.class, draft),
+                    ReflectionHelpers.ClassParameter.from(String.class, "test-frame"),
+                    ReflectionHelpers.ClassParameter.from(android.graphics.Bitmap.class, image),
+                    ReflectionHelpers.ClassParameter.from(int.class, 0));
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(dialog.isShowing());
+            assertNotNull(text(dialog.getWindow().getDecorView(), draft));
+            assertNull(ReflectionHelpers.getField(activity, "sentTextId"));
+            controller.pause();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertFalse(dialog.isShowing());
+            assertNull(ReflectionHelpers.getField(activity, "sentTextId"));
+        }
+    }
+
     @Test public void advertisedLiveMicrophoneControlStartsIdle() {
         android.content.Intent options = new android.content.Intent().putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED, true);
         try (ActivityController<DesktopActivity> controller =

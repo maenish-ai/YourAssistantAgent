@@ -183,6 +183,9 @@ class RemoteAssistant:
         self.controller = controller or SmartAgentController(db, settings, ChatEngine(runtime), facebook)
         self._lock = threading.RLock()
         self._closed = False
+        self._draft_review = None
+        self._draft_lock = threading.Lock()
+        self._draft_generation = 0
         self._reply_generation = 0
         self._approval: Approval | None = None
         self._watching: dict[int, int] = {}
@@ -3032,6 +3035,31 @@ class RemoteAssistant:
         try:self.desktop.input(data)
         except Exception as exc:self._reply('تعذر التحكم: '+str(exc))
 
+    def prepare_chatgpt_draft(self):
+        """Capture a fresh phone review frame after pinning the focused editor."""
+        from .desktop import DesktopError
+
+        self.check_desktop()
+        with self._draft_lock:
+            self._draft_review = None
+            bridge = getattr(self.facebook, 'browser_bridge', None)
+            if not bridge or not bridge.connected:
+                raise DesktopError('فعّل إضافة المتصفح المحدّثة أولاً.')
+            nonce = secrets.token_hex(16)
+            deadline = time.monotonic() + 15
+            epoch = bridge.pairing_epoch
+            generation = self._draft_generation
+            result = bridge.execute('prepare_chatgpt_draft', timeout=4, nonce=nonce)
+            if result.get('ok') is not True or result.get('nonce') != nonce:
+                raise DesktopError('حدّث الإضافة وانقر حقل ChatGPT من جديد.')
+            self.check_desktop()
+            frame = self.desktop.frame()
+            self.desktop.check_text_window(frame['frame_id'])
+            if time.monotonic() >= deadline or epoch != bridge.pairing_epoch or generation != self._draft_generation:
+                raise DesktopError('انتهت مهلة تأكيد الحقل.')
+            self._draft_review = (frame['frame_id'], bridge, nonce, deadline, epoch, generation)
+            return {**frame, 'draft_ready': True}
+
     def desktop_text(self, data):
         from .desktop import DesktopError
         try:
@@ -3041,12 +3069,29 @@ class RemoteAssistant:
             return {'state': 'failed', 'message': str(exc)}
         try:
             if data.get('chatgpt') is True:
-                bridge = getattr(self.facebook, 'browser_bridge', None)
-                if not bridge or not bridge.connected:
-                    return {'state': 'failed', 'message': 'فعّل إضافة المتصفح المحدّثة أولاً.'}
-                result = bridge.execute('insert_chatgpt_draft', timeout=10, text=data.get('text'))
-                if result.get('ok'):
+                with self._draft_lock:
+                    review = self._draft_review
+                    if review is None or review[0] != data.get('frame_id'):
+                        return {'state': 'failed', 'message': 'حدّث تطبيق الهاتف والإضافة وراجع حقل ChatGPT مجددًا.'}
+                    self._draft_review = None
+                    frame_id, bridge, nonce, deadline, epoch, generation = review
+
+                    def current():
+                        return (not self._closed and bool(getattr(self.settings, 'remote_desktop_enabled', False))
+                                and bridge is getattr(self.facebook, 'browser_bridge', None)
+                                and epoch == bridge.pairing_epoch and generation == self._draft_generation
+                                and time.monotonic() < deadline)
+
+                    if not current() or not bridge.connected:
+                        return {'state': 'failed', 'message': 'انتهت صلاحية الحقل قبل الكتابة. راجعه من جديد.'}
+                    self.check_desktop()
+                    self.desktop.check_text_window(frame_id)
+                    result = bridge.execute('apply_chatgpt_draft', timeout=6, nonce=nonce,
+                                            text=data.get('text'), delivery_guard=current)
+                if result.get('ok') is True:
                     return {'state': 'verified'}
+                if result.get('error') in ('draft_changed', 'command_expired'):
+                    return {'state': 'failed', 'message': 'تغيّرت الصفحة أو الحقل قبل الكتابة. راجع المسودة من جديد.'}
                 if result.get('error') == 'draft_expired':
                     return {'state': 'failed', 'message': 'انتهت مهلة الطلب قبل الكتابة. أكّد الحقل ثم أعد إرسال المسودة.'}
                 if result.get('error') == 'editor_not_focused':
@@ -3095,6 +3140,7 @@ class RemoteAssistant:
 
     def stop_desktop_task(self):
         with self._lock:
+            self._draft_generation += 1
             self.desktop.cancel.set()
             self._reply_generation += 1
             if self._approval:

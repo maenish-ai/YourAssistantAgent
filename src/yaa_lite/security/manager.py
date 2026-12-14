@@ -350,13 +350,15 @@ class SecurityManager:
             raise SecurityError("Secret storage file is unsafe")
         return directory, path
 
-    def save_secret(self, name: str, value: str) -> None:
+    def save_secret(self, name: str, value: str, *, overwrite: bool = True) -> None:
         """Store one named secret as an authenticated encrypted file.
 
         The master key is required. Names are strictly allowlisted to prevent
         path traversal; associated data binds ciphertext to its secret name.
         """
         self.master_key()
+        if type(overwrite) is not bool:
+            raise SecurityError("Invalid overwrite option")
         if not isinstance(value, str):
             raise SecurityError("Secret value must be text")
         try:
@@ -375,7 +377,13 @@ class SecurityManager:
                 output.write(encrypted)
                 output.flush()
                 os.fsync(output.fileno())
-            os.replace(temporary, path)
+            if overwrite:
+                os.replace(temporary, path)
+            else:
+                # Publish complete ciphertext atomically without replacing a
+                # competing writer. Unsupported filesystems must fail closed.
+                os.link(temporary, path)
+                temporary.unlink()
             try:
                 os.chmod(path, 0o600)
             except OSError:

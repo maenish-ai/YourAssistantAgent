@@ -30,6 +30,9 @@ public final class DesktopActivity extends Activity {
     private EditText computerText;
     private TextView draftStatus;
     private String textFrame = "";
+    private int draftGeneration;
+    private boolean preparingDraft;
+    private android.app.AlertDialog draftReview;
     private String screenImageId = "";
     private String sentTextId;
     private String sentText;
@@ -241,7 +244,8 @@ public final class DesktopActivity extends Activity {
     }
 
     private void typeComputerDraft(boolean chatgpt) {
-        if (!textAllowed || api == null || pendingText == null || textSending || textChecking) return;
+        if (!textAllowed || api == null || pendingText == null || textSending || textChecking
+                || preparingDraft || draftReview != null || !resumed || destroyed) return;
         if (sentTextId != null) {
             draftStatus.setText("فيه طلب سابق قيد التحقق. راقب الشاشة قبل تكرار الكتابة.");
             checkTextDelivery();
@@ -253,11 +257,95 @@ public final class DesktopActivity extends Activity {
             draftStatus.setText("اختصر النص إلى 4000 حرف أو أرسله على أجزاء.");
             return;
         }
+        if (chatgpt) {
+            reviewChatDraft(value);
+            return;
+        }
         final String targetFrame = textFrame;
         if (targetFrame.isEmpty()) {
             draftStatus.setText("انقر حقل الكتابة على شاشة الكمبيوتر ثم اضغط تأكيد الحقل.");
             return;
         }
+        submitDraft(false, value, targetFrame);
+    }
+
+    private void reviewChatDraft(String value) {
+        final int generation = ++draftGeneration;
+        textFrame = "";
+        preparingDraft = true;
+        draftStatus.setText("جارٍ التحقق من حقل ChatGPT. لم يُرسل النص بعد.");
+        network.execute(() -> {
+            try {
+                JSONObject target = api.chatDraftTarget();
+                if (!target.optBoolean("draft_ready")) throw new IllegalStateException();
+                String frameId = target.getString("frame_id");
+                byte[] bytes = Base64.decode(target.getString("image_b64"), Base64.DEFAULT);
+                Bitmap image = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (image == null || frameId.isEmpty()) throw new IllegalStateException();
+                main.post(() -> {
+                    if (destroyed || !resumed || generation != draftGeneration) {
+                        image.recycle();
+                        return;
+                    }
+                    preparingDraft = false;
+                    if (!value.contentEquals(computerText.getText())) {
+                        image.recycle();
+                        draftStatus.setText("تغيّر النص. راجع المسودة من جديد.");
+                        return;
+                    }
+                    showChatDraftReview(value, frameId, image, generation);
+                });
+            } catch (Exception ignored) {
+                main.post(() -> {
+                    if (destroyed || !resumed || generation != draftGeneration) return;
+                    preparingDraft = false;
+                    draftStatus.setText("تعذّر تثبيت الحقل. حدّث تطبيق الكمبيوتر والإضافة، ثم انقر حقل ChatGPT.");
+                });
+            }
+        });
+    }
+
+    private void showChatDraftReview(String value, String frameId, Bitmap image, int generation) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        ImageView preview = new ImageView(this);
+        preview.setAdjustViewBounds(true);
+        preview.setImageBitmap(image);
+        preview.setContentDescription("صورة نافذة الكمبيوتر عند تثبيت الحقل");
+        panel.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setPadding(24, 18, 24, 18);
+        panel.addView(text);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(panel);
+        draftStatus.setText("تأكد من المحادثة والنص قبل كتابة المسودة.");
+        draftReview = new android.app.AlertDialog.Builder(this)
+                .setTitle("كتابة مسودة في ChatGPT؟")
+                .setMessage("قد يقرأ الموقع النص بمجرد إدخاله. لن نضغط زر الإرسال.")
+                .setView(scroll)
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("كتابة المسودة", (dialog, which) -> {
+                    if (generation == draftGeneration && resumed && !destroyed
+                            && value.contentEquals(computerText.getText())) {
+                        submitDraft(true, value, frameId);
+                    }
+                }).create();
+        draftReview.setOnDismissListener(dialog -> {
+            if (draftReview == dialog) draftReview = null;
+            preview.setImageDrawable(null);
+            if (!destroyed && !textSending && sentTextId == null && generation == draftGeneration)
+                draftStatus.setText("لم تُرسل المسودة. راجع الحقل من جديد.");
+        });
+        draftReview.show();
+        final android.app.AlertDialog shown = draftReview;
+        main.postDelayed(() -> {
+            if (draftReview == shown && !destroyed) shown.dismiss();
+        }, 15000);
+    }
+
+    private void submitDraft(boolean chatgpt, String value, String targetFrame) {
+        if (!resumed || destroyed || !textAllowed || textSending || textChecking || sentTextId != null) return;
         final String identifier = java.util.UUID.randomUUID().toString();
         if (!pendingText.reserve(identifier)) {
             sentTextId = pendingText.pending();
@@ -471,6 +559,16 @@ public final class DesktopActivity extends Activity {
     private void schedule(){main.removeCallbacks(poll);if(resumed&&!destroyed)main.postDelayed(poll,1000);}
     private void showError(Exception e){String message=e instanceof ApiClient.ApiException?e.getMessage():"تعذر تحديث الشاشة. افحص الكمبيوتر والاتصال.";main.post(()->{if(!destroyed)status.setText(message);});}
     @Override protected void onResume(){super.onResume();resumed=true;frame();checkTextDelivery();}
-    @Override protected void onPause(){resumed=false;stopLiveAudio();main.removeCallbacks(poll);main.removeCallbacks(checkText);super.onPause();}
+    @Override protected void onPause(){
+        resumed=false;
+        draftGeneration++;
+        preparingDraft=false;
+        textFrame="";
+        if (draftReview != null) draftReview.dismiss();
+        stopLiveAudio();
+        main.removeCallbacks(poll);
+        main.removeCallbacks(checkText);
+        super.onPause();
+    }
     @Override protected void onDestroy(){destroyed=true;main.removeCallbacksAndMessages(null);if(api!=null)api.close();network.shutdownNow();super.onDestroy();}
 }

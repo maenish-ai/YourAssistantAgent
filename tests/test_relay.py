@@ -556,3 +556,15 @@ def test_relay_can_read_recovery_queue_while_chat_worker_is_blocked(relay, monke
         assert not finished.is_set()
     finally:
         release.set()
+
+
+def test_relay_draft_review_returns_only_new_frame(relay):
+    from yaa_lite.remote.relay_protocol import unb64
+
+    calls = []
+    relay.handler.check_desktop = lambda: calls.append('access')
+    relay.handler.prepare_chatgpt_draft = lambda: {'frame_id': 'fresh', 'draft_ready': True}
+    response, _ = relay.rpc('http', http_args('GET', '/v1/desktop?draft=chatgpt'))
+    assert response['status'] == 200
+    assert json.loads(unb64(response['body'])) == {'frame_id': 'fresh', 'draft_ready': True}
+    assert calls == ['access']

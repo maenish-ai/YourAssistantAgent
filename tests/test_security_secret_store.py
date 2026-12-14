@@ -76,3 +76,21 @@ def test_secret_store_rejects_oversized_ciphertext_before_reading(tmp_path):
     path.write_bytes(b"YAA2" + b"x" * 9000)
     with pytest.raises(SecurityError, match="damaged"):
         manager.load_secret("provider-key")
+
+
+def test_create_only_secret_never_overwrites_concurrent_winner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    manager = SecurityManager(tmp_path)
+    manager.setup('synthetic credential race password')
+
+    def create(i):
+        try:
+            manager.save_secret('translation-test', str(i), overwrite=False)
+            return str(i)
+        except SecurityError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        winners = [value for value in pool.map(create, range(12)) if value is not None]
+    assert winners == [manager.load_secret('translation-test')]
+    assert len(list((tmp_path / 'secrets').iterdir())) == 1

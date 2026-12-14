@@ -357,3 +357,7 @@ A separate controller approval permits one public pricing search for an explicit
 
 ### T3 — Translation API
 Use the documented api-free.deepl.com host only. Bind credentials to the reviewed allowance and encrypted profile. Check exact source evidence and authenticated quota before the one permitted POST. Use a stable request ID, reserve before submitting, and never retry uncertain delivery. Output is plain data. Scope is explicit Arabic/English pairs with no auto-detection or tool dispatch.
+
+## 2026-12-14 — T3 draft review and translation setup
+
+Bind ChatGPT insertion to the reviewed frame, pairing epoch, document, focused editor and selection for at most 15 seconds. Reject stale requests without fallback or automatic replay. Provision a reviewed translation grant separately from submission using atomic create-only encrypted storage.

@@ -334,3 +334,53 @@ def test_local_dialog_handling(setup, action):
     finally:
         resume.set()
         root.destroy()
+
+
+@pytest.mark.parametrize('case', ['new', 'existing', 'wrong_key', 'private', 'reunlock', 'denied'])
+def test_grant_provisioning_is_local_and_create_only(setup, case):
+    db, network, translator, args = setup
+    security = db._memory_security
+    generation = security.unlock_generation
+    sid = args['session_id']
+    if case != 'existing':
+        security.delete_secret(SLOT)
+        assert translator.needs_credential()
+    if case == 'private':
+        db.update_session(sid, is_private=True)
+    if case == 'reunlock':
+        security.unlock_with_password('synthetic goal store password')
+    candidate = 'synthetic-alternative:fx' if case != 'wrong_key' else 'incorrect'
+    assert translator.provision(candidate, session_id=sid, security=security,
+                                generation=generation, confirmed=case != 'denied') is (case == 'new')
+    expected = {'new': candidate, 'existing': SECRET}.get(case)
+    assert security.load_secret(SLOT) == expected
+    assert not network.calls and not network.fetches
+
+
+@pytest.mark.parametrize('save', [False, True])
+def test_local_credential_dialog_masks_and_never_calls_provider(setup, save):
+    import tkinter as tk
+    from yaa_lite.ui.translation import CredentialDialog
+    db, network, translator, args = setup
+    db._memory_security.delete_secret(SLOT)
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip('Tk display unavailable')
+    try:
+        root.db = db
+        root.session_id = args['session_id']
+        root.t = lambda ar, en: en
+        root.status = tk.Label(root)
+        dialog = CredentialDialog(root, translator)
+        assert dialog.entry.cget('show') == '*'
+        dialog.entry.insert(0, SECRET)
+        if save:
+            dialog.save.invoke()
+        else:
+            dialog.destroy()
+        assert db._memory_security.load_secret(SLOT) == (SECRET if save else None)
+        assert SECRET not in root.status.cget('text')
+        assert not network.calls and not network.fetches
+    finally:
+        root.destroy()

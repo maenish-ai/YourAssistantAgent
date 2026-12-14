@@ -1,7 +1,7 @@
 """Opt-in DeepL API Free adapter for a trusted, local user interface.
 
-Only an independently reviewed offer is accepted. No model-facing action, key
-provisioning, paid endpoint, implicit language detection or retry is provided.
+Only an independently reviewed offer is accepted. No model-facing action, paid
+endpoint, implicit language detection or retry is provided.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from .source_validation import validate_provider_provenance
 _HOST = 'api-free.deepl.com'
 _PUBLIC_HOSTS = {'deepl.com', 'www.deepl.com', 'developers.deepl.com'}
 _MAX_RESPONSE = 65536
+_FREE_KEY = re.compile(r'[A-Za-z0-9_-]{16,128}:fx')
 _PAIRS = {('EN', 'AR'), ('AR', 'EN-US'), ('AR', 'EN-GB')}
 
 
@@ -134,10 +135,39 @@ class DeepLFreeTranslator:
         self._current = None
         self._credential_digest = None
 
+    def _slot(self):
+        return translation_secret_name(self._review.provider.cost.grant.grant_id)
+
+    def needs_credential(self):
+        """Check the reviewed grant only. Never return a key to the view."""
+        return self._db._memory_security.load_secret(self._slot()) is None
+
+    def provision(self, value, *, session_id, security, generation, confirmed):
+        """Local, create-only setup. No public page or provider request."""
+        if (confirmed is not True or type(value) is not str or not _FREE_KEY.fullmatch(value)
+                or type(session_id) is not int or not 0 < session_id < 2**63
+                or not self._lock.acquire(blocking=False)):
+            return False
+        try:
+            db = self._db
+            with db._lock, db._connect() as con:
+                if (security is None or security is not db._memory_security or not security.unlocked
+                        or security.unlock_generation != generation or db._encrypted_store is None
+                        or db._owner_note_policy(con) != (True, True)
+                        or not con.execute('SELECT 1 FROM sessions WHERE id=? AND is_private=0 AND memory_enabled=1',
+                                           (session_id,)).fetchone()):
+                    return False
+                _approved_offer(self._review, self._clock())
+                security.save_secret(self._slot(), value, overwrite=False)
+                return True
+        except (SecurityError, sqlite3.Error, ValueError, OSError):
+            return False
+        finally:
+            self._lock.release()
+
     def _secret(self):
-        grant = self._review.provider.cost.grant
-        secret = self._db._memory_security.load_secret(translation_secret_name(grant.grant_id), required=True)
-        if type(secret) is not str or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}:fx', secret):
+        secret = self._db._memory_security.load_secret(self._slot(), required=True)
+        if type(secret) is not str or not _FREE_KEY.fullmatch(secret):
             raise ValueError('Free credential required')
         return secret
 

@@ -338,3 +338,8 @@ An invalid tag may indicate a key mismatch. Never infer corruption from a generi
 
 ## 2026-12-14 — Quarantine is distinct from repairing a ledger
 A valid receipt chain can disagree with the local step table after interruption. Certifying either projection or automatically rebuilding it could hide tampering. Require matching goal, plan, run state, step numbering and tools before offering a state-only stop. Bind the confirmation to the reason and exact evidence. Leave ordinary reads and finalization strict.
+
+### Historical evidence and local quota
+Reconstruct a candidate goal solely for checking the authenticated v3 envelope. Keep live display approval checks separate. A newer unavailable result hides earlier success. Never expose the stored goal in history. Whole-profile rollback remains out of scope.
+
+Use a single encrypted transaction for the grant balance and opaque request digest. A crash after reservation conservatively consumes the allowance. Never retry an uncertain submission or increase a remaining grant from a stale snapshot. The reservation model assumes trusted reviewed descriptors and unique grant IDs. It does not synchronize balances across devices.

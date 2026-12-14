@@ -51,6 +51,9 @@ def test_desktop_review_click_is_local_and_single_use(goal_bound_context, monkey
             time.sleep(.02)
         assert chat._v300_branch_cancel is None
         assert 'criteria verified' in chat.status.cget('text')
+        chat._v300_history_button.invoke()
+        assert 'met all criteria' in chat.status.cget('text')
+        assert 'Private goal' not in chat.status.cget('text')
         assert db.recent_messages('hammer', 60, session_id=sid) == before
         assert db.get_pending_action(sid) is None
         assert db.get_desktop_run(sid)['state'] == 'done'

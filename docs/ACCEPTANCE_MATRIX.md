@@ -1183,3 +1183,7 @@ Local only. Cover explicit cancel/confirm, changed bytes and steps, busy dispatc
 
 ### S1 — Authenticated step-state disagreement
 Local tests cover the separate stop prompt, cancellation, concurrent confirmations, stale approval, ciphertext retention, unknown outcomes, new review and rejection of structural changes. No physical-device acceptance.
+
+### 2026-12-14 — S1 and T2 evidence update
+- S1 conditional reads have encrypted criterion evidence and a local history check. Restart, failure, consent revocation, modified ledger, lock changes and no fallback to older successful reads covered. This does not certify mixed writes or physical devices.
+- T2 local ranking and encrypted quota reservations tested. At most 16 reviewed offers, explicit external provider scope, deterministic pre-dispatch fallback and request deduplication. Live refresh, actual provider balances, circuit breakers and end-to-end adapter tests are outstanding.

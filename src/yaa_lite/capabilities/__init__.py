@@ -43,7 +43,13 @@ from .source_validation import (
     validate_source_observation,
 )
 
+from .routing import ReviewedOffer, Route, RouteRequest, reserve_route
+
 __all__ = [
+    "ReviewedOffer",
+    "Route",
+    "RouteRequest",
+    "reserve_route",
     "CapabilityInterface",
     "CapabilityProvider",
     "CapabilityRegistry",

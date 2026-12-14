@@ -1393,3 +1393,6 @@ Extended branch_receipt_store, read_branch_runner and text_first_v300 with a sep
 
 ### 2026-12-14 — S1
 Updated branch_receipt_store and text_first_v300 for owner-confirmed stopping when a projected step state disagrees with a verified receipt. Added storage tests and isolated Tk coverage. No new remote or model action.
+
+### S1/T2 — 2026-12-14
+Added latest-branch verification and a bilingual desktop action in read_branch_finalization, branch_receipt_store and text_first_v300. Added capabilities.routing, package exports, restart tests, isolated UI coverage, routing policy and rollback/concurrency tests. No provider adapter enabled.

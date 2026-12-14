@@ -428,11 +428,72 @@ def finalize_branch_run(db, arguments, *, session_id: int, run_id: int, approved
         return None
 
 
+def _verify_terminal(con, security, generation, row, arguments, session_id, run_id, approved_sha256, steps, binding):
+    from ..agent.read_branch_finalization import open_branch_finalization
+
+    receipts, outcome, evidence = open_branch_finalization(
+        security, arguments, session_id=session_id, run_id=run_id,
+        approved_sha256=approved_sha256, payload=row["payload"], **binding)
+    projection = [tuple(item) for item in con.execute(
+        "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step LIMIT 6", (run_id,))]
+    if (projection != _projection(steps, receipts) or row["state"] != outcome
+            or not security.unlocked or security.unlock_generation != generation):
+        return None
+    return outcome, evidence
+
+
+@dataclass(frozen=True)
+class BranchHistory:
+    run_id: int
+    outcome: str
+    criterion_count: int
+
+
+def latest_branch_history(db, *, session_id: int) -> BranchHistory | None:
+    """Verify only the newest local read in this session, without resuming it."""
+    from ..agent.read_branch_finalization import historical_goal, _MAX_BYTES
+
+    security = db._memory_security
+    if not _identity(session_id) or security is None or not security.unlocked:
+        return None
+    generation = security.unlock_generation
+    try:
+        with db._lock, db._connect() as con:
+            con.execute("BEGIN")
+            if db._owner_note_policy(con) != (True, True):
+                return None
+            # Never hide a newer stopped or damaged run behind an older success.
+            row = con.execute(
+                "SELECT r.id,r.state,r.source_run_id,"
+                "CASE WHEN length(CAST(r.graph_json AS BLOB)) <= 32768 THEN r.graph_json END AS graph_json,"
+                "CASE WHEN typeof(p.payload)='blob' AND length(p.payload) BETWEEN 33 AND ? THEN p.payload END AS payload "
+                "FROM desktop_runs r JOIN sessions s ON s.id=r.session_id "
+                "LEFT JOIN desktop_run_payloads p ON p.run_id=r.id "
+                "WHERE r.session_id=? AND r.kind=? AND s.is_private=0 AND s.memory_enabled=1 "
+                "ORDER BY r.id DESC LIMIT 1", (_MAX_BYTES + 32, session_id, KIND)).fetchone()
+            if (row is None or row['state'] not in ('done', 'failed') or row['source_run_id'] is not None
+                    or type(row['graph_json']) is not str or not _identity(row['id'])):
+                return None
+            run_id = row['id']
+            goal = historical_goal(security, session_id, run_id, row['payload'])
+            arguments = {'steps': json.loads(row['graph_json'])}
+            digest = branch_plan_sha256(arguments)
+            steps, encoded = _plan(arguments, digest)
+            if encoded != row['graph_json']:
+                return None
+            binding = _goal_binding(arguments, goal, branch_goal_sha256(arguments, goal))
+            verified = _verify_terminal(con, security, generation, row, arguments, session_id,
+                                        run_id, digest, steps, binding)
+            if verified is not None:
+                return BranchHistory(run_id, verified[0], len(goal.success_criteria))
+    except (SecurityError, ValueError, TypeError, RecursionError, sqlite3.Error):
+        return None
+    return None
+
+
 def read_branch_finalization(db, arguments, *, session_id: int, run_id: int, approved_sha256: str,
                              goal: GoalContract, approved_goal_sha256: str):
     """Reauthenticate terminal evidence; never trust the SQL state as proof."""
-    from ..agent.read_branch_finalization import open_branch_finalization
-
     security = db._memory_security
     if not (_identity(session_id) and _identity(run_id)) or security is None or not security.unlocked:
         return None
@@ -453,15 +514,8 @@ def read_branch_finalization(db, arguments, *, session_id: int, run_id: int, app
                 (run_id, session_id, KIND)).fetchone()
             if row is None or row["graph_json"] != encoded or row["state"] not in {"done", "failed"}:
                 return None
-            receipts, outcome, evidence = open_branch_finalization(
-                security, arguments, session_id=session_id, run_id=run_id,
-                approved_sha256=approved_sha256, payload=row["payload"], **binding)
-            projection = [tuple(item) for item in con.execute(
-                "SELECT step,tool,state FROM desktop_run_steps WHERE run_id=? ORDER BY step", (run_id,))]
-            if (projection != _projection(steps, receipts) or row["state"] != outcome
-                    or not security.unlocked or security.unlock_generation != generation):
-                return None
-            return outcome, evidence
+            return _verify_terminal(con, security, generation, row, arguments, session_id,
+                                    run_id, approved_sha256, steps, binding)
     except (SecurityError, ValueError, sqlite3.Error):
         return None
 

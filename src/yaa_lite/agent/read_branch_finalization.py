@@ -38,8 +38,7 @@ def seal_branch_finalization(security, arguments, *, session_id, run_id, approve
     return security.encrypt(data, _aad(session_id, run_id) + b":terminal:v3"), outcome, evidence
 
 
-def open_branch_finalization(security, arguments, *, session_id, run_id, approved_sha256,
-                             goal, approved_goal_sha256, payload):
+def _terminal_envelope(security, session_id, run_id, payload):
     if type(payload) is not bytes or not 33 <= len(payload) <= _MAX_BYTES + 32:
         raise ValueError("Invalid encrypted finalization size")
     try:
@@ -49,7 +48,29 @@ def open_branch_finalization(security, arguments, *, session_id, run_id, approve
         obj = json.loads(data)
         if type(obj) is not dict or type(obj.get("bound")) is not dict or "chain" not in obj["bound"]:
             raise ValueError("Invalid terminal envelope")
-        chain = json.dumps(obj["bound"]["chain"], sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return data, obj["bound"]
+    except (SecurityError, UnicodeError, TypeError, RecursionError, ValueError) as exc:
+        raise ValueError("Invalid terminal envelope") from exc
+
+
+def historical_goal(security, session_id, run_id, payload):
+    """Recover a candidate goal for revalidation only. Never authorize dispatch."""
+    from .task_contract import GoalContract
+
+    _, bound = _terminal_envelope(security, session_id, run_id, payload)
+    raw = bound.get('goal')
+    if (type(raw) is not dict or type(raw.get('success_criteria')) is not list
+            or type(raw.get('constraints')) is not list):
+        raise ValueError("Invalid terminal goal")
+    return GoalContract(raw.get('goal_id'), raw.get('outcome'), tuple(raw['success_criteria']),
+                        tuple(raw['constraints']), raw.get('privacy_scope'))
+
+
+def open_branch_finalization(security, arguments, *, session_id, run_id, approved_sha256,
+                             goal, approved_goal_sha256, payload):
+    try:
+        data, bound = _terminal_envelope(security, session_id, run_id, payload)
+        chain = json.dumps(bound["chain"], sort_keys=True, separators=(",", ":")).encode("utf-8")
         receipts = _decode(chain, arguments, run_id, approved_sha256)
         canonical, outcome, evidence = _terminal_data(arguments, run_id, approved_sha256, goal,
                                                        approved_goal_sha256, receipts)

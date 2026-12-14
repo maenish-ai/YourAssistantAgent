@@ -1240,3 +1240,7 @@ S3 partial evidence covers encrypted persistence, restart, fixed offsets, bounde
 ## 2026-12-14 — S3 local count reports
 
 S3 partial report acceptance covers local snapshots, changed counts, restart, pause, expiry, stale acknowledgment and absence of report reads by default. External monitoring and scheduled research remain open.
+
+## 2026-12-14 — S3 selected file monitoring
+
+S3 partial file monitoring evidence covers explicit selection and confirmation, decline, changes, unavailable and recovered paths, pause, restart, deletion and expiry. Native file picker and host sleep remain unverified.

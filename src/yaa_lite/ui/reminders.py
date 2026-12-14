@@ -2,7 +2,8 @@
 from datetime import datetime, timedelta, timezone
 import sqlite3
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 
 from ..security.manager import SecurityError
 from ..storage.reminders import Reminders
@@ -60,7 +61,8 @@ class ReminderWindow(tk.Toplevel):
         form.columnconfigure(1, weight=1)
         self.mode = ttk.Combobox(form, state='readonly', values=(
             t('تذكير', 'Reminder'), t('تقرير أعداد المهام والتذكيرات', 'Task and reminder count report'),
-            t('تنبيه تغيّر الأعداد من الفحص الثاني', 'Count changes from the second check')))
+            t('تنبيه تغيّر الأعداد من الفحص الثاني', 'Count changes from the second check'),
+            t('مراقبة حجم وتاريخ تعديل ملف', 'Watch file size and modification time')))
         self.mode.current(0)
         self.body = ttk.Entry(form, exportselection=False)
         self.start = ttk.Entry(form, exportselection=False)
@@ -113,6 +115,14 @@ class ReminderWindow(tk.Toplevel):
             row = self.rows[selection[0]]
             t = self.t
             lines = [row['body']]
+            if row['path'] and row['expires'] > self.store.clock():
+                lines.append(row['path'])
+                if row['observed_at'] is not None:
+                    event = {None: t('القياس الأول', 'Baseline'),
+                             'changed': t('تغيّر الحجم أو وقت التعديل', 'Size or modification time changed'),
+                             'restored': t('عاد الوصول', 'Available again'),
+                             'unavailable': t('تعذّر الوصول', 'Unavailable')}[row['event']]
+                    lines.append(event + '  ' + stamp(row['observed_at'], row['offset_minutes']))
             if row['sampled_at'] is not None and row['expires'] > self.store.clock():
                 lines.extend([
                     t('وقت القياس ', 'Sampled ') + stamp(row['sampled_at'], row['offset_minutes']),
@@ -128,9 +138,22 @@ class ReminderWindow(tk.Toplevel):
         try:
             if action == 'add':
                 first = datetime.fromisoformat(self.start.get().strip())
-                self.store.create(self.body.get(), first, period=(0, 86400, 604800)[self.frequency.current()],
-                                  budget=int(self.budget.get()), badge=self.badge.get(),
-                                  mode=('reminder', 'report', 'changes')[self.mode.current()])
+                mode = ('reminder', 'report', 'changes', 'file')[self.mode.current()]
+                period = (0, 86400, 604800)[self.frequency.current()]
+                budget = int(self.budget.get())
+                path = None
+                if mode == 'file':
+                    chosen = filedialog.askopenfilename(parent=self, title=t('اختر ملفًا محليًا', 'Choose a local file'))
+                    if not chosen or not self.store.active():
+                        return
+                    path = Path(chosen)
+                    prompt = t('مراقبة الحجم ووقت التعديل فقط وحفظ المسار في الملف الشخصي المشفر؟',
+                               'Watch size and modification time only and store this path in the encrypted profile?')
+                    details = f'{path}\n{first.isoformat()} · {self.frequency.get()} × {budget}'
+                    if not messagebox.askyesno(self.title(), prompt + '\n' + details, parent=self):
+                        return
+                self.store.create(self.body.get(), first, period=period, budget=budget,
+                                  badge=self.badge.get(), mode=mode, file=path, confirmed=path is not None)
                 self.body.delete(0, 'end')
             elif action != 'refresh':
                 if not self.listing.curselection():
@@ -163,7 +186,7 @@ class ReminderWindow(tk.Toplevel):
                     when = row['first_at'] + row['consumed'] * row['period']
                 date = stamp(when, row['offset_minutes']) if when is not None else ''
                 kind = {'reminder': '', 'report': t('تقرير', 'Report'),
-                        'changes': t('تغيّر', 'Changes')}[row['mode']]
+                        'changes': t('تغيّر', 'Changes'), 'file': t('ملف', 'File')}[row['mode']]
                 self.listing.insert('end', f"{state}  {date}  {kind}  {row['body']}")
             self.update_badge()
         except _ERRORS:

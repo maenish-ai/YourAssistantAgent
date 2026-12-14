@@ -1217,3 +1217,11 @@ Local S3 reminder changes on this baseline passed PYTHONPATH=src xvfb-run -a pyt
 - [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49327230582/artifacts/16775221803) SHA256 b71dc6860f0537087950249a2324aa981ad8be8364ba06896151134072331251
 
 On this baseline with S3 local count reports, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short passed 25 without skips. Includes encrypted reopen and Tk display tests.
+
+## 2026-12-14 — S3 selected file monitoring
+
+[PR #24](https://github.com/maenish-ai/YourAssistantAgent/pull/24) codex/cognitive-development fba2eeb2d4baf95350e4093357b8d4798046767c passed 49330004938, 49330005166 and 49329986916. Linux full suite passed 2351 with 11 skipped. Main 3a9721d76ad6d51a799556594858f76920312e23 passed 34 reminder, scheduling and artifact tests and both hosted download checks.
+- [Windows](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49332891123/artifacts/16782126887) SHA256 36fd65b54e882f57c13e9b1784d9e02e94b13a64904d6e33ad8b2f8e452b8b81
+- [Android debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49332891205/artifacts/16778336984) SHA256 5aa1833ca85172b7a68f75fd60d16db8822ba0e34a7ba674c6e179324a62f69e
+
+On this baseline with S3 file monitoring, PYTHONPATH=src xvfb-run -a python -m pytest --import-mode=importlib -q tests/test_local_reminders.py tests/test_scheduled_rule_encryption.py --tb=short passed 33 without skips. Temporary files and synthetic clock, encrypted reopen, Tk with simulated chooser and approval.

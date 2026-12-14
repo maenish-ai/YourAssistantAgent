@@ -15,3 +15,11 @@ The **Type** field defaults to a plain reminder. Select **Task and reminder coun
 The three numbers are enabled and disabled scheduled task rules in this profile and unread ordinary reminders, including silent ones. Reports and alerts do not count themselves. Rule content, chat history, files and external services are never queried for this report. A change that leaves totals unchanged is invisible.
 
 Select a row to see the latest stored measurement and its actual timestamp. The list shows the scheduled time of a pending notice. After downtime the app samples current counts once, without inventing historical values. In change mode the measurement time reflects the baseline or last change. Acknowledgment clears the notice. Only the latest snapshot is kept in the encrypted profile until pause, deletion or the first poll after expiry.
+
+## Watch a single file
+
+Choose **Watch file size and modification time**. Set the label, first check, frequency and check budget, then click **Add**. Select one trusted local regular file. Review the path and schedule before confirming. Declining creates no schedule. Directories, symbolic links and Windows reparse points are unsupported. Windows requires a fixed drive. Use local storage only. On other systems mount locality is not verified.
+
+The baseline is captured on confirmation. Each due check compares size and modification time at the same path without opening the file or enumerating folders. A replacement at that path is in scope. Identical size and modification time can hide changes. Checks can miss intermediate changes. An unavailable path may mean a move, permission change or storage problem. Repeated unavailability sends no duplicate notice. A later successful check reports restored access.
+
+The encrypted profile keeps the path, latest signature and event. Pausing stops checks and clears the comparison. The first successful scheduled check after resume establishes a fresh baseline. Delete removes the watch. The first poll after expiry removes path and measurement data. The label remains until deletion. Select the row to see the latest event and observation time. No file content or path is sent to a provider.

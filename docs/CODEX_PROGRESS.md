@@ -1449,3 +1449,7 @@ Added storage/reminders.py and ui/reminders.py, installed sidebar polling in ui/
 ## 2026-12-14 — S3 local count reports
 
 Extended storage/reminders.py, ui/reminders.py and tests/test_local_reminders.py with opt-in local count snapshots and change-only alerts. No network or file scanning.
+
+## 2026-12-14 — S3 selected file monitoring
+
+Added storage/file_watch.py, integrated storage/reminders.py and ui/reminders.py and extended tests/test_local_reminders.py for explicitly approved file metadata checks.

@@ -1360,3 +1360,10 @@ PR #40 head 7d3db4d passed runs 49474378126, 49474378129 and 49474371910. Linux 
 - Android run 49476721229 artifact 16849462197 SHA256 8133cd22a664c991ff20d23d76bf67bd9aee0ccc743763cd580202e739ec77b4
 
 Local bridge tests passed 46 cases. The managed Chromium policy disallowed unpacked extensions. The opt-in integration test requires the isolated hosted browser job.
+
+## 2026-12-15 — Browser recovery verification
+
+[PR #41](https://github.com/maenish-ai/YourAssistantAgent/pull/41) head e48db56 passed runs 49479429786, 49479429785 and 49479422348. Linux reported 2474 passed and 12 skipped. Hosted Chromium passed local Arabic interaction, token rotation and restart on the PR and main 7ac625f (jobs 152319000434 and 152328609111). 55 targeted tests passed after merge. Windows installation, upgrade from rebuilt 5.2, Android API 35 startup and nine interactions passed. Both downloaded builds verified.
+
+- Windows run 49482325913 artifact 16852296849 SHA256 e3d2618f67160df7dd1447450165f88a7a7fcb0dbd7c7d85bf5c0b77f6e1be33
+- Android run 49482326383 artifact 16852495260 SHA256 8f5e6586adce166c37f86ba6d47c50cfe121bd59f2845de9fba614adf46713d5

@@ -20,6 +20,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  multilingual_retrieval:
+    name: Public multilingual retrieval
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Inspect public model revision and file digests
+        shell: bash
+        run: |
+          repo=Xenova/paraphrase-multilingual-MiniLM-L12-v2
+          rev=$(curl -fsS --retry 2 "https://huggingface.co/api/models/$repo" | jq -er .sha)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+          echo "::notice::revision=$rev"
+          for file in tokenizer.json onnx/model_quantized.onnx; do
+            curl -fsSL --retry 2 --max-filesize 160000000 "https://huggingface.co/$repo/resolve/$rev/$file" -o "$RUNNER_TEMP/input"
+            echo "::notice::$file $(sha256sum "$RUNNER_TEMP/input" | cut -d' ' -f1) $(stat -c '%s' "$RUNNER_TEMP/input")"
+          done
+
   build:
     name: Build Windows v6.0.0
     permissions:

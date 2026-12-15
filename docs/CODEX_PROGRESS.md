@@ -1513,3 +1513,7 @@ Bound ZIP selection to the opening connection and rejected empty or changed leng
 ## 2026-12-15 — Android dictation delivery and expiry
 
 Preserved the original dictation deadline through screen recreation and backgrounding. Added synthetic Android audio delivery and receipt verification.
+
+## 2026-12-15 — Browser bridge recovery
+
+Bridge 2.0.7 rejects stale listener requests, isolates results across pairing changes and recovers from rejected payloads. Added a hosted Chromium test with synthetic local content.

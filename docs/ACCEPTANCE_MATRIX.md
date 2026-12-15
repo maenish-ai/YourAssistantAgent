@@ -1304,3 +1304,7 @@ Android ZIP transport | API 35 via adb reverse and pinned TLS | Require matching
 ## 2026-12-15 — Android dictation delivery and expiry
 
 Android dictation | API 35 with synthetic AAC over pinned TLS | Require matching digest and request ID | Microphone and live transcription pending.
+
+## 2026-12-15 — Browser bridge recovery
+
+Chromium extension | Run YAA_TEST_CHROMIUM=1 python -m pytest tests/test_chromium_bridge.py on an isolated host with Playwright Chromium and free loopback port 8765 | Require an Arabic form round trip before and after token rotation and restart. Physical browser matrix remains open.

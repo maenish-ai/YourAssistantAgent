@@ -28,6 +28,7 @@ class BrowserBridge:
         self.browser = ""
         self.tabs = 0
         self._lock = threading.RLock()
+        self._lifecycle = threading.RLock()
         self._commands: list[dict] = []
         self._pairing_epoch = uuid.uuid4().hex
         self._delivery_guards: dict[str, Callable[[], bool]] = {}
@@ -88,11 +89,11 @@ class BrowserBridge:
 
     def execute(self, action: str, timeout: float = 15.0, *,
                 delivery_guard: Callable[[], bool] | None = None, **arguments) -> dict:
-        if not self.connected:
-            raise RuntimeError("Normal browser extension is not connected")
         # Install the deadline while holding the same lock used by the HTTP
         # poller, so a queued command cannot escape before its expiry is set.
         with self._lock:
+            if not self.connected:
+                raise RuntimeError("Normal browser extension is not connected")
             cid = self.queue_command(action, **arguments)
             event = self._result_events[cid]
             if delivery_guard is not None:
@@ -118,6 +119,10 @@ class BrowserBridge:
                 self._delivery_guards.pop(cid, None)
 
     def start(self) -> bool:
+        with self._lifecycle:
+            return self._start()
+
+    def _start(self) -> bool:
         if self.thread and self.thread.is_alive():
             return True
         bridge = self
@@ -135,6 +140,9 @@ class BrowserBridge:
                     return False
                 supplied = self.headers.get('X-YAA-Token', '')
                 with bridge._lock:
+                    # Request threads can outlive shutdown and overlap a new listener.
+                    if self.server is not bridge.server:
+                        return False
                     expected = bridge._auth_token
                     return bool(expected and supplied and hmac.compare_digest(supplied, expected))
 
@@ -203,7 +211,7 @@ class BrowserBridge:
             def do_POST(self):  # noqa: N802
                 if not self._allowed():
                     return self._send(403, {'ok': False})
-                if self.path not in {"/hello", "/command-result"}:
+                if self.path not in {"/hello", "/command-result", "/next-command"}:
                     return self._send(404, {"ok": False})
                 lengths = self.headers.get_all("Content-Length") or []
                 if (self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1
@@ -222,6 +230,10 @@ class BrowserBridge:
                     return self._send(400, {"ok": False})
                 if not isinstance(body, dict):
                     return self._send(400, {"ok": False})
+                if self.path == "/next-command":
+                    if body:
+                        return self._send(400, {"ok": False})
+                    return self.do_GET()
                 if self.path == "/hello":
                     browser = body.get("browser", "")
                     tabs = body.get("tabs", 0)
@@ -272,7 +284,15 @@ class BrowserBridge:
         return True
 
     def stop(self) -> None:
+        with self._lifecycle:
+            self._stop()
+
+    def _stop(self) -> None:
         with self._lock:
+            server, self.server = self.server, None
+            self.thread = None
+            self.browser = ""
+            self.tabs = 0
             self._pairing_epoch = uuid.uuid4().hex
             self.last_seen = 0.0
             self._commands.clear()
@@ -281,9 +301,8 @@ class BrowserBridge:
             for cid, event in self._result_events.items():
                 self._results[cid] = {"ok": False, "error": "bridge_stopped"}
                 event.set()
-        if self.server:
+        if server:
             try:
-                self.server.shutdown(); self.server.server_close()
-            except Exception:
-                pass
-        self.server = None; self.thread = None
+                server.shutdown()
+            finally:
+                server.server_close()

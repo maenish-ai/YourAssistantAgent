@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-15 — Android ZIP transfer
+
+[PR #38](https://github.com/maenish-ai/YourAssistantAgent/pull/38) merged at 1328eb4. Seven Android interactions and Windows repair and upgrade passed on main. Retired two superseded runs. Check the eighth case for ZIP receipt integrity. Physical devices, LAN, external relay, actual microphone capture, live models and independent F3 review remain open.
+
 ## 2026-12-15 — Bilingual message round trip
 
 [PR #37](https://github.com/maenish-ai/YourAssistantAgent/pull/37) merged at ac5de7f. Six API 35 cases including verified pairing, automatic reconnection and manual disconnect passed on PR and main. Both Windows jobs and both downloads passed. Retired two older runs. Check the seventh Android case for the bilingual round trip. Physical devices, LAN, external relay, actual microphone capture, live models and independent F3 review remain open.

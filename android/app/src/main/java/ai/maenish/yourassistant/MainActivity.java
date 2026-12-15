@@ -117,6 +117,8 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private boolean resumed, destroyed, connected, busy, polling;
     private int generation;
+    // A picker result authorizes one transfer to the connection that opened it.
+    private Integer zipPickerGeneration;
     private long cursor;
     private String eventEpoch = "";
     private boolean catchingUpEvents;
@@ -1142,12 +1144,18 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseZip() {
-        if (!connected || busy) return;
+        if (!connected || busy || zipPickerGeneration != null) return;
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("*/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-        startActivityForResult(intent, PICK_ZIP);
+        zipPickerGeneration = generation;
+        try {
+            startActivityForResult(intent, PICK_ZIP);
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            zipPickerGeneration = null;
+            status.setText("تعذر فتح منتقي الملفات.");
+        }
     }
 
     private void chooseAttachment() {
@@ -1198,7 +1206,14 @@ public final class MainActivity extends Activity {
             else status.setText(connected?"متصل • أُلغي مسح QR وبقي الاتصال الحالي.":"أُلغي مسح QR. يمكنك المحاولة مجدداً من زر المسح.");
             return;
         }
-        if (requestCode != PICK_ZIP || resultCode != RESULT_OK || data == null || data.getData() == null || !connected || busy) return;
+        if (requestCode != PICK_ZIP) return;
+        Integer openedAt = zipPickerGeneration;
+        zipPickerGeneration = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (openedAt == null || !current(openedAt) || !connected || busy) {
+            status.setText("لم يُرسل الملف. تحقق من الاتصال وأعد اختيار الملف.");
+            return;
+        }
         Uri uri = data.getData();
         String name = "";
         long size = -1;
@@ -1212,7 +1227,7 @@ public final class MainActivity extends Activity {
             status.setText("اختر ملف ZIP لا يتجاوز 20 MiB.");
             return;
         }
-        upload(uri);
+        upload(uri, size);
     }
 
     private void importPairing(String raw){
@@ -1231,7 +1246,13 @@ public final class MainActivity extends Activity {
         }catch(Exception e){status.setText("هذا ليس رمز إقران صالحاً. امسح الرمز من برنامج الكمبيوتر الجديد.");}
     }
 
-    private void upload(Uri uri) {
+    static void checkZipLength(long expected, long received) throws ApiClient.ApiException {
+        if (received <= 0 || received > ApiClient.MAX_UPLOAD_BYTES || (expected >= 0 && expected != received)) {
+            throw new ApiClient.ApiException("تغيّر حجم الملف أو لم تكتمل قراءته. أعد اختياره.");
+        }
+    }
+
+    private void upload(Uri uri, long expected) {
         ApiClient client = api;
         if (client == null) return;
         int requestGeneration = generation;
@@ -1255,6 +1276,7 @@ public final class MainActivity extends Activity {
                         output.write(buffer, 0, count);
                     }
                 }
+                checkZipLength(expected, received);
                 client.progress((done,total)->main.post(()->{if(current(requestGeneration))status.setText("إرسال ZIP • "+AppUi.size(done)+" / "+AppUi.size(total));}));
                 client.upload(temporary);
                 main.post(() -> {

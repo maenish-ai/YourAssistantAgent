@@ -1296,3 +1296,7 @@ S5 pairing coverage uses a synthetic TLS endpoint with controls disabled. Check 
 ## 2026-12-15 — Bilingual message round trip
 
 Android message coverage exercises the paired activity, desktop HTTP server, queued receipt, single reply and restoration after activity recreation. Repeated request IDs are tested separately in Python. The fixed reply provides no model, real LAN or physical-device evidence.
+
+## 2026-12-15 — Android ZIP transfer
+
+Android ZIP transport | API 35 via adb reverse and pinned TLS | Require matching SHA-256 event and upload receipt | Physical picker and LAN pending.

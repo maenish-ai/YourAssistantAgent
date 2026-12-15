@@ -457,3 +457,7 @@ Disconnect retains saved credentials and disables automatic reconnect. Forget re
 ## 2026-12-15 — Bilingual message round trip
 
 Use a separate loopback port and temporary identity for the message server so its event queue cannot affect reconnect tests. The real server handles TLS, request identifiers, queuing and event delivery. The handler accepts a single test phrase. Clear a delivered draft only when both content and revision still match.
+
+## 2026-12-15 — Android ZIP transfer
+
+Discard stale picker results and require a new selection after reconnection. Hash the test upload without extracting it to keep archive processing outside the transport test.

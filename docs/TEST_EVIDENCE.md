@@ -1367,3 +1367,7 @@ Local bridge tests passed 46 cases. The managed Chromium policy disallowed unpac
 
 - Windows run 49482325913 artifact 16852296849 SHA256 e3d2618f67160df7dd1447450165f88a7a7fcb0dbd7c7d85bf5c0b77f6e1be33
 - Android run 49482326383 artifact 16852495260 SHA256 8f5e6586adce166c37f86ba6d47c50cfe121bd59f2845de9fba614adf46713d5
+
+## 2026-12-15 — Multilingual embedding evaluation
+
+[Job 152408266203](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49505954179/job/152408266203) executed pinned quantized MiniLM on CPU. The [nine-direction report](XQUAD_MEMORY.md) includes source removal controls. All 29 local XQuAD tests passed with optional packages installed.

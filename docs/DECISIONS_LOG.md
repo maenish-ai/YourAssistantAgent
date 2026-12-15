@@ -469,3 +469,7 @@ Measure dictation expiry from upload start using elapsedRealtime so deep sleep c
 ## 2026-12-15 — Browser bridge recovery
 
 Poll via JSON POST to carry extension Origin on Chromium. Preserve legacy GET on endpoint absence only. Validate the extension origin and token on both methods. Keep Chromium in a separate read-only hosted job with a disposable browser profile.
+
+## 2026-12-15 — Multilingual embedding evaluation
+
+Keep 0.75 unchanged. The MiniLM sample suggests high abstention, but dropping the threshold can introduce irrelevant notes. Calibration requires separate judged examples and model-specific evaluation.

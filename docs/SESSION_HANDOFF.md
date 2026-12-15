@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-15 — Multilingual embedding evaluation
+
+[PR #41](https://github.com/maenish-ai/YourAssistantAgent/pull/41) merged at 7ac625f. Chromium pairing and restart passed twice. Both downloads verified and two superseded runs retired. [Real multilingual MiniLM evaluation](XQUAD_MEMORY.md) found high abstention at the current threshold. Next validate independent no-match data before adjusting retrieval. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.
+
 ## 2026-12-15 — Browser bridge recovery
 
 [PR #40](https://github.com/maenish-ai/YourAssistantAgent/pull/40) merged at 533b952. Nine Android interactions and Windows repair and upgrade passed on main. Retired two superseded runs. Verify Chromium pairing, local interaction, token rotation and profile restart on GitHub Actions. Managed Chromium 156 blocks unpacked extensions here. Physical devices and browsers, LAN, external relay, microphone capture, live models and independent F3 review remain open.

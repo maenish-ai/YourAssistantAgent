@@ -1308,3 +1308,7 @@ Android dictation | API 35 with synthetic AAC over pinned TLS | Require matching
 ## 2026-12-15 — Browser bridge recovery
 
 Chromium extension | Run YAA_TEST_CHROMIUM=1 python -m pytest tests/test_chromium_bridge.py on an isolated host with Playwright Chromium and free loopback port 8765 | Require an Arabic form round trip before and after token rotation and restart. Physical browser matrix remains open.
+
+## 2026-12-15 — Multilingual embedding evaluation
+
+Real multilingual embeddings | [MiniLM on public XQuAD](XQUAD_MEMORY.md) | Measured nine directions and removal controls | Quality acceptance, generation and held-out calibration pending.

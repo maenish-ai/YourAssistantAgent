@@ -36,4 +36,33 @@ Each row covers 536 queries. Prefix reranking changed only the Arabic to Arabic 
 | es → en | 180 | 256 | 150 | 0.393688 |
 | es → es | 495 | 524 | 0 | 0.947015 |
 
-Cross-language Arabic retrieval remains weak. No trusted local model was configured. Model metadata access returned HTTP 403. No model acceptance claim follows from these lexical scores.
+## Quantized multilingual MiniLM, 2026-12-15
+
+[Hosted run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49505954179/job/152408266203) on Ubuntu x64 with Python 3.12. Input files from [Xenova/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/tree/2c4055b12046f11709e9df2c122e59ffbdc2f900), converted from the [Sentence Transformers model](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). The evaluator checks exact sizes and SHA-256 hashes in tools/evaluate_minilm.py before parsing model files. No remote model code is loaded.
+
+Run from the repository root in a fresh virtual environment. Allow 2 GiB of disk space and about 136 MB for model files plus dependencies and public passages.
+
+```bash
+python -m pip install -r tools/requirements-xquad.txt
+PYTHONPATH=src python -m tools.evaluate_minilm --download-public
+```
+
+For offline use replace --download-public with --directory PATH containing the three verified XQuAD files, tokenizer.json and model_quantized.onnx together. Use only the pinned public inputs. The hosted job runs on retrieval changes or manual dispatch. It retains aggregate metrics only.
+
+The isolated process encodes each unique input once with 128-token truncation, batches of 16, attention-masked mean pooling and L2 normalization. ONNX Runtime uses CPU inference with two intra-op threads. The application ranker receives cached vectors in place of the loopback provider. This tests the model and ranking rule independently of provider transport. Dynamic quantization can vary with batch composition and CPU instructions.
+
+Each row contains 536 cases. Raw Top-1 counts correct nearest passages before applying the application's 0.75 similarity threshold. Top-1, Top-5, empty and MRR use the threshold. The last column counts queries returning any of the other 19 passages after removing the source. Other passages can still contain relevant content.
+
+| Query → passage | Raw Top-1 | Top-1 | Top-5 | Empty | MRR@5 | Returned after removal |
+|---|---:|---:|---:|---:|---:|---:|
+| ar → ar | 451 | 103 | 103 | 432 | 0.192164 | 8 |
+| ar → en | 425 | 47 | 47 | 489 | 0.087687 | 2 |
+| ar → es | 414 | 51 | 51 | 485 | 0.095149 | 2 |
+| en → ar | 448 | 56 | 56 | 478 | 0.104478 | 4 |
+| en → en | 486 | 129 | 130 | 401 | 0.241604 | 11 |
+| en → es | 479 | 86 | 86 | 449 | 0.160448 | 5 |
+| es → ar | 433 | 62 | 63 | 472 | 0.116604 | 4 |
+| es → en | 464 | 89 | 90 | 445 | 0.166978 | 7 |
+| es → es | 466 | 121 | 121 | 411 | 0.225746 | 8 |
+
+Arabic to Arabic falls from 451 correct nearest passages to 103 retained first hits. Lexical retrieval found 459. Arabic to English shows 425 nearest hits and 47 retained hits against 43 lexical hits. Keep the shipped threshold unchanged pending calibration with separate development and held-out queries, including human-judged no-match examples. This experiment covers neither live generation nor memory consent flows.

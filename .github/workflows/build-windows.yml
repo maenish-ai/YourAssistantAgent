@@ -20,6 +20,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  multilingual_retrieval:
+    name: Public multilingual retrieval
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check retrieval changes
+        id: changes
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- tools/*xquad* tools/evaluate_minilm.py tests/test_xquad* src/yaa_lite/agent/{memory_consent,semantic_memory}.py; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v7
+        if: steps.changes.outputs.run == 'true'
+        with:
+          python-version: '3.12'
+      - name: Test ranker and CPU encoder
+        if: steps.changes.outputs.run == 'true'
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m pip install -r tools/requirements-xquad.txt 'pytest>=8,<10'
+          python -m pytest -q tests/test_xquad*.py
+      - name: Measure nine directions using verified public inputs
+        if: steps.changes.outputs.run == 'true'
+        env:
+          PYTHONPATH: src
+        shell: bash
+        run: |
+          if ! python -m tools.evaluate_minilm --download-public > "$RUNNER_TEMP/results.json" 2> "$RUNNER_TEMP/evaluation.err"; then
+            grep -E 'File ".*tools/.*py", line [0-9]+' "$RUNNER_TEMP/evaluation.err" | sed 's/^/::error::/' || true
+            exit 1
+          fi
+          jq -r '.metrics | to_entries[] | "::notice::\(.key) \(.value|tojson)"' "$RUNNER_TEMP/results.json"
+
   build:
     name: Build Windows v6.0.0
     permissions:
@@ -353,7 +393,7 @@ jobs:
 
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates
-    needs: [build, installed_profile, upgrade_profile, security_audit, chromium_bridge]
+    needs: [build, installed_profile, upgrade_profile, security_audit, chromium_bridge, multilingual_retrieval]
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
     runs-on: ubuntu-latest
     permissions:

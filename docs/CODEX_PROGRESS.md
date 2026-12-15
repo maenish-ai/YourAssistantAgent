@@ -1517,3 +1517,7 @@ Preserved the original dictation deadline through screen recreation and backgrou
 ## 2026-12-15 — Browser bridge recovery
 
 Bridge 2.0.7 rejects stale listener requests, isolates results across pairing changes and recovers from rejected payloads. Added a hosted Chromium test with synthetic local content.
+
+## 2026-12-15 — Multilingual embedding evaluation
+
+Ran pinned multilingual MiniLM on 4824 public XQuAD query and target pairs. Added raw ranking and source removal controls. See [results](XQUAD_MEMORY.md).

@@ -4,25 +4,39 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 [[ "$(adb get-serialno)" =~ ^emulator-[0-9]+$ ]]
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 || "$(adb shell getprop ro.boot.qemu | tr -d '\r')" == 1 ]]
-ready="$(mktemp)"
-PYTHONPATH=src python scripts/android_loopback_fixture.py >"$ready" &
-fixture=$!
-mapped=false
+ready="$(mktemp -d)"
+pids=()
+mappings=()
 cleanup() {
-    if [[ "$mapped" == true ]]; then adb reverse --remove tcp:18443 || true; fi
-    kill "$fixture" 2>/dev/null || true
-    wait "$fixture" 2>/dev/null || true
-    rm -f "$ready"
+    for device_port in "${mappings[@]}"; do adb reverse --remove "tcp:$device_port" || true; done
+    for pid in "${pids[@]}"; do
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    done
+    rm -f "$ready/18443" "$ready/18444"
+    rmdir "$ready"
 }
 trap cleanup EXIT
-for attempt in {1..100}; do
-    kill -0 "$fixture"
-    if read -r port fingerprint < "$ready"; then break; fi
-    sleep 0.1
-done
-[[ "${port:-}" =~ ^[0-9]{1,5}$ && "${fingerprint:-}" =~ ^[a-f0-9]{64}$ ]]
-adb reverse --no-rebind tcp:18443 "tcp:$port"
-mapped=true
+
+start_fixture() {
+    local script=$1 device_port=$2 port='' pin='' pid
+    PYTHONPATH=src python "$script" >"$ready/$device_port" &
+    pid=$!
+    pids+=("$pid")
+    for attempt in {1..100}; do
+        kill -0 "$pid"
+        if [[ -s "$ready/$device_port" ]] && read -r port pin < "$ready/$device_port"; then break; fi
+        sleep 0.1
+    done
+    [[ "$port" =~ ^[0-9]{1,5}$ && "$pin" =~ ^[a-f0-9]{64}$ ]]
+    adb reverse --no-rebind "tcp:$device_port" "tcp:$port"
+    mappings+=("$device_port")
+    printf -v "$3" '%s' "$pin"
+}
+
+start_fixture scripts/android_loopback_fixture.py 18443 fingerprint
+start_fixture scripts/android_message_fixture.py 18444 message_fingerprint
 timeout 180s adb shell am instrument -w -r -e yaaFingerprint "$fingerprint" \
+    -e yaaMessageFingerprint "$message_fingerprint" \
     ai.maenish.yourassistant.test/androidx.test.runner.AndroidJUnitRunner \
     | python scripts/verify_android_instrumentation.py

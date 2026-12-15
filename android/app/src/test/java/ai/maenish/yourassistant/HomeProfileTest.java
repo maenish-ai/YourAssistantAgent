@@ -129,6 +129,73 @@ public class HomeProfileTest {
             assertEquals(1,server.posts.get());
         }
     }
+    @Test public void messageReceiptClearsOnlyUneditedDraft() throws Exception {
+        checkMessageReceipt(false, null);
+        checkMessageReceipt(false, "مسودة جديدة");
+        checkMessageReceipt(false, "  first  ");
+    }
+
+    @Test public void droppedMessageReceiptKeepsDraftWithoutReplay() throws Exception {
+        checkMessageReceipt(true, null);
+    }
+
+    private void checkMessageReceipt(boolean drop, String replacement) throws Exception {
+        try (LocalServer server = new LocalServer(drop);
+             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            ApiClient client = new ApiClient(new HomeProfile(code(server.url())).encode(), TOKEN);
+            client.events(0);
+            ReflectionHelpers.setField(activity, "api", client);
+            ReflectionHelpers.setField(activity, "connected", true);
+            ReflectionHelpers.setField(activity, "aiAllowed", true);
+            EditText composer = ReflectionHelpers.getField(activity, "composer");
+            Button computer = ReflectionHelpers.getField(activity, "computerButton");
+            composer.setText("  first  ");
+            ReflectionHelpers.callInstanceMethod(activity, "updateButtons");
+            assertTrue(computer.isEnabled());
+            ReflectionHelpers.callInstanceMethod(activity, "sendText");
+            assertFalse(computer.isEnabled());
+            ReflectionHelpers.callInstanceMethod(activity, "sendText");
+            if (replacement != null) {
+                composer.setText("intermediate");
+                composer.setText(replacement);
+            }
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while ((Boolean) ReflectionHelpers.getField(activity, "busy") && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+            assertEquals(1, server.posts.get());
+            assertEquals("first", new JSONObject(server.lastPostBody).getString("text"));
+            String expected = replacement != null ? replacement : drop ? "  first  " : "";
+            assertEquals(expected, composer.getText().toString());
+        }
+    }
+
+    @Test public void computerShortcutAsksBeforeReplacingAnExistingDraft() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            ReflectionHelpers.setField(activity, "connected", true);
+            ReflectionHelpers.setField(activity, "aiAllowed", true);
+            ReflectionHelpers.callInstanceMethod(activity, "updateButtons");
+            EditText composer = ReflectionHelpers.getField(activity, "composer");
+            Button computer = ReflectionHelpers.getField(activity, "computerButton");
+            composer.setText("مسودتي");
+            for (int choice : new int[]{android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_POSITIVE}) {
+                assertTrue(computer.performClick());
+                android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+                assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
+                assertEquals("مسودتي", composer.getText().toString());
+                dialog.getButton(choice).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(choice == android.app.AlertDialog.BUTTON_POSITIVE ? "/computer " : "مسودتي",
+                        composer.getText().toString());
+            }
+        }
+    }
+
     @Test public void connectedDiagnosticsButtonSendsReadOnlyCommandAndPreservesDraftAndApproval()throws Exception{
         try(LocalServer server=new LocalServer(false);
             ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){

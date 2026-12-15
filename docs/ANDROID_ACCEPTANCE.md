@@ -42,3 +42,7 @@ Perform these checks on a physical phone paired to a physical Windows host. CI b
 ## 2026-12-15 — Android pairing lifecycle
 
 In الإعدادات, choose قطع الاتصال to stop automatic reconnection and retain the saved pairing. To remove it locally, open إعدادات الربط, choose نسيان الكمبيوتر and confirm. Cancellation keeps the saved computer and current draft. Confirmation clears the phone’s saved address, encrypted token, pairing fields and visible transcript. It does not revoke the computer’s token or stop tasks already delivered. Rotate the token on the computer when revocation is required.
+
+## 2026-12-15 — Bilingual message round trip
+
+On a paired test phone, send a bilingual message. Check that the outgoing receipt appears once and that the reply appears once after polling and reopening the screen. The receipt means the computer queued the request. Check the conversation before retrying an uncertain delivery. Choosing طلب مهمة على الكمبيوتر with a draft should offer to retain it or replace it with the command.

@@ -364,3 +364,71 @@ for (const [action, arguments, error] of [
   assert.equal(result.error, error);
 }
 """)
+
+
+@pytest.mark.parametrize("phase", ["fetch", "execute", "retry"])
+def test_pairing_change_invalidates_stale_commands_and_results(phase):
+    run_worker("const phase = " + json.dumps(phase) + ";\n" + r"""
+const worker = makeWorker();
+await flush();
+let bridgeToken = 'A'.repeat(43);
+let requests = 0, opened = 0;
+const delivered = [];
+worker.context.chrome.storage.local.get = async () => ({bridgeToken});
+worker.context.chrome.tabs.create = async ({url}) => {
+  opened++;
+  if (phase === 'execute') bridgeToken = 'B'.repeat(43);
+  return {id:9, url};
+};
+worker.context.fetch = async (url, options) => {
+  if (url.endsWith('/next-command')) {
+    requests++;
+    if (phase === 'fetch') bridgeToken = 'B'.repeat(43);
+    return {ok:true, json:async () => ({command:requests === 1 ? {
+      id:'old', action:'open_url', arguments:{url:'https://example.com'}
+    } : null})};
+  }
+  delivered.push(options.headers['X-YAA-Token']);
+  bridgeToken = 'B'.repeat(43);
+  return {ok:false, status:503};
+};
+await worker.context.poll();
+await worker.context.poll();
+assert.equal(requests, 2);
+assert.equal(opened, phase === 'fetch' ? 0 : 1);
+assert.deepEqual(delivered, phase === 'retry' ? ['A'.repeat(43)] : []);
+bridgeToken = '';
+await worker.context.poll();
+await worker.context.hello();
+assert.equal(requests, 2);
+assert.deepEqual(delivered, phase === 'retry' ? ['A'.repeat(43)] : []);
+""")
+
+
+@pytest.mark.parametrize("status", [400, 413])
+def test_permanent_result_rejection_does_not_block_future_commands(status):
+    run_worker("const status = " + str(status) + ";\n" + r"""
+const worker = makeWorker();
+await flush();
+let requests = 0, opened = 0;
+const delivered = [];
+worker.context.chrome.tabs.create = async ({url}) => {opened++; return {id:9, url};};
+worker.context.fetch = async (url, options) => {
+  if (url.endsWith('/next-command')) {
+    requests++;
+    return {ok:true, json:async () => ({command:requests === 1 ? {
+      id:'once', action:'open_url', arguments:{url:'https://example.com'}
+    } : null})};
+  }
+  delivered.push(JSON.parse(options.body));
+  return {ok:false, status:delivered.length === 2 ? 503 : status};
+};
+for (let i=0; i<3; i++) await worker.context.poll();
+assert.equal(opened, 1);
+assert.equal(requests, 2);
+assert.equal(delivered.length, 3);
+assert.deepEqual(delivered[1], {id:'once', result:{
+  ok:false, error:status === 413 ? 'result_too_large' : 'invalid_result'
+}});
+assert.deepEqual(delivered[2], delivered[1]);
+""")

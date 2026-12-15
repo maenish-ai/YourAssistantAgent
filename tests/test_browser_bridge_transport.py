@@ -219,3 +219,62 @@ def test_delivery_guard_is_never_serialized(bridge):
         request(bridge, '/command-result', {'id': message['id'], 'result': {'ok': True}})
         assert work.result(timeout=2) == {'ok': True}
     assert not bridge._delivery_guards
+
+
+def test_old_hello_cannot_reconnect_restarted_listener(bridge, monkeypatch):
+    # Pause a real request after authentication, before it can publish its hello.
+    old_body = {"browser": "previous listener", "tabs": 17}
+    old_payload = json.dumps(old_body).encode()
+    parsing, resume = threading.Event(), threading.Event()
+    loads = json.loads
+
+    def delayed_loads(raw, *args, **kwargs):
+        if raw == old_payload:
+            parsing.set()
+            assert resume.wait(8)
+        return loads(raw, *args, **kwargs)
+
+    monkeypatch.setattr(json, 'loads', delayed_loads)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        old = pool.submit(request, bridge, '/hello', old_body)
+        try:
+            assert parsing.wait(3)
+            bridge.stop()
+            bridge.port = 0
+            assert bridge.start()
+        finally:
+            resume.set()
+        with pytest.raises(HTTPError) as denied:
+            old.result(timeout=3)
+        assert denied.value.code == 403
+    assert not bridge.connected
+    assert bridge.browser == '' and bridge.tabs == 0
+    assert request(bridge, '/hello', {'browser': 'fresh', 'tabs': 1}) == {'ok': True}
+    assert bridge.connected and bridge.browser == 'fresh'
+
+
+def test_stop_wakes_waiter_and_restart_requires_new_hello(bridge):
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(bridge.execute, 'active_page', timeout=10)
+        command = next_command(bridge)
+        bridge.stop()
+        assert pending.result(timeout=2) == {'ok': False, 'error': 'bridge_stopped'}
+    assert bridge.start()
+    with pytest.raises(RuntimeError, match='not connected'):
+        bridge.execute('active_page')
+    result = {'id': command['id'], 'result': {'ok': True}}
+    assert request(bridge, '/command-result', result)['ignored']
+    assert request(bridge, '/next-command')['command'] is None
+
+
+def test_post_poll_requires_extension_origin_and_empty_payload(bridge):
+    cid = bridge.queue_command("active_page")
+    for origin, data, expected in [
+        ("https://example.org", {}, 403),
+        ("chrome-extension://test-extension", {"unexpected": True}, 400),
+    ]:
+        with pytest.raises(HTTPError) as rejected:
+            request(bridge, "/next-command", data, origin=origin)
+        assert rejected.value.code == expected
+    assert request(bridge, "/next-command", {})["command"]["id"] == cid
+    assert request(bridge, "/next-command")["command"] is None

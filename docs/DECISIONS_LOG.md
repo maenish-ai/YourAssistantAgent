@@ -465,3 +465,7 @@ Discard stale picker results and require a new selection after reconnection. Has
 ## 2026-12-15 — Android dictation delivery and expiry
 
 Measure dictation expiry from upload start using elapsedRealtime so deep sleep counts. Check expiry again before applying a transcript to prevent a delayed callback changing the draft.
+
+## 2026-12-15 — Browser bridge recovery
+
+Poll via JSON POST to carry extension Origin on Chromium. Preserve legacy GET on endpoint absence only. Validate the extension origin and token on both methods. Keep Chromium in a separate read-only hosted job with a disposable browser profile.

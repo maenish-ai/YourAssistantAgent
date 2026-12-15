@@ -1352,3 +1352,11 @@ PR #39 head ced8b82 passed runs 49469432302, 49469432301 and 49469424273. Linux 
 - Android run 49471867648 artifact 16847487590 SHA256 aaeba5e83d226f3878c71f298baa161e6ceb5cf889a728310a72a16d9dd771e6
 
 Dictation changes passed 37 local Linux tests across test_android*.py and test_mobile_server.py.
+
+## 2026-12-15 — Browser bridge recovery
+
+PR #40 head 7d3db4d passed runs 49474378126, 49474378129 and 49474371910. Linux recorded 2466 passed and 11 skipped. On main 533b952, 46 targeted tests passed. API 35 passed startup and nine interactions including synthetic dictation delivery. Windows passed repair and upgrade from rebuilt 5.2. Download verification passed for both artifacts.
+- Windows run 49476721191 artifact 16849074526 SHA256 495fedbbfea2b8bcff84edc9d42553bc43e09c5160f6c3666642988547694a1e
+- Android run 49476721229 artifact 16849462197 SHA256 8133cd22a664c991ff20d23d76bf67bd9aee0ccc743763cd580202e739ec77b4
+
+Local bridge tests passed 46 cases. The managed Chromium policy disallowed unpacked extensions. The opt-in integration test requires the isolated hosted browser job.

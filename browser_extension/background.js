@@ -3,19 +3,21 @@ const base = "http://127.0.0.1:8765";
 async function bridgeHeaders(json = false) {
   const stored = await chrome.storage.local.get("bridgeToken");
   const token = typeof stored.bridgeToken === "string" ? stored.bridgeToken.trim() : "";
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
   const headers = json ? {"Content-Type": "application/json"} : {};
-  if (token) headers["X-YAA-Token"] = token;
+  headers["X-YAA-Token"] = token;
   return headers;
 }
 
-async function post(path, data) {
-  return fetch(base + path, {method: "POST", headers: await bridgeHeaders(true), body: JSON.stringify(data)});
+async function post(path, data, headers) {
+  return fetch(base + path, {method: "POST", headers, body: JSON.stringify(data)});
 }
 
 async function hello() {
   try {
     const tabs = await chrome.tabs.query({});
-    await post("/hello", {browser: navigator.userAgent, tabs: tabs.length});
+    const headers = await bridgeHeaders(true);
+    if (headers) await post("/hello", {browser: navigator.userAgent, tabs: tabs.length}, headers);
   } catch (_) {}
 }
 
@@ -385,6 +387,28 @@ async function execute(command) {
 let polling = false;
 let pendingResult = null;
 
+async function deliverResult() {
+  const headers = await bridgeHeaders(true);
+  // Changing the pairing must never redirect a previous session's page data.
+  if (!headers || headers["X-YAA-Token"] !== pendingResult.token) {
+    pendingResult = null;
+    return;
+  }
+  const ack = await post("/command-result", pendingResult.payload, headers);
+  if (ack.ok) {
+    pendingResult = null;
+  } else if (ack.status === 413 || ack.status === 400) {
+    // A permanent payload rejection would otherwise block every later command.
+    // Report a small failure once, retaining it across transient outages.
+    if (pendingResult.fallback) {
+      pendingResult = null;
+    } else {
+      pendingResult.fallback = true;
+      pendingResult.payload.result = {ok: false, error: ack.status === 413 ? "result_too_large" : "invalid_result"};
+    }
+  }
+}
+
 async function poll() {
   if (polling) return;
   polling = true;
@@ -392,14 +416,20 @@ async function poll() {
     // Keep a completed result until the app acknowledges it. A transient bridge
     // failure must not lose the result or cause the command to run twice.
     if (pendingResult) {
-      const ack = await post("/command-result", pendingResult);
-      if (!ack.ok) return;
-      pendingResult = null;
+      await deliverResult();
+      if (pendingResult) return;
     }
-    const r = await fetch(base + "/next-command", {headers: await bridgeHeaders()});
+    const headers = await bridgeHeaders();
+    if (!headers) return;
+    const token = headers["X-YAA-Token"];
+    // POST supplies an extension Origin even where a GET omits it.
+    let r = await post("/next-command", {}, {...headers, "Content-Type": "application/json"});
+    if (r.status === 404) r = await fetch(base + "/next-command", {headers});
     if (!r.ok) return;
     const data = await r.json();
     if (data.command) {
+      const current = await bridgeHeaders();
+      if (!current || current["X-YAA-Token"] !== token) return;
       let result;
       try {
         if (data.command.expires_at && Date.now() >= data.command.expires_at * 1000) {
@@ -409,9 +439,8 @@ async function poll() {
         }
       }
       catch (e) { result = {ok: false, error: String(e && e.message || e)}; }
-      pendingResult = {id: data.command.id, result};
-      const ack = await post("/command-result", pendingResult);
-      if (ack.ok) pendingResult = null;
+      pendingResult = {token, payload: {id: data.command.id, result}};
+      await deliverResult();
     }
   } catch (_) {
     // The desktop app can be closed; the next wakeup will reconnect.

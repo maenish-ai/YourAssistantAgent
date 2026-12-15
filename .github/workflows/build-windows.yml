@@ -324,9 +324,36 @@ jobs:
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color
 
+  chromium_bridge:
+    name: Chromium extension pairing and restart
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'playwright==1.66.0' 'pytest>=8,<10'
+      - run: python -m playwright install chromium --no-shell
+      - name: Exercise isolated browser and local extension transport
+        shell: bash
+        env:
+          PYTHONPATH: src
+          YAA_TEST_CHROMIUM: '1'
+        run: |
+          if ! python -m pytest -q tests/test_chromium_bridge.py tests/test_browser_bridge_transport.py tests/test_browser_extension_worker.py --tb=short 2>&1 | tee "$RUNNER_TEMP/bridge-tests.txt"; then
+            grep -E "^tests/test_[a-z_]+.py:[0-9]+: in " "$RUNNER_TEMP/bridge-tests.txt" | sed "s/^/::error::/" || true
+            echo "::error::Chromium or bridge regression tests failed"
+            exit 1
+          fi
+
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates
-    needs: [build, installed_profile, upgrade_profile, security_audit]
+    needs: [build, installed_profile, upgrade_profile, security_audit, chromium_bridge]
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
     runs-on: ubuntu-latest
     permissions:

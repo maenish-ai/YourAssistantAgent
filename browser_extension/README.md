@@ -1,4 +1,4 @@
-# Your Assistant Agent Browser Bridge v2.0.6
+# Your Assistant Agent Browser Bridge v2.0.7
 
 This optional extension connects **the normal browser you already use** to Your Assistant Agent through `127.0.0.1:8765` only. Keep the desktop app running on the same computer.
 

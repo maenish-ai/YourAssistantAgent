@@ -1327,3 +1327,12 @@ PR #36 head 330423d09317c326e3083297ed0dc8c3036c47f0 passed runs 49416917536, 49
 - Android Debug run 49420624310 artifact 16824631389 SHA-256 `25f3b23b56ad22c54d7bb9ec2c3f4c48b094a0d78426f37faeacf425b33e7fd9`
 
 22 local Linux tests passed across Android instrumentation result validation, loopback TLS and artifact verification.
+
+## 2026-12-15 — Bilingual message round trip
+
+PR #37 head 4f8bdaeb7aaf8e10a3c94061270d125ca164b44b passed runs 49460427877, 49460427936 and 49460420941. Linux 2463 passed, 11 skipped. Main ac5de7f6218e9bab397c01b93cd4ebeec3b7d6ef passed 22 targeted tests, both downloads, Windows upgrade and repair, API 35 startup and six named device cases.
+
+- Windows run 49462796207 artifact 16843478464 SHA-256 `e5c75c76d7b88f1cdb6101f312134b2b64797ebdd6db834d54be255f38e06fa3`
+- Android Debug run 49462796137 artifact 16844242084 SHA-256 `30e898b6b691be463b84bce1e74e15bb9cbe01641300ef63e500da435dd6b3e3`
+
+35 Linux tests passed across test_android*.py and test_mobile_server.py including a repeated bilingual POST over pinned TLS.

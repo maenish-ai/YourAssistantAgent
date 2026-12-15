@@ -1292,3 +1292,7 @@ Partial S5 network coverage exercises HomeProfile, actual Android HTTPS requests
 ## 2026-12-15 — Android pairing lifecycle
 
 S5 pairing coverage uses a synthetic TLS endpoint with controls disabled. Check MainActivity recreation and explicit disconnect on API 35 and confirmation versus cancellation in Robolectric. Physical QR scanning, LAN recovery and desktop-side revocation require separate evidence.
+
+## 2026-12-15 — Bilingual message round trip
+
+Android message coverage exercises the paired activity, desktop HTTP server, queued receipt, single reply and restoration after activity recreation. Repeated request IDs are tested separately in Python. The fixed reply provides no model, real LAN or physical-device evidence.

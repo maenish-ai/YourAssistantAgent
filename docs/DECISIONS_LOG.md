@@ -453,3 +453,7 @@ Use adb reverse only on the disposable hosted emulator. The read-only fixture li
 ## 2026-12-15 — Android pairing lifecycle
 
 Disconnect retains saved credentials and disables automatic reconnect. Forget requires explicit confirmation, invalidates current callbacks, clears local pairing state and reports a preferences commit failure. Desktop token revocation and cancellation of already delivered work are separate actions.
+
+## 2026-12-15 — Bilingual message round trip
+
+Use a separate loopback port and temporary identity for the message server so its event queue cannot affect reconnect tests. The real server handles TLS, request identifiers, queuing and event delivery. The handler accepts a single test phrase. Clear a delivered draft only when both content and revision still match.

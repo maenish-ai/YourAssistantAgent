@@ -1501,3 +1501,7 @@ Added an Android client exercise using a temporary loopback TLS server and the d
 ## 2026-12-15 — Android pairing lifecycle
 
 Added a confirmed Android action to remove the saved local pairing separately from disconnect. Exercise manual verification, automatic reconnect and intentional disconnect through MainActivity with a synthetic TLS endpoint.
+
+## 2026-12-15 — Bilingual message round trip
+
+Added a bilingual round trip from Android MainActivity through desktop MobileServer using a fixed synthetic text handler. Protected newer drafts against late receipts and confirmed replacement through the computer shortcut.

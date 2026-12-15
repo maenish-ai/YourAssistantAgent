@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
     private SecureStore credentials;
     private ApiClient api;
     private EditText serverField, tokenField, composer;
+    private long composerRevision;
     private boolean verifyingDraft;
     private Button stopButton, taskStatusButton;
     private TextView status;
@@ -192,6 +193,13 @@ public final class MainActivity extends Activity {
         actions.addView(newChatButton,weighted());actions.addView(attachButton,weighted());actions.addView(callButton,weighted());
         chat.addView(actions);
         composer=AppUi.field(this,"اكتب رسالتك…");composer.setMinLines(1);composer.setMaxLines(3);
+        composer.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                composerRevision++;
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
         composer.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         chat.addView(composer);
         LinearLayout sendRow=row();
@@ -212,7 +220,7 @@ public final class MainActivity extends Activity {
                 .putExtra(DesktopActivity.LIVE_AUDIO_ALLOWED,liveAudioAllowed)
                 .putExtra(DesktopActivity.RELAY_AUDIO_PREVIEW,relayAudioPreview), REVIEW_DESKTOP_COMMAND),false);
         filesButton=AppUi.button(this,"الملفات",()->startActivity(new Intent(this,FilesActivity.class)),false);
-        computerButton=AppUi.button(this,"طلب مهمة على الكمبيوتر",()->{showPage(0);composer.setText("/computer ");composer.setSelection(composer.length());composer.requestFocus();},false);
+        computerButton=AppUi.button(this,"طلب مهمة على الكمبيوتر",()->showDesktopCommandDraft("/computer "),false);
         taskStatusButton = AppUi.button(this, "حالة آخر مهمة", this::requestTaskStatus, false);
         computer.addView(desktopButton,AppUi.space(this));computer.addView(filesButton,AppUi.space(this));computer.addView(computerButton,AppUi.space(this));
         computer.addView(taskStatusButton, AppUi.space(this));
@@ -367,7 +375,7 @@ public final class MainActivity extends Activity {
         connectButton.setEnabled(!busy);
         stopButton.setEnabled(connected && !stopPending);
         disconnectButton.setEnabled(api != null || allowReconnect);
-        desktopButton.setEnabled(connected && desktopAllowed);filesButton.setEnabled(connected && filesAllowed);computerButton.setEnabled(connected && aiAllowed);
+        desktopButton.setEnabled(connected && desktopAllowed);filesButton.setEnabled(connected && filesAllowed);computerButton.setEnabled(connected && aiAllowed && !busy);
     }
 
     private void stopAssistant() {
@@ -878,14 +886,19 @@ public final class MainActivity extends Activity {
 
     private void sendText() {
         if((dictation!=null&&dictation.active())||pendingDictationId!=null)return;
-        String text = composer.getText().toString().trim();
+        final String raw = composer.getText().toString();
+        final long submittedRevision = composerRevision;
+        String text = raw.trim();
         if (!connected || busy || text.isEmpty()) return;
         if (text.length() > 5000) { status.setText("اختصر الرسالة إلى 5000 حرف أو أقل."); return; }
         try {
             JSONObject body = new JSONObject().put("text", text);
             submit("/v1/messages", body, "وصل الطلب لقائمة المهام؛ النتيجة تظهر في المحادثة.", () -> {
                 appendText(text, "أنت • وصل الطلب للكمبيوتر");
-                composer.setText("");
+                // Even identical text can be a new draft entered during the request.
+                if (submittedRevision == composerRevision && raw.contentEquals(composer.getText())) {
+                    composer.setText("");
+                }
             });
         } catch (Exception e) { status.setText("تعذر تجهيز الرسالة."); }
     }

@@ -552,6 +552,53 @@ public class AppScreensTest {
         assertEquals(12000,MainActivity.reconnectDelayMs(2,1));
         assertEquals(30000,MainActivity.reconnectDelayMs(100,1.2));
     }
+    @Test public void cancellingForgetKeepsSavedComputerAndUnsavedPairingDraft() {
+        checkForgetComputer(false);
+    }
+
+    @Test public void confirmingForgetClearsSavedComputerAndDraftAndStopsReconnect() {
+        checkForgetComputer(true);
+    }
+
+    private void checkForgetComputer(boolean confirm) {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            // Seed after startup so this UI test never needs a real Keystore or a network.
+            String saved = "relay+https://saved.example";
+            String draft = "relay+https://draft.example";
+            android.content.SharedPreferences prefs = activity.getSharedPreferences("connection", Activity.MODE_PRIVATE);
+            assertTrue(prefs.edit().putString("url", saved).putString("encrypted_token", "synthetic")
+                    .putBoolean("auto_connect", true).commit());
+            ReflectionHelpers.setField(activity, "allowReconnect", true);
+            assertTrue(text(activity, "الإعدادات").performClick());
+            assertTrue(text(activity, "إعدادات الربط").performClick());
+            View fields = ReflectionHelpers.getField(activity, "connectionFields");
+            android.widget.EditText server = ReflectionHelpers.getField(activity, "serverField");
+            android.widget.EditText token = ReflectionHelpers.getField(activity, "tokenField");
+            server.setText(draft);
+            token.setText("unsaved");
+            View forget = text(fields, "نسيان الكمبيوتر");
+            assertNotNull(forget);
+            assertTrue(forget.performClick());
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(dialog);
+            assertTrue(dialog.isShowing());
+            SecureStore store = new SecureStore(activity);
+            assertEquals(saved, store.url());
+            assertEquals("unsaved", token.getText().toString());
+            assertTrue(dialog.getButton(confirm ? AlertDialog.BUTTON_POSITIVE : AlertDialog.BUTTON_NEGATIVE)
+                    .performClick());
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(confirm ? "" : saved, store.url());
+            assertEquals(confirm ? "" : "synthetic", prefs.getString("encrypted_token", ""));
+            assertEquals(confirm ? "" : draft, server.getText().toString());
+            assertEquals(confirm ? "" : "unsaved", token.getText().toString());
+            assertEquals(!confirm, store.autoConnect());
+            assertEquals(!confirm, (boolean) ReflectionHelpers.getField(activity, "allowReconnect"));
+            assertNull(ReflectionHelpers.getField(activity, "api"));
+        }
+    }
+
     @Test public void changingPairingEndpointClearsOnlyItsDraftToken() throws Exception {
         try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity = controller.get();

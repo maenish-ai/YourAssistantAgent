@@ -38,3 +38,7 @@ On a physical phone, open Settings in the companion and tap Wi-Fi, Bluetooth and
 | Review returned information | The phone shows tab titles and file names/basic metadata only, not URLs, paths or file contents |
 
 Perform these checks on a physical phone paired to a physical Windows host. CI builds and simulated protocol tests do not establish real device acceptance.
+
+## 2026-12-15 — Android pairing lifecycle
+
+In الإعدادات, choose قطع الاتصال to stop automatic reconnection and retain the saved pairing. To remove it locally, open إعدادات الربط, choose نسيان الكمبيوتر and confirm. Cancellation keeps the saved computer and current draft. Confirmation clears the phone’s saved address, encrypted token, pairing fields and visible transcript. It does not revoke the computer’s token or stop tasks already delivered. Rotate the token on the computer when revocation is required.

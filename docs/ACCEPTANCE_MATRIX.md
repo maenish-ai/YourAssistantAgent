@@ -1288,3 +1288,7 @@ S5 Android 35 instrumentation covers unpaired screen navigation and recreation, 
 ## 2026-12-14 — Android pinned TLS recovery
 
 Partial S5 network coverage exercises HomeProfile, actual Android HTTPS requests, pin mismatch rejection, closed clients, a synthetic 503 and cursor continuity after reconnect. The fixture uses desktop TLS and scripted events. Real desktop sessions, physical networks, interactive pairing and relay remain separate.
+
+## 2026-12-15 — Android pairing lifecycle
+
+S5 pairing coverage uses a synthetic TLS endpoint with controls disabled. Check MainActivity recreation and explicit disconnect on API 35 and confirmation versus cancellation in Robolectric. Physical QR scanning, LAN recovery and desktop-side revocation require separate evidence.

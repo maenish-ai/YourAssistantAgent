@@ -1,9 +1,13 @@
 # SESSION HANDOFF — authoritative cross-chat state
 
-**Last verified:** 2026-12-14 (UTC)
+**Last verified:** 2026-12-15 (UTC)
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
+
+## 2026-12-15 — Android pairing lifecycle
+
+[PR #36](https://github.com/maenish-ai/YourAssistantAgent/pull/36) merged at 0a39f59. Five named API 35 cases including pinned TLS recovery passed on PR and main. Windows upgrade and reinstall passed, both downloads verified and two previous main runs retired. Verify the new pairing lifecycle and local forget controls. Physical devices, LAN, voice, external relay, live models and independent F3 review remain open.
 
 ## 2026-12-14 — Android pinned TLS recovery
 

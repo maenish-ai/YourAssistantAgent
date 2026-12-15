@@ -3,6 +3,7 @@ import sys
 
 PACKAGE = 'ai.maenish.yourassistant.'
 REQUIRED = {
+    ('CompanionPairingTest', 'verifiedPairingReconnectsUntilExplicitDisconnect'),
     ('CompanionLoopbackTest', 'pinnedEventsRecoverAfterDisconnect'),
     ('CompanionNavigationTest', 'unpairedNavigationRestoresSettingsAndCollapsesPairingFields'),
     ('CompanionNavigationTest', 'pairingDraftIsBoundToEndpointAndDiscardedOnRecreation'),

@@ -1497,3 +1497,7 @@ Cleared pending Android pairing credentials when their endpoint changes. Added n
 ## 2026-12-14 — Android pinned TLS recovery
 
 Added an Android client exercise using a temporary loopback TLS server and the desktop certificate helper. Preserve transient HTTP status when all direct origins fail.
+
+## 2026-12-15 — Android pairing lifecycle
+
+Added a confirmed Android action to remove the saved local pairing separately from disconnect. Exercise manual verification, automatic reconnect and intentional disconnect through MainActivity with a synthetic TLS endpoint.

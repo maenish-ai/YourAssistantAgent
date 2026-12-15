@@ -449,3 +449,7 @@ Keep the stored Android pairing separate from the editable draft. Changing an ad
 ## 2026-12-14 — Android pinned TLS recovery
 
 Use adb reverse only on the disposable hosted emulator. The read-only fixture listens on loopback and returns synthetic data with no remote controls. Pass the generated public certificate digest to instrumentation and remove the forwarding rule on exit. Keep the last transient HTTP status for caller classification without echoing server content.
+
+## 2026-12-15 — Android pairing lifecycle
+
+Disconnect retains saved credentials and disables automatic reconnect. Forget requires explicit confirmation, invalidates current callbacks, clears local pairing state and reports a preferences commit failure. Desktop token revocation and cancellation of already delivered work are separate actions.

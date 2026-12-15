@@ -39,7 +39,7 @@ def verify_model(root):
 def run(root):
     datasets = load(root)
     verify_model(root)
-    report = evaluate_cached(datasets, lambda texts: encode(root, texts))
+    report = evaluate_cached(datasets, lambda texts: encode(root, texts), diagnostics=True)
     if report['per_direction'] != 536 or len(report['metrics']) != 9:
         raise ValueError('Incomplete XQuAD evaluation')
     return dict(report, model=MODEL, revision_model=VERSION, threshold=0.75)

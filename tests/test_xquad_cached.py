@@ -55,3 +55,14 @@ def test_restores_provider_after_evaluation_error(monkeypatch):
     with pytest.raises(RuntimeError, match='failed'):
         evaluate_cached(corpus(), lambda texts: [[1, 0]] * len(texts))
     assert semantic_memory._local_vectors is original
+
+
+def test_threshold_diagnostics_keep_unfiltered_rank_and_source_removed_hits_distinct():
+    mapping = {'other': [0, 1, 0], ' target ': [1, 0, 0],
+               'أين؟': [.6, 0, .8], 'where?': [0, 1, 0]}
+    result = evaluate_cached(corpus(), lambda texts: [mapping[t] for t in texts], diagnostics=True)
+    for metrics in result['metrics'].values():
+        assert metrics['top1'] == 0
+        assert metrics['empty'] == 1
+        assert metrics['raw_top1'] == 1
+        assert metrics['hits_without_source'] == 1

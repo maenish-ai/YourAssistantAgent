@@ -34,7 +34,7 @@ jobs:
       - name: Check retrieval changes
         id: changes
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- tools/*xquad* tools/evaluate_minilm.py tests/test_xquad* src/yaa_lite/agent/{memory_consent,semantic_memory}.py; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- tools/*xquad* tools/*qrcd* tools/evaluate_minilm.py tests/test_xquad* tests/test_qrcd* src/yaa_lite/agent/{memory_consent,semantic_memory}.py; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-python@v7
@@ -47,17 +47,18 @@ jobs:
           PYTHONPATH: src
         run: |
           python -m pip install -r tools/requirements-xquad.txt 'pytest>=8,<10'
-          python -m pytest -q tests/test_xquad*.py
+          python -m pytest -q tests/test_xquad*.py tests/test_qrcd*.py
       - name: Measure nine directions using verified public inputs
         if: steps.changes.outputs.run == 'true'
         env:
           PYTHONPATH: src
         shell: bash
         run: |
-          if ! python -m tools.evaluate_minilm --download-public > "$RUNNER_TEMP/results.json" 2> "$RUNNER_TEMP/evaluation.err"; then
+          if ! python -m tools.evaluate_minilm --download-public --with-qrcd > "$RUNNER_TEMP/results.json" 2> "$RUNNER_TEMP/evaluation.err"; then
             grep -E 'File ".*tools/.*py", line [0-9]+' "$RUNNER_TEMP/evaluation.err" | sed 's/^/::error::/' || true
             exit 1
           fi
+          jq -er '"::notice::QRCD " + (.qrcd | tojson)' "$RUNNER_TEMP/results.json"
           jq -r '.metrics | to_entries[] | "::notice::\(.key) \(.value|tojson)"' "$RUNNER_TEMP/results.json"
 
   build:

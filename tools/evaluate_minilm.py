@@ -36,12 +36,15 @@ def verify_model(root):
             raise ValueError(f'Invalid model file: {name}')
 
 
-def run(root):
+def run(root, with_qrcd=False):
     datasets = load(root)
     verify_model(root)
     report = evaluate_cached(datasets, lambda texts: encode(root, texts), diagnostics=True)
     if report['per_direction'] != 536 or len(report['metrics']) != 9:
         raise ValueError('Incomplete XQuAD evaluation')
+    if with_qrcd:
+        from tools.qrcd_probe import evaluate
+        report['qrcd'] = evaluate(root)
     return dict(report, model=MODEL, revision_model=VERSION, threshold=0.75)
 
 
@@ -50,9 +53,11 @@ def main():
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--directory', type=Path)
     inputs.add_argument('--download-public', action='store_true')
+    parser.add_argument('--with-qrcd', action='store_true',
+                        help='Additional noncommercial QRCD research probe (CC BY-NC-ND 4.0)')
     args = parser.parse_args()
     if args.directory:
-        result = run(args.directory)
+        result = run(args.directory, args.with_qrcd)
     else:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -63,7 +68,10 @@ def main():
             for name, (size, _) in FILES.items():
                 download(f'https://huggingface.co/{MODEL}/resolve/{VERSION}/{name}',
                          root / Path(name).name, size)
-            result = run(root)
+            if args.with_qrcd:
+                from tools.qrcd_probe import fetch
+                fetch(root, download)
+            result = run(root, args.with_qrcd)
     print(json.dumps(result, sort_keys=True))
 
 

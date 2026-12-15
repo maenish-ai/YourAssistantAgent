@@ -38,7 +38,7 @@ Each row covers 536 queries. Prefix reranking changed only the Arabic to Arabic 
 
 ## Quantized multilingual MiniLM, 2026-12-15
 
-[Hosted run](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49505954179/job/152408266203) on Ubuntu x64 with Python 3.12. Input files from [Xenova/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/tree/2c4055b12046f11709e9df2c122e59ffbdc2f900), converted from the [Sentence Transformers model](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). The evaluator checks exact sizes and SHA-256 hashes in tools/evaluate_minilm.py before parsing model files. No remote model code is loaded.
+Hosted on Ubuntu x64 with Python 3.12. [Archived metrics](xquad-minilm.json) matched on PR #42 and main b8c033e. Workflow logs expire independently. Input files from [Xenova/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/tree/2c4055b12046f11709e9df2c122e59ffbdc2f900), converted from the [Sentence Transformers model](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). The evaluator checks exact sizes and SHA-256 hashes in tools/evaluate_minilm.py before parsing model files. No remote model code is loaded.
 
 Run from the repository root in a fresh virtual environment. Allow 2 GiB of disk space and about 136 MB for model files plus dependencies and public passages.
 

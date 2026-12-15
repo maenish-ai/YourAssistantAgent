@@ -1370,4 +1370,9 @@ Local bridge tests passed 46 cases. The managed Chromium policy disallowed unpac
 
 ## 2026-12-15 — Multilingual embedding evaluation
 
-[Job 152408266203](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/49505954179/job/152408266203) executed pinned quantized MiniLM on CPU. The [nine-direction report](XQUAD_MEMORY.md) includes source removal controls. All 29 local XQuAD tests passed with optional packages installed.
+Job 152408266203 (superseded) executed pinned quantized MiniLM on CPU. The [nine-direction report](XQUAD_MEMORY.md) includes source removal controls. All 29 local XQuAD tests passed with optional packages installed.
+
+PR #42 head eeb82ef passed runs 49506301301, 49506301369 and 49506289064. With optional dependencies Linux reported 2495 passed and 12 skipped. On main b8c033e, 38 targeted tests passed. Jobs 152409421133 and 152422138093 agreed on every [archived metric](xquad-minilm.json). Hosted Chromium, Android startup and nine interactions, Windows recovery, upgrade and both downloaded builds passed.
+
+- Windows run 49510044383 artifact 16863684475 SHA256 b713d6fcd69b01ee6ed41721c00ab212bb26659b4b5b82850cae4b41e6e13dae
+- Android run 49510044354 artifact 16863119321 SHA256 1511757b771e0d8e0aa0e42c4e6cb18b476c2a94f52a83277a6d3eb33b21d90f

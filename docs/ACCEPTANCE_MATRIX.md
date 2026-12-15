@@ -1312,3 +1312,7 @@ Chromium extension | Run YAA_TEST_CHROMIUM=1 python -m pytest tests/test_chromiu
 ## 2026-12-15 — Multilingual embedding evaluation
 
 Real multilingual embeddings | [MiniLM on public XQuAD](XQUAD_MEMORY.md) | Measured nine directions and removal controls | Quality acceptance, generation and held-out calibration pending.
+
+## 2026-12-15 — Arabic threshold evaluation
+
+Arabic abstention | [QRCD v1.2](QRCD_RETRIEVAL.md) | Held-out confusion counts recorded | Quality gate remains open.

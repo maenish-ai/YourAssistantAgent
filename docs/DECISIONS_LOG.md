@@ -473,3 +473,7 @@ Poll via JSON POST to carry extension Origin on Chromium. Preserve legacy GET on
 ## 2026-12-15 — Multilingual embedding evaluation
 
 Keep 0.75 unchanged. The MiniLM sample suggests high abstention, but dropping the threshold can introduce irrelevant notes. Calibration requires separate judged examples and model-specific evaluation.
+
+## 2026-12-15 — Arabic threshold evaluation
+
+Do not deploy the QRCD training threshold. It accepted 8 of 10 negative development examples. This specialized reading comprehension task only approximates note relevance.

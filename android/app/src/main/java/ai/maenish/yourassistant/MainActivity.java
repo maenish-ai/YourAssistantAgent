@@ -242,6 +242,7 @@ public final class MainActivity extends Activity {
         connectionFields.addView(serverField,AppUi.space(this));connectionFields.addView(tokenField,AppUi.space(this));
         connectButton=button("حفظ واتصال",this::connect);connectionFields.addView(connectButton,AppUi.space(this));
         diagnosticsButton=AppUi.button(this,"تشخيص الاتصال",this::diagnostics,false);connectionFields.addView(diagnosticsButton,AppUi.space(this));
+        connectionFields.addView(AppUi.button(this,"نسيان الكمبيوتر",this::confirmForgetComputer,false));
         connectionFields.addView(AppUi.button(this,"كيف أربط الجهازين؟",this::showPairingHelp,false));pairing.addView(connectionFields);
         settings.addView(pairing,AppUi.space(this));
         LinearLayout phoneSettings=AppUi.card(this);
@@ -582,6 +583,31 @@ public final class MainActivity extends Activity {
     static long reconnectDelayMs(int attempts,double jitter){
         long base=Math.min(30000L,3000L << Math.min(Math.max(attempts,0),4));
         return Math.min(30000L,Math.max(1000L,(long)(base*jitter)));
+    }
+
+    private void confirmForgetComputer() {
+        String savedAddress = credentials.url();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("نسيان الكمبيوتر؟")
+                .setMessage("سيُقطع الاتصال ويُحذف العنوان ومفتاح الاقتران من هذا الهاتف وتُمسح مسودة الربط. "
+                        + "لن يُلغى المفتاح على الكمبيوتر وقد تستمر المهام المرسلة.")
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("نسيان الكمبيوتر", (dialog, which) -> {
+                    if (destroyed || isFinishing()) return;
+                    if (!savedAddress.equals(credentials.url())) {
+                        status.setText("تغيّر الاقتران. راجع الكمبيوتر الحالي وأعد المحاولة.");
+                        return;
+                    }
+                    disconnect(true);
+                    boolean removed = credentials.forget();
+                    tokenField.setText("");
+                    serverField.setText("");
+                    eventEpoch = "";
+                    usedApprovalTokens.clear();
+                    resetEventView();
+                    status.setText(removed ? "حُذف الاقتران من هذا الهاتف. اربط الكمبيوتر من جديد عند الحاجة."
+                            : "تعذّر تأكيد حذف الاقتران من الهاتف. أعد المحاولة.");
+                }).show();
     }
 
     private void disconnect() { disconnect(true); }

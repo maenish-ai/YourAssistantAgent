@@ -65,5 +65,9 @@ final class SecureStore {
     boolean autoConnect() { return preferences.getBoolean("auto_connect",true); }
     void autoConnect(boolean value) { preferences.edit().putBoolean("auto_connect",value).apply(); }
 
+    boolean forget() {
+        return preferences.edit().clear().putBoolean("auto_connect", false).commit();
+    }
+
     void clear() { preferences.edit().clear().apply(); }
 }

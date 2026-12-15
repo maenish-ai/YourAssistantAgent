@@ -15,7 +15,7 @@ def output():
 
 
 def test_named_device_cases():
-    assert verify(output()) == 5
+    assert verify(output()) == 6
     folder = Path(__file__).resolve().parents[1] / 'android/app/src/androidTest/java/ai/maenish/yourassistant'
     for suite, method in REQUIRED:
         assert f'void {method}(' in (folder / f'{suite}.java').read_text(encoding='utf-8')

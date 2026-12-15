@@ -1318,3 +1318,12 @@ PR #35 head 378c3801f9e1af4a8081c59f01e5edaff1db30a6 passed runs 49410348004, 49
 - Android Debug run 49413605544 artifact 16819546126 SHA-256 `ca48a60ef832febc8602e2b89fc4101aa59baa19857398a27092cd6cdfc150b5`
 
 13 Linux tests passed across test_android_loopback_fixture and test_android_instrumentation.
+
+## 2026-12-15 — Android pairing lifecycle
+
+PR #36 head 330423d09317c326e3083297ed0dc8c3036c47f0 passed runs 49416917536, 49416917490 and 49416906329. Linux 2463 passed and 11 skipped. Main 0a39f598f4b12d31950abb615eb1b736084ce9b9 passed 22 targeted tests, both hosted downloads, Windows repair and upgrade, Android 35 startup and five named device cases including pinned TLS recovery.
+
+- Windows run 49420624258 artifact 16822339431 SHA-256 `2926b1783819c63b2f74a2b74716cb76bd832702535136c7d4126aa132ad2f3f`
+- Android Debug run 49420624310 artifact 16824631389 SHA-256 `25f3b23b56ad22c54d7bb9ec2c3f4c48b094a0d78426f37faeacf425b33e7fd9`
+
+22 local Linux tests passed across Android instrumentation result validation, loopback TLS and artifact verification.

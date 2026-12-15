@@ -100,6 +100,8 @@ public final class MainActivity extends Activity {
         }
     };
     private PhoneDictation dictation;
+    private static final long DICTATION_TIMEOUT_MS = 90_000L;
+    private long dictationDeadline;
     private volatile String pendingDictationId;
     private String uploadingDictationId;
     private File dictationUpload;
@@ -148,8 +150,10 @@ public final class MainActivity extends Activity {
             public void ready(File audio){uploadDictation(audio);}
             public void error(String message){if(callMode){endCall();}status.setText(message);updateButtons();}
         });
-        if(savedInstanceState!=null)pendingDictationId=savedInstanceState.getString("dictation_id");
-        if(pendingDictationId!=null)main.postDelayed(dictationTimeout,90000);
+        if (savedInstanceState != null) {
+            pendingDictationId = savedInstanceState.getString("dictation_id");
+            dictationDeadline = savedInstanceState.getLong("dictation_deadline", 0L);
+        }
         serverField.setText(credentials.url());
         try { tokenField.setText(credentials.token()); }
         catch (Exception e) {
@@ -168,6 +172,7 @@ public final class MainActivity extends Activity {
         state.putBoolean("was_connected", connected);
         state.putInt("selected_page",selectedPage);
         state.putString("dictation_id",callMode?null:pendingDictationId);
+        if (!callMode && pendingDictationId != null) state.putLong("dictation_deadline", dictationDeadline);
         super.onSaveInstanceState(state);
     }
 
@@ -1523,12 +1528,30 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // Handler delays pause during deep sleep. The original elapsed-time limit
+    // must still apply after backgrounding, recreation, or a late callback.
+    private boolean dictationStillCurrent() {
+        if (pendingDictationId == null) return false;
+        long remaining = dictationDeadline - android.os.SystemClock.elapsedRealtime();
+        if (remaining > 0 && remaining <= DICTATION_TIMEOUT_MS) return true;
+        dictationTimeout.run();
+        return false;
+    }
+
+    private void scheduleDictationTimeout() {
+        main.removeCallbacks(dictationTimeout);
+        if (dictationStillCurrent()) {
+            main.postDelayed(dictationTimeout, dictationDeadline - android.os.SystemClock.elapsedRealtime());
+        }
+    }
+
     private void cancelPendingDictation(){
         if(pendingDictationId!=null&&pendingDictationId.equals(uploadingDictationId)){
             uploadingDictationId=null;
             busy=false;
         }
         pendingDictationId=null;
+        dictationDeadline=0L;
         if(dictationUpload!=null){
             dictationUpload.delete();
             dictationUpload=null;
@@ -1540,6 +1563,8 @@ public final class MainActivity extends Activity {
         ApiClient client=api;
         if(client==null||!connected||destroyed){audio.delete();return;}
         String id=java.util.UUID.randomUUID().toString();
+        final long deadline = android.os.SystemClock.elapsedRealtime() + DICTATION_TIMEOUT_MS;
+        dictationDeadline = deadline;
         pendingDictationId=id;
         uploadingDictationId=id;
         dictationUpload=audio;
@@ -1547,14 +1572,14 @@ public final class MainActivity extends Activity {
         busy=true;
         status.setText("أرسل الصوت للكمبيوتر لتفريغه…");
         updateButtons();
-        main.removeCallbacks(dictationTimeout);
-        main.postDelayed(dictationTimeout,90000);
+        scheduleDictationTimeout();
         network.execute(()->{
             try{
-                if(!id.equals(pendingDictationId))return;
+                if(!id.equals(pendingDictationId) || android.os.SystemClock.elapsedRealtime() >= deadline)return;
                 client.dictation(audio,id);
                 main.post(()->{
                     if(!current(requestGeneration)||!id.equals(pendingDictationId))return;
+                    if (!dictationStillCurrent()) return;
                     uploadingDictationId=null;
                     dictationUpload=null;
                     busy=false;
@@ -1575,7 +1600,7 @@ public final class MainActivity extends Activity {
     }
 
     private void applyDictation(JSONObject event){
-        if(pendingDictationId==null||!pendingDictationId.equals(event.optString("dictation_id")))return;
+        if(!dictationStillCurrent() || !pendingDictationId.equals(event.optString("dictation_id")))return;
         cancelPendingDictation();
         String text=event.optString("dictation_text","").trim();
         if(!text.isEmpty()){
@@ -1602,7 +1627,7 @@ public final class MainActivity extends Activity {
         }
 
         resumed = true;
-        if(pendingDictationId!=null){main.removeCallbacks(dictationTimeout);main.postDelayed(dictationTimeout,90000);}
+        scheduleDictationTimeout();
         startAfterMicrophonePermission();
         if(allowReconnect&&api==null&&!busy){
             crashDiagnostics.stage("auto_connect_scheduled");

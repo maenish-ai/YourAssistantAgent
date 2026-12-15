@@ -13,7 +13,7 @@ cleanup() {
         kill "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
     done
-    rm -f "$ready/18443" "$ready/18444" "$ready/18445"
+    rm -f "$ready/18443" "$ready/18444" "$ready/18445" "$ready/18446"
     rmdir "$ready"
 }
 trap cleanup EXIT
@@ -37,7 +37,8 @@ start_fixture() {
 start_fixture scripts/android_loopback_fixture.py 18443 fingerprint
 start_fixture scripts/android_message_fixture.py 18444 message_fingerprint
 start_fixture scripts/android_zip_fixture.py 18445 zip_fingerprint
+start_fixture scripts/android_dictation_fixture.py 18446 dictation_fingerprint
 timeout 180s adb shell am instrument -w -r -e yaaFingerprint "$fingerprint" \
-    -e yaaZipFingerprint "$zip_fingerprint" -e yaaMessageFingerprint "$message_fingerprint" \
+    -e yaaDictationFingerprint "$dictation_fingerprint" -e yaaZipFingerprint "$zip_fingerprint" -e yaaMessageFingerprint "$message_fingerprint" \
     ai.maenish.yourassistant.test/androidx.test.runner.AndroidJUnitRunner \
     | python scripts/verify_android_instrumentation.py

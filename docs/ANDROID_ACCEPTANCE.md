@@ -50,3 +50,7 @@ On a paired test phone, send a bilingual message. Check that the outgoing receip
 ## 2026-12-15 — Android ZIP transfer
 
 Require CompanionZipTest.zipUploadMatchesDesktopDigest on API 35. Compare a generated bilingual archive with the desktop receipt over pinned TLS. This exercises ApiClient directly. Check the system picker separately on physical devices.
+
+## 2026-12-15 — Android dictation delivery and expiry
+
+Require CompanionDictationTest.dictationMatchesDesktopDigest on API 35. The test APK includes half a second of generated mono AAC silence at 16 kHz. The pinned desktop endpoint accepts only those bytes and returns a digest with the original request identifier. Check microphone capture and transcription separately.

@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-15 — Android dictation delivery and expiry
+
+[PR #39](https://github.com/maenish-ai/YourAssistantAgent/pull/39) merged at 165140a. Eight Android interactions and Windows repair and upgrade passed on main. Retired two superseded runs. Verify the ninth interaction for dictation transport and the 90-second deadline tests. Physical devices, LAN, external relay, microphone capture, live models and independent F3 review remain open.
+
 ## 2026-12-15 — Android ZIP transfer
 
 [PR #38](https://github.com/maenish-ai/YourAssistantAgent/pull/38) merged at 1328eb4. Seven Android interactions and Windows repair and upgrade passed on main. Retired two superseded runs. Check the eighth case for ZIP receipt integrity. Physical devices, LAN, external relay, actual microphone capture, live models and independent F3 review remain open.

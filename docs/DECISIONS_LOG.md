@@ -461,3 +461,7 @@ Use a separate loopback port and temporary identity for the message server so it
 ## 2026-12-15 — Android ZIP transfer
 
 Discard stale picker results and require a new selection after reconnection. Hash the test upload without extracting it to keep archive processing outside the transport test.
+
+## 2026-12-15 — Android dictation delivery and expiry
+
+Measure dictation expiry from upload start using elapsedRealtime so deep sleep counts. Check expiry again before applying a transcript to prevent a delayed callback changing the draft.

@@ -1505,3 +1505,7 @@ Added a confirmed Android action to remove the saved local pairing separately fr
 ## 2026-12-15 — Bilingual message round trip
 
 Added a bilingual round trip from Android MainActivity through desktop MobileServer using a fixed synthetic text handler. Protected newer drafts against late receipts and confirmed replacement through the computer shortcut.
+
+## 2026-12-15 — Android ZIP transfer
+
+Bound ZIP selection to the opening connection and rejected empty or changed lengths before sending. Added an Android upload test with a desktop SHA-256 receipt.

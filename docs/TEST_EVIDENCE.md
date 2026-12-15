@@ -1336,3 +1336,11 @@ PR #37 head 4f8bdaeb7aaf8e10a3c94061270d125ca164b44b passed runs 49460427877, 49
 - Android Debug run 49462796137 artifact 16844242084 SHA-256 `30e898b6b691be463b84bce1e74e15bb9cbe01641300ef63e500da435dd6b3e3`
 
 35 Linux tests passed across test_android*.py and test_mobile_server.py including a repeated bilingual POST over pinned TLS.
+
+## 2026-12-15 — Android ZIP transfer
+
+PR #38 head 6d35abe passed runs 49464767578, 49464767538 and 49464759661. Linux recorded 2464 passed and 11 skipped. On main 1328eb4, 44 targeted tests passed. API 35 passed startup and seven interactions including bilingual messaging. Windows passed repair and upgrade from rebuilt 5.2. Download verification passed for both artifacts.
+- Windows run 49467053589 artifact 16845009112 SHA256 b033474ac4f9f4d746be9fcfe9c4d03716363531e9cb45707e354b4641127a92
+- Android run 49467053587 artifact 16845362490 SHA256 2a37e86b48ac70a6c6e4d283c56d37e99851e896b3983a50d07f6bc8611b6f74
+
+ZIP changes passed 36 local Linux tests across test_android*.py and test_mobile_server.py.

@@ -36,6 +36,43 @@ public class AppScreensTest {
         return null;
     }
     private View text(Activity activity,String label){return text(activity.findViewById(android.R.id.content),label);}
+    @Test public void zipPickerResultCannotFollowAChangedConnectionOrBeReplayed() {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            ReflectionHelpers.setField(activity, "connected", true);
+            ReflectionHelpers.callInstanceMethod(activity, "chooseZip");
+            Integer opened = ReflectionHelpers.getField(activity, "zipPickerGeneration");
+            assertNotNull(opened);
+            int request = Shadows.shadowOf(activity).getNextStartedActivityForResult().requestCode;
+            android.content.Intent result = new android.content.Intent()
+                    .setData(android.net.Uri.parse("content://example.test/sample.zip"));
+            TextView status = ReflectionHelpers.getField(activity, "status");
+            // Simulate a reconnect while the system picker was in front.
+            ReflectionHelpers.setField(activity, "generation", opened + 1);
+            activity.onActivityResult(request, Activity.RESULT_OK, result);
+            assertNull(ReflectionHelpers.getField(activity, "zipPickerGeneration"));
+            assertTrue(status.getText().toString().contains("أعد اختيار الملف"));
+            ReflectionHelpers.setField(activity, "generation", (int) opened);
+            status.setText("");
+            activity.onActivityResult(request, Activity.RESULT_OK, result);
+            assertTrue(status.getText().toString().contains("أعد اختيار الملف"));
+            assertFalse((Boolean) ReflectionHelpers.getField(activity, "busy"));
+            ReflectionHelpers.callInstanceMethod(activity, "chooseZip");
+            activity.onActivityResult(request, Activity.RESULT_CANCELED, null);
+            assertNull(ReflectionHelpers.getField(activity, "zipPickerGeneration"));
+        }
+    }
+
+    @Test public void zipTransferRejectsPartialChangedOrEmptyInputBeforeSending() throws Exception {
+        MainActivity.checkZipLength(-1, 42);
+        MainActivity.checkZipLength(ApiClient.MAX_UPLOAD_BYTES, ApiClient.MAX_UPLOAD_BYTES);
+        assertThrows(ApiClient.ApiException.class, () -> MainActivity.checkZipLength(42, 41));
+        assertThrows(ApiClient.ApiException.class, () -> MainActivity.checkZipLength(42, 43));
+        assertThrows(ApiClient.ApiException.class, () -> MainActivity.checkZipLength(-1, 0));
+        assertThrows(ApiClient.ApiException.class,
+                () -> MainActivity.checkZipLength(-1, ApiClient.MAX_UPLOAD_BYTES + 1));
+    }
+
     @Test public void firstLaunchShowsQrAndKeepsUnpairedComputerControlsDisabled(){
         try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity activity=controller.get();View scan=text(activity,"مسح QR وإقران الكمبيوتر");

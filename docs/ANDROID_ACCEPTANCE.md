@@ -46,3 +46,7 @@ In الإعدادات, choose قطع الاتصال to stop automatic reconnecti
 ## 2026-12-15 — Bilingual message round trip
 
 On a paired test phone, send a bilingual message. Check that the outgoing receipt appears once and that the reply appears once after polling and reopening the screen. The receipt means the computer queued the request. Check the conversation before retrying an uncertain delivery. Choosing طلب مهمة على الكمبيوتر with a draft should offer to retain it or replace it with the command.
+
+## 2026-12-15 — Android ZIP transfer
+
+Require CompanionZipTest.zipUploadMatchesDesktopDigest on API 35. Compare a generated bilingual archive with the desktop receipt over pinned TLS. This exercises ApiClient directly. Check the system picker separately on physical devices.

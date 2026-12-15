@@ -1,0 +1,81 @@
+{
+  "protocol": "xquad-prefix-v1",
+  "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+  "revision_model": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+  "per_direction": 536,
+  "threshold": 0.75,
+  "metrics": {
+    "ar->ar": {
+      "empty": 432,
+      "hits_without_source": 8,
+      "mrr_at_5": 0.192164,
+      "raw_top1": 451,
+      "top1": 103,
+      "top5": 103
+    },
+    "ar->en": {
+      "empty": 489,
+      "hits_without_source": 2,
+      "mrr_at_5": 0.087687,
+      "raw_top1": 425,
+      "top1": 47,
+      "top5": 47
+    },
+    "ar->es": {
+      "empty": 485,
+      "hits_without_source": 2,
+      "mrr_at_5": 0.095149,
+      "raw_top1": 414,
+      "top1": 51,
+      "top5": 51
+    },
+    "en->ar": {
+      "empty": 478,
+      "hits_without_source": 4,
+      "mrr_at_5": 0.104478,
+      "raw_top1": 448,
+      "top1": 56,
+      "top5": 56
+    },
+    "en->en": {
+      "empty": 401,
+      "hits_without_source": 11,
+      "mrr_at_5": 0.241604,
+      "raw_top1": 486,
+      "top1": 129,
+      "top5": 130
+    },
+    "en->es": {
+      "empty": 449,
+      "hits_without_source": 5,
+      "mrr_at_5": 0.160448,
+      "raw_top1": 479,
+      "top1": 86,
+      "top5": 86
+    },
+    "es->ar": {
+      "empty": 472,
+      "hits_without_source": 4,
+      "mrr_at_5": 0.116604,
+      "raw_top1": 433,
+      "top1": 62,
+      "top5": 63
+    },
+    "es->en": {
+      "empty": 445,
+      "hits_without_source": 7,
+      "mrr_at_5": 0.166978,
+      "raw_top1": 464,
+      "top1": 89,
+      "top5": 90
+    },
+    "es->es": {
+      "empty": 411,
+      "hits_without_source": 8,
+      "mrr_at_5": 0.225746,
+      "raw_top1": 466,
+      "top1": 121,
+      "top5": 121
+    }
+  }
+}

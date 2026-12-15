@@ -1300,3 +1300,7 @@ Android message coverage exercises the paired activity, desktop HTTP server, que
 ## 2026-12-15 — Android ZIP transfer
 
 Android ZIP transport | API 35 via adb reverse and pinned TLS | Require matching SHA-256 event and upload receipt | Physical picker and LAN pending.
+
+## 2026-12-15 — Android dictation delivery and expiry
+
+Android dictation | API 35 with synthetic AAC over pinned TLS | Require matching digest and request ID | Microphone and live transcription pending.

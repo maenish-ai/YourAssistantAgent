@@ -52,6 +52,7 @@ public class PhoneDictationTest {
         try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity a=c.get();EditText composer=ReflectionHelpers.getField(a,"composer");composer.setText("من فضلك");
             ReflectionHelpers.setField(a,"pendingDictationId","my-recording-123");
+            ReflectionHelpers.setField(a, "dictationDeadline", android.os.SystemClock.elapsedRealtime() + 90_000L);
             JSONObject event=new JSONObject().put("id",1).put("type","dictation").put("dictation_id","other-recording-123").put("dictation_text","لا تضف هذا");
             ReflectionHelpers.callInstanceMethod(a,"applyEvents",ReflectionHelpers.ClassParameter.from(JSONObject.class,new JSONObject().put("events",new JSONArray().put(event)).put("cursor",1)));
             assertEquals("من فضلك",composer.getText().toString());
@@ -66,6 +67,7 @@ public class PhoneDictationTest {
     @Test public void pendingTextSurvivesBackgroundAndReconnectPreparation()throws Exception{
         try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity a=c.get();ReflectionHelpers.setField(a,"pendingDictationId","resume-audio-123");
+            ReflectionHelpers.setField(a, "dictationDeadline", android.os.SystemClock.elapsedRealtime() + 90_000L);
             c.pause().resume();
             ReflectionHelpers.callInstanceMethod(a,"disconnect",ReflectionHelpers.ClassParameter.from(boolean.class,false));
             assertEquals("resume-audio-123",ReflectionHelpers.getField(a,"pendingDictationId"));
@@ -74,6 +76,38 @@ public class PhoneDictationTest {
             EditText composer=ReflectionHelpers.getField(a,"composer");assertEquals("افتح الصفحة",composer.getText().toString());
         }
     }
+    @Test public void backgroundAndRecreationCannotRenewDictationDeadline() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            ReflectionHelpers.setField(activity, "pendingDictationId", "old-draft");
+            long deadline = android.os.SystemClock.elapsedRealtime() + 90_000L;
+            ReflectionHelpers.setField(activity, "dictationDeadline", deadline);
+            controller.recreate();
+            activity = controller.get();
+            assertEquals("old-draft", ReflectionHelpers.getField(activity, "pendingDictationId"));
+            assertEquals(deadline, (long) ReflectionHelpers.getField(activity, "dictationDeadline"));
+            controller.pause();
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(91, java.util.concurrent.TimeUnit.SECONDS);
+            controller.resume();
+            assertNull(ReflectionHelpers.getField(activity, "pendingDictationId"));
+        }
+    }
+
+    @Test public void expiredTranscriptIsIgnoredEvenBeforeTimeoutCallback() throws Exception {
+        try (ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity = controller.get();
+            EditText composer = ReflectionHelpers.getField(activity, "composer");
+            composer.setText("نص جديد");
+            ReflectionHelpers.setField(activity, "pendingDictationId", "old-draft");
+            ReflectionHelpers.setField(activity, "dictationDeadline", android.os.SystemClock.elapsedRealtime());
+            JSONObject event = new JSONObject().put("dictation_id", "old-draft").put("dictation_text", "قديم");
+            ReflectionHelpers.callInstanceMethod(activity, "applyDictation",
+                    ReflectionHelpers.ClassParameter.from(JSONObject.class, event));
+            assertNull(ReflectionHelpers.getField(activity, "pendingDictationId"));
+            assertEquals("نص جديد", composer.getText().toString());
+        }
+    }
+
     @Test public void leavingTheScreenCancelsAndDeletesForegroundAudio(){
         try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity a=c.get();Shadows.shadowOf(a.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO);
@@ -180,6 +214,7 @@ public class PhoneDictationTest {
                 ReflectionHelpers.setField(activity, "dictationAllowed", true);
                 ReflectionHelpers.setField(activity, "callMode", true);
                 ReflectionHelpers.setField(activity, "pendingDictationId", "conversational-dictation");
+                ReflectionHelpers.setField(activity, "dictationDeadline", android.os.SystemClock.elapsedRealtime() + 90_000L);
                 JSONObject transcript = new JSONObject().put("type", "dictation")
                         .put("id", approvalFirst ? 2 : 1)
                         .put("dictation_id", "conversational-dictation").put("dictation_text", "افتح الملف");

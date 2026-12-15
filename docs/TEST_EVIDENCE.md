@@ -1344,3 +1344,11 @@ PR #38 head 6d35abe passed runs 49464767578, 49464767538 and 49464759661. Linux 
 - Android run 49467053587 artifact 16845362490 SHA256 2a37e86b48ac70a6c6e4d283c56d37e99851e896b3983a50d07f6bc8611b6f74
 
 ZIP changes passed 36 local Linux tests across test_android*.py and test_mobile_server.py.
+
+## 2026-12-15 — Android dictation delivery and expiry
+
+PR #39 head ced8b82 passed runs 49469432302, 49469432301 and 49469424273. Linux recorded 2465 passed and 11 skipped. On main 165140a, 45 targeted tests passed. API 35 passed startup and eight interactions including ZIP receipt. Windows passed repair and upgrade from rebuilt 5.2. Download verification passed for both artifacts.
+- Windows run 49471867722 artifact 16846799355 SHA256 a21a8a57c9b2921557ba53434773d3e8cae5195d195c10360144cc3df982d8c7
+- Android run 49471867648 artifact 16847487590 SHA256 aaeba5e83d226f3878c71f298baa161e6ceb5cf889a728310a72a16d9dd771e6
+
+Dictation changes passed 37 local Linux tests across test_android*.py and test_mobile_server.py.

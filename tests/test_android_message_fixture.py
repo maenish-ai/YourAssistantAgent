@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 import hashlib
 import http.client
 import json
@@ -8,15 +9,21 @@ import zipfile
 
 import pytest
 
+from scripts.android_dictation_fixture import create_server as create_dictation_server
 from scripts.android_zip_fixture import create_server as create_zip_server
-
 from scripts.android_message_fixture import REQUEST_TEXT, REPLY_TEXT, create_server
 from yaa_lite.remote.home import CERT_FILE
 
 
-@pytest.mark.parametrize('kind', ['message', 'zip'])
+@pytest.mark.parametrize('kind', ['message', 'zip', 'dictation'])
 def test_authenticated_delivery_and_repeated_request_share_one_job(tmp_path, kind):
-    if kind == 'zip':
+    if kind == 'dictation':
+        identifier = 'synthetic_audio_123'
+        payload = (Path(__file__).resolve().parents[1] / 'android/app/src/androidTest/assets/silence.m4a').read_bytes()
+        expected = 'sha256:' + hashlib.sha256(payload).hexdigest()
+        factory, token, endpoint = create_dictation_server, 'D', '/v1/dictation?id=' + identifier
+        invalid = payload[:-1] + bytes([payload[-1] ^ 1])  # Keep the MP4 header but alter the sample.
+    elif kind == 'zip':
         stream = BytesIO()
         with zipfile.ZipFile(stream, 'w') as archive:
             archive.writestr('example.txt', 'ملف عربي • Desktop')
@@ -40,7 +47,8 @@ def test_authenticated_delivery_and_repeated_request_share_one_job(tmp_path, kin
             if message is None:
                 conn.request('GET', path, headers=headers)
             elif isinstance(message, bytes):
-                headers.update({'Content-Type': 'application/zip', 'X-Request-ID': 'test_zip_123'})
+                mime = 'audio/mp4' if kind == 'dictation' else 'application/zip'
+                headers.update({'Content-Type': mime, 'X-Request-ID': 'test_' + kind + '_123'})
                 conn.request('POST', path, message, headers)
             else:
                 body = json.dumps({'text': message}, ensure_ascii=False).encode('utf-8')
@@ -55,7 +63,9 @@ def test_authenticated_delivery_and_repeated_request_share_one_job(tmp_path, kin
     try:
         assert request(endpoint, payload, False)[0] == 401
         assert request(endpoint, invalid)[0] == 400
-        assert not any(request('/v1/capabilities')[1].values())
+        capabilities = request('/v1/capabilities')[1]
+        assert capabilities.pop('dictation') is (kind == 'dictation')
+        assert not any(capabilities.values())
         status, first = request(endpoint, payload)
         assert status == 202
         status, repeat = request(endpoint, payload)
@@ -68,7 +78,14 @@ def test_authenticated_delivery_and_repeated_request_share_one_job(tmp_path, kin
                 break
             time.sleep(0.05)
         event, = page['events']
-        assert event['text'] == expected and event['id'] == page['cursor'] == 1
+        assert event['id'] == page['cursor'] == 1
+        if kind == 'dictation':
+            assert event['type'] == 'dictation' and event['text'] == ''
+            assert event['dictation_id'] == identifier and event['dictation_text'] == expected
+            assert 'dictation_error' not in event
+        else:
+            assert event['type'] == 'message' and event['text'] == expected
+        assert not list(server.inbox.iterdir())
         assert request('/v1/events?after=1')[1]['events'] == []
     finally:
         server.stop()

@@ -1509,3 +1509,7 @@ Added a bilingual round trip from Android MainActivity through desktop MobileSer
 ## 2026-12-15 — Android ZIP transfer
 
 Bound ZIP selection to the opening connection and rejected empty or changed lengths before sending. Added an Android upload test with a desktop SHA-256 receipt.
+
+## 2026-12-15 — Android dictation delivery and expiry
+
+Preserved the original dictation deadline through screen recreation and backgrounding. Added synthetic Android audio delivery and receipt verification.

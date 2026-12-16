@@ -1380,3 +1380,11 @@ PR #42 head eeb82ef passed runs 49506301301, 49506301369 and 49506289064. With o
 ## 2026-12-15 — Arabic threshold evaluation
 
 88 local evaluation tests passed. Hosted job 152431994012 executed pinned MiniLM on unmodified QRCD v1.2. [Aggregate results](qrcd-minilm.json) retain no source text.
+
+## 2026-12-16 — Bounded recurring chat reminders
+
+PR #44 head ee87f7d passed runs 49737844370, 49737430850 and 49737430569. Linux recorded 2554 passed and 12 skipped. On main 8d8ed8f, 97 targeted tests passed. Chromium, Android API 35 and Windows install, repair, upgrade and both download checks succeeded. QRCD job 153217793253 on AMD EPYC 7763 reproduced 180 held-out true positives. Job 153224912572 on AMD EPYC 9V45 reproduced 185. CPU causation remains unconfirmed.
+- Windows run 49739608747 artifact 16972941873 SHA256 32c945f8a15232988662c152f3117267aebf02f3a759cab5593e4737a9b90291
+- Android run 49739608777 artifact 16972570057 SHA256 492f180609cca87b1b8d55379a670c4e9bdce97c5a8002b57141ba3ac52b3b49
+
+160 local reminder, recurring request and installed recovery tests passed with the new changes.

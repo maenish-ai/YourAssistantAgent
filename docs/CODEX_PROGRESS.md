@@ -1529,3 +1529,7 @@ Compared Arabic answer-presence labels for 1562 independent benchmark pairs with
 ## 2026-12-16 — Bounded recurring chat reminders
 
 Implemented bounded Arabic and English daily and weekly reminders in desktop chat. Confirmation displays fixed interval, first and last times. Added a restored recurring schedule to the packaged diagnostic.
+
+## 2026-12-16 — Local calendar reminders
+
+Desktop chat accepts Arabic and English dates, today and tomorrow. Added a second resolution at confirmation and an installed diagnostic for preserved local time and offset.

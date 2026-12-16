@@ -1,10 +1,12 @@
-"""Explicit relative reminders. Never interpret the label as another command."""
+"""Explicit desktop reminders. Never interpret the label as another command."""
 from datetime import datetime, timedelta
 import re
 import time
 import unicodedata
 from tkinter import TclError, messagebox
 
+from .calendar_request import calendar_request
+from .local_due import resolve_due
 from .recurring_request import recurring_request
 from .reminders import Reminders, _ERRORS
 
@@ -54,12 +56,24 @@ def handle_reminder(chat, raw):
     if getattr(chat, '_confirming_reminder', False):
         return True
     try:
-        repeat = recurring_request(raw)
+        calendar = calendar_request(raw)
+        if calendar:
+            day, hour, minute, label = calendar
+            due = resolve_due(day, hour, minute, time.time())
+    except (ValueError, OSError, OverflowError):
+        chat.status.configure(text=chat.t(
+            'اختر موعدًا محليًا مستقبليًا خلال ٣٦٥ يومًا دون التباس التوقيت، مثل «ذكّرني غدًا الساعة ١٤:٣٠ بالاتصال».',
+            'Choose an unambiguous future local time within 365 days, e.g. “Remind me tomorrow at 14:30 to call”.'))
+        return True
+    try:
+        repeat = None if calendar else recurring_request(raw)
     except ValueError:
         chat.status.configure(text=chat.t('مثال «ذكّرني كل يوم لمدة ٣ أيام بشرب الماء»',
                                           'Try “Remind me every day for 3 days to drink water”'))
         return True
-    if repeat:
+    if calendar:
+        period, budget = 0, 1
+    elif repeat:
         period, budget, label = repeat
         delay = period
     else:
@@ -91,7 +105,8 @@ def handle_reminder(chat, raw):
     try:
         if not current():
             raise ValueError
-        due = datetime.fromtimestamp(int(time.time()) + delay).astimezone()
+        if not calendar:
+            due = datetime.fromtimestamp(int(time.time()) + delay).astimezone()
         stamp = due.isoformat(sep=' ')
         notice = chat.t(
             'حفظ تذكير واحد في الملف الشخصي ونسخه الاحتياطية؟ يظهر داخل التطبيق المفتوح بعد فك القفل '
@@ -113,6 +128,9 @@ def handle_reminder(chat, raw):
         if messagebox.askyesno(chat.t('تذكير محلي', 'Local reminder'),
                                f'{notice}\n\n{stamp}\n{label}', parent=chat, default='no'):
             if not current():
+                raise ValueError
+            # A date rollover or zone change can alter a relative calendar request.
+            if calendar and resolve_due(day, hour, minute, time.time()) != due:
                 raise ValueError
             store.create(label, due, period=period, budget=budget)
             chat.input.delete('1.0', 'end')

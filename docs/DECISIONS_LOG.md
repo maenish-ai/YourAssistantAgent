@@ -481,3 +481,7 @@ Do not deploy the QRCD training threshold. It accepted 8 of 10 negative developm
 ## 2026-12-16 — Bounded recurring chat reminders
 
 Reuse encrypted schedules and fixed 24 or 168 hour intervals. Start after the first interval and require a count from 2 through 365. Keep the label literal and revalidate the session and composer after confirmation.
+
+## 2026-12-16 — Local calendar reminders
+
+Resolve the requested calendar date with the system time zone. Require exactly one round-tripping timestamp before and after confirmation. Reject gaps, overlaps and changed instants. Persist the confirmed instant and offset.

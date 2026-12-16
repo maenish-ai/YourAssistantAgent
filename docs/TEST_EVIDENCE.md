@@ -1388,3 +1388,11 @@ PR #44 head ee87f7d passed runs 49737844370, 49737430850 and 49737430569. Linux 
 - Android run 49739608777 artifact 16972570057 SHA256 492f180609cca87b1b8d55379a670c4e9bdce97c5a8002b57141ba3ac52b3b49
 
 160 local reminder, recurring request and installed recovery tests passed with the new changes.
+
+## 2026-12-16 — Local calendar reminders
+
+PR #45 head 52b9886 passed runs 49742934278, 49742934336 and 49742927610. Linux recorded 2620 passed and 12 skipped. On main 21cfdeb, 169 targeted tests passed. Chromium, Android API 35, Windows install and recurrence recovery, repair, upgrade and both downloaded builds passed.
+- Windows run 49745025934 artifact 16974104522 SHA256 f7e3acfed70e5ccd0201d5987d52abc4df0cd302cba07dc24d0571901bd3a511
+- Android run 49745025855 artifact 16974955327 SHA256 bf3145a03a625f8040c230e1995196a51b71d38b2fd6e2d2f3b9ccb7c4dc5950
+
+251 local reminder, calendar, recurrence and installed recovery tests passed with the new changes.

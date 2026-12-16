@@ -96,6 +96,14 @@ public final class DesktopActivity extends Activity {
         if (state != null) {
             computerText.setText(state.getString("computerDraft", ""));
         }
+        computerText.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                // A replacement can have identical text. A late receipt belongs to the old draft.
+                sentText = null;
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
         LinearLayout typing=new LinearLayout(this);
         add(typing,"🎙 إملاء للمسودة",this::startDesktopSpeech);
         add(typing,"تأكيد الحقل",()->{

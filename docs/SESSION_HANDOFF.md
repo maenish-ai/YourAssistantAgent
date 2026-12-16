@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-16 — Desktop text recovery
+
+[PR #46](https://github.com/maenish-ai/YourAssistantAgent/pull/46) merged at be90090. Installed calendar recovery, Android and Chromium passed. Retired two obsolete runs. Check Android late receipt handling and process-loss tests on Windows and Linux. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.
+
 ## 2026-12-16 — Local calendar reminders
 
 [PR #45](https://github.com/maenish-ai/YourAssistantAgent/pull/45) merged at 21cfdeb. Windows installed recovery including bounded recurrence passed. Android and Chromium passed. Retired two obsolete runs. Check packaged calendar restore on PR and main. Seasonal transition tests ran under Linux. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.

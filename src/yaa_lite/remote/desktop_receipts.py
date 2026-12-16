@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import sqlite3
-from contextlib import closing
 from pathlib import Path
 
 from ..security.manager import SecurityError
@@ -34,13 +32,18 @@ class DesktopTextReceipts:
         suffix = base_path.suffix or ".sqlite3"
         self.path = base_path.with_name(f"{base_path.stem}-{self.scope.hex()[:16]}{suffix}")
         self._store = get_encrypted_store_with_key(self.path, self.database_key, aad=RECEIPTS_AAD)
-        with self._store.context() as db:
-            db.execute(
-                'CREATE TABLE IF NOT EXISTS desktop_text_receipts ('
-                'scope BLOB NOT NULL, operation_id TEXT NOT NULL, fingerprint BLOB NOT NULL, state TEXT NOT NULL, '
-                'PRIMARY KEY (scope, operation_id))'
-            )
-        self._migrate_legacy_plaintext(base_path)
+        try:
+            with self._store.context() as db:
+                db.execute(
+                    'CREATE TABLE IF NOT EXISTS desktop_text_receipts ('
+                    'scope BLOB NOT NULL, operation_id TEXT NOT NULL, fingerprint BLOB NOT NULL, state TEXT NOT NULL, '
+                    'PRIMARY KEY (scope, operation_id))'
+                )
+            self._migrate_legacy_plaintext(base_path)
+        except BaseException:
+            # A retained traceback can outlive the failed open and block a retry.
+            self.close()
+            raise
 
     def _migrate_legacy_plaintext(self, legacy_path: Path):
         if not legacy_path.exists() or legacy_path == self.path:

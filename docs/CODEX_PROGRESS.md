@@ -1533,3 +1533,7 @@ Implemented bounded Arabic and English daily and weekly reminders in desktop cha
 ## 2026-12-16 — Local calendar reminders
 
 Desktop chat accepts Arabic and English dates, today and tomorrow. Added a second resolution at confirmation and an installed diagnostic for preserved local time and offset.
+
+## 2026-12-16 — Desktop text recovery
+
+Fixed desktop receipt cleanup on failed initialization and protected replacement Android drafts against late confirmations. Tested mobile requests across abrupt process loss.

@@ -1396,3 +1396,11 @@ PR #45 head 52b9886 passed runs 49742934278, 49742934336 and 49742927610. Linux 
 - Android run 49745025855 artifact 16974955327 SHA256 bf3145a03a625f8040c230e1995196a51b71d38b2fd6e2d2f3b9ccb7c4dc5950
 
 251 local reminder, calendar, recurrence and installed recovery tests passed with the new changes.
+
+## 2026-12-16 — Desktop text recovery
+
+PR #46 head 17df9f4 passed runs 49748451703, 49748451676 and 49748443807. Linux recorded 2711 passed and 12 skipped. On main be90090, 260 targeted tests passed. Chromium, Android API 35, Windows install and calendar recovery, repair, upgrade and both downloads passed.
+- Windows run 49750856513 artifact 16976078463 SHA256 417575dda53f7e5070ace2b55ecbe3ec65f90eabeaf6c06015bfd4e3d1f18e82
+- Android run 49750856495 artifact 16976646315 SHA256 f817dfb91725d6e18f67c18ced41e8425997a45d7d312cbfdd66751d3ec2bafe
+
+41 local Android protocol, mobile server and desktop receipt tests passed. The isolated child exits during a synthetic draft write or after verification, skipping shutdown hooks. After reopening, the same operation returns a duplicate, a changed payload conflicts and a fresh operation reaches the test sink once. The test uses real loopback HTTP and encrypted storage with a synthetic destination. It does not type into the host desktop.

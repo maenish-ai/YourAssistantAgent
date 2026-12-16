@@ -54,3 +54,7 @@ Require CompanionZipTest.zipUploadMatchesDesktopDigest on API 35. Compare a gene
 ## 2026-12-15 — Android dictation delivery and expiry
 
 Require CompanionDictationTest.dictationMatchesDesktopDigest on API 35. The test APK includes half a second of generated mono AAC silence at 16 kHz. The pinned desktop endpoint accepts only those bytes and returns a digest with the original request identifier. Check microphone capture and transcription separately.
+
+## 2026-12-16 — Desktop text recovery
+
+Enter a draft on the desktop control screen. While waiting for verification, replace the draft with identical text. The original receipt must resolve without clearing the new draft. Verify an untouched draft clears on verification. An uncertain write requires inspecting the destination before explicitly submitting another operation.

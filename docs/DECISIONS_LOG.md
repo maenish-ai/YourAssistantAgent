@@ -485,3 +485,7 @@ Reuse encrypted schedules and fixed 24 or 168 hour intervals. Start after the fi
 ## 2026-12-16 — Local calendar reminders
 
 Resolve the requested calendar date with the system time zone. Require exactly one round-tripping timestamp before and after confirmation. Reject gaps, overlaps and changed instants. Persist the confirmed instant and offset.
+
+## 2026-12-16 — Desktop text recovery
+
+Retain the pending operation ID across edits but invalidate permission to clear the draft on every edit, including a replacement with identical content. Release only the failed receipt constructor’s reference to allow an immediate retry.

@@ -48,5 +48,56 @@
   "threshold": 0.32,
   "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
   "revision_model": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
-  "baseline_threshold": 0.75
+  "baseline_threshold": 0.75,
+  "job": 152431994012,
+  "replication": {
+    "job": 152433457552,
+    "protocol": "qrcd-pairs-v1",
+    "revision": "24bce063cd52087e62e42d0e5cb7abee26aa2845",
+    "splits": {
+      "dev": {
+        "baseline": {
+          "fn": 153,
+          "fp": 0,
+          "tn": 10,
+          "tp": 0
+        },
+        "chosen": {
+          "fn": 70,
+          "fp": 8,
+          "tn": 2,
+          "tp": 83
+        }
+      },
+      "test_gold": {
+        "baseline": {
+          "fn": 393,
+          "fp": 0,
+          "tn": 14,
+          "tp": 0
+        },
+        "chosen": {
+          "fn": 213,
+          "fp": 5,
+          "tn": 9,
+          "tp": 180
+        }
+      },
+      "train": {
+        "baseline": {
+          "fn": 939,
+          "fp": 2,
+          "tn": 50,
+          "tp": 1
+        },
+        "chosen": {
+          "fn": 403,
+          "fp": 21,
+          "tn": 31,
+          "tp": 537
+        }
+      }
+    },
+    "threshold": 0.32
+  }
 }

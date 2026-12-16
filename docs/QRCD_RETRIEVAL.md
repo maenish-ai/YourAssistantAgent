@@ -17,6 +17,10 @@ A positive prediction means the cosine score meets the threshold. A positive lab
 | Held-out test | 0.75 | 0 | 393 | 0 | 14 | 50.00% |
 | Held-out test | 0.32 | 185 | 208 | 5 | 9 | 55.68% |
 
+## Repeatability
+
+The table reports job 152431994012. Repeating the same code in job 152433457552 selected 0.32 again. It accepted 537 positive training pairs and 180 positive held-out pairs, giving balanced accuracies of 58.37% and 55.04%. All baseline counts, development counts and false positive counts stayed the same. Both runs are in the aggregate file. Do not treat these counts as bit-for-bit reproducible. Quantized CPU inference can depend on processor instructions. The two jobs did not record the CPU model, so the cause of the difference is unresolved. Future evaluations record the runner CPU model alongside the counts.
+
 ## Protocol and limitations
 
 Use the [pinned MiniLM encoder and CPU dependencies](XQUAD_MEMORY.md). Load the three original QRCD v1.2 splits after checking file hashes and row counts. Supply the full original texts to the tokenizer. Its 128-token limit can omit answer spans. Encode unique texts separately in each split to avoid interactions between quantized batches. Choose the highest threshold maximizing training balanced accuracy on the inclusive grid 0.00 through 1.00 in 0.01 steps. Apply it unchanged to both other splits. The training procedure adjusts no model weights.

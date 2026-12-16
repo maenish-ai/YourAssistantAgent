@@ -54,6 +54,7 @@ jobs:
           PYTHONPATH: src
         shell: bash
         run: |
+          LC_ALL=C lscpu | awk -F: '/^Model name:/ {print "::notice::Evaluation CPU" $2}'
           if ! python -m tools.evaluate_minilm --download-public --with-qrcd > "$RUNNER_TEMP/results.json" 2> "$RUNNER_TEMP/evaluation.err"; then
             grep -E 'File ".*tools/.*py", line [0-9]+' "$RUNNER_TEMP/evaluation.err" | sed 's/^/::error::/' || true
             exit 1

@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-15 — Arabic threshold evaluation
+
+PRs #42 and #43 merged at b8c033e and 449d0ef. Nine XQuAD directions reproduced on main. Three obsolete runs removed. [QRCD research](QRCD_RETRIEVAL.md) gave unstable results across splits. Keep production settings unchanged. Representative private-note relevance evaluation requires independently judged, consented examples. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.
+
 ## 2026-12-15 — Multilingual embedding evaluation
 
 [PR #41](https://github.com/maenish-ai/YourAssistantAgent/pull/41) merged at 7ac625f. Chromium pairing and restart passed twice. Both downloads verified and two superseded runs retired. [Real multilingual MiniLM evaluation](XQUAD_MEMORY.md) found high abstention at the current threshold. Next validate independent no-match data before adjusting retrieval. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.

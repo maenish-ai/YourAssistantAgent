@@ -1521,3 +1521,7 @@ Bridge 2.0.7 rejects stale listener requests, isolates results across pairing ch
 ## 2026-12-15 — Multilingual embedding evaluation
 
 Ran pinned multilingual MiniLM on 4824 public XQuAD query and target pairs. Added raw ranking and source removal controls. See [results](XQUAD_MEMORY.md).
+
+## 2026-12-15 — Arabic threshold evaluation
+
+Compared Arabic answer-presence labels for 1562 independent benchmark pairs with MiniLM cosine predictions. Repeated questions stay within one split. [Report](QRCD_RETRIEVAL.md).

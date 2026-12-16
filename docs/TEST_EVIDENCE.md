@@ -1376,3 +1376,7 @@ PR #42 head eeb82ef passed runs 49506301301, 49506301369 and 49506289064. With o
 
 - Windows run 49510044383 artifact 16863684475 SHA256 b713d6fcd69b01ee6ed41721c00ab212bb26659b4b5b82850cae4b41e6e13dae
 - Android run 49510044354 artifact 16863119321 SHA256 1511757b771e0d8e0aa0e42c4e6cb18b476c2a94f52a83277a6d3eb33b21d90f
+
+## 2026-12-15 — Arabic threshold evaluation
+
+88 local evaluation tests passed. Hosted job 152431994012 executed pinned MiniLM on unmodified QRCD v1.2. [Aggregate results](qrcd-minilm.json) retain no source text.

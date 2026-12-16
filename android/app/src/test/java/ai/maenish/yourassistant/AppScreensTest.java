@@ -259,6 +259,32 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void verifiedReceiptOnlyClearsTheUneditedDesktopDraft() throws Exception {
+        try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
+            DesktopActivity activity = controller.get();
+            android.widget.EditText draft = ReflectionHelpers.getField(activity, "computerText");
+            PendingDesktopText pending = new PendingDesktopText(activity, "https://example.test", "A".repeat(43));
+            ReflectionHelpers.setField(activity, "pendingText", pending);
+            var update = DesktopActivity.class.getDeclaredMethod("updateTextDelivery", String.class, JSONObject.class);
+            update.setAccessible(true);
+            String value = "ملاحظة • repeat";
+            for (boolean replace : new boolean[]{false, true}) {
+                String operation = java.util.UUID.randomUUID().toString();
+                draft.setText(value);
+                assertTrue(pending.reserve(operation));
+                ReflectionHelpers.setField(activity, "sentTextId", operation);
+                ReflectionHelpers.setField(activity, "sentText", value);
+                if (replace) {
+                    draft.setText("");
+                    draft.append(value);
+                }
+                update.invoke(activity, operation, new JSONObject().put("state", "verified"));
+                assertNull(pending.pending());
+                assertEquals(replace ? value : "", draft.getText().toString());
+            }
+        }
+    }
+
     @Test public void unavailableTextReceiptsStayPendingUntilWindowsReportsAResult() throws Exception {
         try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
             DesktopActivity activity = controller.get();

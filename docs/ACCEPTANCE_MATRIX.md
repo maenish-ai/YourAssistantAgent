@@ -1324,3 +1324,7 @@ Recurring desktop requests | [Local reminders](LOCAL_REMINDERS.md) | English and
 ## 2026-12-16 — Local calendar reminders
 
 Calendar reminders | [Local reminders](LOCAL_REMINDERS.md) | Send routing, invalid dates, expiry during review and Linux seasonal transitions tested | Windows local transition and physical desktop trials pending.
+
+## 2026-12-16 — Desktop text recovery
+
+Android desktop text | Encrypted reservation and completion survive process loss | Original operation IDs cannot repeat the write and changed payloads conflict | Real device and Windows field verification pending.

@@ -477,3 +477,7 @@ Keep 0.75 unchanged. The MiniLM sample suggests high abstention, but dropping th
 ## 2026-12-15 — Arabic threshold evaluation
 
 Do not deploy the QRCD training threshold. It accepted 8 of 10 negative development examples. This specialized reading comprehension task only approximates note relevance.
+
+## 2026-12-16 — Bounded recurring chat reminders
+
+Reuse encrypted schedules and fixed 24 or 168 hour intervals. Start after the first interval and require a count from 2 through 365. Keep the label literal and revalidate the session and composer after confirmation.

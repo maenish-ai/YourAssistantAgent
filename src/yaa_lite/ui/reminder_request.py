@@ -1,10 +1,11 @@
 """Explicit relative reminders. Never interpret the label as another command."""
-from datetime import datetime
+from datetime import datetime, timedelta
 import re
 import time
 import unicodedata
 from tkinter import TclError, messagebox
 
+from .recurring_request import recurring_request
 from .reminders import Reminders, _ERRORS
 
 _PREFIX = re.compile(r'(?:(?:please\s+)?remind\s+me\s+in|ذ[\u064b-\u0652]*ك[\u064b-\u0652]*ر[\u064b-\u0652]*ن[\u064b-\u0652]*ي\s+بعد)(?=\b|\d)', re.I)
@@ -53,14 +54,25 @@ def handle_reminder(chat, raw):
     if getattr(chat, '_confirming_reminder', False):
         return True
     try:
-        request = reminder_request(raw)
+        repeat = recurring_request(raw)
     except ValueError:
-        chat.status.configure(text=chat.t('مثال «ذكّرني بعد ٢٠ دقيقة بشرب الماء»',
-                                          'Try “Remind me in 20 minutes to drink water”'))
+        chat.status.configure(text=chat.t('مثال «ذكّرني كل يوم لمدة ٣ أيام بشرب الماء»',
+                                          'Try “Remind me every day for 3 days to drink water”'))
         return True
-    if request is None:
-        return False
-    delay, label = request
+    if repeat:
+        period, budget, label = repeat
+        delay = period
+    else:
+        try:
+            request = reminder_request(raw)
+        except ValueError:
+            chat.status.configure(text=chat.t('مثال «ذكّرني بعد ٢٠ دقيقة بشرب الماء»',
+                                              'Try “Remind me in 20 minutes to drink water”'))
+            return True
+        if request is None:
+            return False
+        delay, label = request
+        period, budget = 0, 1
     composer = chat.input
     sid = chat.session_id
     store = Reminders(chat.db)
@@ -86,11 +98,23 @@ def handle_reminder(chat, raw):
             'لمدة ٢٤ ساعة من الموعد دون تنفيذ أي أمر.',
             'Save once in this profile and its backups? Visible in the open, unlocked app for 24 hours '
             'from the due time. No action will run.')
+        if period:
+            last = due + timedelta(seconds=period * (budget - 1))
+            final = last.isoformat(sep=' ')
+            hours = period // 3600
+            notice = chat.t(
+                f'حفظ {budget} تذكيرات بفاصل ثابت قدره {hours} ساعة في الملف الشخصي ونسخه الاحتياطية؟ '
+                'تظهر داخل التطبيق المفتوح بعد فك القفل دون تنفيذ أي أمر. '
+                'قد تتغير الساعة المحلية مع التوقيت الصيفي. تنتهي المهلة بعد 24 ساعة من آخر موعد.'
+                f'\nآخر موعد بالتوقيت الثابت: {final}\nأول موعد',
+                f'Save {budget} reminders every {hours} hours in this profile and its backups? '
+                'Visible in the open, unlocked app. No action will run. Local time can shift with daylight saving. '
+                f'Expires 24 hours after the last occurrence.\nLast at fixed offset: {final}\nFirst due')
         if messagebox.askyesno(chat.t('تذكير محلي', 'Local reminder'),
                                f'{notice}\n\n{stamp}\n{label}', parent=chat, default='no'):
             if not current():
                 raise ValueError
-            store.create(label, due)
+            store.create(label, due, period=period, budget=budget)
             chat.input.delete('1.0', 'end')
             chat.input.edit_reset()
             chat.status.configure(text=chat.t('حُفظ التذكير ', 'Reminder saved ') + stamp)

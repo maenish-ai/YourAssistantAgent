@@ -40,7 +40,7 @@ Local and Drive restore also remove file permissions from earlier snapshots. Thi
 
 ## 2026-12-14 — Direct local reminders
 
-In an unlocked, non-private desktop chat with memory enabled and no attachments, type `ذكّرني بعد ٢٠ دقيقة بشرب الماء` or `Remind me in 20 minutes to drink water`. Use one positive whole number of minutes, hours or days up to 365 days and a single line with a label of 1–300 characters. Arabic singular forms such as `بعد ساعة` work without a number. Use the sidebar for repeats.
+In an unlocked, non-private desktop chat with memory enabled and no attachments, type `ذكّرني بعد ٢٠ دقيقة بشرب الماء` or `Remind me in 20 minutes to drink water`. Use one positive whole number of minutes, hours or days up to 365 days and a single line with a label of 1–300 characters. Arabic singular forms such as `بعد ساعة` work without a number. Use the sidebar to choose a specific start time.
 
 Check the literal label and local date, time and UTC offset before choosing Yes. The countdown starts when the preview opens. A day means 24 elapsed hours. Cancel keeps the draft. Confirming creates one profile reminder with the sidebar count enabled, independent of the conversation and included in profile backups. The desktop handles these explicit commands locally, including invalid attempts with the recognized prefix. Other wording can go to ordinary chat.
 
@@ -57,3 +57,16 @@ The backup excludes temporary database writes named `.yaa-db-*.tmp` at the top l
 ## 2026-12-14 — Installed Windows recovery check
 
 The installed desktop diagnostic `YourAssistantAgent.exe --self-test-reminder-recovery` uses a fresh temporary profile, a generated password and a synthetic file. It creates and restores an encrypted backup, opens it twice and checks that a pending reminder survives while file monitoring remains paused without its path or permission. Exit code 0 means success, 1 indicates failure and 2 indicates extra arguments. Run it as a separate process. It does not validate a personal backup.
+
+## Daily and weekly chat reminders
+
+In an unlocked desktop chat with memory enabled, no attachments and no private session, use a bounded request such as the following.
+
+- ذكّرني كل يوم لمدة ٣ أيام بشرب الماء
+- ذكرني كل أسبوع لمدة ٤ أسابيع بالاتصال
+- Remind me every day for 3 days to Read
+- Remind me every week for 4 weeks to Call
+
+Enter 2 to 365 occurrences. The first reminder is due 24 or 168 hours from the preview. The interval is fixed, so the wall clock time can shift at daylight saving transitions. Check the count, first and last times, offset and literal label before confirming. Choose the sidebar for a different start. Cancelling preserves the draft.
+
+Each command creates one encrypted schedule with a 24-hour grace period after the last occurrence. The usual coalescing, pause and delete controls apply. Delivery requires the application to be open and unlocked. Reminder labels never trigger commands. Explicit malformed requests with the recognized prefix stay local. Other phrasing may go to ordinary chat.

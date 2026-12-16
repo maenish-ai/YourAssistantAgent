@@ -1316,3 +1316,7 @@ Real multilingual embeddings | [MiniLM on public XQuAD](XQUAD_MEMORY.md) | Measu
 ## 2026-12-15 — Arabic threshold evaluation
 
 Arabic abstention | [QRCD v1.2](QRCD_RETRIEVAL.md) | Held-out confusion counts recorded | Quality gate remains open.
+
+## 2026-12-16 — Bounded recurring chat reminders
+
+Recurring desktop requests | [Local reminders](LOCAL_REMINDERS.md) | English and Arabic syntax, encrypted reopen, budget, stale confirmation and local routing tested | Physical desktop trial pending.

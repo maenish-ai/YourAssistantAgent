@@ -1525,3 +1525,7 @@ Ran pinned multilingual MiniLM on 4824 public XQuAD query and target pairs. Adde
 ## 2026-12-15 — Arabic threshold evaluation
 
 Compared Arabic answer-presence labels for 1562 independent benchmark pairs with MiniLM cosine predictions. Repeated questions stay within one split. [Report](QRCD_RETRIEVAL.md).
+
+## 2026-12-16 — Bounded recurring chat reminders
+
+Implemented bounded Arabic and English daily and weekly reminders in desktop chat. Confirmation displays fixed interval, first and last times. Added a restored recurring schedule to the packaged diagnostic.

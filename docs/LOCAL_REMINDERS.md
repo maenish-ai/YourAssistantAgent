@@ -70,3 +70,15 @@ In an unlocked desktop chat with memory enabled, no attachments and no private s
 Enter 2 to 365 occurrences. The first reminder is due 24 or 168 hours from the preview. The interval is fixed, so the wall clock time can shift at daylight saving transitions. Check the count, first and last times, offset and literal label before confirming. Choose the sidebar for a different start. Cancelling preserves the draft.
 
 Each command creates one encrypted schedule with a 24-hour grace period after the last occurrence. The usual coalescing, pause and delete controls apply. Delivery requires the application to be open and unlocked. Reminder labels never trigger commands. Explicit malformed requests with the recognized prefix stay local. Other phrasing may go to ordinary chat.
+
+## One-time calendar requests in desktop chat
+
+Use the computer's local clock with 24-hour times. For example, enter one of these lines in an unlocked non-private chat with memory enabled and no attachments.
+
+- ذكّرني غدًا الساعة ١٤:٣٠ بالاتصال
+- ذكرني بكرا الساعة ٩:٠٠ بقراءة التقرير
+- Remind me today at 18:45 to Read
+
+For a specific date use `Remind me on YYYY-MM-DD at HH:MM to Read` or `ذكرني يوم YYYY-MM-DD الساعة HH:MM بالقراءة`. Choose a future minute within the next 365 calendar days. The app rejects nonexistent or repeated clock times during daylight saving transitions. Choose a different time if the requested minute is ambiguous.
+
+Check the full date, time and UTC offset before saving. If the request resolves differently when you confirm, the draft stays in the composer for another review. A saved reminder keeps the confirmed instant even if the computer later changes time zone. The same unlocked application, backup and expiry rules apply as for relative reminders.

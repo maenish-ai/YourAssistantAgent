@@ -11,6 +11,8 @@ from .security.manager import SecurityManager
 from .storage.db import ChatDB
 from .storage.encrypted_sqlite import is_encrypted_database
 from .storage.reminders import Reminders
+from .ui.calendar_request import calendar_request
+from .ui.local_due import resolve_due
 from .ui.recurring_request import recurring_request
 
 
@@ -44,6 +46,12 @@ def run() -> None:
         with closing(ChatDB(source / 'data/assistant.sqlite3', memory_security=security)) as db:
             store = Reminders(db, lambda: due - 60)
             ordinary = store.create('ordinary', first)
+            day, hour, minute, task = calendar_request('ذكّرني غدًا الساعة ١٤:٣٠ بالاتصال')
+            deadline = resolve_due(day, hour, minute, due)
+            if (deadline.date() != datetime.fromtimestamp(due).date() + timedelta(days=1)
+                    or (deadline.hour, deadline.minute, task) != (14, 30, 'بالاتصال')):
+                raise RuntimeError('Unexpected calendar reminder request')
+            calendar = store.create(task, deadline)
             period, budget, label = recurring_request('ذكّرني كل يوم لمدة ٣ أيام بشرب الماء')
             if (period, budget, label) != (86400, 3, 'بشرب الماء'):
                 raise RuntimeError('Unexpected recurring reminder request')
@@ -67,9 +75,14 @@ def run() -> None:
             with closing(ChatDB(database, memory_security=restored)) as db:
                 store = Reminders(db, first.timestamp)
                 rows = {row['id']: row for row in store.poll(details=True)}
-                if (set(rows) != {ordinary, watch, recurring} or rows[ordinary]['pending'] != due
+                if (set(rows) != {ordinary, watch, recurring, calendar} or rows[ordinary]['pending'] != due
                         or rows[ordinary]['mode'] != 'reminder' or store.poll() != 1):
                     raise RuntimeError('Pending reminder lost during restore')
+                saved = rows[calendar]
+                if (saved['first_at'] != int(deadline.timestamp()) or saved['pending'] is not None
+                        or saved['offset_minutes'] != deadline.utcoffset().total_seconds() // 60
+                        or saved['body'] != task or saved['period'] != 0 or saved['budget'] != 1):
+                    raise RuntimeError('Calendar reminder altered during restore')
                 row = rows[watch]
                 if (row['mode'] != 'file' or not row['paused'] or row['path'] is not None
                         or row['pending'] is not None or store.pause(watch, False)):

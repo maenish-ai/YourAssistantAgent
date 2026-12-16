@@ -1320,3 +1320,7 @@ Arabic abstention | [QRCD v1.2](QRCD_RETRIEVAL.md) | Held-out confusion counts r
 ## 2026-12-16 — Bounded recurring chat reminders
 
 Recurring desktop requests | [Local reminders](LOCAL_REMINDERS.md) | English and Arabic syntax, encrypted reopen, budget, stale confirmation and local routing tested | Physical desktop trial pending.
+
+## 2026-12-16 — Local calendar reminders
+
+Calendar reminders | [Local reminders](LOCAL_REMINDERS.md) | Send routing, invalid dates, expiry during review and Linux seasonal transitions tested | Windows local transition and physical desktop trials pending.

@@ -62,3 +62,7 @@ Enter a draft on the desktop control screen. While waiting for verification, rep
 ## 2026-12-16 — Android desktop receipt verification
 
 API 35 case ten closes the first client after POST and before querying completion. A new client and pending store must recover the original ID, reject another reservation, observe verified and exactly one receipt event, then clear the ID. This exercises a client reconnect. Phone process termination and real field input remain separate trials.
+
+## 2026-12-17 — Staged Android downloads
+
+API 35 case eleven lists and downloads a bilingual file through the pinned client and staging helper. On a physical device also check insufficient cache space, connection change during selection, cancellation and provider close failure. Allow free space for both a private temporary copy and the saved file, up to 256 MiB each. A picker can create an empty placeholder. A failed final provider write may require removing a partial document.

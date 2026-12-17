@@ -234,7 +234,7 @@ jobs:
           fi
           echo "MainActivity started successfully on API 35 emulator (pid $pid)"
 
-      - name: Exercise Arabic navigation, pairing, messages, ZIP, dictation and desktop receipt recovery on Android 35
+      - name: Exercise Arabic navigation, pairing, messages, ZIP, dictation, desktop receipts and file downloads on Android 35
         timeout-minutes: 5
         shell: bash
         run: |

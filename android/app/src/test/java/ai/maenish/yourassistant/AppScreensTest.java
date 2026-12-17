@@ -285,6 +285,14 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void filePickerScopeChangesWithEitherPairingComponent() throws Exception {
+        String url = "https://example.test";
+        String original = FilesActivity.pairingId(url, "F".repeat(43));
+        assertEquals(original, FilesActivity.pairingId(url, "F".repeat(43)));
+        assertNotEquals(original, FilesActivity.pairingId(url, "G".repeat(43)));
+        assertNotEquals(original, FilesActivity.pairingId("https://another.test", "F".repeat(43)));
+    }
+
     @Test public void unknownReceiptReviewIsUniqueAndCannotOutliveItsScreen() throws Exception {
         try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
             DesktopActivity activity = controller.get();

@@ -1412,3 +1412,11 @@ PR #47 head 53c48ea passed runs 49753177579, 49753177626 and 49753168867. Linux 
 - Android run 49755483179 artifact 16978147639 SHA256 c10c62621e989162ce9a8d6081ec0f74f247971c55e0f2fdaa9bfbd059f4db93
 
 42 targeted Linux tests passed with the new synthetic desktop endpoint including deduplication, encrypted receipt recovery and mobile server tests.
+
+## 2026-12-17 — Staged Android downloads
+
+PR #48 head 719da31 passed runs 49989952678, 49989952578 and 49989946002. Linux recorded 2716 passed and 12 skipped. On main 1ce7241, 51 targeted tests passed. Chromium, Android API 35, Windows install and recovery, repair, upgrade and both downloads passed.
+- Windows run 49992140787 artifact 17088296273 SHA256 cd28e1498305695fdc71ba01e81c128167131e5e5986a4e4f12afdb373fa6906
+- Android run 49992140888 artifact 17087022943 SHA256 51f81e9d66016916176ff125a142bdfab8a85f808742131ed76155096d576257
+
+73 focused Linux tests passed including append, same-size rewrite and path replacement during direct download. Windows normally denies replacement while the source is open and skips that case.

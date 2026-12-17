@@ -33,6 +33,7 @@ public final class DesktopActivity extends Activity {
     private int draftGeneration;
     private boolean preparingDraft;
     private android.app.AlertDialog draftReview;
+    private android.app.AlertDialog receiptReview;
     private String screenImageId = "";
     private String sentTextId;
     private String sentText;
@@ -386,6 +387,8 @@ public final class DesktopActivity extends Activity {
 
     private void checkTextDelivery() {
         if (api == null || !resumed || destroyed || sentTextId == null || textSending || textChecking) return;
+        if (receiptReview != null) return;
+        main.removeCallbacks(checkText);
         textChecking = true;
         final String identifier = sentTextId;
         network.execute(() -> {
@@ -406,6 +409,10 @@ public final class DesktopActivity extends Activity {
     private void updateTextDelivery(String identifier, JSONObject outcome) {
         if (destroyed || !identifier.equals(sentTextId)) return;
         String state = outcome == null ? "" : outcome.optString("state");
+        if (receiptReview != null) {
+            if ("unknown".equals(state)) return;
+            dismissReceiptReview();
+        }
         switch (state) {
             case "verified":
             case "injected":
@@ -437,16 +444,7 @@ public final class DesktopActivity extends Activity {
                     return;
                 }
                 draftStatus.setText("نتيجة الكتابة غير مؤكدة. افحص الحقل قبل إعادة الكتابة.");
-                if (resumed) new android.app.AlertDialog.Builder(this)
-                        .setMessage("افحص الحقل على شاشة الكمبيوتر قبل تسجيل النتيجة. تسجيلها لا يرسل النص.")
-                        .setPositiveButton("النص موجود", (dialog, which) -> completeTextDelivery(identifier,
-                                "سجّلت أنك رأيت النص في الحقل. راجع الحقل قبل أي إرسال آخر."))
-                        .setNeutralButton("النص غير موجود", (dialog, which) -> completeTextDelivery(identifier,
-                                "سجّلت أنك لم تر النص. أكّد الحقل من جديد إذا أردت إعادة الكتابة."))
-                        .setNegativeButton("تابع التحقق", (dialog, which) -> {
-                            unknownTextChecks = 0;
-                            checkTextDelivery();
-                        }).show();
+                if (resumed) showReceiptReview(identifier);
                 break;
             default:
                 // A transport failure or unrecognized payload cannot tell us whether Windows wrote.
@@ -454,6 +452,37 @@ public final class DesktopActivity extends Activity {
                 draftStatus.setText("تعذر الوصول إلى نتيجة الكتابة. سيبقى طلب التحقق محفوظًا.");
                 if (resumed) main.postDelayed(checkText, 3000);
         }
+    }
+
+    private void dismissReceiptReview() {
+        android.app.AlertDialog previous = receiptReview;
+        receiptReview = null;
+        if (previous != null) previous.dismiss();
+    }
+
+    private void showReceiptReview(String identifier) {
+        main.removeCallbacks(checkText);
+        android.content.DialogInterface.OnClickListener decide = (dialog, which) -> {
+            if (dialog != receiptReview || !resumed || destroyed || !identifier.equals(sentTextId)) return;
+            receiptReview = null;
+            if (which == android.content.DialogInterface.BUTTON_NEGATIVE) {
+                unknownTextChecks = 0;
+                checkTextDelivery();
+            } else {
+                completeTextDelivery(identifier, which == android.content.DialogInterface.BUTTON_POSITIVE
+                        ? "سجّلت أنك رأيت النص في الحقل. راجع الحقل قبل أي إرسال آخر."
+                        : "سجّلت أنك لم تر النص. أكّد الحقل من جديد إذا أردت إعادة الكتابة.");
+            }
+        };
+        receiptReview = new android.app.AlertDialog.Builder(this)
+                .setMessage("افحص الحقل على شاشة الكمبيوتر قبل تسجيل النتيجة. تسجيلها لا يرسل النص.")
+                .setPositiveButton("النص موجود", decide)
+                .setNeutralButton("النص غير موجود", decide)
+                .setNegativeButton("تابع التحقق", decide).create();
+        receiptReview.setOnDismissListener(dialog -> {
+            if (receiptReview == dialog) receiptReview = null;
+        });
+        receiptReview.show();
     }
 
     private boolean completeTextDelivery(String identifier, String message) {
@@ -573,6 +602,7 @@ public final class DesktopActivity extends Activity {
         preparingDraft=false;
         textFrame="";
         if (draftReview != null) draftReview.dismiss();
+        dismissReceiptReview();
         stopLiveAudio();
         main.removeCallbacks(poll);
         main.removeCallbacks(checkText);

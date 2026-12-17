@@ -285,6 +285,36 @@ public class AppScreensTest {
         }
     }
 
+    @Test public void unknownReceiptReviewIsUniqueAndCannotOutliveItsScreen() throws Exception {
+        try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
+            DesktopActivity activity = controller.get();
+            String operation = java.util.UUID.randomUUID().toString();
+            PendingDesktopText pending = new PendingDesktopText(activity, "https://example.test", "C".repeat(43));
+            assertTrue(pending.reserve(operation));
+            ReflectionHelpers.setField(activity, "pendingText", pending);
+            ReflectionHelpers.setField(activity, "sentTextId", operation);
+            var update = DesktopActivity.class.getDeclaredMethod("updateTextDelivery", String.class, JSONObject.class);
+            update.setAccessible(true);
+            JSONObject unknown = new JSONObject().put("state", "unknown");
+            for (int i = 0; i < 8; i++) update.invoke(activity, operation, unknown);
+            var first = ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(first.isShowing());
+            update.invoke(activity, operation, unknown);
+            assertSame(first, ShadowAlertDialog.getLatestAlertDialog());
+            controller.pause();
+            assertFalse(first.isShowing());
+            assertEquals(operation, pending.pending());
+            controller.resume();
+            update.invoke(activity, operation, unknown);
+            var second = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotSame(first, second);
+            assertTrue(second.isShowing());
+            update.invoke(activity, operation, new JSONObject().put("state", "verified"));
+            assertFalse(second.isShowing());
+            assertNull(pending.pending());
+        }
+    }
+
     @Test public void unavailableTextReceiptsStayPendingUntilWindowsReportsAResult() throws Exception {
         try (ActivityController<DesktopActivity> controller = Robolectric.buildActivity(DesktopActivity.class).setup()) {
             DesktopActivity activity = controller.get();

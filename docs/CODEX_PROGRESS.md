@@ -1537,3 +1537,7 @@ Desktop chat accepts Arabic and English dates, today and tomorrow. Added a secon
 ## 2026-12-16 — Desktop text recovery
 
 Fixed desktop receipt cleanup on failed initialization and protected replacement Android drafts against late confirmations. Tested mobile requests across abrupt process loss.
+
+## 2026-12-16 — Android desktop receipt verification
+
+Android now dismisses manual text receipt review on pause or superseding status and ignores stale dialog decisions. Added a pinned TLS reconnect test with a synthetic desktop target.

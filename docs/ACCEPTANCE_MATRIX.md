@@ -1328,3 +1328,7 @@ Calendar reminders | [Local reminders](LOCAL_REMINDERS.md) | Send routing, inval
 ## 2026-12-16 — Desktop text recovery
 
 Android desktop text | Encrypted reservation and completion survive process loss | Original operation IDs cannot repeat the write and changed payloads conflict | Real device and Windows field verification pending.
+
+## 2026-12-16 — Android desktop receipt verification
+
+Android text recovery | CompanionDesktopTextTest.pendingReceiptSurvivesReconnect | Require original pairing-scoped ID, one synthetic write event and explicit resolution | Physical input and network loss pending.

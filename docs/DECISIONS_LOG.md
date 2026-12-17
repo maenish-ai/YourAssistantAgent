@@ -489,3 +489,7 @@ Resolve the requested calendar date with the system time zone. Require exactly o
 ## 2026-12-16 — Desktop text recovery
 
 Retain the pending operation ID across edits but invalidate permission to clear the draft on every edit, including a replacement with identical content. Release only the failed receipt constructor’s reference to allow an immediate retry.
+
+## 2026-12-16 — Android desktop receipt verification
+
+Keep one manual review per pending operation. Losing foreground dismisses the review without clearing the operation. Resume queries the same ID. The test server accepts only a fixed synthetic draft and has no real input handler.

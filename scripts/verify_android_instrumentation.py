@@ -3,6 +3,7 @@ import sys
 
 PACKAGE = 'ai.maenish.yourassistant.'
 REQUIRED = {
+    ('CompanionDesktopTextTest', 'pendingReceiptSurvivesReconnect'),
     ('CompanionDictationTest', 'dictationMatchesDesktopDigest'),
     ('CompanionZipTest', 'zipUploadMatchesDesktopDigest'),
     ('CompanionMessageTest', 'bilingualMessageRoundTrip'),

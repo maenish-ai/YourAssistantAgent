@@ -1,0 +1,72 @@
+"""Read-only synthetic file share for the Android adb reverse TLS test."""
+from pathlib import Path
+import secrets
+import signal
+from tempfile import TemporaryDirectory
+from threading import Event
+
+from yaa_lite.remote.files import RemoteFiles
+from yaa_lite.remote.home import tls_context
+from yaa_lite.remote.mobile import MobileServer
+from yaa_lite.security.manager import SecurityManager
+
+
+NAME = "تقرير + notes.txt"
+CONTENT = "Hello • مرحبا\n".encode("utf-8") * 8192
+
+
+class DownloadServer(MobileServer):
+    def _enqueue(self, request_id, fingerprint, task):
+        return 403, {"error": "read_only_fixture"}
+
+
+class DownloadFiles(RemoteFiles):
+    def listing(self, relative=""):
+        return {**super().listing(relative), "can_upload": False}
+
+
+class SyntheticHandler:
+    def __init__(self, share):
+        self.files = DownloadFiles(share)
+
+    def check_desktop(self):
+        # MobileServer requires this guard for its read-only listing and download routes.
+        pass
+
+    def capabilities(self):
+        return dict.fromkeys((
+            "desktop", "computer_ai", "task_status", "task_queue", "task_queue_read",
+            "dictation", "desktop_text", "window_control", "live_audio_preview",
+        ), False) | {"files": True}
+
+
+def create_server(root: Path) -> tuple[DownloadServer, str]:
+    share = root / "download"
+    share.mkdir()
+    (share / NAME).write_bytes(CONTENT)
+    security = SecurityManager(root)
+    security.setup(secrets.token_urlsafe(32))
+    context, fingerprint = tls_context(security)
+    server = DownloadServer(
+        "F" * 43, SyntheticHandler(share), root / "inbox", port=0,
+        bind="127.0.0.1", tls_context=context,
+    )
+    return server, fingerprint
+
+
+def main():
+    stopped = Event()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda *_: stopped.set())
+    with TemporaryDirectory() as directory:
+        server, fingerprint = create_server(Path(directory))
+        server.start()
+        try:
+            print(server.port, fingerprint, flush=True)
+            stopped.wait()
+        finally:
+            server.stop()
+
+
+if __name__ == "__main__":
+    main()

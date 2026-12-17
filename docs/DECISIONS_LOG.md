@@ -493,3 +493,7 @@ Retain the pending operation ID across edits but invalidate permission to clear 
 ## 2026-12-16 — Android desktop receipt verification
 
 Keep one manual review per pending operation. Losing foreground dismisses the review without clearing the operation. Resume queries the same ID. The test server accepts only a fixed synthetic draft and has no real input handler.
+
+## 2026-12-17 — Staged Android downloads
+
+Use private temporary storage with delete-on-close for downloads. A complete network transfer and unchanged listed size precede provider writes. Android may still create an empty picker entry, and a provider failure during the final copy can leave partial bytes. Source metadata checks cannot guarantee an immutable snapshot.

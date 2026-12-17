@@ -1332,3 +1332,7 @@ Android desktop text | Encrypted reservation and completion survive process loss
 ## 2026-12-16 — Android desktop receipt verification
 
 Android text recovery | CompanionDesktopTextTest.pendingReceiptSurvivesReconnect | Require original pairing-scoped ID, one synthetic write event and explicit resolution | Physical input and network loss pending.
+
+## 2026-12-17 — Staged Android downloads
+
+Desktop downloads | CompanionDownloadTest.downloadMatchesListedFile | Check listing, Arabic filename with plus sign, 172032 exact bytes and missing file | Physical provider failure and network trials pending.

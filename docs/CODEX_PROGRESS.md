@@ -1541,3 +1541,7 @@ Fixed desktop receipt cleanup on failed initialization and protected replacement
 ## 2026-12-16 — Android desktop receipt verification
 
 Android now dismisses manual text receipt review on pause or superseding status and ignores stale dialog decisions. Added a pinned TLS reconnect test with a synthetic desktop target.
+
+## 2026-12-17 — Staged Android downloads
+
+Stage phone downloads before opening the destination. Check listed size, current pairing and cancellation. Direct HTTPS rejects changes detected before the final block.

@@ -18,6 +18,7 @@ import re
 import secrets
 import socket
 import ssl
+import stat
 import sys
 import threading
 import time
@@ -31,6 +32,13 @@ MAX_EVENTS_RESPONSE_BYTES = 1024 * 1024
 _REQUEST_ID = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
 _NONCE = re.compile(r'^[A-Za-z0-9_-]{8,100}$')
 _TOKEN = re.compile(r'^[A-Za-z0-9_-]{32,128}$')
+
+
+def _download_identity(metadata):
+    from .files import FileError, _file_identity
+    if not stat.S_ISREG(metadata.st_mode):
+        raise FileError('اختر ملفًا عاديًا للتنزيل.')
+    return (*_file_identity(metadata), metadata.st_ctime_ns)
 
 
 class MobileServerError(RuntimeError):
@@ -403,10 +411,14 @@ class MobileServer:
                             return self._send(200, companion.handler.files.listing(relative))
                         from .files import MAX_TRANSFER
                         path = companion.handler.files.resolve(relative, file=True)
-                        # Open first, then size the actual descriptor we stream.
-                        with path.open('rb') as source:
-                            import os
-                            size = os.fstat(source.fileno()).st_size
+                        signature = _download_identity(path.stat(follow_symlinks=False))
+                        flags = (os.O_RDONLY | getattr(os, 'O_BINARY', 0) |
+                                 getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+                        with os.fdopen(os.open(path, flags), 'rb') as source:
+                            opened = os.fstat(source.fileno())
+                            if _download_identity(opened) != signature:
+                                return self._send(409, {'error': 'File changed before download'})
+                            size = opened.st_size
                             if size > MAX_TRANSFER:
                                 return self._send(413, {'error': 'File exceeds 256 MiB'})
                             transfer_started = True
@@ -420,9 +432,18 @@ class MobileServer:
                             remaining = size
                             while remaining:
                                 chunk = source.read(min(65536, remaining))
-                                if not chunk:break
-                                self.wfile.write(chunk)
+                                if not chunk:
+                                    return
                                 remaining -= len(chunk)
+                                if not remaining:
+                                    # Withhold the final block on changes. Once headers are
+                                    # sent, an early EOF signals failure to the client.
+                                    current = companion.handler.files.resolve(relative, file=True)
+                                    if (current != path
+                                            or _download_identity(os.fstat(source.fileno())) != signature
+                                            or _download_identity(current.stat(follow_symlinks=False)) != signature):
+                                        return
+                                self.wfile.write(chunk)
                         return
                     except (BrokenPipeError, ConnectionResetError):
                         return

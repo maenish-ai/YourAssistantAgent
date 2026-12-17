@@ -1404,3 +1404,11 @@ PR #46 head 17df9f4 passed runs 49748451703, 49748451676 and 49748443807. Linux 
 - Android run 49750856495 artifact 16976646315 SHA256 f817dfb91725d6e18f67c18ced41e8425997a45d7d312cbfdd66751d3ec2bafe
 
 41 local Android protocol, mobile server and desktop receipt tests passed. The isolated child exits during a synthetic draft write or after verification, skipping shutdown hooks. After reopening, the same operation returns a duplicate, a changed payload conflicts and a fresh operation reaches the test sink once. The test uses real loopback HTTP and encrypted storage with a synthetic destination. It does not type into the host desktop.
+
+## 2026-12-16 — Android desktop receipt verification
+
+PR #47 head 53c48ea passed runs 49753177579, 49753177626 and 49753168867. Linux recorded 2715 passed and 12 skipped. On main 00b03ba, 50 targeted tests passed. Chromium, Android API 35, Windows install and recovery, repair, upgrade and both downloads passed.
+- Windows run 49755483225 artifact 16978937541 SHA256 e7d25ece8b1da3834bca4c387aa32abfb000b896c6db37997b0111c5cbef14f7
+- Android run 49755483179 artifact 16978147639 SHA256 c10c62621e989162ce9a8d6081ec0f74f247971c55e0f2fdaa9bfbd059f4db93
+
+42 targeted Linux tests passed with the new synthetic desktop endpoint including deduplication, encrypted receipt recovery and mobile server tests.

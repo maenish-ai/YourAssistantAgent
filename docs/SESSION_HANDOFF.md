@@ -5,6 +5,10 @@
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-16 — Android desktop receipt verification
+
+[PR #47](https://github.com/maenish-ai/YourAssistantAgent/pull/47) merged at 00b03ba. Process-loss tests, Windows recovery, Android and Chromium passed. Retired two obsolete runs. Verify the tenth API 35 case and unknown receipt dialog lifecycle on PR and main. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.
+
 ## 2026-12-16 — Desktop text recovery
 
 [PR #46](https://github.com/maenish-ai/YourAssistantAgent/pull/46) merged at be90090. Installed calendar recovery, Android and Chromium passed. Retired two obsolete runs. Check Android late receipt handling and process-loss tests on Windows and Linux. Physical devices and browsers, LAN, external relay, microphone capture, generation quality, live providers and independent F3 review remain open.

@@ -58,3 +58,7 @@ Require CompanionDictationTest.dictationMatchesDesktopDigest on API 35. The test
 ## 2026-12-16 — Desktop text recovery
 
 Enter a draft on the desktop control screen. While waiting for verification, replace the draft with identical text. The original receipt must resolve without clearing the new draft. Verify an untouched draft clears on verification. An uncertain write requires inspecting the destination before explicitly submitting another operation.
+
+## 2026-12-16 — Android desktop receipt verification
+
+API 35 case ten closes the first client after POST and before querying completion. A new client and pending store must recover the original ID, reject another reservation, observe verified and exactly one receipt event, then clear the ID. This exercises a client reconnect. Phone process termination and real field input remain separate trials.

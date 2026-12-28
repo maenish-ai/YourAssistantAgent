@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Development branch:** `codex/cognitive-development`  
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## Direct download cancellation — local main based on 70062d8
+
+PR #49 merged. Windows and Android passed on that base. mobile.py now checks shutdown and desktop sharing before each download write. test_direct_download_consistency.py verifies interruption after one block. 42 focused tests passed locally. Owner requested incremental main updates. GitHub authentication unavailable. Next verify publication and CI on the changed commit. Physical devices, LAN, live providers and independent F3 review remain open.
+
 
 ## 2026-12-17 — Staged Android downloads
 

@@ -1420,3 +1420,12 @@ PR #48 head 719da31 passed runs 49989952678, 49989952578 and 49989946002. Linux 
 - Android run 49992140888 artifact 17087022943 SHA256 51f81e9d66016916176ff125a142bdfab8a85f808742131ed76155096d576257
 
 73 focused Linux tests passed including append, same-size rewrite and path replacement during direct download. Windows normally denies replacement while the source is open and skips that case.
+
+## Direct download cancellation
+
+PR #49 merged into main 70062d8f0352970fc88366d0cb90e450ff64be6e. No open PRs at inspection. GitHub reported success for Windows run 49996763095 and Android run 49996763153 (API 35 gate requires 11 named tests including downloadMatchesListedFile). GitHub artifact metadata, not independently downloaded:
+- Windows 17090371465 SHA256 554bc184448bbe7e5105b6debd9f21b0621b96e5d8d296e3af5e301a35a1c9af
+- Android 17090080770 SHA256 20e891385feb9f74ea2e16d51b0c4acbabb628b755d8085d838c1b0ddc587ce7
+
+Both cancellation cases failed before the change. Linux after the change: 42 passed, 0 failed, 0 skipped with
+`PYTHONPATH=src:. python -m pytest -q tests/test_direct_download_consistency.py tests/test_mobile_server.py tests/test_android_download_fixture.py tests/test_android_instrumentation.py`.

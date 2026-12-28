@@ -443,6 +443,10 @@ class MobileServer:
                                             or _download_identity(os.fstat(source.fileno())) != signature
                                             or _download_identity(current.stat(follow_symlinks=False)) != signature):
                                         return
+                                # Stop an in-flight transfer when the owner disables sharing.
+                                if companion._stopping.is_set():
+                                    return
+                                companion.handler.check_desktop()
                                 self.wfile.write(chunk)
                         return
                     except (BrokenPipeError, ConnectionResetError):

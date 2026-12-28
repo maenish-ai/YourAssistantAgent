@@ -35,7 +35,7 @@ def download(tmp_path):
             finally:
                 connection.close()
 
-        yield source, request
+        yield source, request, server
     finally:
         server.stop()
 
@@ -44,7 +44,7 @@ def download(tmp_path):
 def test_mutation_after_first_block_does_not_complete(download, change, monkeypatch):
     if change == 'replace' and os.name == 'nt':
         pytest.skip('Windows disallows replacement while the original path is open')
-    source, request = download
+    source, request, _ = download
     original = source.stat()
     write = socketserver._SocketWriter.write
     changed = []
@@ -76,9 +76,33 @@ def test_mutation_after_first_block_does_not_complete(download, change, monkeypa
 
 
 def test_direct_download_preserves_complete_and_empty_files_and_cap(download, monkeypatch):
-    source, request = download
+    source, request, _ = download
     assert request() == (200, PAYLOAD)
     monkeypatch.setattr('yaa_lite.remote.files.MAX_TRANSFER', len(PAYLOAD) - 1)
     assert request()[0] == 413
     source.write_bytes(b'')
     assert request() == (200, b'')
+
+
+@pytest.mark.parametrize('reason', ['disabled', 'stopping'])
+def test_download_stops_between_blocks_when_access_ends(download, monkeypatch, reason):
+    source, request, server = download
+    source.write_bytes(FIRST + b'b' * 65536 + b'last')
+    write = socketserver._SocketWriter.write
+
+    def disabled():
+        raise RuntimeError('File transfer disabled')
+
+    def deliver(stream, block):
+        count = write(stream, block)
+        if block == FIRST:
+            if reason == 'stopping':
+                server._stopping.set()
+            else:
+                monkeypatch.setattr(server.handler, 'check_desktop', disabled)
+        return count
+
+    monkeypatch.setattr(socketserver._SocketWriter, 'write', deliver)
+    with pytest.raises(IncompleteRead) as interrupted:
+        request()
+    assert interrupted.value.partial == FIRST

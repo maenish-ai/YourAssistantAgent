@@ -66,3 +66,28 @@ def test_threshold_diagnostics_keep_unfiltered_rank_and_source_removed_hits_dist
         assert metrics['empty'] == 1
         assert metrics['raw_top1'] == 1
         assert metrics['hits_without_source'] == 1
+
+
+def test_threshold_sweep_tracks_exact_boundary_ties_and_source_removal():
+    mapping = {'other': [.6, .8], ' target ': [1, 0],
+               'أين؟': [1, 0], 'where?': [.6, .8]}
+    result = evaluate_cached(corpus(), lambda texts: [mapping[t] for t in texts], diagnostics=True)
+    for metrics in result['metrics'].values():
+        sweep = metrics['thresholds']
+        assert sweep['0.55'] == dict(top1=1, top5=1, empty=0, hits_without_source=2)
+        assert sweep['0.65'] == dict(top1=1, top5=1, empty=0, hits_without_source=1)
+        assert sweep['0.75'] == {key: metrics[key] for key in sweep['0.75']}
+
+    # All candidates tie at exactly 0.55. The source is fourth in input order.
+    mapping.update({'other': [1, 0], 'أين؟': [.55, (1 - .55**2)**.5],
+                    'where?': [.55, (1 - .55**2)**.5]})
+    report = evaluate_cached(corpus(), lambda texts: [mapping[t] for t in texts], diagnostics=True)
+    sweep = report['metrics']['ar->en']['thresholds']
+    assert sweep['0.55'] == dict(top1=0, top5=2, empty=0, hits_without_source=2)
+    assert sweep['0.65'] == dict(top1=0, top5=0, empty=2, hits_without_source=0)
+
+
+def test_sweep_rejects_drift_from_production_ranker(monkeypatch):
+    monkeypatch.setattr(semantic_memory, 'rank_semantic_notes', lambda *args, **kwargs: [])
+    with pytest.raises(ValueError, match='diverged'):
+        evaluate_cached(corpus(), lambda texts: [[1, 0] for _ in texts], diagnostics=True)

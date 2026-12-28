@@ -1447,3 +1447,8 @@ Base 81fbf5ed419f3a349acacaf71f1091755eb7ca80. Chromium and multilingual jobs pa
 
 On 28150885b673fc52b50a30e90e4d98c347669a4d Android run 52377368626 logged twelve passing interactions. Windows run 52377368710 passed build, reinstall, migration and Chromium. The retrieval job skipped actual measurement. The same distinction applies to earlier file-only changes including fc6eb1a. Pillow CVE-2026-137940 failed the dependency audit and three subsequent checks were skipped.
 Local actionlint 1.7.12 and git diff --check passed. 35 passed, zero skipped or failed using python -m pytest -q tests/test_cleanup_workflow_runs.py tests/test_windows_upgrade_probe.py tests/test_packaging_branding_v143.py tests/test_text_first_v300.py.
+
+## 2026-12-28 — XQuAD threshold sensitivity
+
+Main b192da8f7bff8080fc35db7c9fec786c3c17c78f passed Android run 52380141398. In Windows run 52380141365, retrieval job 162018279015 logged nine directions. Build, reinstall, upgrade, Chromium, Bandit, compilation and actionlint passed. Dependency audit failed on Pillow CVE-2026-137940.
+Linux with tools/requirements-xquad.txt and PYTHONPATH=src:. ran python -m pytest -q tests/test_xquad*.py tests/test_qrcd*.py (90 passed, zero failed or skipped). python -m tools.evaluate_minilm --download-public verified pinned public inputs and computed 36 direction/cutoff combinations. Results in XQUAD_MEMORY.md.

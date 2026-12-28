@@ -66,3 +66,21 @@ Each row contains 536 cases. Raw Top-1 counts correct nearest passages before ap
 | es → es | 466 | 121 | 121 | 411 | 0.225746 | 8 |
 
 Arabic to Arabic falls from 451 correct nearest passages to 103 retained first hits. Lexical retrieval found 459. Arabic to English shows 425 nearest hits and 47 retained hits against 43 lexical hits. Keep the shipped threshold unchanged pending calibration with separate development and held-out queries, including human-judged no-match examples. This experiment covers neither live generation nor memory consent flows.
+
+## Threshold sensitivity on 2026-12-28
+
+Local CPU run on AMD EPYC 9V74 with the pinned model, 536 questions per direction. Each cell gives top-1 hits / queries returning any candidate after source removal. The latter can include relevant alternatives. Each threshold uses the same cached vectors with an inclusive cutoff and stable ties. The evaluator checks the four aggregate counts at 0.75 against the application ranker and aborts on disagreement. The JSON report also includes top-5 and empty counts for each cutoff.
+
+| Direction | 0.45 | 0.55 | 0.65 | 0.75 |
+|---|---:|---:|---:|---:|
+| ar → ar | 412 / 300 | 341 / 152 | 229 / 56 | 103 / 8 |
+| ar → en | 333 / 200 | 220 / 90 | 133 / 24 | 47 / 2 |
+| ar → es | 344 / 234 | 241 / 109 | 139 / 27 | 51 / 2 |
+| en → ar | 409 / 262 | 302 / 120 | 176 / 41 | 56 / 4 |
+| en → en | 449 / 255 | 391 / 147 | 287 / 60 | 129 / 11 |
+| en → es | 441 / 270 | 370 / 148 | 244 / 45 | 86 / 5 |
+| es → ar | 390 / 283 | 312 / 144 | 183 / 47 | 62 / 4 |
+| es → en | 421 / 261 | 349 / 141 | 241 / 49 | 89 / 7 |
+| es → es | 434 / 285 | 371 / 158 | 267 / 56 | 121 / 8 |
+
+Moving Arabic retrieval from 0.75 to 0.55 recovered 238 first hits while 144 more queries returned a passage after source removal. Keep the production setting unchanged until independently judged examples include genuine no-match cases. This probe evaluates retrieval only.

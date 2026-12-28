@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-28 — XQuAD threshold sensitivity
+
+Base main b192da8f7bff8080fc35db7c9fec786c3c17c78f. Nine directions ran on GitHub, independent static checks passed and the Pillow audit failed. tools/xquad_cached.py now reports four cutoffs per direction. See XQUAD_MEMORY.md for local results and tests/test_xquad_cached.py for tie and drift checks. No production threshold change. Next confirm the hosted sweep including Arabic, then assess remaining acceptance work. Physical devices, live providers and independent F3 review remain open.
+
 ## 2026-12-28 — CI evidence and independent checks
 
 Base main 28150885b673fc52b50a30e90e4d98c347669a4d passed twelve Android interactions including interruption and retry. Windows build, reinstall, upgrade and Chromium passed. Retrieval measurements were skipped. The Windows workflow now reports skips, evaluates workflow and dependency changes and keeps static checks running after an audit failure. 35 focused tests and actionlint passed. Next verify the nine retrieval directions and individual checks on GitHub. Pillow, independent F3 review and physical devices remain open.

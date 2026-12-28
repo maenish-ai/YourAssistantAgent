@@ -43,6 +43,8 @@ def evaluate_cached(datasets, encode, *, diagnostics=False):
             for source, rows in questions.items():
                 for target, notes in passages.items():
                     raw_top1 = other_hits = 0
+                    sweep = {cutoff: dict(top1=0, top5=0, empty=0, hits_without_source=0)
+                             for cutoff in (0.45, 0.55, 0.65, 0.75)}
                     for key in keys:
                         index, query = rows[key]
                         start = index // 20 * 20
@@ -52,9 +54,21 @@ def evaluate_cached(datasets, encode, *, diagnostics=False):
                         def cosine(note):
                             return math.fsum(a * b for a, b in zip(vector, cache[note['content']]))
 
-                        raw_top1 += max(group, key=cosine)['id'] == index
+                        # Stable sorting preserves the application's input-order tie break.
+                        ranked = sorted(((cosine(note), note['id']) for note in group if note['content']),
+                                        key=lambda pair: -pair[0])
+                        raw_top1 += ranked[0][1] == index
+                        for cutoff, counts in sweep.items():
+                            accepted = [uid for score, uid in ranked if score >= cutoff]
+                            counts['top1'] += accepted[:1] == [index]
+                            counts['top5'] += index in accepted[:5]
+                            counts['empty'] += not accepted
+                            counts['hits_without_source'] += any(uid != index for uid in accepted)
                         others = [note for note in group if note['id'] != index]
                         other_hits += bool(semantic_memory.rank_semantic_notes(query, others))
-                    report['metrics'][f'{source}->{target}'].update(
-                        raw_top1=raw_top1, hits_without_source=other_hits)
+                    metrics = report['metrics'][f'{source}->{target}']
+                    metrics.update(raw_top1=raw_top1, hits_without_source=other_hits)
+                    if any(metrics[name] != count for name, count in sweep[0.75].items()):
+                        raise ValueError('Threshold diagnostics diverged from production ranking')
+                    metrics['thresholds'] = {str(cutoff): counts for cutoff, counts in sweep.items()}
         return report

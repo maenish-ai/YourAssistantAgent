@@ -18,7 +18,6 @@ import re
 import secrets
 import socket
 import ssl
-import stat
 import sys
 import threading
 import time
@@ -32,13 +31,6 @@ MAX_EVENTS_RESPONSE_BYTES = 1024 * 1024
 _REQUEST_ID = re.compile(r'^[A-Za-z0-9_-]{8,128}$')
 _NONCE = re.compile(r'^[A-Za-z0-9_-]{8,100}$')
 _TOKEN = re.compile(r'^[A-Za-z0-9_-]{32,128}$')
-
-
-def _download_identity(metadata):
-    from .files import FileError, _file_identity
-    if not stat.S_ISREG(metadata.st_mode):
-        raise FileError('اختر ملفًا عاديًا للتنزيل.')
-    return (*_file_identity(metadata), metadata.st_ctime_ns)
 
 
 class MobileServerError(RuntimeError):
@@ -414,7 +406,7 @@ class MobileServer:
                         relative = query.get('path', [''])[0]
                         if parsed.path == '/v1/files':
                             return self._send(200, companion.handler.files.listing(relative))
-                        from .files import MAX_TRANSFER
+                        from .files import MAX_TRANSFER, _download_identity
                         path = companion.handler.files.resolve(relative, file=True)
                         signature = _download_identity(path.stat(follow_symlinks=False))
                         flags = (os.O_RDONLY | getattr(os, 'O_BINARY', 0) |

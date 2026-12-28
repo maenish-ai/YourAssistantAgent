@@ -17,7 +17,7 @@ import time
 from urllib.parse import urlsplit,parse_qs
 import requests
 from .relay_protocol import RelayKeys,origin,b64,unb64
-from .files import MAX_TRANSFER
+from .files import MAX_TRANSFER, _download_identity
 from ..storage.encrypted_sqlite import (
     get_encrypted_store_with_key, is_encrypted_database, release_encrypted_store,
 )
@@ -312,7 +312,7 @@ class RelayBridge:
             if (isinstance(size,bool) or not isinstance(size,int) or not 0<=size<=cap or
                 not ((audio and mime=='audio/mp4') or (path=='/v1/uploads' and mime=='application/zip') or (path.startswith('/v1/files/upload?') and mime=='application/octet-stream'))):raise ValueError('invalid_file_transfer')
             if path.startswith('/v1/files/upload?'):
-                self.server.handler.check_desktop()
+                self.server._check_file_transfer()
                 query=parse_qs(urlsplit(path).query,keep_blank_values=True)
                 if set(query)!={'folder','name'} or any(len(v)!=1 for v in query.values()):raise ValueError('invalid_file_target')
                 directory=self.server.handler.files.resolve(query['folder'][0])
@@ -323,18 +323,41 @@ class RelayBridge:
             self.transfers[transfer]={'kind':'upload','file':handle,'path':Path(handle.name),'api_path':path,'mime':mime,'size':size,'offset':0,'last':time.monotonic(),'hash':hashlib.sha256()}
             return {'transfer':transfer,'chunk_size':CHUNK}
         if op=='download_start':
-            self.server.handler.check_desktop()
+            self.server._check_file_transfer()
             if len(self.transfers)>=4:raise ValueError('too_many_file_transfers')
-            path=self.server.handler.files.resolve(args.get('path',''),file=True)
-            handle=path.open('rb');size=os.fstat(handle.fileno()).st_size
-            if size>MAX_TRANSFER:handle.close();raise ValueError('file_exceeds_256_MiB')
-            transfer=secrets.token_urlsafe(18)
-            self.transfers[transfer]={'kind':'download','file':handle,'size':size,'offset':0,'last':time.monotonic(),'hash':hashlib.sha256()}
+            relative = args.get('path', '')
+            path = self.server.handler.files.resolve(relative, file=True)
+            signature = _download_identity(path.stat(follow_symlinks=False))
+            flags = (os.O_RDONLY | getattr(os, 'O_BINARY', 0) |
+                     getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+            handle = os.fdopen(os.open(path, flags), 'rb')
+            try:
+                opened = os.fstat(handle.fileno())
+                if _download_identity(opened) != signature:
+                    raise ValueError('file_changed_during_download')
+                size = opened.st_size
+                if size > MAX_TRANSFER:
+                    raise ValueError('file_exceeds_256_MiB')
+                transfer = secrets.token_urlsafe(18)
+                self.transfers[transfer] = {
+                    'kind': 'download', 'file': handle, 'size': size, 'offset': 0,
+                    'last': time.monotonic(), 'hash': hashlib.sha256(),
+                    'relative': relative, 'path': path, 'signature': signature,
+                }
+            except Exception:
+                handle.close()
+                raise
             return {'transfer':transfer,'size':size,'chunk_size':CHUNK}
         transfer=args.get('transfer');item=self.transfers.get(transfer)
         if not item:raise ValueError('transfer_expired')
         item['last']=time.monotonic()
         if op=='transfer_cancel':self._discard(transfer);return {'cancelled':True}
+        if item['kind'] == 'download' or item['api_path'].startswith('/v1/files/upload?'):
+            try:
+                self.server._check_file_transfer()
+            except Exception:
+                self._discard(transfer)
+                raise
         if op=='upload_chunk' and item['kind']=='upload':
             block=unb64(args.get('data',''))
             if args.get('offset')!=item['offset'] or not 0<len(block)<=CHUNK or item['offset']+len(block)>item['size']:raise ValueError('invalid_file_chunk')
@@ -348,10 +371,20 @@ class RelayBridge:
                     return self._api(identifier,'POST',item['api_path'],file=source,mime=item['mime'])
             finally:self._discard(transfer)
         if op=='download_chunk' and item['kind']=='download':
-            self.server.handler.check_desktop()
-            if args.get('offset')!=item['offset']:raise ValueError('invalid_file_offset')
-            block=item['file'].read(min(CHUNK,item['size']-item['offset']))
-            if not block and item['offset']<item['size']:self._discard(transfer);raise ValueError('file_changed_during_download')
+            if args.get('offset') != item['offset']:
+                raise ValueError('invalid_file_offset')
+            try:
+                count = min(CHUNK, item['size'] - item['offset'])
+                block = item['file'].read(count)
+                current = self.server.handler.files.resolve(item['relative'], file=True)
+                if (len(block) != count or current != item['path']
+                        or _download_identity(os.fstat(item['file'].fileno())) != item['signature']
+                        or _download_identity(current.stat(follow_symlinks=False)) != item['signature']):
+                    raise ValueError('file_changed_during_download')
+                self.server._check_file_transfer()
+            except Exception:
+                self._discard(transfer)
+                raise
             offset=item['offset'];item['offset']+=len(block);item['hash'].update(block)
             done=item['offset']==item['size'];result={'offset':offset,'data':b64(block),'done':done}
             if done:result['sha256']=item['hash'].hexdigest();self._discard(transfer)

@@ -56,6 +56,12 @@ def _file_identity(metadata):
     return (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns)
 
 
+def _download_identity(metadata):
+    if not stat.S_ISREG(metadata.st_mode):
+        raise FileError('اختر ملفًا عاديًا للتنزيل.')
+    return (*_file_identity(metadata), metadata.st_ctime_ns)
+
+
 def _is_windows_device_name(component):
     return component.split('.', 1)[0].rstrip(' ').upper() in _WINDOWS_DEVICE_NAMES
 

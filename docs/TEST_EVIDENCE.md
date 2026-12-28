@@ -1429,3 +1429,12 @@ PR #49 merged into main 70062d8f0352970fc88366d0cb90e450ff64be6e. No open PRs at
 
 Both cancellation cases failed before the change. Linux after the change: 42 passed, 0 failed, 0 skipped with
 `PYTHONPATH=src:. python -m pytest -q tests/test_direct_download_consistency.py tests/test_mobile_server.py tests/test_android_download_fixture.py tests/test_android_instrumentation.py`.
+
+## 2026-12-28 — Direct file transfer verification and relay regression cases
+
+Base fc6eb1a4b65f13488e624931bf381936092726e1 on main. Linux ran 2662 tests successfully with 77 skipped. GitHub Android 52373202080 passed. Windows run 52373202009 passed build, reinstall, upgrade, Chromium and multilingual retrieval. Dependency audit failed on Pillow 13.0.0 (GHSA-rr9w-vmjp-9cg9). No fixed version listed on PyPI. Artifact metadata from GitHub, without independent download:
+- 18084286004 SHA256 f505a4854748152c301f738d3eb06b9584fe2180b8ad66434a02700830ba83a5
+- 18083825298 SHA256 8b9897bb1489fd5ba12cb92848e5c79956086af122e66d4087f3f6b4b87502f3
+
+The local relay fixture uses an HTTP broker on loopback. Before the change, five of six new cases failed. Truncation already stopped transfer. Append, equal-length rewrite and revocation during upload, finish or download required fixes.
+After the change 361 passed, 0 failed and 0 skipped with `HOME=$(mktemp -d) PYTHONPATH=src:. python -m pytest -q tests/test_{remote*,android*,mobile*,direct*,relay*}.py`. Python compilation and git diff --check passed.

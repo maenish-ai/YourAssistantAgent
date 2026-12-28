@@ -568,3 +568,53 @@ def test_relay_draft_review_returns_only_new_frame(relay):
     assert response['status'] == 200
     assert json.loads(unb64(response['body'])) == {'frame_id': 'fresh', 'draft_ready': True}
     assert calls == ['access']
+
+
+@pytest.mark.parametrize('operation', ['upload_chunk', 'upload_finish', 'download_chunk'])
+def test_revoked_file_transfer_discards_relay_state(relay, operation):
+    path = relay.folder / 'revoked.bin'
+    if operation == 'download_chunk':
+        path.write_bytes(b'abc')
+        start, _ = relay.rpc('download_start', {'path': path.name})
+        args = {'offset': 0}
+    else:
+        start, _ = relay.rpc('upload_start', {
+            'path': '/v1/files/upload?folder=&name=revoked.bin',
+            'mime': 'application/octet-stream', 'size': 3})
+        args = {'offset': 0, 'data': b64(b'abc')}
+        if operation == 'upload_finish':
+            relay.rpc('upload_chunk', dict(args, transfer=start['transfer']))
+            args = {'sha256': hashlib.sha256(b'abc').hexdigest()}
+    args['transfer'] = start['transfer']
+    relay.handler.enabled = False
+    denied, _ = relay.rpc(operation, args)
+    assert not denied['ok']
+    assert not relay.bridge.transfers
+    assert not list(relay.bridge.root.glob('relay-upload-*'))
+    relay.handler.enabled = True
+    retry, _ = relay.rpc(operation, args)
+    assert not retry['ok']
+    if operation != 'download_chunk':
+        assert not path.exists()
+
+
+@pytest.mark.parametrize('change', ['append', 'rewrite', 'truncate'])
+def test_relay_download_rejects_change_between_blocks(relay, change):
+    path = relay.folder / 'changing.bin'
+    path.write_bytes(b'a' * (CHUNK + 4))
+    start, _ = relay.rpc('download_start', {'path': path.name})
+    first, _ = relay.rpc('download_chunk', {'transfer': start['transfer'], 'offset': 0})
+    assert not first['done']
+    if change == 'append':
+        with path.open('ab') as stream:
+            stream.write(b'extra')
+    elif change == 'rewrite':
+        import os
+        before = path.stat()
+        path.write_bytes(b'b' * before.st_size)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 10_000_000_000))
+    else:
+        path.write_bytes(b'')
+    result, _ = relay.rpc('download_chunk', {'transfer': start['transfer'], 'offset': CHUNK})
+    assert not result['ok'] and 'data' not in result and 'sha256' not in result
+    assert not relay.bridge.transfers

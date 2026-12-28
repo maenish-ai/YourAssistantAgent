@@ -1442,3 +1442,8 @@ After the change 361 passed, 0 failed and 0 skipped with `HOME=$(mktemp -d) PYTH
 ## 2026-12-28 — Interrupted Android HTTPS downloads
 
 Base 81fbf5ed419f3a349acacaf71f1091755eb7ca80. Chromium and multilingual jobs passed, dependency audit failed, and Windows and Android builds were pending at checkpoint. Linux verified that the synthetic TLS endpoint delivers exactly 65536 bytes before EOF and the next normal request succeeds. The twelfth required Android interaction checks client progress, an unopened destination and retry. Physical document providers remain unverified.
+
+## 2026-12-28 — CI verification scope
+
+On 28150885b673fc52b50a30e90e4d98c347669a4d Android run 52377368626 logged twelve passing interactions. Windows run 52377368710 passed build, reinstall, migration and Chromium. The retrieval job skipped actual measurement. The same distinction applies to earlier file-only changes including fc6eb1a. Pillow CVE-2026-137940 failed the dependency audit and three subsequent checks were skipped.
+Local actionlint 1.7.12 and git diff --check passed. 35 passed, zero skipped or failed using python -m pytest -q tests/test_cleanup_workflow_runs.py tests/test_windows_upgrade_probe.py tests/test_packaging_branding_v143.py tests/test_text_first_v300.py.

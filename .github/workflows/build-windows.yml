@@ -34,8 +34,10 @@ jobs:
       - name: Check retrieval changes
         id: changes
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- tools/*xquad* tools/*qrcd* tools/evaluate_minilm.py tests/test_xquad* tests/test_qrcd* src/yaa_lite/agent/{memory_consent,semantic_memory}.py; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- .github/workflows/build-windows.yml tools/requirements-xquad.txt tools/*xquad* tools/*qrcd* tools/evaluate_minilm.py tests/test_xquad* tests/test_qrcd* src/yaa_lite/agent/{memory_consent,semantic_memory}.py; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Multilingual retrieval skipped because evaluation inputs did not change.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/setup-python@v7
         if: steps.changes.outputs.run == 'true'
@@ -354,16 +356,20 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install audit tools
+        id: audit_tools
         run: python -m pip install --disable-pip-version-check pip-audit bandit
       - name: Install project and Android build-time dependencies
         run: python -m pip install -r requirements-dev.txt 'onnx==1.22.0'
       - name: Audit installed Python dependency tree
         run: pip-audit --strict
       - name: Scan high-severity, high-confidence Python findings
+        if: ${{ !cancelled() && steps.audit_tools.outcome == 'success' }}
         run: bandit -r src/yaa_lite relay_server -lll -iii
       - name: Compile Python modules
+        if: ${{ !cancelled() && steps.audit_tools.outcome == 'success' }}
         run: python -m compileall -q src relay_server
       - name: Validate GitHub Actions workflows
+        if: ${{ !cancelled() && steps.audit_tools.outcome == 'success' }}
         run: go run github.com/rhysd/actionlint/cmd/actionlint@latest -color
 
   chromium_bridge:

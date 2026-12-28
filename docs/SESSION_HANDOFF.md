@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-28 — CI evidence and independent checks
+
+Base main 28150885b673fc52b50a30e90e4d98c347669a4d passed twelve Android interactions including interruption and retry. Windows build, reinstall, upgrade and Chromium passed. Retrieval measurements were skipped. The Windows workflow now reports skips, evaluates workflow and dependency changes and keeps static checks running after an audit failure. 35 focused tests and actionlint passed. Next verify the nine retrieval directions and individual checks on GitHub. Pillow, independent F3 review and physical devices remain open.
+
 ## 2026-12-28 — Interrupted Android HTTPS downloads
 
 Based on main 81fbf5ed419f3a349acacaf71f1091755eb7ca80. ApiClient now describes interruption before saving. CompanionDownloadTest and the Python fixture exercise an interrupted transfer and successful retry. The instrumentation verifier requires all twelve named interactions. Linux passed 16 tests in tests/test_android_download_fixture.py and tests/test_android_instrumentation.py. Next verify the new API 35 interaction on GitHub. Physical document providers, external relay, independent F3 review and the Pillow audit remain open.

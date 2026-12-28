@@ -1,13 +1,13 @@
 # SESSION HANDOFF — authoritative cross-chat state
 
-**Last verified:** 2026-12-17 (UTC)
+**Last verified:** 2026-12-28 (UTC)
 **Repository:** `maenish-ai/YourAssistantAgent`  
-**Development branch:** `codex/cognitive-development`  
+**Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
-## Direct download cancellation — local main based on 70062d8
 
-PR #49 merged. Windows and Android passed on that base. mobile.py now checks shutdown and desktop sharing before each download write. test_direct_download_consistency.py verifies interruption after one block. 42 focused tests passed locally. Owner requested incremental main updates. GitHub authentication unavailable. Next verify publication and CI on the changed commit. Physical devices, LAN, live providers and independent F3 review remain open.
+## 2026-12-28 — Direct Android file transfers
 
+PR #49 merged. Windows and Android passed on 70062d8. Download cancellation reached main at 8dfc88c1be395c27d816bc7bddae6a26b1107e76 via GitHub. Tests in test_direct_download_consistency.py verify interruption after one block. The follow-up in mobile.py rechecks consent during upload and before enqueue, including empty files. test_remote_computer.py verifies staging cleanup and no job on cancellation. Both new cases previously returned 202. Linux passed 72 tests with zero failures or skips using the command in TEST_EVIDENCE.md plus tests/test_remote_computer.py. Next check Windows and Android runs on the upload commit, then validate cancellation with physical document providers. Physical devices, LAN, live providers and independent F3 review remain open.
 
 ## 2026-12-17 — Staged Android downloads
 

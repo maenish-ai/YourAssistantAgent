@@ -84,6 +84,11 @@ class MobileServer:
         self._audio_worker=None
         self._last_seen = 0.0
 
+    def _check_file_transfer(self):
+        if self._stopping.is_set():
+            raise MobileServerError('File transfer stopped')
+        self.handler.check_desktop()
+
     def audio_playback_allowed(self):
         """Recheck desktop consent during playback, including the final write."""
         if self._stopping.is_set():
@@ -444,9 +449,7 @@ class MobileServer:
                                             or _download_identity(current.stat(follow_symlinks=False)) != signature):
                                         return
                                 # Stop an in-flight transfer when the owner disables sharing.
-                                if companion._stopping.is_set():
-                                    return
-                                companion.handler.check_desktop()
+                                companion._check_file_transfer()
                                 self.wfile.write(chunk)
                         return
                     except (BrokenPipeError, ConnectionResetError):
@@ -582,9 +585,14 @@ class MobileServer:
                                 block = self.rfile.read(min(65536, remaining))
                                 if not block:
                                     raise ValueError()
+                                if is_file:
+                                    companion._check_file_transfer()
                                 output.write(block)
                                 digest.update(block)
                                 remaining -= len(block)
+                        if is_file:
+                            # Also covers empty files and revocation during the final write.
+                            companion._check_file_transfer()
                         if is_upload and not zipfile.is_zipfile(uploaded):
                             raise ValueError()
                         if is_audio:

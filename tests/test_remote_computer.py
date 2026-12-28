@@ -399,3 +399,24 @@ def test_window_inventory_recheck_preserves_previously_observed_target(desktop, 
     assert len(control.list_windows(refresh_targets=False)['windows']) == 1
     assert control._window_entry(previous)[0] is window
     assert not events
+
+
+@pytest.mark.parametrize('length', [0, 65537])
+def test_upload_revocation_discards_staging_before_enqueue(computer_server, monkeypatch, length):
+    request, handler, server, _, folder = computer_server
+    checks = []
+    original = handler.check_desktop
+
+    def revoke():
+        original()
+        checks.append(True)
+        if len(checks) > 1:
+            raise RuntimeError('Sharing disabled')
+
+    monkeypatch.setattr(handler, 'check_desktop', revoke)
+    status, _ = request('/v1/files/upload?folder=&name=cancelled.bin',
+                        b'x' * length, 'application/octet-stream')
+    assert status == 400
+    assert not list(server.inbox.glob('*.bin'))
+    assert not (folder / 'cancelled.bin').exists()
+    assert not server._requests

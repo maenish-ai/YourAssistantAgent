@@ -263,7 +263,7 @@ final class ApiClient {
             }
             if (received != expected) throw new ApiException("التنزيل غير مكتمل. أعد المحاولة.");
         } catch (ApiException e) { throw e; }
-        catch (Exception e) { throw new ApiException("تعذر نقل الملف إلى الهاتف؛ قد يوجد ملف جزئي في المكان الذي اخترته."); }
+        catch (Exception e) { throw new ApiException("انقطع تنزيل الملف قبل حفظه. تحقّق من الاتصال وأعد المحاولة."); }
         finally { if (connection != null) { active.compareAndSet(connection,null); connection.disconnect(); } }
     }
 

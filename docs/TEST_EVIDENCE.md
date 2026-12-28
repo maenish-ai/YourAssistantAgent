@@ -1438,3 +1438,7 @@ Base fc6eb1a4b65f13488e624931bf381936092726e1 on main. Linux ran 2662 tests succ
 
 The local relay fixture uses an HTTP broker on loopback. Before the change, five of six new cases failed. Truncation already stopped transfer. Append, equal-length rewrite and revocation during upload, finish or download required fixes.
 After the change 361 passed, 0 failed and 0 skipped with `HOME=$(mktemp -d) PYTHONPATH=src:. python -m pytest -q tests/test_{remote*,android*,mobile*,direct*,relay*}.py`. Python compilation and git diff --check passed.
+
+## 2026-12-28 — Interrupted Android HTTPS downloads
+
+Base 81fbf5ed419f3a349acacaf71f1091755eb7ca80. Chromium and multilingual jobs passed, dependency audit failed, and Windows and Android builds were pending at checkpoint. Linux verified that the synthetic TLS endpoint delivers exactly 65536 bytes before EOF and the next normal request succeeds. The twelfth required Android interaction checks client progress, an unopened destination and retry. Physical document providers remain unverified.

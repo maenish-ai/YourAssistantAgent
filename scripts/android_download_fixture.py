@@ -3,7 +3,7 @@ from pathlib import Path
 import secrets
 import signal
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, local
 
 from yaa_lite.remote.files import RemoteFiles
 from yaa_lite.remote.home import tls_context
@@ -21,6 +21,19 @@ class DownloadServer(MobileServer):
 
 
 class DownloadFiles(RemoteFiles):
+    def __init__(self, share):
+        super().__init__(share)
+        self.request = local()
+
+    def resolve(self, relative="", *, file=False):
+        # A dedicated alias exercises a real short HTTPS response. Each request
+        # runs on its own thread so normal downloads remain independent.
+        if file and relative == "interrupted.bin":
+            if not hasattr(self.request, "remaining"):
+                self.request.remaining = 1
+            relative = NAME
+        return super().resolve(relative, file=file)
+
     def listing(self, relative=""):
         return {**super().listing(relative), "can_upload": False}
 
@@ -30,8 +43,11 @@ class SyntheticHandler:
         self.files = DownloadFiles(share)
 
     def check_desktop(self):
-        # MobileServer requires this guard for its read-only listing and download routes.
-        pass
+        state = self.files.request
+        if hasattr(state, "remaining"):
+            if not state.remaining:
+                raise PermissionError("Synthetic sharing revoked")
+            state.remaining -= 1
 
     def capabilities(self):
         return dict.fromkeys((

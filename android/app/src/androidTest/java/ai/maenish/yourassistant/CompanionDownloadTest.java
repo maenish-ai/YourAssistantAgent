@@ -15,14 +15,46 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class CompanionDownloadTest {
-    @Test
-    public void downloadMatchesListedFile() throws Exception {
+    private ApiClient fixtureClient() throws Exception {
         String pin = InstrumentationRegistry.getArguments().getString("yaaDownloadFingerprint");
         assertTrue("Missing fixture pin", pin != null && pin.matches("[0-9a-fA-F]{64}"));
         HomeProfile profile = new HomeProfile(new JSONObject().put("cert_sha256", pin)
                 .put("urls", new JSONArray().put("https://127.0.0.1:18448")));
         String token = new String(new char[43]).replace('\0', 'F');
-        ApiClient client = new ApiClient(profile.encode(), token);
+        return new ApiClient(profile.encode(), token);
+    }
+
+    @Test
+    public void interruptedDownloadKeepsDestinationClosed() throws Exception {
+        ApiClient client = fixtureClient();
+        try {
+            long size = client.files("").getJSONArray("entries").getJSONObject(0).getLong("size");
+            long[] received = {0};
+            boolean[] opened = {false};
+            client.progress((done, total) -> received[0] = done);
+            try {
+                StagedDownload.save(androidx.test.core.app.ApplicationProvider.getApplicationContext().getCacheDir(),
+                        size, output -> client.downloadFile("interrupted.bin", output),
+                        () -> {
+                            opened[0] = true;
+                            return new ByteArrayOutputStream();
+                        }, () -> false);
+                fail("Truncated download unexpectedly succeeded");
+            } catch (ApiClient.ApiException expected) {
+                assertTrue("No partial payload received", received[0] > 0 && received[0] < size);
+                assertFalse("Destination opened during failed transfer", opened[0]);
+            }
+            ByteArrayOutputStream retry = new ByteArrayOutputStream();
+            client.downloadFile("تقرير + notes.txt", retry);
+            assertEquals(size, retry.size());
+        } finally {
+            client.close();
+        }
+    }
+
+    @Test
+    public void downloadMatchesListedFile() throws Exception {
+        ApiClient client = fixtureClient();
         try {
             JSONArray entries = client.files("").getJSONArray("entries");
             assertEquals(1, entries.length());

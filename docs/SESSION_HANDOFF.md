@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-28 — Interrupted Android HTTPS downloads
+
+Based on main 81fbf5ed419f3a349acacaf71f1091755eb7ca80. ApiClient now describes interruption before saving. CompanionDownloadTest and the Python fixture exercise an interrupted transfer and successful retry. The instrumentation verifier requires all twelve named interactions. Linux passed 16 tests in tests/test_android_download_fixture.py and tests/test_android_instrumentation.py. Next verify the new API 35 interaction on GitHub. Physical document providers, external relay, independent F3 review and the Pillow audit remain open.
+
 ## 2026-12-28 — Relay file transfers
 
 Base main fc6eb1a4b65f13488e624931bf381936092726e1. No open PRs. Android and Windows builds passed on base, dependency audit remains blocked by Pillow GHSA-rr9w-vmjp-9cg9. relay_bridge.py discards transfers on revoked sharing and checks source identity for every block using the same helper in files.py as mobile.py. tests/test_relay.py covers cancellation and mutation. 361 local tests passed. Next verify hosted Android and Windows checks, then test interruption on an external relay with a physical phone. Independent F3 review and physical acceptance remain open.

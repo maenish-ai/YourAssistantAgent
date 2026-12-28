@@ -72,3 +72,13 @@ def test_download_fixture_rejects_upload(request_fixture):
     status, _, body = request_fixture('/v1/files/upload?folder=&name=extra.txt', upload=b'synthetic')
     assert status == 403 and json.loads(body)['error'] == 'read_only_fixture'
     assert len(json.loads(request_fixture('/v1/files?path=')[2])['entries']) == 1
+
+
+def test_interrupted_tls_download_stops_after_first_block_and_allows_retry(request_fixture):
+    from scripts.android_download_fixture import CONTENT, NAME
+
+    prefix = '/v1/files/download?path='
+    with pytest.raises(http.client.IncompleteRead) as error:
+        request_fixture(prefix + 'interrupted.bin')
+    assert error.value.partial == CONTENT[:65536]
+    assert request_fixture(prefix + quote_plus(NAME))[2] == CONTENT

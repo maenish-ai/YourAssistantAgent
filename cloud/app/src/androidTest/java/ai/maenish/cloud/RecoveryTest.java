@@ -55,7 +55,9 @@ public class RecoveryTest {
             assertTrue(reply[0], reply[0].contains("باريس"));
             app.onActivity(a -> {
                 assertTrue(a.result.getText().toString().contains("☐ خبز"));
-                a.prompt.setText("ما الطعام المذكور في القائمة السابقة؟");
+                assertEquals(2, a.choices.getCount());
+                a.choices.setSelection(1);
+                a.prompt.setText("ما اسم المدينة التي ذكرتها في الإجابة السابقة؟");
                 a.follow.performClick();
                 assertFalse(a.follow.isEnabled());
             });
@@ -64,7 +66,7 @@ public class RecoveryTest {
                 if (!reply[0].isEmpty()) break;
                 Thread.sleep(500);
             }
-            assertTrue(reply[0], reply[0].substring(reply[0].lastIndexOf("•") + 1).contains("خبز"));
+            assertTrue(reply[0], reply[0].substring(reply[0].lastIndexOf("•") + 1).contains("باريس"));
             app.onActivity(a -> {
                 a.host.setText("https://example.org");
                 assertFalse(a.follow.isEnabled());
@@ -81,7 +83,7 @@ public class RecoveryTest {
                 if (!restored[0].isEmpty()) break;
                 Thread.sleep(500);
             }
-            assertTrue(restored[0].contains("ما الطعام المذكور"));
+            assertTrue(restored[0].contains("ما اسم المدينة"));
             assertTrue(restored[0].contains("باريس"));
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             MainActivity.writeText(out, restored[0]);

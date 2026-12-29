@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.8")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.9")]
 
 class Job {
     public string host, token, id, prompt, result, parent;
@@ -21,9 +21,11 @@ class Job {
 }
 
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.8";
+    const string VersionLabel = "0.1.0-alpha.9";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
+    readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
+    string[] targets = new string[0];
     readonly Button export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
@@ -40,13 +42,13 @@ class Assistant : Form {
         ForeColor = Color.FromArgb(16,63,67);
         RightToLeft = RightToLeft.Yes;
         Padding = new Padding(22);
-        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=14 };
+        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=15 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,follow,restore,sync,demo,export,status };
-        int[] heights = {48,30,36,30,36,0,72,46,42,42,42,42,42,46};
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,choices,follow,restore,sync,demo,export,status };
+        int[] heights = {48,30,36,30,36,0,60,42,36,42,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
             controls[i].Dock=DockStyle.Fill;
@@ -69,7 +71,8 @@ class Assistant : Form {
             }
         };
         send.Text="إرسال مستقل";
-        follow.Text="متابعة الرد الأخير";
+        follow.Text="متابعة الرد المختار";
+        follow.EnabledChanged += delegate { choices.Enabled=follow.Enabled; };
         follow.Enabled=false;
         token.TextChanged += delegate { follow.Enabled=false; };
         follow.Click += async delegate { await Run(false,false,true); };
@@ -125,7 +128,8 @@ class Assistant : Form {
                     var prior=Read();
                     if(!canFollow || prior.host!=job.host || prior.token!=job.token || prior.prompt!=null)
                         throw new IOException();
-                    job.parent=prior.id;
+                    if(choices.SelectedIndex<0 || targets[0]!=prior.id) throw new IOException();
+                    job.parent=targets[choices.SelectedIndex];
                 }
                 if(latest) { job.id="latest"; job.prompt=null; }
                 else { Save(job); prompt.Clear(); }
@@ -153,7 +157,20 @@ class Assistant : Form {
                         chat.Text=String.Join("\n\n",turns.Select(item=>item.Display()));
                         chat.SelectionStart=chat.TextLength;
                         chat.ScrollToCaret();
-                        if(code==200) { follow.Enabled=true; status.Text="وصل الرد"; return; }
+                        if(code==200) {
+                            reply.id=job.id;
+                            var eligible=turns.Reverse().Where(t=>t.result!=null && !String.IsNullOrEmpty(t.id)).ToArray();
+                            targets=eligible.Select(t=>Guid.ParseExact(t.id,"D").ToString()).ToArray();
+                            choices.Items.Clear();
+                            for(int n=0;n<eligible.Length;n++) {
+                                var label=eligible[n].prompt.Replace("\n"," ").Replace("\r"," ");
+                                choices.Items.Add((n==0?"الحالي": "سابق "+n)+" • "+label.Substring(0,Math.Min(60,label.Length)));
+                            }
+                            choices.SelectedIndex=0;
+                            follow.Enabled=true;
+                            status.Text="وصل الرد";
+                            return;
+                        }
                         status.Text="استلم الخادم طلبك…";
                     }
                 }
@@ -195,9 +212,10 @@ class Assistant : Form {
                     app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
                     await app.Run(false,true);
                     if(app.chat.Text.Contains("☐ خبز") && app.chat.Text.Contains("☐ حليب") && app.Read().id=="12345678-1234-1234-1234-123456789abc") {
+                        app.choices.SelectedIndex=1;
                         app.prompt.Text="ماذا في القائمة؟";
                         await app.Run(false,false,true);
-                        if(app.follow.Enabled && app.Read().parent=="12345678-1234-1234-1234-123456789abc"
+                        if(app.follow.Enabled && app.Read().parent=="12345678-1234-1234-1234-123456789abb"
                             && app.chat.Text.Contains("غير متصل")) exit=0;
                     }
                     app.Close();

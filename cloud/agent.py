@@ -78,13 +78,13 @@ def worker():
 
 def recent_history(db, key):
     """Return up to nine preceding jobs in chronological order within the client budget."""
-    rows = db.execute("""SELECT prompt,result FROM jobs
+    rows = db.execute("""SELECT prompt,result,id FROM jobs
                          WHERE rowid < (SELECT rowid FROM jobs WHERE id=?)
                          ORDER BY rowid DESC LIMIT 9""", (key,))
     history = []
     remaining = 48000
-    for prompt, result in rows:
-        entry = dict(prompt=prompt, result=result)
+    for prompt, result, identifier in rows:
+        entry = dict(prompt=prompt, result=result, id=identifier)
         size = len(json.dumps(entry, ensure_ascii=False).encode()) + 2
         if size > remaining:
             break

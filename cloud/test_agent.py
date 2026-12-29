@@ -103,7 +103,7 @@ class TestJobs(unittest.TestCase):
         self.assertIsNone(prior[-1]["result"])
         self.assertTrue(agent.process())
         anchored = self.call(key=f"{1:036x}", history=True)[1]
-        self.assertEqual(anchored["history"], [{"prompt":"قائمة 0","result":"☐ 0"}])
+        self.assertEqual(anchored["history"], [{"prompt":"قائمة 0","result":"☐ 0","id":"0"*36}])
 
     def test_follow_uses_selected_branch_only(self):
         a,b,c = ("a"*36, "b"*36, "c"*36)

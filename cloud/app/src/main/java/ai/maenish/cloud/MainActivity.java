@@ -16,6 +16,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class MainActivity extends Activity {
     EditText host, token, prompt;
     TextView result, status;
+    Spinner choices;
+    private final java.util.ArrayList<String> targets = new java.util.ArrayList<>();
     Button follow, send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
@@ -56,7 +58,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: حفظ النص الظاهر", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اختيار رد سابق للمتابعة", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -74,19 +76,22 @@ public class MainActivity extends Activity {
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
         retry = add(new Button(this), "استعادة آخر مهمة", 15, 0xff174943, 0xffd3eae6);
-        follow = add(new Button(this), "متابعة الرد الأخير", 16, 0xff174943, 0xffd3eae6);
-        follow.setEnabled(false);
+        choices = new Spinner(this);
+        panel.addView(choices, new LinearLayout.LayoutParams(-1, dp(52)));
+        choices.setEnabled(false);
+        follow = add(new Button(this), "متابعة الرد المختار", 16, 0xff174943, 0xffd3eae6);
+        setFollow(false);
         follow.setOnClickListener(v -> submit(false, true));
         token.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
-            public void onTextChanged(CharSequence s,int start,int before,int count) { follow.setEnabled(false); }
+            public void onTextChanged(CharSequence s,int start,int before,int count) { setFollow(false); }
             public void afterTextChanged(android.text.Editable s) {}
         });
         sync = add(new Button(this), "تحديث سجل الجهازين", 15, 0xff174943, 0xffd3eae6);
         sync.setOnClickListener(v -> submit(true, false));
         demo = add(new Button(this), "تجربة محلية • تحويل النص إلى قائمة", 15, 0xff174943, 0xffd3eae6);
         demo.setOnClickListener(v -> {
-            follow.setEnabled(false);
+            setFollow(false);
             String input = prompt.getText().toString().trim();
             if (input.isEmpty()) input = "خبز، حليب، تفاح";
             StringBuilder list = new StringBuilder();
@@ -137,6 +142,29 @@ public class MainActivity extends Activity {
             }
         });
     }
+    private void setFollow(boolean enabled) {
+        follow.setEnabled(enabled);
+        choices.setEnabled(enabled);
+    }
+    private void fillChoices(String current, JSONObject reply, org.json.JSONArray history) throws Exception {
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        targets.clear();
+        targets.add(current);
+        labels.add("الحالي • " + reply.getString("prompt"));
+        for (int i = history == null ? -1 : history.length()-1; i>=0; i--) {
+            JSONObject turn = history.getJSONObject(i);
+            if (turn.isNull("result") || turn.isNull("id")) continue;
+            String id = turn.getString("id");
+            if (!UUID.fromString(id).toString().equals(id)) throw new IOException();
+            labels.add("سابق " + targets.size() + " • " + turn.getString("prompt"));
+            targets.add(id);
+        }
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        choices.setAdapter(adapter);
+        choices.setSelection(0);
+        setFollow(true);
+    }
     private void restore() {
         try {
             if (store == null) store = new Store(this);
@@ -163,7 +191,8 @@ public class MainActivity extends Activity {
                 JSONObject prior = store.load();
                 if (!follow.isEnabled() || prior.has("prompt") || !base.equals(prior.getString("host"))
                         || !secret.equals(prior.getString("token"))) throw new IOException();
-                job.put("parent", prior.getString("id"));
+                if (!targets.get(0).equals(prior.getString("id"))) throw new IOException();
+                job.put("parent", targets.get(choices.getSelectedItemPosition()));
             }
             if (latest) {
                 job.put("id", "latest");
@@ -177,7 +206,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
     private void busy(boolean active) {
-        if (active) follow.setEnabled(false);
+        if (active) setFollow(false);
         sync.setEnabled(!active);
         demo.setEnabled(!active);
         send.setEnabled(!active);
@@ -215,7 +244,7 @@ public class MainActivity extends Activity {
                         result.setText(transcript.append("أنت • ").append(response.getString("prompt")));
                         if (!response.isNull("result")) {
                             result.append("\nالمساعد • " + response.getString("result"));
-                            follow.setEnabled(true);
+                            fillChoices(job.getString("id"), response, history);
                             status.setText("وصل الرد");
                             busy(false);
                         } else if (count < 100) {

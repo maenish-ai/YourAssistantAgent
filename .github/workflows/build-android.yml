@@ -69,12 +69,13 @@ jobs:
             grep -F 'OK (1 test)' "$RUNNER_TEMP/$method.log"
           done
           python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (3,)'
+          python3 -c 'import sqlite3; rows=sqlite3.connect("jobs.sqlite").execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall(); assert rows[2][1]==rows[0][0]'
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.8-debug
+          name: Cloud-0.1.0-alpha.9-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

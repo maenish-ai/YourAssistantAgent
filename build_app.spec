@@ -106,7 +106,9 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["PySide6", "numpy", "pandas", "matplotlib", "torch", "torchvision", "edge_tts", "piper"],
+    # Unused arithmetic evaluator and native extension (CVE-2026-137940).
+    # Keep the full dependency audit independent of frozen distribution policy.
+    excludes=["PIL.ImageMath", "PIL._imagingmath", "PySide6", "numpy", "pandas", "matplotlib", "torch", "torchvision", "edge_tts", "piper"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -133,3 +135,9 @@ coll = COLLECT(
     upx_exclude=[],
     name="YourAssistantAgent",
 )
+
+# Also reject a native extension copied as data by a dependency hook, even
+# when it would not be importable from the packaged Python search path.
+for payload in (Path(DISTPATH) / "YourAssistantAgent").rglob("*"):
+    if payload.name.casefold().startswith("_imagingmath.") and payload.suffix.lower() in (".pyd", ".so"):
+        raise RuntimeError("Unexpected Pillow arithmetic extension in collected files")

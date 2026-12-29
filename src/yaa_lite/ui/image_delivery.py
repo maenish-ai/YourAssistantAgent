@@ -22,7 +22,7 @@ def review_image(chat, route, data, size, *, current):
         result = None
         window.transient(chat.winfo_toplevel())
         window.title(chat.t('مراجعة الصورة', 'Review image'))
-        with Image.open(BytesIO(item.png)) as image:
+        with Image.open(BytesIO(item.png), formats=("PNG",)) as image:
             image.thumbnail((480, 340))
             preview = ImageTk.PhotoImage(image, master=window)
         ttk.Label(window, image=preview).pack(padx=10, pady=8)

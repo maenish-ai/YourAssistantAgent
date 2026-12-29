@@ -1565,3 +1565,14 @@ Base main 8b175bb8d4b636a4aa6568dc85ab109fce438b02. Android 52533652868 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52533652868/artifacts/18148614096) SHA-256 857c1b063048760f1659656edbc05ae05538b6b7c2bb11b7fde77fda0ff27955
 
 Linux pytest --import-mode=importlib tests/test_mobile*.py tests/test_remote*.py tests/test_android*.py tests/test_relay.py tests/test_cleanup_workflow_runs.py recorded 407 passed. With the extended TLS replay case, pytest --import-mode=importlib tests/test_android_source_fixture.py tests/test_mobile_server.py -k 'disposable or approval or preview or opaque' recorded 6 passed and 18 deselected. Tests covered replacement across pages, expiry, cancellation, reuse against a fresh preview and post-approval token removal. Activity recreation awaits hosted emulator verification.
+
+## 2026-12-29 — Narrow packaged image runtime
+
+Base main d8c7c1e682262d354e719ed10487f6996032fe72. Android 52536699684 passed 15 emulator tests including cancellation and recreation. Windows 52536699750 passed build, reinstall and upgrade with 2787 tests passed and 26 skipped. Audit failed on Pillow CVE-2026-137940. Cleanup 162546424640 and 162554927989 removed one obsolete run each, eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52536699750/artifacts/18152620956) SHA-256 584dc65f98c6417fef1043910e69996573265193de4a935bf8236eb89ef50e00
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52536699684/artifacts/18152315131) SHA-256 863b9bae8f9b26229e85955c9520049d0169b3bfb7c4f46565414bd2212cdc9c
+
+Linux pytest --import-mode=importlib tests/test_packaged_image_runtime.py tests/test_local_ocr.py tests/test_image*.py tests/test_packaging_branding_v143.py tests/test_cleanup_workflow_runs.py recorded 76 passed and 8 skipped. python launcher.py --self-test passed with Pillow 13.0.0. The PyInstaller spec compiled. Frozen checks await hosted Windows execution.
+
+[GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) concerns arithmetic in ImageMath. Source inspection found no direct application use. The frozen checks test module availability and collected native files. They do not patch developer environments or establish that the entire dependency is safe. Do not waive the strict audit.

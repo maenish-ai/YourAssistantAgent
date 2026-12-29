@@ -104,3 +104,12 @@ def test_normalized_ocr_excludes_hidden_pixels_and_color_profile(monkeypatch, mo
 
     monkeypatch.setattr(local_ocr.subprocess, "run", run)
     assert local_ocr.recognize_image(source.getvalue()) == "visible"
+
+
+def test_ocr_rejects_tiff_before_invoking_engine(monkeypatch):
+    encoded = io.BytesIO()
+    with Image.new("RGB", (4, 4), "white") as image:
+        image.save(encoded, format="TIFF")
+    monkeypatch.setattr(local_ocr, "_engine", lambda: pytest.fail("launched OCR"))
+    with pytest.raises(local_ocr.OCRError, match="PNG or JPEG"):
+        local_ocr.recognize_image(encoded.getvalue())

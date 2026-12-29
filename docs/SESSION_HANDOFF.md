@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Narrow packaged image runtime
+
+Base main d8c7c1e682262d354e719ed10487f6996032fe72. No open PRs. PyPI still reports CVE-2026-137940 for Pillow 13.0.0. Exclude unused PIL.ImageMath and PIL._imagingmath from Windows packaging, check collected files and frozen imports, and exercise PNG/JPEG in startup checks. This is a distribution mitigation only. Keep pip-audit --strict unchanged and require a fixed dependency before clearing the advisory. Next verify Windows frozen startup, hosted jobs and retention. Physical devices and independent F3 review remain open.
+
 ## 2026-12-29 — Retire stale approval controls on event replay
 
 Base main 8b175bb8d4b636a4aa6568dc85ab109fce438b02. No open PRs. Replay retains the preview text but drops approval tokens after supersession, clearing or observed expiry. The source UI test cancels, recreates the activity and requests a fresh preview before saving. The TLS fixture exercises replay of a cancelled token against the replacement. Next verify hosted jobs and retention, then assess remaining acceptance gaps. Independent F3 review, physical devices and Pillow remain open.

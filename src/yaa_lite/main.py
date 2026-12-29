@@ -14,6 +14,28 @@ def _set_windows_app_id() -> None:
             pass
 
 
+def _check_image_runtime() -> None:
+    """Exercise required codecs and check the frozen distribution's module boundary."""
+    from importlib.util import find_spec
+    from io import BytesIO
+    from PIL import Image
+
+    if getattr(sys, 'frozen', False):
+        for module in ('PIL.ImageMath', 'PIL._imagingmath'):
+            if find_spec(module) is not None:
+                raise RuntimeError('Unexpected image arithmetic module in distribution: ' + module)
+
+    with Image.new('RGB', (8, 8), 'white') as original:
+        for codec in ('PNG', 'JPEG'):
+            with BytesIO() as data:
+                original.save(data, format=codec)
+                data.seek(0)
+                with Image.open(data, formats=(codec,)) as decoded:
+                    decoded.load()
+                    if decoded.size != original.size or decoded.mode != 'RGB':
+                        raise RuntimeError('Unexpected packaged image decoder output: ' + codec)
+
+
 def _self_test() -> int:
     """Lightweight packaged startup check; no window, credentials or network."""
     from .ui.app import App  # noqa: F401
@@ -32,6 +54,7 @@ def _self_test() -> int:
         # builds without capturing the desktop or injecting any input.
         from pywinauto import Desktop  # noqa: F401
     from .text_first_v300 import is_single_facebook_link  # noqa: F401
+    _check_image_runtime()
     missing = [n for n in ('icon.ico', 'brand_mark_64.png', 'brand_mark_128.png', 'brand_mark_256.png')
                if not asset_path(n).exists()]
     if missing:

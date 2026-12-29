@@ -22,7 +22,8 @@ class TrayController:
         import pystray
         from PIL import Image
 
-        image = Image.open(Path(asset_path("brand_mark_64.png"))).convert("RGBA")
+        with Image.open(Path(asset_path("brand_mark_64.png")), formats=("PNG",)) as mark:
+            image = mark.convert("RGBA")
         menu = pystray.Menu(
             pystray.MenuItem("Open Your Assistant Agent", lambda *_: self.on_open(), default=True),
             pystray.MenuItem("Exit", lambda *_: self._exit()),

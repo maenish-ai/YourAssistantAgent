@@ -13,7 +13,7 @@ cleanup() {
         kill "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
     done
-    rm -f "$ready/18443" "$ready/18444" "$ready/18445" "$ready/18446" "$ready/18447" "$ready/18448"
+    rm -f "$ready/18443" "$ready/18444" "$ready/18445" "$ready/18446" "$ready/18447" "$ready/18448" "$ready/18449"
     rmdir "$ready"
 }
 trap cleanup EXIT
@@ -40,7 +40,8 @@ start_fixture scripts/android_zip_fixture.py 18445 zip_fingerprint
 start_fixture scripts/android_dictation_fixture.py 18446 dictation_fingerprint
 start_fixture scripts/android_desktop_fixture.py 18447 desktop_fingerprint
 start_fixture scripts/android_download_fixture.py 18448 download_fingerprint
+start_fixture scripts/android_source_fixture.py 18449 source_fingerprint
 timeout 180s adb shell am instrument -w -r -e yaaFingerprint "$fingerprint" \
-    -e yaaDownloadFingerprint "$download_fingerprint" -e yaaDesktopFingerprint "$desktop_fingerprint" -e yaaDictationFingerprint "$dictation_fingerprint" -e yaaZipFingerprint "$zip_fingerprint" -e yaaMessageFingerprint "$message_fingerprint" \
+    -e yaaSourceFingerprint "$source_fingerprint" -e yaaDownloadFingerprint "$download_fingerprint" -e yaaDesktopFingerprint "$desktop_fingerprint" -e yaaDictationFingerprint "$dictation_fingerprint" -e yaaZipFingerprint "$zip_fingerprint" -e yaaMessageFingerprint "$message_fingerprint" \
     ai.maenish.yourassistant.test/androidx.test.runner.AndroidJUnitRunner \
     | python scripts/verify_android_instrumentation.py

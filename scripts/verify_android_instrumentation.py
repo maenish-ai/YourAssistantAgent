@@ -3,6 +3,7 @@ import sys
 
 PACKAGE = 'ai.maenish.yourassistant.'
 REQUIRED = {
+    ('CompanionSourceTest', 'arabicProjectThroughSavedPhoneReceipt'),
     ('CompanionDownloadTest', 'savedArchiveReadBackFromDownloads'),
     ('CompanionDownloadTest', 'changedReviewedContentNeverReachesDestination'),
     ('CompanionDownloadTest', 'interruptedDownloadKeepsDestinationClosed'),

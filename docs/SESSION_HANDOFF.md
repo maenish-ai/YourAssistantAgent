@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Android to desktop source delivery integration
+
+Base main a27e36310413100412e8af43d9735ddca0ba53e8. No open PRs. The required API 35 suite now includes a pinned loopback test from Arabic request to paired receipt using the real RemoteAssistant, restricted synthetic commands, temporary storage and Android Downloads. Check hosted jobs and cleanup next. This exercises the client API and provider, not the full picker UI or a physical Windows and phone pairing. Independent F3 review and Pillow remain open.
+
 ## 2026-12-29 — Paired phone readback reports
 
 Base main 7723f66f89e19f366210627ac653e6c44eedd2c0. No open PRs. Android now reports reviewed archive readback after matching the saved bytes. The authenticated source-receipt endpoint associates the report with the session, current delivery challenge, size and digest for up to one hour. /source_status distinguishes paired-client reports from host ledger evidence. Reports confer no authority. Next verify hosted results and retention, then review end-to-end acceptance gaps. Physical devices, independent F3 review and Pillow remain open.

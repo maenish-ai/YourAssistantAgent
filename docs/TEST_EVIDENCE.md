@@ -1538,3 +1538,12 @@ Base main 7723f66f89e19f366210627ac653e6c44eedd2c0. Android 52523969017 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52523969017/artifacts/18144998614) SHA-256 bae40c3133e259fe5a803b53c00329cc6d0eec54b98d02e14a43452db06fce3f
 
 Linux pytest --import-mode=importlib tests/test_android*.py tests/test_remote*.py tests/test_factory*.py tests/test_relay.py tests/test_cleanup_workflow_runs.py recorded 760 passed and 10 skipped. After including the Android POST job identifier, pytest --import-mode=importlib tests/test_android_download_fixture.py tests/test_relay.py tests/test_remote_service.py -k 'phone_receipt or reviewed_source_zip or pinned_receipt' passed 3. Local relay, TLS and service tests covered authorization, idempotence, stale challenges, wrong hashes and sizes, session changes and expiry. No physical phone or external relay was exercised.
+
+## 2026-12-29 — Android to desktop source delivery integration
+
+Base main a27e36310413100412e8af43d9735ddca0ba53e8. Android 52527307788 passed 14 emulator tests. Windows 52527307754 passed build, reinstall and upgrade with 2784 passed and 26 skipped. Dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Cleanup 162514671442 and 162520440951 removed one obsolete run each, eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52527307754/artifacts/18147538795) SHA-256 3c4bfd02104bf3798687c39b2b0a6cef3103eb8a2cd4225bfbcacef5a01642de
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52527307788/artifacts/18146083768) SHA-256 5a7a2357b0c8bd57e03010d6ac259605a39c17c2023edd5d2420a26467ef27a2
+
+Linux pytest --import-mode=importlib tests/test_android*.py tests/test_cleanup_workflow_runs.py tests/test_remote_service.py -k 'android or cleanup or source_zip or source_status or phone_receipt' recorded 59 passed and 196 deselected. bash -n scripts/run_android_interactions.sh and actionlint .github/workflows/build-android.yml passed. A restricted Python import path exposed missing requests and license-expression dependencies. The TLS fixture round trip passed after adding both. Emulator execution pending.

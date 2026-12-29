@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install local TLS test dependencies
-        run: python -m pip install 'cryptography>=50,<51' 'platformdirs>=4.3,<5'
+        run: python -m pip install 'cryptography>=50,<51' 'platformdirs>=4.3,<5' 'requests>=2.32,<3' 'license-expression==30.4.4'
       - name: Install bundled voice model converter
         run: python -m pip install 'onnx==1.22.0'
       - name: Restore private Android release key when configured

@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Source delivery stage history
+
+Base main 52b33b234b6c4aae72462e3998fc5e37362f2fcc. No open PRs. Added Arabic and English project status queries and /source_status NAME. The read-only ledger view distinguishes historical delivery stages from live pending or expired consent. It never verifies current output or authorizes delivery. The delivery path also checks recorded transitions. See FACTORY_SOURCE_DELIVERY_AR.md. Next check hosted CI and cleanup, then address Android provider readback after staged transfer. F3 independent review, physical device acceptance and Pillow remain open.
+
 ## 2026-12-29 — Recover a reviewed source receipt after reconnect
 
 Base main fd63fe9b9c6edca92d98cb2fffde94e4d3e68f45. No open PRs. The bare /verify_source_zip command proposes the most recent matching assistant receipt in the current session's last 50 messages. Verification requires a fresh approval, the durable ledger and exact file bytes. No new persisted metadata. Named verification remains available. See FACTORY_SOURCE_DELIVERY_AR.md and TEST_EVIDENCE.md. Next verify hosted jobs and cleanup, then assess remaining F6 acceptance gaps against the factory matrix. Physical tests, independent F3 review and Pillow remain open.

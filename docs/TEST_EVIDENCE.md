@@ -1511,3 +1511,12 @@ Base main fd63fe9b9c6edca92d98cb2fffde94e4d3e68f45. Android 52513741428 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52513741428/artifacts/18140079814) SHA-256 d36721fda71af6b207ffa646e1b837274af96c634cc946b876ca79ef7f1b2017
 
 Linux pytest --import-mode=importlib tests/test_remote_service.py tests/test_remote_event_epochs.py tests/test_factory*.py tests/test_cleanup_workflow_runs.py tests/test_relay.py recorded 648 passed and 10 skipped. After adding natural-language recovery and removing input from permission errors, pytest --import-mode=importlib tests/test_remote_service.py -k 'source_zip or source_receipt' recorded 15 passed. Restart coverage reconstructs the assistant with the same database and state directory. No device reboot was performed.
+
+## 2026-12-29 — Source delivery stage history
+
+Base main 52b33b234b6c4aae72462e3998fc5e37362f2fcc. Android 52517060321 passed 13 API 35 emulator tests. Windows 52517060282 recorded 2778 tests passed and 26 skipped, build, reinstall and upgrade succeeded. Dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Cleanup jobs 162479477711 and 162486574006 each deleted one obsolete run with eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52517060282/artifacts/18143527455) SHA-256 71cdf2ce4f78de0bb1b58014bbfd86600e30ad262b6097b29ac3f9367fcf8b27
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52517060321/artifacts/18143411669) SHA-256 30160299a40585588c86259ffde95cb7f880b2840bb89d22b04073bbdac7a985
+
+Linux pytest --import-mode=importlib tests/test_factory*.py tests/test_remote_service.py tests/test_cleanup_workflow_runs.py tests/test_relay.py recorded 651 passed and 10 skipped. After refining expired consent and malformed names, pytest --import-mode=importlib tests/test_remote_service.py tests/test_factory_generator.py -k 'source_status or delivery_history or source_zip or source_receipt' recorded 19 passed. Covered missing and incomplete ledgers, stale output, interrupted writes and unchanged approval tokens.

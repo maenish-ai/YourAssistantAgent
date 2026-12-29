@@ -3582,3 +3582,67 @@ def test_source_receipt_disabled_share_does_not_echo_unvalidated_input(conversat
     conversation.assistant.text('/verify_source_zip ../unvalidated-input')
     assert 'unvalidated-input' not in str(conversation.events)
     assert conversation.assistant._approval is None
+
+
+def test_source_status_preserves_consent_and_does_not_recheck_file(conversation, source_share, monkeypatch):
+    from yaa_lite.factory import source_delivery
+
+    assistant = conversation.assistant
+    ledger = remote.data_dir() / 'factory-source.sqlite3'
+    assistant.text('/source_zip report')
+    approval = assistant._approval
+    assert '/source_status report' in conversation.events[-1]['text']
+    assistant.text('حالة مشروع بايثون report')
+    assert 'بانتظار موافقتك على حفظ' in conversation.events[-1]['text']
+    assert assistant._approval is approval and not ledger.exists()
+    assistant.text('/source_status other')
+    assert 'بانتظار' not in conversation.events[-1]['text']
+    assert assistant._approval is approval
+    assistant.callback('approve:' + approval.token)
+    path = source_share / 'report-source.zip'
+    assert path.is_file()
+    path.unlink()
+    monkeypatch.setattr(source_delivery, '_matches', lambda *_: pytest.fail('Status read output'))
+    assistant.text('/source_status report')
+    event = conversation.events[-1]
+    assert 'تأكيد التسليم' in event['text'] and 'لم أفحص الملف الحالي' in event['text']
+    assert '/verify_source_zip report' in event['text']
+    assert 'source_preview' not in event and not event['approval_token']
+    assert not path.exists()
+    assistant.text('/verify_source_zip report')
+    assistant.text('/source_status report')
+    assert 'بانتظار موافقتك على فحص' in conversation.events[-1]['text']
+    assistant.callback('cancel:' + assistant._approval.token)
+    assistant.text('/source_status report')
+    assert 'بانتظار' not in conversation.events[-1]['text']
+
+
+def test_source_status_on_interrupted_write_never_retries(conversation, source_share, monkeypatch):
+    from yaa_lite.factory import source_delivery
+
+    def interrupted(*args):
+        raise OSError('private-internal-path')
+
+    monkeypatch.setattr(source_delivery, '_publish', interrupted)
+    assistant = conversation.assistant
+    assistant.text('/source_zip interrupted')
+    assistant.callback('approve:' + assistant._approval.token)
+    assistant.text('python project status interrupted')
+    message = conversation.events[-1]['text']
+    assert 'نتيجة غير محسومة' in message and 'تأكيد التسليم' not in message
+    assert 'private-internal-path' not in message
+    assert not list(source_share.iterdir()) and assistant._approval is None
+
+
+def test_source_status_expiry_and_invalid_name_never_renew_approval(conversation, source_share):
+    assistant = conversation.assistant
+    assistant.text('/source_zip expired')
+    pending = assistant._approval
+    pending.expires_at = 0
+    assistant.text('/source_status ../bad')
+    assert '/source_status demo_app' in conversation.events[-1]['text']
+    assistant.text('/source_status expired')
+    assert 'انتهت صلاحية المعاينة' in conversation.events[-1]['text']
+    assert assistant._approval is pending
+    assistant.callback('approve:' + pending.token)
+    assert not list(source_share.iterdir())

@@ -326,3 +326,23 @@ delivery.deliver_source(manifest, out, out / 'runs.sqlite', approved_id=preview.
     state = deliver_source(manifest, tmp_path, ledger, approved_id=preview.request_id, reconcile=True)
     assert state.value == "succeeded"
     assert os.path.samestat(original, preview.destination.stat())
+
+
+def test_delivery_history_rejects_missing_stages_and_never_republishes(tmp_path):
+    from contextlib import closing
+    import sqlite3
+    from yaa_lite.factory import source_delivery as delivery
+
+    manifest = manifest_for_template()
+    preview = delivery.preview_source(manifest, tmp_path)
+    ledger = tmp_path / 'source ledger #1.sqlite'
+    assert delivery.source_history(preview, ledger) == ()
+    assert not ledger.exists()
+    delivery.deliver_source(manifest, tmp_path, ledger, approved_id=preview.request_id)
+    assert delivery.source_history(preview, ledger)[-1].value == 'succeeded'
+    with closing(sqlite3.connect(ledger)) as db, db:
+        db.execute("DELETE FROM source_events WHERE state='running'")
+    with pytest.raises(ValueError, match="Invalid build-state transition"):
+        delivery.source_history(preview, ledger)
+    with pytest.raises(ValueError, match="Invalid build-state transition"):
+        delivery.deliver_source(manifest, tmp_path, ledger, approved_id=preview.request_id)

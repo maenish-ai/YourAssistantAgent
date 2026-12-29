@@ -93,10 +93,29 @@ def _record(db, key, current, target):
     db.execute("INSERT INTO source_events(request_id,state) VALUES(?,?)", (key, target.value))
 
 
+def _history(db, key):
+    current = BuildState.DRAFT
+    stages = []
+    for row in db.execute("SELECT state FROM source_events WHERE request_id=? ORDER BY seq LIMIT ?",
+                          (key, len(BuildState) + 1)):
+        current = transition_build_state(current, BuildState(row[0]))
+        stages.append(current)
+    return tuple(stages)
+
+
 def _latest(db, key):
-    row = db.execute("SELECT state FROM source_events WHERE request_id=? ORDER BY seq DESC LIMIT 1",
-                     (key,)).fetchone()
-    return BuildState(row[0]) if row else None
+    stages = _history(db, key)
+    return stages[-1] if stages else None
+
+
+def source_history(preview: SourcePreview, ledger: Path) -> tuple[BuildState, ...]:
+    """Read historical stages only. Never open the output or settle a lost receipt."""
+    if ledger.is_symlink():
+        raise ValueError("Expected a private source ledger")
+    if not ledger.exists():
+        return ()
+    with closing(sqlite3.connect(ledger.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
+        return _history(db, preview.request_id)
 
 
 def deliver_source(manifest: ProjectManifest, directory: Path, ledger: Path, *,

@@ -2012,6 +2012,10 @@ class RemoteAssistant:
         if text.casefold() in {'استرجع آخر أرشيف مشروع', 'تحقق من آخر أرشيف مشروع', 'verify my last project archive'}:
             self._source_action(session_id, generation, '', True)
             return True
+        status = re.fullmatch(r'(?:/source_status|حالة مشروع بايثون|python project status)(?:\s+([\s\S]*))?', text, re.I)
+        if status:
+            self._source_action(session_id, generation, status[1] or '', False, status_only=True)
+            return True
         match = re.fullmatch(
             r'(/verify_source_zip|/source_zip|(?:أنشئ|انشئ|اعمل) مشروع بايثون باسم|create python project named)'
             r'(?:\s+([\s\S]*))?', text, re.I)
@@ -2033,7 +2037,43 @@ class RemoteAssistant:
                 return match.groups()
         return None
 
-    def _source_action(self, session_id, generation, name, verify, *, approved_id=None):
+    def _show_source_history(self, preview, ledger, name):
+        from ..factory.contract import BuildState
+        from ..factory.source_delivery import source_history
+
+        stages = source_history(preview, ledger)
+        labels = {
+            BuildState.VALIDATED: 'فحص القالب',
+            BuildState.AWAITING_APPROVAL: 'طلب الموافقة',
+            BuildState.QUEUED: 'إدراج الطلب',
+            BuildState.RUNNING: 'بدء التسليم',
+            BuildState.VERIFYING: 'فحص الأرشيف',
+            BuildState.NEEDS_RECONCILIATION: 'نتيجة غير محسومة',
+            BuildState.SUCCEEDED: 'تأكيد التسليم',
+            BuildState.FAILED: 'فشل التسليم',
+            BuildState.CANCELLED: 'إلغاء الطلب',
+        }
+        lines = [f'أرشيف المشروع {preview.destination.name}']
+        if stages:
+            lines.append('المراحل المسجلة بالترتيب')
+            lines.extend(f'{i}. {labels[stage]}' for i, stage in enumerate(stages, 1))
+        else:
+            lines.append('لا يوجد تسليم مسجل لهذا الطلب في المجلد الحالي.')
+        pending = self._approval
+        if (pending and pending.kind == 'source_zip' and pending.signature == preview.request_id
+                and pending.payload[:2] == (self.session_id, self._reply_generation)):
+            if pending.expires_at < time.time():
+                command = '/verify_source_zip' if pending.payload[3] else '/source_zip'
+                lines.append(f'انتهت صلاحية المعاينة. لمراجعتها من جديد أرسل {command} {name}')
+            else:
+                action = 'فحص الملف الموجود' if pending.payload[3] else 'حفظ الأرشيف'
+                lines.append(f'بانتظار موافقتك على {action}.')
+        elif stages:
+            lines.append(f'لفحص الملف الحالي أرسل /verify_source_zip {name}')
+        lines.append('هذه قراءة للسجل فقط. لم أفحص الملف الحالي أو أشغّل اختبارات المشروع.')
+        self._reply('\n'.join(lines), persist=False)
+
+    def _source_action(self, session_id, generation, name, verify, *, approved_id=None, status_only=False):
         from ..factory.contract import BuildState
         from ..factory.generator import python_cli_manifest
         from ..factory.source_delivery import deliver_source, preview_source
@@ -2041,7 +2081,7 @@ class RemoteAssistant:
         with self._lock:
             if self._closed or self.session_id != session_id or self._reply_generation != generation:
                 return
-            if approved_id is None:
+            if approved_id is None and not status_only:
                 self._invalidate()
             try:
                 self.check_desktop()
@@ -2068,9 +2108,15 @@ class RemoteAssistant:
                 try:
                     manifest = python_cli_manifest(name)
                 except ValueError:
+                    if status_only:
+                        self._reply('أرسل /source_status ثم اسم المشروع، مثلاً /source_status demo_app', persist=False)
+                        return
                     self._reply('مثال /source_zip demo_app. ابدأ بحرف إنجليزي صغير واستخدم حروفاً صغيرة وأرقاماً وشرطة أو شرطة سفلية حتى 48 محرفاً.')
                     return
                 preview = preview_source(manifest, root)
+                if status_only:
+                    self._show_source_history(preview, ledger, name)
+                    return
                 if receipt_digest is not None and receipt_digest != preview.archive_sha256:
                     self._reply('تختلف بصمة الإيصال عن القالب الحالي. راجع الأرشيف الأصلي على الكمبيوتر.', persist=False)
                     return
@@ -2079,6 +2125,8 @@ class RemoteAssistant:
                     self._offer('source_zip', (session_id, generation, name, verify), preview.request_id,
                                 f'{action} في مجلد المشاركة {root.name} لملف {preview.destination.name}\n'
                                 f'قالب Python 3.11 لسطر الأوامر على Windows. مصادر فقط بلا تثبيت أو تشغيل.\n'
+                                f'راجعت أحجام الملفات وبصماتها. لم أشغّل الاختبارات. بانتظار موافقتك.\n'
+                                f'لمتابعة الطلب أرسل /source_status {name}\n'
                                 f'{preview.size} بايت · SHA-256 {preview.archive_sha256}')
                     return
                 result = deliver_source(manifest, root, ledger, approved_id=approved_id, reconcile=verify)
@@ -2087,6 +2135,9 @@ class RemoteAssistant:
                 return
             except Exception as exc:
                 self.activity('source_zip_error', type(exc).__name__)
+                if status_only:
+                    self._reply('تعذر قراءة سجل المشروع. افحص صلاحيات المشاركة وسجل التسليم على الكمبيوتر.', persist=False)
+                    return
                 self._reply('تعذر تأكيد الأرشيف. افحص صلاحيات المشاركة والملف ثم استخدم /verify_source_zip مع اسم المشروع.')
                 return
             if result == BuildState.SUCCEEDED:

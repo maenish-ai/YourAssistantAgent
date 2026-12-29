@@ -11,9 +11,9 @@ class InvalidImageArtifacts(ValueError):
 
 
 def detect_format(data):
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") and b"IEND" in data[-32:]:
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND" in data[-32:]:
         return "png"
-    if data.startswith(b"\\xff\\xd8\\xff") and data.endswith(b"\\xff\\xd9"):
+    if data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9"):
         return "jpeg"
     if data.startswith(b"RIFF") and data[8:12] == b"WEBP" and len(data) >= 20:
         return "webp"

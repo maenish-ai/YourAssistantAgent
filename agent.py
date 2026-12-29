@@ -1,0 +1,110 @@
+"""Single-owner worker. Bind only to loopback behind an authenticated TLS gateway."""
+import hmac
+import json
+import os
+import re
+import sqlite3
+import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+DB = os.getenv("AGENT_DB", "jobs.sqlite")
+TOKEN = os.getenv("AGENT_TOKEN", "")
+wake = threading.Event()
+
+
+def init():
+    with sqlite3.connect(DB) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, prompt TEXT, result TEXT)")
+
+
+def answer(prompt):
+    if prompt.startswith("قائمة "):
+        items = [x.strip() for x in re.split("[،,\n]", prompt[6:]) if x.strip()]
+        if items:
+            return "\n".join("☐ " + x for x in items)
+    model = os.getenv("LOCAL_MODEL")
+    if not model:
+        return "النموذج المحلي غير متصل. جرّب كتابة قائمة خبز، حليب، تفاح"
+    data = json.dumps(dict(model=model, prompt=prompt, stream=False,
+                           options=dict(num_predict=512))).encode()
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data,
+                                 {"Content-Type": "application/json"})
+    with client.open(req, timeout=180) as response:
+        result = json.loads(response.read(131072))["response"]
+    if not isinstance(result, str) or not result.strip():
+        raise ValueError()
+    return result[:12000]
+
+
+def process():
+    with sqlite3.connect(DB) as db:
+        row = db.execute("SELECT id,prompt FROM jobs WHERE result IS NULL ORDER BY rowid LIMIT 1").fetchone()
+        if not row:
+            return False
+        try:
+            result = answer(row[1])
+        except (OSError, ValueError, KeyError, TypeError):
+            result = "تعذّر الاتصال بالنموذج المحلي. أعد المحاولة لاحقاً."
+        db.execute("UPDATE jobs SET result=? WHERE id=?", (result, row[0]))
+        return True
+
+
+def worker():
+    while True:
+        wake.clear()
+        if not process():
+            wake.wait(5)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def handle_job(self):
+        self.connection.settimeout(10)
+        if not TOKEN or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
+                                                ("Bearer " + TOKEN).encode()):
+            return self.send_error(401)
+        if not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
+            return self.send_error(404)
+        key = self.path[6:]
+        with sqlite3.connect(DB) as db:
+            if self.command == "PUT":
+                size = self.headers.get("Content-Length", "")
+                if not re.fullmatch("[0-9]{1,5}", size) or not 0 < int(size) <= 8192:
+                    return self.send_error(413)
+                raw = self.rfile.read(int(size))
+                try:
+                    prompt = raw.decode().strip()
+                except UnicodeError:
+                    return self.send_error(400)
+                if not prompt or len(raw) != int(size):
+                    return self.send_error(400)
+                db.execute("INSERT OR IGNORE INTO jobs VALUES(?,?,NULL)", (key, prompt))
+            row = db.execute("SELECT prompt,result FROM jobs WHERE id=?", (key,)).fetchone()
+            if not row:
+                return self.send_error(404)
+            if self.command == "PUT" and row[0] != prompt:
+                return self.send_error(409)
+        if row[1] is None:
+            wake.set()
+        body = json.dumps(dict(prompt=row[0], result=row[1]), ensure_ascii=False).encode()
+        self.send_response(202 if row[1] is None else 200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_GET = do_PUT = handle_job
+
+
+if __name__ == "__main__":
+    if not re.fullmatch("[A-Za-z0-9_-]{32,128}", TOKEN):
+        raise SystemExit("Set a random AGENT_TOKEN of 32–128 URL-safe characters")
+    os.umask(0o077)
+    init()
+    threading.Thread(target=worker, daemon=True).start()
+    ThreadingHTTPServer(("127.0.0.1", 8787), Handler).serve_forever()

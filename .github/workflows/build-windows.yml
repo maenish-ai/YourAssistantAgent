@@ -1,0 +1,49 @@
+name: Build Windows Setup
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', '*.md']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compile, install and verify Windows client
+        working-directory: windows
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /codepage:65001 /target:winexe /out:Assistant.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll Assistant.cs
+          if ($LASTEXITCODE) { throw "Compilation failed" }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup.iss
+          if ($LASTEXITCODE) { throw "Packaging failed" }
+          $setup = (Get-Item out\*.exe).FullName
+          $app = "$env:LOCALAPPDATA\Programs\MaenishCloud\Assistant.exe"
+          foreach ($attempt in 1..2) {
+            if ((Start-Process $setup -ArgumentList '/VERYSILENT /NORESTART /CURRENTUSER' -Wait -PassThru).ExitCode) { throw "Install failed" }
+            if ((Start-Process $app -ArgumentList '--smoke' -Wait -PassThru).ExitCode) { throw "Smoke failed" }
+          }
+          $hash = (Get-FileHash $setup).Hash
+          $hash | Tee-Object -FilePath out/SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Cloud-0.1.0-alpha.4-Windows
+          path: windows/out/
+  cleanup_runs:
+    needs: windows
+    if: ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/cleanup_workflow_runs.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

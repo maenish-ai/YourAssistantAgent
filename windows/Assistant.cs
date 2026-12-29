@@ -1,0 +1,139 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+[assembly:System.Reflection.AssemblyVersion("0.1.0.4")]
+
+class Job {
+    public string host, token, id, prompt, result;
+}
+
+class Assistant : Form {
+    const string VersionLabel = "0.1.0-alpha.4";
+    readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
+    readonly RichTextBox chat = new RichTextBox();
+    readonly Button send = new Button(), restore = new Button(), demo = new Button();
+    readonly Label status = new Label();
+    readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
+    readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MaenishCloud","job.dat");
+
+    Assistant() {
+        Text = "مساعدي السحابي • " + VersionLabel;
+        ClientSize = new Size(640,680);
+        MinimumSize = new Size(480,620);
+        Font = new Font("Segoe UI",11);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(237,245,243);
+        ForeColor = Color.FromArgb(16,63,67);
+        RightToLeft = RightToLeft.Yes;
+        Padding = new Padding(22);
+        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=11 };
+        Controls.Add(grid);
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
+            new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,restore,demo,status };
+        int[] heights = {48,30,36,30,36,0,72,46,42,42,46};
+        for (int i=0;i<controls.Length;i++) {
+            grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
+            controls[i].Dock=DockStyle.Fill;
+            grid.Controls.Add(controls[i],0,i);
+        }
+        host.RightToLeft=token.RightToLeft=RightToLeft.No;
+        host.TextChanged += delegate { token.Clear(); };
+        token.UseSystemPasswordChar=true;
+        chat.ReadOnly=true;
+        chat.DetectUrls=false;
+        chat.BackColor=Color.White;
+        chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
+        prompt.Multiline=true;
+        send.Text="إرسال المهمة";
+        send.BackColor=Color.FromArgb(0,104,92);
+        send.ForeColor=Color.White;
+        restore.Text="استعادة آخر مهمة";
+        demo.Text="تجربة محلية • حوّل نصاً مفصولاً بفواصل إلى قائمة";
+        demo.Click += delegate { chat.Text=Checklist(prompt.Text); status.Text="تجربة محلية بدون نموذج أو اتصال"; };
+        send.Click += async delegate { await Run(false); };
+        restore.Click += async delegate { await Run(true); };
+        Shown += async delegate { if (!Environment.GetCommandLineArgs().Contains("--smoke") && File.Exists(file)) await Run(true); };
+        client.Timeout=TimeSpan.FromSeconds(15);
+        client.MaxResponseContentBufferSize=131072;
+    }
+
+    static string Checklist(string text) {
+        if (String.IsNullOrWhiteSpace(text)) text="خبز، حليب، تفاح";
+        return String.Join(Environment.NewLine,text.Split('،',',','\n').Select(x=>x.Trim()).Where(x=>x.Length>0).Select(x=>"☐ "+x));
+    }
+    void Save(Job job) {
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(json.Serialize(job)),null,DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(file+".tmp",bytes);
+        if (File.Exists(file)) File.Replace(file+".tmp",file,null);
+        else File.Move(file+".tmp",file);
+    }
+    Job Read() {
+        return json.Deserialize<Job>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)));
+    }
+    async Task Run(bool resume) {
+        send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
+        try {
+            Job job;
+            if (resume) {
+                if (!File.Exists(file)) { status.Text="لا توجد مهمة محفوظة"; return; }
+                job=Read();
+                host.Text=job.host;
+                token.Text=job.token;
+            } else {
+                job=new Job {host=host.Text.Trim().TrimEnd('/'),token=token.Text.Trim(),id=Guid.NewGuid().ToString(),prompt=prompt.Text.Trim()};
+                if (!Regex.IsMatch(job.host,@"^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$") ||
+                    !Regex.IsMatch(job.token,@"^[a-zA-Z0-9_-]{32,128}$") || job.prompt.Length==0 || Encoding.UTF8.GetByteCount(job.prompt)>8192) {
+                    status.Text="تحقق من عنوان HTTPS والمفتاح ونص الرسالة"; return;
+                }
+                Save(job);
+                prompt.Clear();
+            }
+            status.Text="جارٍ الاتصال…";
+            for(int i=0;i<100 && !IsDisposed;i++) {
+                using(var req=new HttpRequestMessage(job.prompt==null?HttpMethod.Get:HttpMethod.Put,job.host+"/jobs/"+job.id)) {
+                    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
+                    if(job.prompt!=null) req.Content=new StringContent(job.prompt,Encoding.UTF8,"text/plain");
+                    using(var response=await client.SendAsync(req)) {
+                        int code=(int)response.StatusCode;
+                        if(code!=200 && code!=202) throw new IOException();
+                        var reply=json.Deserialize<Job>(await response.Content.ReadAsStringAsync());
+                        if(reply.prompt==null || (code==200)!=(reply.result!=null)) throw new IOException();
+                        if(job.prompt!=null) { job.prompt=null; Save(job); }
+                        chat.Text=reply.prompt+"\n\n"+reply.result;
+                        if(code==200) { status.Text="وصل الرد"; return; }
+                        status.Text="استلم الخادم طلبك…";
+                    }
+                }
+                await Task.Delay(2000);
+            }
+            status.Text="استعد المهمة لاحقاً";
+        } catch(Exception) { status.Text="تعذّر الاتصال أو فتح التخزين الآمن. جرّب الاستعادة"; }
+        finally { send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
+    }
+    [STAThread] static int Main(string[] args) {
+        Application.EnableVisualStyles();
+        using(var app=new Assistant()) {
+            if(args.Contains("--smoke")) {
+                app.prompt.Text="خبز، حليب";
+                app.Visible=true;
+                app.demo.PerformClick();
+                return app.chat.Text.Replace("\r","")=="☐ خبز\n☐ حليب" ? 0 : 1;
+            }
+            Application.Run(app);
+        }
+        return 0;
+    }
+}

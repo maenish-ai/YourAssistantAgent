@@ -8,6 +8,8 @@ public class RecoveryTest {
     @Test public void reopen() throws Exception {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             app.onActivity(a -> {
+                a.demo.performClick();
+                assertTrue(a.result.getText().toString().contains("☐ حليب"));
                 a.host.setText("https://127.0.0.1:8787");
                 a.token.setText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
                 a.prompt.setText("ما هي عاصمة فرنسا؟ أجب بالعربية فقط");

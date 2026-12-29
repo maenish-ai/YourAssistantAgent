@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class MainActivity extends Activity {
     EditText host, token, prompt;
     TextView result, status;
-    Button send, retry;
+    Button send, retry, demo;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اتصال مشفّر ومتابعة حالة الطلب", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: تجربة القوائم بدون اتصال", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -73,6 +73,17 @@ public class MainActivity extends Activity {
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
         retry = add(new Button(this), "استعادة آخر مهمة", 15, 0xff174943, 0xffd3eae6);
+        demo = add(new Button(this), "تجربة محلية • تحويل النص إلى قائمة", 15, 0xff174943, 0xffd3eae6);
+        demo.setOnClickListener(v -> {
+            String input = prompt.getText().toString().trim();
+            if (input.isEmpty()) input = "خبز، حليب، تفاح";
+            StringBuilder list = new StringBuilder();
+            for (String item : input.split("[،,\n]")) {
+                if (!item.trim().isEmpty()) list.append("☐ ").append(item.trim()).append("\n");
+            }
+            result.setText(list.toString().trim());
+            status.setText("تجربة محلية بدون نموذج أو اتصال");
+        });
         send.setOnClickListener(v -> submit());
         retry.setOnClickListener(v -> restore());
         restore();
@@ -106,6 +117,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
     private void busy(boolean active) {
+        demo.setEnabled(!active);
         send.setEnabled(!active);
         retry.setVisibility(active ? View.GONE : View.VISIBLE);
         host.setEnabled(!active);

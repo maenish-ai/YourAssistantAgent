@@ -1,6 +1,7 @@
 package ai.maenish.cloud;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.*;
@@ -55,7 +56,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: متابعة الرد الأخير", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: حفظ النص الظاهر", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -95,9 +96,46 @@ public class MainActivity extends Activity {
             result.setText(list.toString().trim());
             status.setText("تجربة محلية بدون نموذج أو اتصال");
         });
+        Button export = add(new Button(this), "حفظ النص الظاهر • TXT", 15, 0xff174943, 0xffd3eae6);
+        export.setOnClickListener(v -> {
+            if (result.length() == 0) { status.setText("لا يوجد نص للحفظ"); return; }
+            snapshot = result.getText().toString();
+            Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "assistant.txt");
+            try { startActivityForResult(picker, 18); }
+            catch (android.content.ActivityNotFoundException e) {
+                snapshot = null;
+                status.setText("لا يوجد تطبيق لاختيار الملف");
+            }
+        });
         send.setOnClickListener(v -> submit(false, false));
         retry.setOnClickListener(v -> restore());
         restore();
+    }
+    private String snapshot;
+    static void writeText(OutputStream out, String value) throws IOException {
+        out.write(value.getBytes(UTF_8));
+    }
+    @Override protected void onActivityResult(int request, int code, Intent data) {
+        super.onActivityResult(request, code, data);
+        if (request != 18) return;
+        final String text = snapshot;
+        snapshot = null;
+        if (code != RESULT_OK || data == null || data.getData() == null) return;
+        if (text == null || !"content".equals(data.getData().getScheme())) {
+            status.setText("أعد اختيار الملف للحفظ"); return;
+        }
+        work.execute(() -> {
+            try {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                    if (out == null) throw new IOException();
+                    writeText(out, text);
+                }
+                runOnUiThread(() -> status.setText("تم حفظ النص"));
+            } catch (IOException | RuntimeException e) {
+                runOnUiThread(() -> status.setText("تعذّر حفظ الملف"));
+            }
+        });
     }
     private void restore() {
         try {

@@ -60,14 +60,21 @@ jobs:
           done
           adb reverse tcp:8787 tcp:8787
           adb shell input keyevent 82
-          gradle --no-daemon :app:connectedDebugAndroidTest
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          for method in reopen coldStart; do
+            adb shell am force-stop ai.maenish.cloud
+            adb shell am instrument -w -e class "ai.maenish.cloud.RecoveryTest#$method" ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/$method.log"
+            grep -F 'OK (1 test)' "$RUNNER_TEMP/$method.log"
+          done
           python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (3,)'
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.7-debug
+          name: Cloud-0.1.0-alpha.8-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

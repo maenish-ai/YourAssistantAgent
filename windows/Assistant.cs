@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.7")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.8")]
 
 class Job {
     public string host, token, id, prompt, result, parent;
@@ -21,10 +21,10 @@ class Job {
 }
 
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.7";
+    const string VersionLabel = "0.1.0-alpha.8";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
-    readonly Button follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
+    readonly Button export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -40,13 +40,13 @@ class Assistant : Form {
         ForeColor = Color.FromArgb(16,63,67);
         RightToLeft = RightToLeft.Yes;
         Padding = new Padding(22);
-        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=13 };
+        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=14 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,follow,restore,sync,demo,status };
-        int[] heights = {48,30,36,30,36,0,72,46,42,42,42,42,46};
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,follow,restore,sync,demo,export,status };
+        int[] heights = {48,30,36,30,36,0,72,46,42,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
             controls[i].Dock=DockStyle.Fill;
@@ -60,6 +60,14 @@ class Assistant : Form {
         chat.BackColor=Color.White;
         chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
         prompt.Multiline=true;
+        export.Text="حفظ النص الظاهر • TXT";
+        export.Click += delegate {
+            using(var picker=new SaveFileDialog {FileName="assistant.txt", Filter="Text (*.txt)|*.txt", DefaultExt="txt"}) {
+                if(picker.ShowDialog(this)!=DialogResult.OK) return;
+                try { SaveTranscript(picker.FileName); status.Text="تم حفظ النص"; }
+                catch(Exception) { status.Text="تعذّر حفظ الملف"; }
+            }
+        };
         send.Text="إرسال مستقل";
         follow.Text="متابعة الرد الأخير";
         follow.Enabled=false;
@@ -79,6 +87,9 @@ class Assistant : Form {
         client.MaxResponseContentBufferSize=131072;
     }
 
+    void SaveTranscript(string path) {
+        File.WriteAllText(path,chat.Text,new UTF8Encoding(true));
+    }
     static string Checklist(string text) {
         if (String.IsNullOrWhiteSpace(text)) text="خبز، حليب، تفاح";
         return String.Join(Environment.NewLine,text.Split('،',',','\n').Select(x=>x.Trim()).Where(x=>x.Length>0).Select(x=>"☐ "+x));
@@ -157,7 +168,7 @@ class Assistant : Form {
         Application.EnableVisualStyles();
         using(var app=new Assistant()) {
 #if CI_TEST
-            if(args.Contains("--verify-sync")) {
+            if(args.Contains("--verify-sync") || args.Contains("--verify-restart")) {
                 // Trust only this run's exact leaf, inside the separate test executable.
                 System.Net.ServicePointManager.ServerCertificateValidationCallback =
                     (sender, cert, chain, errors) => {
@@ -170,6 +181,16 @@ class Assistant : Form {
                     };
                 int exit=1;
                 app.Shown += async delegate {
+                    if(args.Contains("--verify-restart")) {
+                        for(int i=0;i<150 && !app.follow.Enabled;i++) await Task.Delay(100);
+                        var saved=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".txt");
+                        app.SaveTranscript(saved);
+                        var text=File.ReadAllText(saved);
+                        if(app.follow.Enabled && text.Contains("ماذا في القائمة؟") && text.Contains("غير متصل")
+                            && !text.Contains(Environment.GetEnvironmentVariable("AGENT_TOKEN"))) exit=0;
+                        app.Close();
+                        return;
+                    }
                     app.host.Text="https://localhost:8787";
                     app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
                     await app.Run(false,true);

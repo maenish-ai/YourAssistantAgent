@@ -24,6 +24,12 @@ try {
     $test = Start-Process .\Verify.exe -ArgumentList '--verify-sync' -PassThru
     if (!$test.WaitForExit(60000)) { $test.Kill(); throw "Sync timed out" }
     if ($test.ExitCode) { throw "Sync test failed" }
+    Write-Host "Restore the encrypted job in a fresh process"
+    $next = Start-Process .\Verify.exe -ArgumentList '--verify-restart' -PassThru
+    if (!$next.WaitForExit(40000)) { $next.Kill(); throw "Restore timed out" }
+    if ($next.ExitCode) { throw "Restore failed" }
+    python -c "import os,sqlite3; assert sqlite3.connect(os.environ['AGENT_DB']).execute('select count(*) from jobs').fetchone() == (3,)"
+    if ($LASTEXITCODE) { throw "Unexpected job count" }
 } finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
 }

@@ -72,4 +72,21 @@ public class RecoveryTest {
             });
         }
     }
+
+    @Test public void coldStart() throws Exception {
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            String[] restored = {""};
+            for (int i=0; i<60; i++) {
+                app.onActivity(a -> restored[0] = a.follow.isEnabled() ? a.result.getText().toString() : "");
+                if (!restored[0].isEmpty()) break;
+                Thread.sleep(500);
+            }
+            assertTrue(restored[0].contains("ما الطعام المذكور"));
+            assertTrue(restored[0].contains("باريس"));
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            MainActivity.writeText(out, restored[0]);
+            assertEquals(restored[0], out.toString("UTF-8"));
+            assertFalse(restored[0].contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        }
+    }
 }

@@ -23,7 +23,10 @@ def request_fixture(tmp_path):
             conn.connect()
             assert hashlib.sha256(conn.sock.getpeercert(True)).hexdigest() == pin
             headers = {'Authorization': 'Bearer ' + 'F' * 43} if authorized else {}
-            if upload is None:
+            if isinstance(upload, dict):
+                headers.update({'Content-Type': 'application/json', 'X-Request-ID': 'receipt_test_123'})
+                conn.request('POST', path, json.dumps(upload), headers)
+            elif upload is None:
                 conn.request('GET', path, headers=headers)
             else:
                 headers.update({'Content-Type': 'application/octet-stream', 'X-Request-ID': 'synthetic_01'})
@@ -82,3 +85,15 @@ def test_interrupted_tls_download_stops_after_first_block_and_allows_retry(reque
         request_fixture(prefix + 'interrupted.bin')
     assert error.value.partial == CONTENT[:65536]
     assert request_fixture(prefix + quote_plus(NAME))[2] == CONTENT
+
+
+def test_pinned_receipt_requires_auth_and_returns_android_post_id(request_fixture):
+    from scripts.android_download_fixture import CONTENT
+
+    payload = dict(nonce='a' * 48, size=len(CONTENT), sha256=hashlib.sha256(CONTENT).hexdigest())
+    path = '/v1/source-receipt'
+    assert request_fixture(path, authorized=False, upload=payload)[0] == 401
+    assert request_fixture(path, upload=dict(payload, size=1))[0] == 409
+    status, _, body = request_fixture(path, upload=payload)
+    assert status == 200
+    assert json.loads(body) == {'recorded': True, 'job_id': 'receipt_test_123'}

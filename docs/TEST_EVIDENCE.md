@@ -1529,3 +1529,12 @@ Base main 2a9781bfbcc90f3dc17a072189bc36cb7532bcf5. Android 52520605584 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52520605584/artifacts/18145041276) SHA-256 939fb5e35e5a4f8bf70a59a4cc737493e166c65bb1e126ed6403769cfb88a1ba
 
 Linux pytest --import-mode=importlib tests/test_android*.py tests/test_cleanup_workflow_runs.py passed 40. A temporary Java 21 harness compiled StagedDownload and RelayCrypto with an ApiException stand-in and verified local file readback at 0, 1, 65535, 65536, 65537 and 70000 bytes, rejection of trailing data and same-size substitutions for nonempty files. This does not exercise Android storage. API 35 coverage awaits hosted execution.
+
+## 2026-12-29 — Paired phone readback reports
+
+Base main 7723f66f89e19f366210627ac653e6c44eedd2c0. Android 52523969017 passed 14 API 35 tests including MediaStore readback. Windows 52523968848 passed build, reinstall and upgrade with 2781 tests passed and 27 skipped. Dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Cleanup 162502469692 and 162507657365 deleted one obsolete run each with eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52523968848/artifacts/18147075971) SHA-256 c126fe7d2741966c5c568d7576b122555b6f7266a92bdb85c721d36e74fe617e
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52523969017/artifacts/18144998614) SHA-256 bae40c3133e259fe5a803b53c00329cc6d0eec54b98d02e14a43452db06fce3f
+
+Linux pytest --import-mode=importlib tests/test_android*.py tests/test_remote*.py tests/test_factory*.py tests/test_relay.py tests/test_cleanup_workflow_runs.py recorded 760 passed and 10 skipped. After including the Android POST job identifier, pytest --import-mode=importlib tests/test_android_download_fixture.py tests/test_relay.py tests/test_remote_service.py -k 'phone_receipt or reviewed_source_zip or pinned_receipt' passed 3. Local relay, TLS and service tests covered authorization, idempotence, stale challenges, wrong hashes and sizes, session changes and expiry. No physical phone or external relay was exercised.

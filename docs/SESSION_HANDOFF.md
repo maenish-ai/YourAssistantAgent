@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Paired phone readback reports
+
+Base main 7723f66f89e19f366210627ac653e6c44eedd2c0. No open PRs. Android now reports reviewed archive readback after matching the saved bytes. The authenticated source-receipt endpoint associates the report with the session, current delivery challenge, size and digest for up to one hour. /source_status distinguishes paired-client reports from host ledger evidence. Reports confer no authority. Next verify hosted results and retention, then review end-to-end acceptance gaps. Physical devices, independent F3 review and Pillow remain open.
+
 ## 2026-12-29 — Android reviewed document readback
 
 Base main 2a9781bfbcc90f3dc17a072189bc36cb7532bcf5. No open PRs. FilesActivity now reopens reviewed source downloads after close and checks size and SHA-256. Failed readback leaves the document untouched and reports uncertainty. Required Android cases now include both digest substitution before writing and MediaStore Downloads readback. Next verify hosted builds and retention, then assess end-to-end phone receipt feedback. F3 independent review, real devices, cloud providers and Pillow remain open.

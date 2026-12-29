@@ -801,6 +801,7 @@ public final class MainActivity extends Activity {
                 Button saveSource = button("حفظ أرشيف المشروع بعد التحقق", () -> {
                     if (connected) startActivity(new Intent(this, FilesActivity.class)
                             .putExtra("download_path", source).putExtra("download_name", source)
+                            .putExtra("source_receipt", event.optString("source_receipt", ""))
                             .putExtra("source_sha256", event.optString("source_sha256"))
                             .putExtra("source_size", event.optLong("source_size")));
                 });

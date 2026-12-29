@@ -1,4 +1,5 @@
 """Read-only synthetic file share for the Android adb reverse TLS test."""
+import hashlib
 from pathlib import Path
 import secrets
 import signal
@@ -41,6 +42,10 @@ class DownloadFiles(RemoteFiles):
 class SyntheticHandler:
     def __init__(self, share):
         self.files = DownloadFiles(share)
+
+    def record_phone_receipt(self, nonce, digest, size):
+        return (nonce == 'a' * 48 and digest == hashlib.sha256(CONTENT).hexdigest()
+                and size == len(CONTENT))
 
     def check_desktop(self):
         state = self.files.request

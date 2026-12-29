@@ -142,6 +142,11 @@ public class CompanionDownloadTest {
                     () -> downloaded, () -> false);
             assertEquals(item.getLong("size"), downloaded.size());
             assertArrayEquals(expected.toByteArray(), downloaded.toByteArray());
+            String nonce = new String(new char[48]).replace('\0', 'a');
+            String digest = RelayCrypto.hex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(downloaded.toByteArray()));
+            assertTrue(client.reportSourceReceipt(nonce, digest, downloaded.size()));
+            assertFalse(client.reportSourceReceipt(nonce, digest, downloaded.size() + 1));
 
             ByteArrayOutputStream missing = new ByteArrayOutputStream();
             try {

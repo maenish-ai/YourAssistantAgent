@@ -3646,3 +3646,22 @@ def test_source_status_expiry_and_invalid_name_never_renew_approval(conversation
     assert assistant._approval is pending
     assistant.callback('approve:' + pending.token)
     assert not list(source_share.iterdir())
+
+
+def test_phone_receipt_expires_and_cannot_cross_session(conversation, source_share):
+    assistant = conversation.assistant
+    assistant.text('/source_zip phone')
+    assistant.callback('approve:' + assistant._approval.token)
+    event = conversation.events[-1]
+    preview = event['source_preview']
+    report = (event['receipt_nonce'], preview.archive_sha256, preview.size)
+    item = assistant._phone_receipts[preview.request_id]
+    previous = assistant.session_id
+    assistant.session_id = conversation.db.create_session('hammer')
+    assert not assistant.record_phone_receipt(*report)
+    assistant.session_id = previous
+    assert assistant.record_phone_receipt(*report)
+    item.expires = 0
+    assert not assistant.record_phone_receipt(*report)
+    assistant.text('/source_status phone')
+    assert 'لا يوجد إيصال حديث' in conversation.events[-1]['text']

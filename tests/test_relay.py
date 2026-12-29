@@ -659,3 +659,35 @@ def test_reviewed_source_zip_round_trip_over_encrypted_relay(relay, tmp_path, mo
     assert hashlib.sha256(data).hexdigest() == receipt['source_sha256']
     assert zipfile.is_zipfile(io.BytesIO(data))
     assert 'relay_demo' not in repr(relay.broker.channels)
+
+    report = {'nonce': receipt['source_receipt'], 'sha256': receipt['source_sha256'], 'size': len(data)}
+
+    def submit(body, expected):
+        reply, _ = relay.rpc('http', http_args('POST', '/v1/source-receipt', body))
+        assert reply['status'] == expected
+        if expected == 200:
+            record = json.loads(unb64(reply['body']))
+            assert record['recorded'] is True and record['job_id']
+
+    submit(dict(report, size=True), 400)
+    submit(dict(report, path='private'), 400)
+    submit(dict(report, size=len(data) + 1), 409)
+    submit(dict(report, sha256='0' * 64), 409)
+    submit(report, 200)
+    submit(report, 200)
+    api('/v1/messages', {'text': '/source_status relay_demo'})
+    mobile._jobs.join()
+    assert 'أبلغ الهاتف' in api('/v1/events')['events'][-1]['text']
+    assert report['nonce'] not in repr(relay.broker.channels)
+    api('/v1/messages', {'text': '/verify_source_zip relay_demo'})
+    mobile._jobs.join()
+    newer = api('/v1/events')['events'][-1]
+    api('/v1/approvals', {'token': newer['token'], 'approve': True})
+    mobile._jobs.join()
+    latest = api('/v1/events')['events'][-1]
+    assert latest['source_receipt'] != report['nonce']
+    submit(report, 409)
+    api('/v1/messages', {'text': '/source_status relay_demo'})
+    mobile._jobs.join()
+    assert 'لا يوجد إيصال حديث' in api('/v1/events')['events'][-1]['text']
+    submit(dict(report, nonce=latest['source_receipt']), 200)

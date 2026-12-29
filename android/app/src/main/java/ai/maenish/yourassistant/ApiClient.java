@@ -107,6 +107,15 @@ final class ApiClient {
         return request("POST", path, bytes, null, UUID.randomUUID().toString());
     }
 
+    boolean reportSourceReceipt(String nonce, String digest, long size) {
+        try {
+            JSONObject payload = new JSONObject().put("nonce", nonce).put("sha256", digest).put("size", size);
+            return Boolean.TRUE.equals(post("/v1/source-receipt", payload).opt("recorded"));
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
     JSONObject upload(File file) throws ApiException {
         if (file.length() <= 0 || file.length() > MAX_UPLOAD_BYTES) {
             throw new ApiException("حجم ZIP المسموح يصل إلى 20 MiB.");

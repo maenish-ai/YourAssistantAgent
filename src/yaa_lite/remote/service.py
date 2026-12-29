@@ -158,6 +158,17 @@ def _mixed_workflow_request(text):
 
 
 @dataclass
+class PhoneReceipt:
+    session_id: int
+    generation: int
+    nonce: str
+    digest: str
+    size: int
+    expires: float
+    reported: bool = False
+
+
+@dataclass
 class Approval:
     token: str
     kind: str
@@ -187,6 +198,7 @@ class RemoteAssistant:
         self._draft_lock = threading.Lock()
         self._draft_generation = 0
         self._reply_generation = 0
+        self._phone_receipts: dict[str, PhoneReceipt] = {}
         self._approval: Approval | None = None
         self._watching: dict[int, int] = {}
         self._notified: set[int] = set()
@@ -223,7 +235,7 @@ class RemoteAssistant:
         temporary.replace(path)
         return identifier
 
-    def _reply(self, text: str, *, token=None, expires_at=None, session_id=None, clear_approval=False, persist=True, source_preview=None) -> None:
+    def _reply(self, text: str, *, token=None, expires_at=None, session_id=None, clear_approval=False, persist=True, source_preview=None, receipt_nonce=None) -> None:
         with self._lock:
             if self._closed:
                 return
@@ -241,7 +253,7 @@ class RemoteAssistant:
                 self.publish(prefix + chunk, approval_token=token if final else None,
                              expires_at=expires_at if final else None,
                              clear_approval=clear_approval and i == 0,
-                             **({'source_preview': source_preview} if final and source_preview else {}))
+                             **({'source_preview': source_preview, 'receipt_nonce': receipt_nonce} if final and source_preview else {}))
 
     def _invalidate(self) -> None:
         with self._lock:
@@ -2037,6 +2049,21 @@ class RemoteAssistant:
                 return match.groups()
         return None
 
+    def record_phone_receipt(self, nonce, digest, size):
+        """Store a paired client's report only. It never authorizes an action."""
+        with self._lock:
+            self.check_desktop()
+            session = self.db.get_session(self.session_id)
+            if not session or session['is_private']:
+                return False
+            for item in self._phone_receipts.values():
+                if (item.session_id == self.session_id and item.generation == self._reply_generation
+                        and secrets.compare_digest(item.nonce, nonce)
+                        and item.digest == digest and item.size == size and time.monotonic() < item.expires):
+                    item.reported = True
+                    return True
+            return False
+
     def _show_source_history(self, preview, ledger, name):
         from ..factory.contract import BuildState
         from ..factory.source_delivery import source_history
@@ -2070,6 +2097,13 @@ class RemoteAssistant:
                 lines.append(f'بانتظار موافقتك على {action}.')
         elif stages:
             lines.append(f'لفحص الملف الحالي أرسل /verify_source_zip {name}')
+        receipt = self._phone_receipts.get(preview.request_id)
+        if (stages and stages[-1] == BuildState.SUCCEEDED and receipt and receipt.reported
+                and receipt.session_id == self.session_id and receipt.generation == self._reply_generation
+                and time.monotonic() < receipt.expires):
+            lines.append('أبلغ الهاتف عن مطابقة النسخة المحفوظة بعد قراءتها.')
+        elif stages and stages[-1] == BuildState.SUCCEEDED:
+            lines.append('لا يوجد إيصال حديث من الهاتف. قد يكون الملف محفوظاً عليه.')
         lines.append('هذه قراءة للسجل فقط. لم أفحص الملف الحالي أو أشغّل اختبارات المشروع.')
         self._reply('\n'.join(lines), persist=False)
 
@@ -2141,8 +2175,14 @@ class RemoteAssistant:
                 self._reply('تعذر تأكيد الأرشيف. افحص صلاحيات المشاركة والملف ثم استخدم /verify_source_zip مع اسم المشروع.')
                 return
             if result == BuildState.SUCCEEDED:
+                receipt = PhoneReceipt(session_id, generation, secrets.token_hex(24),
+                                       preview.archive_sha256, preview.size, time.monotonic() + 3600)
+                self._phone_receipts.pop(preview.request_id, None)
+                if len(self._phone_receipts) >= 32:
+                    self._phone_receipts.pop(next(iter(self._phone_receipts)))
+                self._phone_receipts[preview.request_id] = receipt
                 self._reply(f'تم التحقق من {preview.destination.name} في مجلد المشاركة. SHA-256 {preview.archive_sha256}',
-                            source_preview=preview)
+                            source_preview=preview, receipt_nonce=receipt.nonce)
             else:
                 self._reply('النتيجة غير محسومة. افحص الملف ثم استخدم /verify_source_zip ' + name)
 

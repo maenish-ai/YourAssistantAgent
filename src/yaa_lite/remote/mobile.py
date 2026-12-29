@@ -93,7 +93,7 @@ class MobileServer:
 
     def publish(self, text: str, approval_token: str | None = None, expires_at: float | None = None,
                 clear_approval: bool = False, download_path=None, download_name=None,
-                dictation_id=None,dictation_text=None,dictation_error=None, progress=None, source_preview=None) -> dict:
+                dictation_id=None,dictation_text=None,dictation_error=None, progress=None, source_preview=None, receipt_nonce=None) -> dict:
         if len(str(text)) > 65536:
             raise MobileServerError('Android message exceeds event limit')
         if approval_token is not None and not _NONCE.fullmatch(approval_token):
@@ -117,7 +117,7 @@ class MobileServer:
                 event['clear_approval'] = True
             if source_preview is not None:
                 # Older clients must not offer an unchecked download.
-                event.update(source_path=source_preview.destination.name,
+                event.update(source_path=source_preview.destination.name, source_receipt=receipt_nonce,
                              source_sha256=source_preview.archive_sha256, source_size=source_preview.size)
             if download_path is not None:
                 event.update(type='file', download_path=str(download_path), download_name=str(download_name or 'download'))
@@ -538,7 +538,7 @@ class MobileServer:
                 path = parsed.path
                 if path == '/v1/desktop/live-audio' and not parsed.query:
                     return self._live_audio()
-                if path not in {'/v1/messages', '/v1/new-chat', '/v1/uploads', '/v1/approvals', '/v1/desktop/input', '/v1/desktop/text', '/v1/desktop/stop', '/v1/files/upload','/v1/windows/action','/v1/dictation'}:
+                if path not in {'/v1/source-receipt', '/v1/messages', '/v1/new-chat', '/v1/uploads', '/v1/approvals', '/v1/desktop/input', '/v1/desktop/text', '/v1/desktop/stop', '/v1/files/upload','/v1/windows/action','/v1/dictation'}:
                     return self._send(404, {'error': 'not_found'})
                 request_id = self.headers.get('X-Request-ID', '')
                 if not _REQUEST_ID.fullmatch(request_id):
@@ -604,6 +604,19 @@ class MobileServer:
                         data = json.loads(raw.decode('utf-8'))
                         if not isinstance(data, dict):
                             raise ValueError()
+                        if path == '/v1/source-receipt':
+                            if (parsed.query or set(data) != {'nonce', 'sha256', 'size'}
+                                    or not isinstance(data['nonce'], str)
+                                    or not re.fullmatch('[0-9a-f]{48}', data['nonce'])
+                                    or not isinstance(data['sha256'], str)
+                                    or not re.fullmatch('[0-9a-f]{64}', data['sha256'])
+                                    or type(data['size']) is not int or not 0 < data['size'] <= MAX_TRANSFER):
+                                raise ValueError()
+                            accepted = companion.handler.record_phone_receipt(
+                                data['nonce'], data['sha256'], data['size'])
+                            if not accepted:
+                                return self._send(409, {'recorded': False})
+                            return self._send(200, {'recorded': True, 'job_id': request_id})
                         if path == '/v1/messages':
                             value = data.get('text')
                             if set(data) != {'text'} or not isinstance(value, str) or not value.strip() or len(value) > 6000:

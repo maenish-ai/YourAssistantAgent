@@ -133,3 +133,21 @@ def test_oversized_notes_are_skipped_before_lexical_scoring():
         {"id": 2, "content": "blue"},
     ]
     assert [row["id"] for row in rank_owner_notes("blue", notes)] == [2]
+
+
+@pytest.mark.parametrize(('stored', 'typed'), [
+    ('٢٠٣٥', '2035'), ('2035', '٢٠٣٥'), ('۲۰۳۵', '٢٠٣٥'), ('2۰٣5', '2035'),
+])
+def test_digit_scripts_match_without_changing_owner_text(stored, typed):
+    note = {'id': 1, 'content': f'مرجع الحجز A{stored}'}
+    other = {'id': 2, 'content': 'مرجع الحجز A2036'}
+    hidden = {'id': 3, 'content': f'A{typed}', 'enabled': 0}
+    assert rank_owner_notes(f'A{typed}', [hidden, other, note]) == [note]
+    assert note['content'] == f'مرجع الحجز A{stored}'
+
+
+def test_digit_normalization_preserves_leading_zeroes_and_phrase_priority():
+    notes = [{'id': 1, 'content': 'بوابة ٠١٢'}, {'id': 2, 'content': 'بوابة 12'}]
+    assert rank_owner_notes('012', notes) == [notes[0]]
+    assert rank_owner_notes('بوابة ۰۱۲', notes, limit=1) == [notes[0]]
+    assert rank_owner_notes('٢', notes) == []

@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-28 — Arabic digit matching in note search
+
+Based on main 9265494bd79fdf2697cb36fa6ed77005578522ed. All nine hosted threshold comparisons ran. Arabic results matched local measurements. memory_retrieval.py now normalizes Arabic-Indic and extended Arabic-Indic digits for lexical matching. Tests cover mixed identifiers, consent, unchanged text and leading zeros. evaluate_minilm.py and build-windows.yml now report lexical metrics alongside embeddings. 154 local tests passed. Next verify nine hosted lexical rows against the local report. Pillow audit, physical devices and independent F3 review remain open.
+
 ## 2026-12-28 — XQuAD threshold sensitivity
 
 Base main b192da8f7bff8080fc35db7c9fec786c3c17c78f. Nine directions ran on GitHub, independent static checks passed and the Pillow audit failed. tools/xquad_cached.py now reports four cutoffs per direction. See XQUAD_MEMORY.md for local results and tests/test_xquad_cached.py for tie and drift checks. No production threshold change. Next confirm the hosted sweep including Arabic, then assess remaining acceptance work. Physical devices, live providers and independent F3 review remain open.

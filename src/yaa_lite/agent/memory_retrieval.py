@@ -16,6 +16,8 @@ from .memory_consent import note_is_enabled
 
 _TOKEN = re.compile(r"[\w]+", re.UNICODE)
 _MAX_NOTE_CHARS = 8000
+# Fold digit scripts only during note matching. Keep leading zeros and original text.
+_SEARCH_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 _STOP = frozenset({
     # Arabic question framing and common Jordanian conversational fillers.
     "من", "في", "على", "عن", "الى", "إلى", "شو", "ما", "بدي", "اريد", "أريد",
@@ -33,7 +35,7 @@ _STOP = frozenset({
 
 
 def _tokens(value):
-    tokens = [token for token in _TOKEN.findall(normalized_command(value))
+    tokens = [token for token in _TOKEN.findall(normalized_command(value).translate(_SEARCH_DIGITS))
               if len(token) > 1 and token not in _STOP]
     # In "جواز السفر", السفر completes the passport phrase rather than adding
     # an independent travel constraint. Elsewhere it remains searchable.

@@ -7,7 +7,8 @@ import tempfile
 
 import requests
 
-from tools.evaluate_xquad_memory import HASHES, REVISION, load
+from tools.evaluate_xquad_memory import HASHES, REVISION, evaluate as evaluate_lexical, load
+from yaa_lite.agent.memory_retrieval import rank_owner_notes
 from tools.xquad_cached import evaluate_cached
 from tools.xquad_encoder import encode
 
@@ -42,6 +43,7 @@ def run(root, with_qrcd=False):
     report = evaluate_cached(datasets, lambda texts: encode(root, texts), diagnostics=True)
     if report['per_direction'] != 536 or len(report['metrics']) != 9:
         raise ValueError('Incomplete XQuAD evaluation')
+    report['lexical'] = evaluate_lexical(datasets, rank_owner_notes)['metrics']
     if with_qrcd:
         from tools.qrcd_probe import evaluate
         report['qrcd'] = evaluate(root)

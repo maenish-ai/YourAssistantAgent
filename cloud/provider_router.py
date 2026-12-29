@@ -4,7 +4,6 @@ Providers are registered only after their terms and free tier have been checked.
 This module does not scrape sites, create accounts, or bypass quotas.
 """
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Callable, Iterable
 
 
@@ -29,6 +28,8 @@ class Provider:
             and self.automation_permitted
             and not self.requires_payment
             and (self.remaining_quota is None or self.remaining_quota > 0)
+            and bool(self.name.strip())
+            and bool(self.verified_at.strip())
             and self.documentation_url.startswith("https://")
             and self.terms_url.startswith("https://")
         )
@@ -54,7 +55,7 @@ class ProviderRouter:
         for provider in candidates:
             try:
                 result = operation(provider)
-                if result is None:
+                if result is None or result == b"" or result == "" or result == [] or result == {}:
                     raise ValueError("Provider returned no artifact")
                 return provider, result
             except Exception as exc:

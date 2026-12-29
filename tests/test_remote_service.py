@@ -2228,8 +2228,9 @@ def test_file_action_graph_rejects_a_move_when_owner_requested_copy(conversation
     assert "لم أنفذ أي تغيير" in conversation.events[-1]["text"]
 
 
+@pytest.mark.parametrize("reconcile", [False, True])
 def test_file_action_resume_previews_only_remaining_steps_and_cleans_payload_on_success(
-    conversation, tmp_path
+    conversation, tmp_path, reconcile
 ):
     from yaa_lite.remote.files import RemoteFiles
     from yaa_lite.remote.file_action_graph import capture_output_evidence, parse_model_graph
@@ -2257,10 +2258,33 @@ def test_file_action_resume_previews_only_remaining_steps_and_cleans_payload_on_
     assert conversation.db.get_file_action_graph_resume(session_id, source_id) is not None
 
     assert conversation.db.checkpoint_desktop_step(source_id, 1, "create_folder", "pending")
+    if reconcile:
+        assert conversation.db.checkpoint_desktop_step(source_id, 1, "create_folder", "unknown")
+        conversation.db.finish_desktop_run(source_id, "unverified")
+        assistant.text(f"/resolve_action {source_id} 1 completed")
+        assistant.callback("approve:" + assistant._approval.token)
+        assert conversation.db.unresolved_desktop_mutation(session_id)["state"] == "unknown"
+        assert "لم أستطع تثبيت" in conversation.events[-1]["text"]
     (root / "archive").mkdir()
     evidence = capture_output_evidence(assistant.files, nodes[0], "archive")
-    assert conversation.db.checkpoint_file_action_step(source_id, 1, "create_folder", evidence)
-    conversation.db.finish_desktop_run(source_id, "stopped")
+    if reconcile:
+        assistant.text(f"/resolve_action {source_id} 1 completed")
+        assistant.callback("approve:" + assistant._approval.token)
+        saved = conversation.db.get_file_action_graph_resume(session_id, source_id)
+        assert saved["evidence"] == {"archive": evidence}
+        assert "بصمة" in conversation.events[-1]["text"]
+        assert not conversation.db.checkpoint_file_action_step(
+            source_id, 1, "create_folder", evidence, reconcile=True)
+        (root / "archive").rename(root / "original")
+        (root / "archive").mkdir()
+        assistant.text(f"/resume_file_plan {source_id}")
+        assert assistant._approval is None
+        assert "لم أستأنف" in conversation.events[-1]["text"]
+        (root / "archive").rename(root / "replacement")
+        (root / "original").rename(root / "archive")
+    else:
+        assert conversation.db.checkpoint_file_action_step(source_id, 1, "create_folder", evidence)
+        conversation.db.finish_desktop_run(source_id, "stopped")
 
     assistant.text(f"/resume_file_plan {source_id}")
 

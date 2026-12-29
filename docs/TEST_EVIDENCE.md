@@ -1476,3 +1476,7 @@ On 801a929d43796bd1385e2c4b6b0b4e3f0216ab26 all four late-conflict tests failed.
 
 Main 6628bc203010a9290bf6ade5d1a25d72e6d53501 passed Android run 52461045859 with twelve interactions. Windows run 52461045814 recorded 2738 passed and 27 skipped, successful reinstall, upgrade and Chromium. Audit failed on Pillow CVE-2026-137940. Retrieval measurement did not run.
 Linux repeated the preceding graph-dispatch test command with five new tests in test_remote_service.py. 519 passed with zero failures or skips. Active execution tracking is per assistant instance. Manual recovery remains available for persisted pending steps after restart.
+
+## 2026-12-29 — File plan recovery evidence
+
+On 32e8ba9f83e574a1dfb855262adfea13dd8843ac a missing folder was marked returned by manual confirmation. Linux repeated the preceding focused command after adding encrypted receipt capture (520 passed, zero failures or skips). After refining the message and extending the replacement test, 10 focused reconciliation cases passed. Confirmation establishes the current output identity for later comparison. It does not establish which process created it. Plans without persisted inputs receive only a manual acknowledgement.

@@ -1504,24 +1504,27 @@ class ChatDB:
                     )
             return run_id
 
-    def checkpoint_file_action_step(self, run_id: int, step: int, tool: str, evidence: dict) -> bool:
+    def checkpoint_file_action_step(self, run_id: int, step: int, tool: str, evidence: dict, *, reconcile: bool = False) -> bool:
         """Atomically persist encrypted output evidence and mark one write as returned."""
-        from ..remote.file_action_graph import decode_resume_payload, encode_resume_payload
+        from ..remote.file_action_graph import decode_resume_payload, encode_graph, encode_resume_payload
 
-        if type(step) is not int or step < 1 or not isinstance(evidence, dict):
+        if type(reconcile) is not bool or type(step) is not int or step < 1 or not isinstance(evidence, dict):
             return False
         security = self._memory_security
         with self._lock, self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             run = con.execute(
-                "SELECT session_id FROM desktop_runs WHERE id=? AND kind='file_action_graph' AND state='running'",
-                (int(run_id),),
+                "SELECT session_id,graph_json FROM desktop_runs WHERE id=? AND kind='file_action_graph' "
+                "AND (state='running' OR (? AND state IN ('stopped','failed','unverified')))",
+                (int(run_id), reconcile),
             ).fetchone()
             if run is None:
                 return False
             payload_row = con.execute(
                 "SELECT payload FROM desktop_run_payloads WHERE run_id=?", (int(run_id),)
             ).fetchone()
+            if reconcile and payload_row is None:
+                return False
             encrypted = None
             if payload_row is not None:
                 if security is None or not security.unlocked:
@@ -1532,7 +1535,8 @@ class ChatDB:
                         self._file_action_resume_aad(run_id, run["session_id"]),
                     ).decode("utf-8")
                     nodes, evidence_map = decode_resume_payload(decoded)
-                    if step > len(nodes) or nodes[step - 1].tool != tool:
+                    if (encode_graph(nodes) != run["graph_json"]
+                            or step > len(nodes) or nodes[step - 1].tool != tool):
                         return False
                     evidence_map[nodes[step - 1].key] = evidence
                     encrypted = security.encrypt(
@@ -1543,8 +1547,8 @@ class ChatDB:
                     return False
             cursor = con.execute(
                 "UPDATE desktop_run_steps SET state='returned' WHERE run_id=? AND step=? "
-                "AND tool=? AND state IN ('planned','pending')",
-                (int(run_id), step, tool),
+                "AND tool=? AND state IN ('pending',?)",
+                (int(run_id), step, tool, 'unknown' if reconcile else 'planned'),
             )
             if not cursor.rowcount:
                 return False

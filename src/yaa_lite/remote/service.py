@@ -2070,36 +2070,28 @@ class RemoteAssistant:
             run = self.db.get_desktop_run(requested_session, run_id)
             resolved = False
             verified_output = False
-            if run and run["kind"] == "mixed_workflow" and outcome == "completed":
-                saved = self.db.get_mixed_workflow_resume(requested_session, run_id)
-                if saved and 1 <= step_number <= len(saved["nodes"]):
+            mixed = bool(run and run["kind"] == "mixed_workflow")
+            file_plan = bool(run and run["kind"] == "file_action_graph")
+            checkpoint = self.db.desktop_run_checkpoint(requested_session, run_id) if file_plan else None
+            # A non-persistent file plan has no saved paths. It can only receive
+            # a manual acknowledgement, never a verified resume receipt.
+            if outcome == "completed" and (mixed or (checkpoint and checkpoint["has_resume_payload"])):
+                load = self.db.get_mixed_workflow_resume if mixed else self.db.get_file_action_graph_resume
+                save = self.db.checkpoint_mixed_workflow_step if mixed else self.db.checkpoint_file_action_step
+                saved = load(requested_session, run_id)
+                if saved and self.files is not None and 1 <= step_number <= len(saved["nodes"]):
+                    from .file_action_graph import _node_target, capture_output_evidence
                     node = saved["nodes"][step_number - 1]
-                    if node.kind == "file_write" and self.files is not None:
-                        try:
-                            from .file_action_graph import (
-                                FileActionNode, _node_target, capture_output_evidence,
-                            )
-                            write_keys = {item.key for item in saved["nodes"] if item.kind == "file_write"}
-                            file_nodes = tuple(
-                                FileActionNode(
-                                    item.key, item.tool, item.arguments,
-                                    tuple(dep for dep in item.dependencies if dep in write_keys),
-                                )
-                                for item in saved["nodes"] if item.kind == "file_write"
-                            )
-                            outputs = {}
-                            for item in file_nodes:
+                    try:
+                        self.check_desktop()
+                        outputs = {}
+                        for item in saved["nodes"][:step_number]:
+                            if not mixed or item.kind == "file_write":
                                 outputs[item.key] = _node_target(item, outputs, self.files)
-                            evidence = capture_output_evidence(
-                                self.files,
-                                FileActionNode(node.key, node.tool, node.arguments, ()),
-                                outputs[node.key],
-                            )
-                            resolved = self.db.checkpoint_mixed_workflow_step(
-                                run_id, step_number, node.tool, evidence, reconcile=True
-                            )
-                        except Exception:
-                            resolved = False
+                        evidence = capture_output_evidence(self.files, node, outputs[node.key])
+                        resolved = save(run_id, step_number, node.tool, evidence, reconcile=True)
+                    except Exception:
+                        resolved = False
                 if not resolved:
                     self._reply(
                         "لم أستطع تثبيت بصمة الملف أو المجلد الذي أكدت اكتماله. "
@@ -2116,7 +2108,7 @@ class RemoteAssistant:
                       f'run={run_id}; step={step_number}; outcome={outcome}')
         self._reply(
             f'تم تحديث سجل المهمة {run_id}، الخطوة {step_number}: '
-            + ('اعتُبرت مكتملة بعد تأكيدك والتحقق من بصمة الناتج.' if verified_output
+            + ('سجّلت اكتمال الخطوة بناءً على تأكيدك وحفظت بصمة الناتج الحالي.' if verified_output
                else 'اعتُبرت مكتملة بناءً على تأكيدك اليدوي.' if outcome == 'completed'
                else 'سُجّلت على أنها لم تكتمل بناءً على تأكيدك اليدوي.')
             + ' لم أعد تنفيذ الإجراء.'

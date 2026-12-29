@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-29 — File plan recovery evidence
+
+Base main 32e8ba9f83e574a1dfb855262adfea13dd8843ac. service.py and db.py store the current output identity during owner-approved reconciliation of encrypted file plans. tests/test_remote_service.py verifies missing and replaced folders and continuation without replay. 520 focused Linux tests passed. Next verify hosted checks and review move reconciliation when the original still exists. F4 remains partial. Physical devices, independent F3 review and Pillow remain open.
+
 ## 2026-12-29 — Live action reconciliation
 
 Base main 6628bc203010a9290bf6ade5d1a25d72e6d53501. service.py blocks reconciliation previews and approvals while the assistant instance is executing the action. Failed terminal receipt writes leave reviewed file moves unverified. Manual acknowledgements no longer claim output verification. Five new remote service tests and 519 total focused cases passed. Next review file-only graph output evidence after interruption and verify hosted checks. F4 remains partial. Physical tests, independent F3 review and Pillow remain open.

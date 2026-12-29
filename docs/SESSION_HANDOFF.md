@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Android source approval and save UI
+
+Base main 5a277e0b96a96476cb5497eb2aa9ccb94473880d. No open PRs. Android keeps approval buttons available during standalone project status queries. CompanionSourceTest now uses the composer, approval buttons and FilesActivity through a controlled document picker result with a real MediaStore URI. Next verify hosted results and cleanup. Physical picker use, real devices, independent F3 review and Pillow remain open.
+
 ## 2026-12-29 — Android to desktop source delivery integration
 
 Base main a27e36310413100412e8af43d9735ddca0ba53e8. No open PRs. The required API 35 suite now includes a pinned loopback test from Arabic request to paired receipt using the real RemoteAssistant, restricted synthetic commands, temporary storage and Android Downloads. Check hosted jobs and cleanup next. This exercises the client API and provider, not the full picker UI or a physical Windows and phone pairing. Independent F3 review and Pillow remain open.

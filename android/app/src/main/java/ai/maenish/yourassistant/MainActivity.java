@@ -903,6 +903,11 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { main.removeCallbacks(voiceReplyTimeout);waitingForReply=false;status.setText("تعذر تجهيز الموافقة.");if(callMode)main.postDelayed(this::startCallListening,600); }
     }
 
+    static boolean sourceStatusQuery(String text) {
+        return text.trim().toLowerCase(java.util.Locale.ROOT).matches(
+                "(?:/source_status|حالة مشروع بايثون|python project status)(?:[ \t]+[a-z][a-z0-9_-]{0,47})?");
+    }
+
     private void sendText() {
         if((dictation!=null&&dictation.active())||pendingDictationId!=null)return;
         final String raw = composer.getText().toString();
@@ -918,7 +923,7 @@ public final class MainActivity extends Activity {
                 if (submittedRevision == composerRevision && raw.contentEquals(composer.getText())) {
                     composer.setText("");
                 }
-            });
+            }, !sourceStatusQuery(text));
         } catch (Exception e) { status.setText("تعذر تجهيز الرسالة."); }
     }
 

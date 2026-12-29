@@ -28,7 +28,7 @@ public class CompanionMessageTest {
     private static final String COMPOSER = "اكتب رسالتك…";
     private static final String TOKEN = new String(new char[43]).replace('\0', 'B');
 
-    private static TextView find(View view, String label) {
+    static TextView find(View view, String label) {
         if (!view.isShown()) return null;
         if (view instanceof TextView) {
             TextView text = (TextView) view;
@@ -45,13 +45,13 @@ public class CompanionMessageTest {
         return null;
     }
 
-    private static TextView shown(MainActivity activity, String label) {
+    static TextView shown(MainActivity activity, String label) {
         TextView view = find(activity.findViewById(android.R.id.content), label);
         assertNotNull(label, view);
         return view;
     }
 
-    private static void click(MainActivity activity, String label) {
+    static void click(MainActivity activity, String label) {
         TextView button = shown(activity, label);
         assertTrue(label, button.isEnabled());
         assertTrue(label, button.performClick());

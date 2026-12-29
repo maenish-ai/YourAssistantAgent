@@ -1547,3 +1547,12 @@ Base main a27e36310413100412e8af43d9735ddca0ba53e8. Android 52527307788 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52527307788/artifacts/18146083768) SHA-256 5a7a2357b0c8bd57e03010d6ac259605a39c17c2023edd5d2420a26467ef27a2
 
 Linux pytest --import-mode=importlib tests/test_android*.py tests/test_cleanup_workflow_runs.py tests/test_remote_service.py -k 'android or cleanup or source_zip or source_status or phone_receipt' recorded 59 passed and 196 deselected. bash -n scripts/run_android_interactions.sh and actionlint .github/workflows/build-android.yml passed. A restricted Python import path exposed missing requests and license-expression dependencies. The TLS fixture round trip passed after adding both. Emulator execution pending.
+
+## 2026-12-29 — Android source approval and save UI
+
+Base main 5a277e0b96a96476cb5497eb2aa9ccb94473880d. Android 52530644782 passed 15 API 35 cases. Windows 52530644767 passed build, upgrade and reinstall with 2784 tests passed and 27 skipped. Audit failed on Pillow CVE-2026-137940. Cleanup 162526088759 and 162531594343 each deleted one obsolete run, eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52530644767/artifacts/18149476570) SHA-256 33800435982131efd1a7b95e59f7aa39955fe5821fc25418c5caf95215890c0c
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52530644782/artifacts/18149456232) SHA-256 2b3e21c357b4aee5740bcb1980d5779488883173ec7db31154728743060a0bfd
+
+Linux pytest --import-mode=importlib tests/test_android*.py tests/test_cleanup_workflow_runs.py tests/test_remote_service.py -k 'android or cleanup or source_status or source_zip or phone_receipt' passed 59 with 196 deselected. A Java 21 smoke check of the extracted query matcher accepted Arabic and slash queries and rejected write and multiline commands. Hosted UI verification pending. The picker result is supplied by instrumentation.

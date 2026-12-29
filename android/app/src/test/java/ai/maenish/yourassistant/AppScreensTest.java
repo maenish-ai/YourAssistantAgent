@@ -446,6 +446,16 @@ public class AppScreensTest {
             assertNotNull(text(activity,"المساعد\nجلسة جديدة"));
         }
     }
+    @Test public void projectStatusKeepsReviewOnlyForStandaloneQueries() {
+        assertTrue(MainActivity.sourceStatusQuery("/source_status demo_app"));
+        assertTrue(MainActivity.sourceStatusQuery("حالة مشروع بايثون demo_app"));
+        assertTrue(MainActivity.sourceStatusQuery("Python project status demo_app"));
+        assertFalse(MainActivity.sourceStatusQuery("/source_zip demo_app"));
+        assertFalse(MainActivity.sourceStatusQuery("/verify_source_zip demo_app"));
+        assertFalse(MainActivity.sourceStatusQuery("/source_status demo_app\n/source_zip other"));
+        assertFalse(MainActivity.sourceStatusQuery("/source_status_extra"));
+    }
+
     @Test public void reconnect_retains_approval_until_server_invalidates_it() throws Exception {
         try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()){
             MainActivity activity=controller.get();

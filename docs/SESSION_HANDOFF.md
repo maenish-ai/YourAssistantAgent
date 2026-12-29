@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-29 — Live action reconciliation
+
+Base main 6628bc203010a9290bf6ade5d1a25d72e6d53501. service.py blocks reconciliation previews and approvals while the assistant instance is executing the action. Failed terminal receipt writes leave reviewed file moves unverified. Manual acknowledgements no longer claim output verification. Five new remote service tests and 519 total focused cases passed. Next review file-only graph output evidence after interruption and verify hosted checks. F4 remains partial. Physical tests, independent F3 review and Pillow remain open.
+
 ## 2026-12-29 — Guard graph dispatch after planning
 
 Base main 801a929d43796bd1385e2c4b6b0b4e3f0216ab26. The checkpoint in db.py now guards general, file and mixed writes. test_file_action_graph.py exercises late conflicts with actual temporary files. 514 focused tests passed. Next verify combined hosted checks, then review crash recovery of pending writes and owner reconciliation. F4 remains partial. Independent F3 review, physical devices and the dependency audit remain open.

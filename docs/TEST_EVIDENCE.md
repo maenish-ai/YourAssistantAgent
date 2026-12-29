@@ -1471,3 +1471,8 @@ Linux with isolated HOME and PYTHONPATH=src:. passed both commands without failu
 ## 2026-12-29 — Late conflicts before file and mixed graph dispatch
 
 On 801a929d43796bd1385e2c4b6b0b4e3f0216ab26 all four late-conflict tests failed. After the fix, both graph types refused writes for pending and unknown actions recorded through a second connection. The mixed plan still completed its initial read. Linux ran both preceding test groups plus tests/test_workflow_graph.py in one invocation. 514 passed, zero failed or skipped. GitHub checks for the combined head supersede the pending runs for the base.
+
+## 2026-12-29 — Live action reconciliation
+
+Main 6628bc203010a9290bf6ade5d1a25d72e6d53501 passed Android run 52461045859 with twelve interactions. Windows run 52461045814 recorded 2738 passed and 27 skipped, successful reinstall, upgrade and Chromium. Audit failed on Pillow CVE-2026-137940. Retrieval measurement did not run.
+Linux repeated the preceding graph-dispatch test command with five new tests in test_remote_service.py. 519 passed with zero failures or skips. Active execution tracking is per assistant instance. Manual recovery remains available for persisted pending steps after restart.

@@ -3230,3 +3230,108 @@ def test_reviewed_file_action_stops_if_checkpoint_refused(conversation, tmp_path
     assistant.callback('approve:' + assistant._approval.token)
     assert source.read_text() == 'keep'
     assert conversation.db.latest_desktop_run(assistant.session_id)['state'] == 'stopped'
+
+
+def test_cannot_reconcile_live_recycle_until_worker_returns(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    assistant = conversation.assistant
+    root = tmp_path / "active-recycle"
+    root.mkdir()
+    (root / "report.txt").write_text("sample")
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    observations = []
+
+    def interrupt(payload):
+        run = conversation.db.latest_desktop_run(assistant.session_id)
+        assistant.text(f"/resolve_action {run['id']} 1 not_done")
+        observations.append((assistant._approval, conversation.events[-1]['text']))
+        raise OSError("lost acknowledgement")
+
+    monkeypatch.setattr(assistant.files, "move_file_to_recovery", interrupt)
+    assistant.text("/trash report.txt")
+    assistant.callback("approve:" + assistant._approval.token)
+    assert observations[0][0] is None
+    assert "قيد التنفيذ" in observations[0][1]
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run['steps'][0]['state'] == 'unknown'
+    assistant.text(f"/resolve_action {run['id']} 1 not_done")
+    assistant.callback("approve:" + assistant._approval.token)
+    assert conversation.db.unresolved_desktop_mutation(assistant.session_id) is None
+
+
+def test_live_navigation_cannot_be_resolved_before_result(conversation, monkeypatch):
+    assistant = conversation.assistant
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_ai_enabled = True
+    offers = []
+
+    def navigate(url):
+        run = conversation.db.latest_desktop_run(assistant.session_id)
+        assistant.text(f"/resolve_action {run['id']} 1 completed")
+        offers.append(assistant._approval)
+        return {"ok": True, "result": "opened"}
+
+    monkeypatch.setattr(assistant.desktop, "open_url", navigate)
+    assistant.text("/computer افتح GitHub")
+    assistant.callback("approve:" + assistant._approval.token)
+    assert offers == [None]
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert run["steps"][0]["state"] == "returned"
+
+
+def test_manual_reconciliation_does_not_claim_a_verified_output(conversation):
+    assistant = conversation.assistant
+    session = assistant.session_id
+    run = conversation.db.start_desktop_run(session)
+    assert conversation.db.checkpoint_desktop_step(run, 1, "open_url", "pending")
+    assistant.text(f"/resolve_action {run} 1 completed")
+    assistant.callback("approve:" + assistant._approval.token)
+    message = conversation.events[-1]["text"]
+    assert "تأكيدك اليدوي" in message and "بصمة" not in message
+
+
+def test_reconciliation_approval_rechecks_live_run(conversation):
+    assistant = conversation.assistant
+    session = assistant.session_id
+    run = conversation.db.start_desktop_run(session)
+    assert conversation.db.checkpoint_desktop_step(run, 1, "move_file", "pending")
+    assistant.text(f"/resolve_action {run} 1 not_done")
+    token = assistant._approval.token
+    assistant._active_desktop_runs.add(run)
+    try:
+        assistant.callback("approve:" + token)
+        assert conversation.db.unresolved_desktop_mutation(session)["state"] == "pending"
+        assert "قيد التنفيذ" in conversation.events[-1]["text"]
+    finally:
+        assistant._active_desktop_runs.discard(run)
+    assistant.callback("approve:" + token)
+    assert conversation.db.unresolved_desktop_mutation(session)["state"] == "pending"
+
+
+def test_recycle_without_terminal_receipt_stays_reconcilable(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    assistant = conversation.assistant
+    root = tmp_path / "missing-receipt"
+    root.mkdir()
+    source = root / "report.txt"
+    source.write_text("sample")
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    save = conversation.db.checkpoint_desktop_step
+
+    def refuse_result(run, step, tool, state):
+        return False if state == "returned" else save(run, step, tool, state)
+
+    monkeypatch.setattr(conversation.db, "checkpoint_desktop_step", refuse_result)
+    assistant.text("/trash report.txt")
+    assistant.callback("approve:" + assistant._approval.token)
+    run = conversation.db.latest_desktop_run(assistant.session_id)
+    assert not source.exists()
+    assert run["state"] == "unverified"
+    assert "تعذر حفظ" in conversation.events[-1]["text"]
+    assistant.text(f"/resolve_action {run['id']} 1 completed")
+    assistant.callback("approve:" + assistant._approval.token)
+    assert conversation.db.unresolved_desktop_mutation(assistant.session_id) is None

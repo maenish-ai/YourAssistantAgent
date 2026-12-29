@@ -193,6 +193,7 @@ class RemoteAssistant:
         self._last_failure: dict | None = None
         self._last_chat_route: tuple[int, str] | None = None
         self._desktop_history: list[dict] = []
+        self._active_desktop_runs: set[int] = set()
         self._active_inventory_runs: set[int] = set()
         self._active_file_action_runs: set[int] = set()
         self._active_mixed_workflow_runs: set[int] = set()
@@ -2021,13 +2022,23 @@ class RemoteAssistant:
                         'سأقرأهما محليًا عند توفرهما وأعرض حالة المقارنة فقط. هل توافق؟')
         return True
 
+    def _reject_live_reconciliation(self, run_id):
+        # Only this process knows whether a persisted running step is still live.
+        # Hold the assistant lock when checking both the preview and approval.
+        if (run_id in self._active_desktop_runs or run_id in self._active_file_action_runs
+                or run_id in self._active_mixed_workflow_runs):
+            self._reply('الإجراء قيد التنفيذ. انتظر انتهاء المهمة ثم افحص /task_status قبل التسوية.')
+            return True
+        return False
+
     def _offer_action_reconciliation(self, text):
         match = re.fullmatch(r'/resolve_action\s+([0-9]{1,18})\s+([1-9][0-9]{0,3})\s+(completed|not_done)', text, re.I)
         if not match:
             return False
         run_id, step_number = int(match.group(1)), int(match.group(2))
         outcome = match.group(3).lower()
-        run = self.db.get_desktop_run(self.session_id, run_id)
+        session_id = self.session_id
+        run = self.db.get_desktop_run(session_id, run_id)
         step = next((item for item in (run or {}).get('steps', [])
                      if item.get('step') == step_number), None)
         read_only = {'observe_desktop', 'wait_for_ui', 'list_files', 'find_recent_uploads',
@@ -2042,8 +2053,10 @@ class RemoteAssistant:
             "لن ينفّذ هذا التأكيد أي إجراء على الكمبيوتر؛ سيحدّث سجل النتيجة فقط. هل توافق؟"
         )
         with self._lock:
+            if self._closed or self.session_id != session_id or self._reject_live_reconciliation(run_id):
+                return True
             self._offer('resolve_desktop_action',
-                        (self.session_id, run_id, step_number, outcome),
+                        (session_id, run_id, step_number, outcome),
                         f"resolve:{run_id}:{step_number}:{outcome}", summary)
         return True
 
@@ -2052,8 +2065,11 @@ class RemoteAssistant:
         with self._lock:
             if self._closed or self.session_id != requested_session or session_id != requested_session:
                 return
+            if self._reject_live_reconciliation(run_id):
+                return
             run = self.db.get_desktop_run(requested_session, run_id)
             resolved = False
+            verified_output = False
             if run and run["kind"] == "mixed_workflow" and outcome == "completed":
                 saved = self.db.get_mixed_workflow_resume(requested_session, run_id)
                 if saved and 1 <= step_number <= len(saved["nodes"]):
@@ -2090,8 +2106,7 @@ class RemoteAssistant:
                         "لم أعد تنفيذ الإجراء ولم أغيّر السجل؛ افحص الوجهة ثم أعد التسوية."
                     )
                     return
-            elif run and run["kind"] == "mixed_workflow" and outcome == "not_done":
-                resolved = self.db.resolve_desktop_step(requested_session, run_id, step_number, outcome)
+                verified_output = True
             else:
                 resolved = self.db.resolve_desktop_step(requested_session, run_id, step_number, outcome)
         if not resolved:
@@ -2101,7 +2116,8 @@ class RemoteAssistant:
                       f'run={run_id}; step={step_number}; outcome={outcome}')
         self._reply(
             f'تم تحديث سجل المهمة {run_id}، الخطوة {step_number}: '
-            + ('اعتُبرت مكتملة بعد تأكيدك والتحقق من بصمة الناتج.' if outcome == 'completed'
+            + ('اعتُبرت مكتملة بعد تأكيدك والتحقق من بصمة الناتج.' if verified_output
+               else 'اعتُبرت مكتملة بناءً على تأكيدك اليدوي.' if outcome == 'completed'
                else 'سُجّلت على أنها لم تكتمل بناءً على تأكيدك اليدوي.')
             + ' لم أعد تنفيذ الإجراء.'
         )
@@ -2261,7 +2277,8 @@ class RemoteAssistant:
                 return None
             resume_kind = None
             kind = run['kind']
-            active = (run_id in self._active_inventory_runs or run_id in self._active_file_action_runs
+            active = (run_id in self._active_desktop_runs or run_id in self._active_inventory_runs
+                      or run_id in self._active_file_action_runs
                       or run_id in self._active_mixed_workflow_runs)
             if (not active and run['continuation_id'] is None and run['uncertain_step'] is None
                     and run['state'] in {'running', 'stopped', 'failed', 'unverified'}
@@ -2820,38 +2837,45 @@ class RemoteAssistant:
                     self._reply(f'تعذر {label}: {exc}', session_id=session_id)
             return
         run_id = self.db.start_desktop_run(session_id)
-        if run_id is None or not self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending'):
-            if run_id is not None:
-                self.db.finish_desktop_run(run_id, 'stopped')
-            reply('تعذر تسجيل الخطوة. لم أغيّر الملف. افحص سجل المهام قبل إعادة الطلب.')
+        if run_id is None:
+            reply('تعذر إنشاء سجل للمهمة. لم أغيّر الملف.')
             return
         with self._lock:
-            permitted = current() and getattr(self.settings, 'remote_desktop_enabled', False)
-            if not permitted:
-                if run_id is not None:
+            self._active_desktop_runs.add(run_id)
+        try:
+            if not self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending'):
+                self.db.finish_desktop_run(run_id, 'stopped')
+                reply('تعذر تسجيل الخطوة. لم أغيّر الملف. افحص سجل المهام قبل إعادة الطلب.')
+                return
+            with self._lock:
+                permitted = current() and getattr(self.settings, 'remote_desktop_enabled', False)
+                if not permitted:
                     self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'skipped')
                     self.db.finish_desktop_run(run_id, 'stopped')
+                    return
+            try:
+                result = operation(approval.payload)
+                message = result['result']
+                if approval.kind == 'recycle_file':
+                    message += '\nللاسترجاع أرسل /restore ' + result['recovery_path']
+            except Exception as exc:
+                rejected = isinstance(exc, FileError) and not isinstance(exc, PartialFileMove)
+                saved = self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'rejected' if rejected else 'unknown')
+                self.db.finish_desktop_run(run_id, 'failed' if rejected and saved else 'unverified')
+                self.activity(f'remote_{approval.kind}_error', type(exc).__name__)
+                message = f'تعذر {label}: {exc}'
+                if not rejected:
+                    message += '\nالنتيجة غير مؤكدة. افحص الملف قبل إعادة الطلب.'
+                reply(message)
                 return
-        try:
-            result = operation(approval.payload)
-            message = result['result']
-            if approval.kind == 'recycle_file':
-                message += '\nللاسترجاع أرسل /restore ' + result['recovery_path']
-        except Exception as exc:
-            rejected = isinstance(exc, FileError) and not isinstance(exc, PartialFileMove)
-            if run_id is not None:
-                self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'rejected' if rejected else 'unknown')
-                self.db.finish_desktop_run(run_id, 'failed' if rejected else 'unverified')
-            self.activity(f'remote_{approval.kind}_error', type(exc).__name__)
-            message = f'تعذر {label}: {exc}'
-            if not rejected:
-                message += '\nالنتيجة غير مؤكدة. افحص الملف قبل إعادة الطلب.'
+            saved = self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'returned')
+            self.db.finish_desktop_run(run_id, 'done' if saved else 'unverified')
+            if not saved:
+                message += f'\nتعذر حفظ نتيجة الخطوة في السجل {run_id}. افحص الملف قبل تسوية النتيجة ولا تكرر الطلب.'
             reply(message)
-            return
-        if run_id is not None:
-            self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'returned')
-            self.db.finish_desktop_run(run_id, 'done')
-        reply(message)
+        finally:
+            with self._lock:
+                self._active_desktop_runs.discard(run_id)
 
     def callback(self, data: str) -> None:
         action, _, token = str(data or '').partition(':')
@@ -2934,6 +2958,8 @@ class RemoteAssistant:
                 )
                 with self._lock:
                     run_id = self.db.start_desktop_run(approval_session)
+                    if run_id is not None:
+                        self._active_desktop_runs.add(run_id)
                 if run_id is None:
                     allow_mutations = False
                     mutation_block_reason = 'تعذر إنشاء سجل للمهمة.'
@@ -2992,6 +3018,9 @@ class RemoteAssistant:
                     self._reply('توقفت مهمة الكمبيوتر. ' + failure_message(self._last_failure))
                 else:
                     self._reply('توقفت مهمة الكمبيوتر: ' + str(exc))
+            finally:
+                with self._lock:
+                    self._active_desktop_runs.discard(run_id)
         else:
             try:
                 result = execute_reviewed_action(self.controller, self.session_id, approval.signature)

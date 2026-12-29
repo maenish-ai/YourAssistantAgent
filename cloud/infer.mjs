@@ -19,8 +19,18 @@ const model = await llama.loadModel({modelPath:file});
 try {
     const context = await model.createContext({contextSize:4096, threads:3});
     const session = new LlamaChatSession({contextSequence:context.getSequence()});
-    const input = prompt + " /no_think";
+    const request = JSON.parse(prompt);
+    const input = request.prompt + " /no_think";
     if (model.tokenize(input).length > 3400) throw Error("Prompt too long");
+    let budget = 3300 - model.tokenize(input).length;
+    const turns = [];
+    for (const item of request.history.slice(-4).reverse()) {
+        budget -= model.tokenize(item.prompt).length + model.tokenize(item.result).length + 48;
+        if (budget < 0) break;
+        turns.unshift({type:"user", text:item.prompt}, {type:"model", response:[item.result]});
+    }
+    if (request.history.length && !turns.length) throw Error("Context too long");
+    if (turns.length) session.setChatHistory(turns);
     const result = await session.prompt(input, {maxTokens:384, temperature:0});
     process.stdout.write(JSON.stringify({response:result.trim()}));
 } finally {

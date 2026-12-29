@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class MainActivity extends Activity {
     EditText host, token, prompt;
     TextView result, status;
-    Button send, retry, demo, sync;
+    Button follow, send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: تحديث سجل الجهازين", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: متابعة الرد الأخير", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -68,15 +68,24 @@ public class MainActivity extends Activity {
         prompt = field("مثلاً  قائمة خبز، حليب، تفاح");
         prompt.setSingleLine(false);
         prompt.setMinLines(2);
-        send = add(new Button(this), "إرسال المهمة", 17, -1, 0xff00685c);
+        send = add(new Button(this), "إرسال مستقل", 17, -1, 0xff00685c);
         status = add(new TextView(this), "أدخل بيانات خادمك الموثوق للبدء", 15, 0xff235259, 0);
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
         retry = add(new Button(this), "استعادة آخر مهمة", 15, 0xff174943, 0xffd3eae6);
+        follow = add(new Button(this), "متابعة الرد الأخير", 16, 0xff174943, 0xffd3eae6);
+        follow.setEnabled(false);
+        follow.setOnClickListener(v -> submit(false, true));
+        token.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) { follow.setEnabled(false); }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
         sync = add(new Button(this), "تحديث سجل الجهازين", 15, 0xff174943, 0xffd3eae6);
-        sync.setOnClickListener(v -> submit(true));
+        sync.setOnClickListener(v -> submit(true, false));
         demo = add(new Button(this), "تجربة محلية • تحويل النص إلى قائمة", 15, 0xff174943, 0xffd3eae6);
         demo.setOnClickListener(v -> {
+            follow.setEnabled(false);
             String input = prompt.getText().toString().trim();
             if (input.isEmpty()) input = "خبز، حليب، تفاح";
             StringBuilder list = new StringBuilder();
@@ -86,7 +95,7 @@ public class MainActivity extends Activity {
             result.setText(list.toString().trim());
             status.setText("تجربة محلية بدون نموذج أو اتصال");
         });
-        send.setOnClickListener(v -> submit(false));
+        send.setOnClickListener(v -> submit(false, false));
         retry.setOnClickListener(v -> restore());
         restore();
     }
@@ -100,7 +109,7 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("تعذّر فتح التخزين الآمن"); }
     }
-    private void submit(boolean latest) {
+    private void submit(boolean latest, boolean continuation) {
         String base = host.getText().toString().trim();
         String secret = token.getText().toString().trim();
         String text = prompt.getText().toString().trim();
@@ -112,6 +121,12 @@ public class MainActivity extends Activity {
         try {
             JSONObject job = new JSONObject().put("host",base).put("token",secret)
                     .put("id",UUID.randomUUID().toString()).put("prompt",text);
+            if (continuation) {
+                JSONObject prior = store.load();
+                if (!follow.isEnabled() || prior.has("prompt") || !base.equals(prior.getString("host"))
+                        || !secret.equals(prior.getString("token"))) throw new IOException();
+                job.put("parent", prior.getString("id"));
+            }
             if (latest) {
                 job.put("id", "latest");
                 job.remove("prompt");
@@ -124,6 +139,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
     private void busy(boolean active) {
+        if (active) follow.setEnabled(false);
         sync.setEnabled(!active);
         demo.setEnabled(!active);
         send.setEnabled(!active);
@@ -161,6 +177,7 @@ public class MainActivity extends Activity {
                         result.setText(transcript.append("أنت • ").append(response.getString("prompt")));
                         if (!response.isNull("result")) {
                             result.append("\nالمساعد • " + response.getString("result"));
+                            follow.setEnabled(true);
                             status.setText("وصل الرد");
                             busy(false);
                         } else if (count < 100) {
@@ -182,7 +199,10 @@ public class MainActivity extends Activity {
         });
     }
     private JSONObject request(JSONObject job) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(job.getString("host") + "/jobs/" + job.getString("id")).openConnection();
+        String path = job.has("prompt") && job.has("parent")
+                ? "/follow/" + job.getString("id") + "/" + job.getString("parent")
+                : "/jobs/" + job.getString("id");
+        HttpURLConnection c = (HttpURLConnection) new URL(job.getString("host") + path).openConnection();
         try {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(8000);

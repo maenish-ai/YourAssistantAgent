@@ -20,9 +20,9 @@ class TestJobs(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
 
-    def call(self, prompt=None, token="t"*40, key="a"*36, history=False):
+    def call(self, prompt=None, token="t"*40, key="a"*36, history=False, parent=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
-        conn.request("GET" if prompt is None else "PUT", "/jobs/" + key,
+        conn.request("GET" if prompt is None else "PUT", ("/follow/" + key + "/" + parent if parent else "/jobs/" + key),
                      prompt.encode() if prompt is not None else None, {"Authorization":"Bearer "+token, "X-Recent-Jobs":str(int(history))})
         response = conn.getresponse()
         body = response.read()
@@ -56,7 +56,7 @@ class TestJobs(unittest.TestCase):
             self.assertEqual(agent.answer("سلام"), "ok")
             args, kwargs = run.call_args
             self.assertNotIn("AGENT_TOKEN", kwargs["env"])
-            self.assertEqual(kwargs["input"], "سلام".encode())
+            self.assertEqual(json.loads(kwargs["input"])["prompt"], "سلام")
             self.assertNotIn("سلام", args[0])
             run.side_effect = agent.subprocess.TimeoutExpired("node", 180)
             self.call("test")
@@ -104,3 +104,28 @@ class TestJobs(unittest.TestCase):
         self.assertTrue(agent.process())
         anchored = self.call(key=f"{1:036x}", history=True)[1]
         self.assertEqual(anchored["history"], [{"prompt":"قائمة 0","result":"☐ 0"}])
+
+    def test_follow_uses_selected_branch_only(self):
+        a,b,c = ("a"*36, "b"*36, "c"*36)
+        self.call("قائمة تفاح")
+        self.assertEqual(self.call("ماذا؟", key=c, parent=a)[0], 409)
+        agent.process()
+        self.call("قائمة سر", key=b)
+        agent.process()
+        self.assertEqual(self.call("ماذا؟", key=c, parent=a)[0], 202)
+        self.assertEqual(self.call("ماذا؟", key=c, parent=b)[0], 409)
+        self.assertEqual(self.call("ماذا؟", key=c)[0], 409)
+        agent.init()
+        with patch.object(agent, "answer", return_value="تفاح") as model:
+            agent.process()
+            model.assert_called_once_with("ماذا؟", [{"prompt":"قائمة تفاح","result":"☐ تفاح"}])
+        self.assertEqual(self.call("ماذا؟", key=c, parent=a)[0], 200)
+        self.assertFalse(agent.process())
+
+    @unittest.skipUnless(agent.os.getenv("LOCAL_GGUF"), "real model")
+    def test_real_follow(self):
+        self.call("قائمة برتقال")
+        agent.process()
+        self.call("ما الفاكهة المذكورة في القائمة السابقة؟", key="b"*36, parent="a"*36)
+        agent.process()
+        self.assertIn("برتقال", self.call(key="b"*36)[1]["result"])

@@ -55,7 +55,19 @@ public class RecoveryTest {
             assertTrue(reply[0], reply[0].contains("باريس"));
             app.onActivity(a -> {
                 assertTrue(a.result.getText().toString().contains("☐ خبز"));
+                a.prompt.setText("ما الطعام المذكور في القائمة السابقة؟");
+                a.follow.performClick();
+                assertFalse(a.follow.isEnabled());
+            });
+            for (int i=0; i<360; i++) {
+                app.onActivity(a -> reply[0] = a.follow.isEnabled() ? a.result.getText().toString() : "");
+                if (!reply[0].isEmpty()) break;
+                Thread.sleep(500);
+            }
+            assertTrue(reply[0], reply[0].substring(reply[0].lastIndexOf("•") + 1).contains("خبز"));
+            app.onActivity(a -> {
                 a.host.setText("https://example.org");
+                assertFalse(a.follow.isEnabled());
                 assertEquals("", a.token.getText().toString());
             });
         }

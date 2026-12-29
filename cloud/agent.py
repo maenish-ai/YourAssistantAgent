@@ -20,8 +20,25 @@ def init():
         db.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, prompt TEXT, result TEXT)")
 
 
-def answer(prompt):
-    if prompt.startswith("قائمة "):
+        if "parent" not in {col[1] for col in db.execute("PRAGMA table_info(jobs)")}:
+            db.execute("ALTER TABLE jobs ADD COLUMN parent TEXT")
+
+
+def context_for(db, parent):
+    turns = []
+    for _ in range(4):
+        if not parent:
+            break
+        row = db.execute("SELECT prompt,result,parent FROM jobs WHERE id=?", (parent,)).fetchone()
+        if not row or row[1] is None:
+            raise ValueError("Missing prior turn")
+        turns.append(dict(prompt=row[0], result=row[1]))
+        parent = row[2]
+    return turns[::-1]
+
+
+def answer(prompt, history=None):
+    if not history and prompt.startswith("قائمة "):
         items = [x.strip() for x in re.split("[،,\n]", prompt[6:]) if x.strip()]
         if items:
             return "\n".join("☐ " + x for x in items)
@@ -31,7 +48,7 @@ def answer(prompt):
     # Never pass the owner's bearer token to the inference process.
     env = {key: os.environ[key] for key in ("PATH", "HOME", "LOCAL_GGUF") if key in os.environ}
     proc = subprocess.run(["node", str(Path(__file__).with_name("infer.mjs").resolve())],
-                          input=prompt.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          input=json.dumps(dict(prompt=prompt, history=history or [])).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           env=env, timeout=180, check=True)
     result = json.loads(proc.stdout)["response"]
     if not isinstance(result, str) or not result.strip():
@@ -41,11 +58,11 @@ def answer(prompt):
 
 def process():
     with sqlite3.connect(DB) as db:
-        row = db.execute("SELECT id,prompt FROM jobs WHERE result IS NULL ORDER BY rowid LIMIT 1").fetchone()
+        row = db.execute("SELECT id,prompt,parent FROM jobs WHERE result IS NULL ORDER BY rowid LIMIT 1").fetchone()
         if not row:
             return False
         try:
-            result = answer(row[1])
+            result = answer(row[1], context_for(db, row[2]))
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             result = "تعذّر الاتصال بالنموذج المحلي. أعد المحاولة لاحقاً."
         db.execute("UPDATE jobs SET result=? WHERE id=?", (result, row[0]))
@@ -90,9 +107,11 @@ class Handler(BaseHTTPRequestHandler):
                                                 ("Bearer " + TOKEN).encode()):
             return self.send_error(401)
         latest = self.command == "GET" and self.path == "/jobs/latest"
-        if not latest and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
+        follow = self.command == "PUT" and re.fullmatch("/follow/([a-f0-9-]{36})/([a-f0-9-]{36})", self.path)
+        parent = follow[2] if follow else None
+        if not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
             return self.send_error(404)
-        key = self.path[6:]
+        key = follow[1] if follow else self.path[6:]
         with sqlite3.connect(DB) as db:
             if self.command == "PUT":
                 size = self.headers.get("Content-Length", "")
@@ -105,14 +124,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(400)
                 if not prompt or len(raw) != int(size):
                     return self.send_error(400)
-                db.execute("INSERT OR IGNORE INTO jobs VALUES(?,?,NULL)", (key, prompt))
+                if parent and (parent == key or not db.execute(
+                        "SELECT 1 FROM jobs WHERE id=? AND result IS NOT NULL", (parent,)).fetchone()):
+                    return self.send_error(409)
+                db.execute("INSERT OR IGNORE INTO jobs(id,prompt,parent) VALUES(?,?,?)", (key, prompt, parent))
             if latest:
-                row = db.execute("SELECT prompt,result,id FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+                row = db.execute("SELECT prompt,result,id,parent FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
             else:
-                row = db.execute("SELECT prompt,result,id FROM jobs WHERE id=?", (key,)).fetchone()
+                row = db.execute("SELECT prompt,result,id,parent FROM jobs WHERE id=?", (key,)).fetchone()
             if not row:
                 return self.send_error(404)
-            if self.command == "PUT" and row[0] != prompt:
+            if self.command == "PUT" and (row[0] != prompt or row[3] != parent):
                 return self.send_error(409)
             payload = dict(prompt=row[0], result=row[1])
             if latest:

@@ -10,10 +10,10 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.6")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.7")]
 
 class Job {
-    public string host, token, id, prompt, result;
+    public string host, token, id, prompt, result, parent;
     public Job[] history;
     public string Display() {
         return "أنت • " + prompt + "\nالمساعد • " + (result ?? "قيد التنفيذ…");
@@ -21,10 +21,10 @@ class Job {
 }
 
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.6";
+    const string VersionLabel = "0.1.0-alpha.7";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
-    readonly Button sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
+    readonly Button follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -32,21 +32,21 @@ class Assistant : Form {
 
     Assistant() {
         Text = "مساعدي السحابي • " + VersionLabel;
-        ClientSize = new Size(640,680);
-        MinimumSize = new Size(480,620);
+        ClientSize = new Size(640,750);
+        MinimumSize = new Size(480,700);
         Font = new Font("Segoe UI",11);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(237,245,243);
         ForeColor = Color.FromArgb(16,63,67);
         RightToLeft = RightToLeft.Yes;
         Padding = new Padding(22);
-        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=12 };
+        var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=13 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,restore,sync,demo,status };
-        int[] heights = {48,30,36,30,36,0,72,46,42,42,42,46};
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,follow,restore,sync,demo,status };
+        int[] heights = {48,30,36,30,36,0,72,46,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
             controls[i].Dock=DockStyle.Fill;
@@ -60,14 +60,18 @@ class Assistant : Form {
         chat.BackColor=Color.White;
         chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
         prompt.Multiline=true;
-        send.Text="إرسال المهمة";
+        send.Text="إرسال مستقل";
+        follow.Text="متابعة الرد الأخير";
+        follow.Enabled=false;
+        token.TextChanged += delegate { follow.Enabled=false; };
+        follow.Click += async delegate { await Run(false,false,true); };
         send.BackColor=Color.FromArgb(0,104,92);
         send.ForeColor=Color.White;
         sync.Text="تحديث سجل الجهازين";
         sync.Click += async delegate { await Run(false,true); };
         restore.Text="استعادة آخر مهمة";
         demo.Text="تجربة محلية • حوّل نصاً مفصولاً بفواصل إلى قائمة";
-        demo.Click += delegate { chat.Text=Checklist(prompt.Text); status.Text="تجربة محلية بدون نموذج أو اتصال"; };
+        demo.Click += delegate { follow.Enabled=false; chat.Text=Checklist(prompt.Text); status.Text="تجربة محلية بدون نموذج أو اتصال"; };
         send.Click += async delegate { await Run(false); };
         restore.Click += async delegate { await Run(true); };
         Shown += async delegate { if (!Environment.GetCommandLineArgs().Contains("--smoke") && File.Exists(file)) await Run(true); };
@@ -89,7 +93,9 @@ class Assistant : Form {
     Job Read() {
         return json.Deserialize<Job>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)));
     }
-    async Task Run(bool resume, bool latest=false) {
+    async Task Run(bool resume, bool latest=false, bool replyToLast=false) {
+        bool canFollow=follow.Enabled;
+        follow.Enabled=false;
         sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
         try {
             Job job;
@@ -102,14 +108,21 @@ class Assistant : Form {
                 job=new Job {host=host.Text.Trim().TrimEnd('/'),token=token.Text.Trim(),id=Guid.NewGuid().ToString(),prompt=prompt.Text.Trim()};
                 if (!Regex.IsMatch(job.host,@"^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$") ||
                     !Regex.IsMatch(job.token,@"^[a-zA-Z0-9_-]{32,128}$") || (!latest && (job.prompt.Length==0 || Encoding.UTF8.GetByteCount(job.prompt)>8192))) {
-                    status.Text="تحقق من عنوان HTTPS والمفتاح ونص الرسالة"; return;
+                    follow.Enabled=canFollow; status.Text="تحقق من عنوان HTTPS والمفتاح ونص الرسالة"; return;
+                }
+                if(replyToLast) {
+                    var prior=Read();
+                    if(!canFollow || prior.host!=job.host || prior.token!=job.token || prior.prompt!=null)
+                        throw new IOException();
+                    job.parent=prior.id;
                 }
                 if(latest) { job.id="latest"; job.prompt=null; }
                 else { Save(job); prompt.Clear(); }
             }
             status.Text="جارٍ الاتصال…";
             for(int i=0;i<100 && !IsDisposed;i++) {
-                using(var req=new HttpRequestMessage(job.prompt==null?HttpMethod.Get:HttpMethod.Put,job.host+"/jobs/"+job.id)) {
+                var path=job.prompt!=null && job.parent!=null ? "/follow/"+job.id+"/"+job.parent : "/jobs/"+job.id;
+                using(var req=new HttpRequestMessage(job.prompt==null?HttpMethod.Get:HttpMethod.Put,job.host+path)) {
                     req.Headers.Add("X-Recent-Jobs","1");
                     req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
                     if(job.prompt!=null) req.Content=new StringContent(job.prompt,Encoding.UTF8,"text/plain");
@@ -129,7 +142,7 @@ class Assistant : Form {
                         chat.Text=String.Join("\n\n",turns.Select(item=>item.Display()));
                         chat.SelectionStart=chat.TextLength;
                         chat.ScrollToCaret();
-                        if(code==200) { status.Text="وصل الرد"; return; }
+                        if(code==200) { follow.Enabled=true; status.Text="وصل الرد"; return; }
                         status.Text="استلم الخادم طلبك…";
                     }
                 }
@@ -160,7 +173,12 @@ class Assistant : Form {
                     app.host.Text="https://localhost:8787";
                     app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
                     await app.Run(false,true);
-                    if(app.chat.Text.Contains("☐ خبز") && app.chat.Text.Contains("☐ حليب") && app.Read().id=="12345678-1234-1234-1234-123456789abc") exit=0;
+                    if(app.chat.Text.Contains("☐ خبز") && app.chat.Text.Contains("☐ حليب") && app.Read().id=="12345678-1234-1234-1234-123456789abc") {
+                        app.prompt.Text="ماذا في القائمة؟";
+                        await app.Run(false,false,true);
+                        if(app.follow.Enabled && app.Read().parent=="12345678-1234-1234-1234-123456789abc"
+                            && app.chat.Text.Contains("غير متصل")) exit=0;
+                    }
                     app.Close();
                 };
                 Application.Run(app);

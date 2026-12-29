@@ -1,13 +1,20 @@
+import struct
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from image_artifacts import InvalidImageArtifacts, verify_images
 
 
+def chunk(kind, payload):
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+
+
 def png(tag):
-    # Signature, payload, and end marker: structural gate, not a full decoder.
-    return b"\x89PNG\r\n\x1a\n" + bytes([tag]) * 40 + b"IEND\xaeB\x60\x82"
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)
+    pixels = b"\x00" + bytes([tag, 12, 34, 255])
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b"")
 
 
 class ImageArtifactTests(unittest.TestCase):
@@ -38,6 +45,18 @@ class ImageArtifactTests(unittest.TestCase):
 
     def test_invalid_content_rejected(self):
         self.paths[0].write_bytes(b"not an image" * 8)
+        with self.assertRaises(InvalidImageArtifacts):
+            verify_images(self.paths)
+
+    def test_corrupted_png_crc_rejected(self):
+        damaged = bytearray(self.paths[0].read_bytes())
+        damaged[29] ^= 1
+        self.paths[0].write_bytes(damaged)
+        with self.assertRaises(InvalidImageArtifacts):
+            verify_images(self.paths)
+
+    def test_truncated_png_rejected(self):
+        self.paths[0].write_bytes(self.paths[0].read_bytes()[:-4])
         with self.assertRaises(InvalidImageArtifacts):
             verify_images(self.paths)
 

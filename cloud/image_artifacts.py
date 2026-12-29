@@ -3,12 +3,21 @@
 No network calls or paid services. Accept only real, distinct PNG/JPEG/WebP files.
 """
 import hashlib
-import imghdr
 from pathlib import Path
 
 
 class InvalidImageArtifacts(ValueError):
     pass
+
+
+def detect_format(data):
+    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") and b"IEND" in data[-32:]:
+        return "png"
+    if data.startswith(b"\\xff\\xd8\\xff") and data.endswith(b"\\xff\\xd9"):
+        return "jpeg"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP" and len(data) >= 20:
+        return "webp"
+    return None
 
 
 def verify_images(paths, expected_count=3, max_bytes=20 * 1024 * 1024):
@@ -25,7 +34,7 @@ def verify_images(paths, expected_count=3, max_bytes=20 * 1024 * 1024):
         if size < 32 or size > max_bytes:
             raise InvalidImageArtifacts("Invalid image size")
         data = path.read_bytes()
-        kind = imghdr.what(None, data)
+        kind = detect_format(data)
         if kind not in {"png", "jpeg", "webp"}:
             raise InvalidImageArtifacts("Unsupported or invalid image encoding")
         digest = hashlib.sha256(data).hexdigest()

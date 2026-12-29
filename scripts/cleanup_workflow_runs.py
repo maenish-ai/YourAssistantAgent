@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Retain required CI evidence and remove obsolete workflow-run history.
 
-Across the current workflows (Windows, Android and exact-checkout bootstrap), keep
+On main, clean completed push history separately per platform and preserve build evidence.
+On the development branch, across the current workflows (Windows, Android and exact-checkout bootstrap), keep
 the newest successful run per workflow, then fill a six-run evidence window with
 the newest completed non-success runs. Every active run is always preserved. An active run whose required build/test/security jobs have all passed
 is treated as the newest success for retention, even while its cleanup job is
@@ -228,6 +229,70 @@ def select_runs_to_delete(runs):
     ]
 
 
+def _main_candidate(run, path, current_id):
+    return (
+        path in REQUIRED_WORKFLOW_PATHS - {BOOTSTRAP_WORKFLOW_PATH}
+        and run.get("path") == path
+        and run.get("name") == EXPECTED_WORKFLOW_NAMES[path]
+        and run.get("head_branch") == "main" and run.get("event") == "push"
+        and isinstance(run.get("head_repository"), dict)
+        and run["head_repository"].get("full_name") == EXPECTED_REPOSITORY
+        and run.get("status") == "completed"
+        and run.get("conclusion") in {"success", "failure", "cancelled", "timed_out"}
+        and type(run.get("id")) is int and 0 < run["id"] < current_id
+    )
+
+
+def cleanup_main(token, workflow, current_id):
+    """Each platform cleans only its own older main pushes, after its jobs finish."""
+    path = next((p for p, name in EXPECTED_WORKFLOW_NAMES.items() if name == workflow), None)
+    if path not in REQUIRED_WORKFLOW_PATHS - {BOOTSTRAP_WORKFLOW_PATH} or current_id <= 0:
+        raise ValueError("Unknown main workflow or run")
+    base = f"{API_ROOT}/repos/{EXPECTED_REPOSITORY}/actions/runs"
+    runs = {}
+    page = 1
+    while True:
+        batch = _request(f"{base}?per_page=100&page={page}", token)["workflow_runs"]
+        for run in batch:
+            if _main_candidate(run, path, current_id):
+                runs[run["id"]] = run
+        if len(batch) < 100:
+            break
+        page += 1
+
+    keep = set()
+    seen = set()
+    have_artifact = False
+    for identifier in sorted(runs, reverse=True):
+        outcome = runs[identifier]["conclusion"]
+        if outcome in {"success", "failure", "timed_out"} and outcome not in seen:
+            keep.add(identifier)
+            seen.add(outcome)
+        if not have_artifact:
+            artifacts = _request(f"{base}/{identifier}/artifacts?per_page=100", token)["artifacts"]
+            if any(item.get("expired") is False for item in artifacts):
+                have_artifact = True
+                keep.add(identifier)
+
+    deleted = []
+    for identifier in sorted(runs.keys() - keep):
+        url = f"{base}/{identifier}"
+        try:
+            # A rerun may have started since pagination. Never remove a new attempt.
+            fresh = _request(url, token)
+            if (not _main_candidate(fresh, path, current_id) or fresh["id"] != identifier
+                    or fresh["run_attempt"] != runs[identifier]["run_attempt"]
+                    or fresh["conclusion"] != runs[identifier]["conclusion"]):
+                continue
+            _request(url, token, method="DELETE")
+            deleted.append(identifier)
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+    print(f"Main retention for {workflow}: protected {sorted(keep)}, deleted {deleted}")
+    return 0
+
+
 def main() -> int:
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     token = os.environ.get("GITHUB_TOKEN", "")
@@ -235,6 +300,11 @@ def main() -> int:
         raise SystemExit(f"Refusing cleanup for unexpected repository: {repository!r}")
     if not token:
         raise SystemExit("GITHUB_TOKEN is required for workflow-run cleanup.")
+
+    if os.environ.get("GITHUB_REF") == "refs/heads/main":
+        if os.environ.get("GITHUB_EVENT_NAME") != "push":
+            raise SystemExit("Main cleanup requires a main push.")
+        return cleanup_main(token, os.environ["GITHUB_WORKFLOW"], int(os.environ["GITHUB_RUN_ID"]))
 
     runs = list_required_runs(repository, token)
     jobs_by_run = {}

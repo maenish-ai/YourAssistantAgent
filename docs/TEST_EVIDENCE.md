@@ -1480,3 +1480,8 @@ Linux repeated the preceding graph-dispatch test command with five new tests in 
 ## 2026-12-29 — File plan recovery evidence
 
 On 32e8ba9f83e574a1dfb855262adfea13dd8843ac a missing folder was marked returned by manual confirmation. Linux repeated the preceding focused command after adding encrypted receipt capture (520 passed, zero failures or skips). After refining the message and extending the replacement test, 10 focused reconciliation cases passed. Confirmation establishes the current output identity for later comparison. It does not establish which process created it. Plans without persisted inputs receive only a manual acknowledgement.
+
+## 2026-12-29 — Main run retention and interrupted moves
+
+Base main 94cefa484af2bd6e81c1dd140db689e41c990a14 passed twelve Android interactions in 52463880087. Windows run 52463880187 recorded 2745 passed and 26 skipped, plus successful reinstall, upgrade and Chromium. The dependency audit flagged Pillow 13.0.0 CVE-2026-137940.
+Six interrupted move cases failed before the fix. The Linux recovery group plus test_file_move_recovery.py passed 560 tests. A subsequent source-parent replacement case failed before adding directory identity checks. Final targeted selection across test_cleanup_workflow_runs.py, test_file_action_graph.py and test_remote_service.py (-k "cleanup_workflow_runs or move_reconciliation or completed_move") passed 31 tests. actionlint 1.7.12 and git diff --check passed. The pre-cleanup inventory contained 26 main pushes and three development runs.

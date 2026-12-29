@@ -2080,7 +2080,7 @@ class RemoteAssistant:
                 save = self.db.checkpoint_mixed_workflow_step if mixed else self.db.checkpoint_file_action_step
                 saved = load(requested_session, run_id)
                 if saved and self.files is not None and 1 <= step_number <= len(saved["nodes"]):
-                    from .file_action_graph import _node_target, capture_output_evidence
+                    from .file_action_graph import _node_target, capture_reconciled_output
                     node = saved["nodes"][step_number - 1]
                     try:
                         self.check_desktop()
@@ -2088,14 +2088,14 @@ class RemoteAssistant:
                         for item in saved["nodes"][:step_number]:
                             if not mixed or item.kind == "file_write":
                                 outputs[item.key] = _node_target(item, outputs, self.files)
-                        evidence = capture_output_evidence(self.files, node, outputs[node.key])
+                        evidence = capture_reconciled_output(self.files, node, outputs, saved["evidence"])
                         resolved = save(run_id, step_number, node.tool, evidence, reconcile=True)
                     except Exception:
                         resolved = False
                 if not resolved:
                     self._reply(
                         "لم أستطع تثبيت بصمة الملف أو المجلد الذي أكدت اكتماله. "
-                        "لم أعد تنفيذ الإجراء ولم أغيّر السجل؛ افحص الوجهة ثم أعد التسوية."
+                        "لم أعد تنفيذ الإجراء ولم أغيّر السجل. افحص المصدر والوجهة قبل إعادة التسوية."
                     )
                     return
                 verified_output = True

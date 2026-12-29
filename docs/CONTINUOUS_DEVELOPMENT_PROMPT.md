@@ -317,6 +317,9 @@ Never claim a test ran unless logs or an execution result prove it. Never transf
 
 ## 9. Git, branches, one-time final integration and release
 
+**Owner update, 2026-12-29.** Publish tested batches incrementally to main. This supersedes the earlier development-only and single-final-merge instructions wherever they appear. All release, review and branch-protection requirements still apply. Clean obsolete GitHub Actions runs after every batch as the Windows and Android jobs finish. Check both cleanup logs and the remaining runs. On main, manage only earlier completed push runs for that platform in this repository. Keep the latest success, failure, timeout and most recent unexpired build artifacts per platform, plus active runs. Preserve unrelated workflows, branches, manual runs, forks and the development bootstrap. Investigate cleanup failures without suppressing build or audit results.
+
+
 - Development branch: `codex/cognitive-development`.
 - Integration target: `main`, **once only, after the entire project is complete and accepted**, through one final reviewed pull request.
 - Keep all development work on `codex/cognitive-development`: implementation, fixes, tests, documentation, refactoring and coherent checkpoints. Commit and push coherent, tested batches to this branch so progress is preserved and resumable.

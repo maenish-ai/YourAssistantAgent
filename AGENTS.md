@@ -8,6 +8,9 @@
 - Preserve the existing Groq integration and all verified Windows/Android functionality.
 
 ## Branch and publication policy
+
+**Owner update, 2026-12-29.** Publish tested batches incrementally to main. This supersedes the earlier development-only and single-final-merge instructions wherever they appear. All release, review and branch-protection requirements still apply. Clean obsolete GitHub Actions runs after every batch as the Windows and Android jobs finish. Check both cleanup logs and the remaining runs. On main, manage only earlier completed push runs for that platform in this repository. Keep the latest success, failure, timeout and most recent unexpired build artifacts per platform, plus active runs. Preserve unrelated workflows, branches, manual runs, forks and the development bootstrap. Investigate cleanup failures without suppressing build or audit results.
+
 - Development branch: `codex/cognitive-development`.
 - Keep **all development**—code, tests, documentation, fixes and coherent commits—on `codex/cognitive-development`. Push coherent batches to this branch so work is safely checkpointed and the development workspace stays current.
 - Keep `main` unchanged throughout development. The owner's latest instruction explicitly prohibits merging individual milestones or standalone features into `main`.

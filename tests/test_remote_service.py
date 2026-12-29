@@ -3359,3 +3359,75 @@ def test_recycle_without_terminal_receipt_stays_reconcilable(conversation, tmp_p
     assistant.text(f"/resolve_action {run['id']} 1 completed")
     assistant.callback("approve:" + assistant._approval.token)
     assert conversation.db.unresolved_desktop_mutation(assistant.session_id) is None
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+@pytest.mark.parametrize("problem", ["both_present", "changed_target", "missing_parent"])
+def test_move_reconciliation_requires_absent_source_and_matching_prior_output(
+        conversation, tmp_path, mixed, problem):
+    from yaa_lite.agent.workflow_graph import parse_workflow_graph
+    from yaa_lite.remote.file_action_graph import capture_output_evidence, parse_model_graph
+    from yaa_lite.remote.files import RemoteFiles
+    from yaa_lite.security.manager import SecurityManager
+
+    root = tmp_path / "move-recovery"
+    stage, archive = root / "stage", root / "archive"
+    stage.mkdir(parents=True)
+    archive.mkdir()
+    source, target = stage / "report.txt", archive / "report.txt"
+    source.write_bytes(b"data")
+    security = SecurityManager(tmp_path / "move-security")
+    security.setup("synthetic test passphrase")
+    db = conversation.db
+    db.attach_security(security)
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    session = assistant.session_id
+    writes = [
+        {"key": "copy", "tool": "copy_file", "source": "report.txt", "destination_folder": "stage"},
+        {"key": "move", "tool": "move_file", "source_from": "copy",
+         "destination_folder": "archive", "depends_on": ["copy"]},
+    ]
+    if mixed:
+        nodes = parse_workflow_graph({"nodes": [
+            {"key": "copy", "kind": "file_write", "tool": "copy_file",
+             "arguments": {"source": "report.txt", "destination_folder": "stage"}},
+            {"key": "move", "kind": "file_write", "tool": "move_file",
+             "arguments": {"source_from": "copy", "destination_folder": "archive"},
+             "depends_on": ["copy"]},
+            {"key": "inventory", "kind": "read", "tool": "files",
+             "arguments": {}, "depends_on": ["move"]},
+        ]})
+        run = db.start_mixed_workflow_run(session, nodes)
+        save, load = db.checkpoint_mixed_workflow_step, db.get_mixed_workflow_resume
+    else:
+        nodes = parse_model_graph({"nodes": writes})
+        run = db.start_file_action_graph_run(session, nodes)
+        save, load = db.checkpoint_file_action_step, db.get_file_action_graph_resume
+    assert db.checkpoint_desktop_step(run, 1, "copy_file", "pending")
+    evidence = capture_output_evidence(assistant.files, nodes[0], "stage/report.txt")
+    assert save(run, 1, "copy_file", evidence)
+    assert db.checkpoint_desktop_step(run, 2, "move_file", "pending")
+    db.finish_desktop_run(run, "unverified")
+    target.write_bytes(b"edit" if problem == "changed_target" else b"data")
+    if problem != "both_present":
+        source.rename(root / "held.txt")
+    if problem == "missing_parent":
+        stage.rename(root / "other")
+    command = f"/resolve_action {run} 2 completed"
+    assistant.text(command)
+    assistant.callback("approve:" + assistant._approval.token)
+    assert db.unresolved_desktop_mutation(session)["step"] == 2
+    assert load(session, run)["evidence"] == {"copy": evidence}
+    assert source.exists() == (problem == "both_present")
+    if problem == "both_present":
+        source.rename(root / "held.txt")
+    elif problem == "missing_parent":
+        (root / "other").rename(stage)
+    else:
+        target.write_bytes(b"data")
+    assistant.text(command)
+    assistant.callback("approve:" + assistant._approval.token)
+    assert db.unresolved_desktop_mutation(session) is None
+    assert load(session, run)["evidence"]["move"] == evidence

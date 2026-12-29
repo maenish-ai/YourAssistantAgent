@@ -403,7 +403,12 @@ jobs:
   cleanup_runs:
     name: Retain required CI evidence and delete duplicates
     needs: [build, installed_profile, upgrade_profile, security_audit, chromium_bridge, multilingual_retrieval]
-    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development' }}
+    if: >-
+      ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+            github.event.pull_request.head.ref == 'codex/cognitive-development')) }}
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -412,7 +417,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Keep latest required evidence; delete older completed duplicates
         env:
           GITHUB_TOKEN: ${{ github.token }}

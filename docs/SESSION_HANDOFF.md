@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-29 — Main run retention and interrupted moves
+
+Base main 94cefa484af2bd6e81c1dd140db689e41c990a14. Owner requests continuous Actions cleanup. Both platform jobs now prune their own older completed main pushes using scripts/cleanup_workflow_runs.py. Check the retained IDs and deletion logs after each batch. File and mixed recovery now check source absence, parent identity and previous output content before accepting a move. Next verify both hosted cleanup jobs and remaining runs. F4, independent F3 review, physical testing and Pillow remain open.
+
 ## 2026-12-29 — File plan recovery evidence
 
 Base main 32e8ba9f83e574a1dfb855262adfea13dd8843ac. service.py and db.py store the current output identity during owner-approved reconciliation of encrypted file plans. tests/test_remote_service.py verifies missing and replaced folders and continuation without replay. 520 focused Linux tests passed. Next verify hosted checks and review move reconciliation when the original still exists. F4 remains partial. Physical devices, independent F3 review and Pillow remain open.

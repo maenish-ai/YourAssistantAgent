@@ -1076,3 +1076,30 @@ def test_late_mutation_blocks_graph_write_at_dispatch(tmp_path, mixed, conflict)
     assert not (files.root / "archive").exists()
     assert db.unresolved_desktop_mutation(session)["run_id"] == competing
     assert db.get_desktop_run(session, run)["steps"][int(mixed)]["state"] == "planned"
+
+
+def test_move_reconciliation_rejects_parent_replaced_during_source_check(tmp_path, monkeypatch):
+    from pathlib import Path
+    from yaa_lite.remote.file_action_graph import capture_reconciled_output
+
+    files = _files(tmp_path)
+    stage = files.root / "stage"
+    stage.mkdir()
+    destination = files.root / "archive"
+    destination.mkdir()
+    (destination / "report.txt").write_bytes(b"original")
+    node, = parse_model_graph({"nodes": [
+        {"key": "move", "tool": "move_file", "source": "stage/report.txt",
+         "destination_folder": "archive"}
+    ]})
+    original_stat = Path.stat
+
+    def replace_directory(path, *args, **kwargs):
+        if path == stage / "report.txt" and not kwargs.get("follow_symlinks", True):
+            stage.rename(files.root / "previous")
+            stage.mkdir()
+        return original_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", replace_directory)
+    with pytest.raises(ValueError, match="source directory"):
+        capture_reconciled_output(files, node, {"move": "archive/report.txt"}, {})

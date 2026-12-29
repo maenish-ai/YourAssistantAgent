@@ -397,6 +397,39 @@ def capture_output_evidence(files, node, target, *, cancelled=None):
     return {"kind": "directory", "device": int(metadata.st_dev), "inode": int(metadata.st_ino)}
 
 
+def _require_move_source_absent(files, node, outputs):
+    """Only a missing final component under an accessible directory proves absence."""
+    args = node.arguments
+    source = outputs[args["source_from"]] if "source_from" in args else args["source"]
+    parent, _, name = source.rpartition("/")
+    directory = files._mutation_path(parent)
+    before = directory.stat(follow_symlinks=False)
+    if not stat.S_ISDIR(before.st_mode):
+        raise ValueError("Cannot verify the original source directory")
+    name = files.name(name)
+    try:
+        (directory / name).stat(follow_symlinks=False)
+    except FileNotFoundError:
+        # A disconnected volume or a renamed directory can also produce ENOENT.
+        current = files._mutation_path(parent)
+        after = current.stat(follow_symlinks=False)
+        if current == directory and stat.S_ISDIR(after.st_mode) and os.path.samestat(before, after):
+            return
+        raise ValueError("Cannot verify the original source directory")
+    raise ValueError("A completed move still has its original source")
+
+
+def capture_reconciled_output(files, node, outputs, prior_evidence):
+    """Capture the current output without replaying an interrupted action."""
+    evidence = capture_output_evidence(files, node, outputs[node.key])
+    if node.tool == "move_file":
+        _require_move_source_absent(files, node, outputs)
+        source_key = node.arguments.get("source_from")
+        if source_key is not None and prior_evidence.get(source_key) != evidence:
+            raise ValueError("Moved content does not match the previous output")
+    return evidence
+
+
 def _verify_completed_output(files, node, target, evidence, outputs):
     if node.tool in {"copy_file", "move_file"}:
         path = files._mutation_path(target, file=True)
@@ -407,14 +440,7 @@ def _verify_completed_output(files, node, target, evidence, outputs):
             if evidence != actual:
                 raise ValueError("A completed file output changed after the previous run")
         if node.tool == "move_file":
-            source = (outputs.get(node.arguments["source_from"])
-                      if "source_from" in node.arguments else node.arguments["source"])
-            try:
-                files._mutation_path(source, file=True)
-            except FileNotFoundError:
-                pass
-            else:
-                raise ValueError("A completed move still has its original source")
+            _require_move_source_absent(files, node, outputs)
         return
 
     path = files._mutation_path(target)

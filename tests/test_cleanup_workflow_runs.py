@@ -317,3 +317,69 @@ def test_preserve_previous_windows_evidence_while_reinstall_is_pending():
     promote_active_runs_with_green_required_jobs(runs, jobs)
     assert select_runs_to_keep(runs) == {1, 2}
     assert select_runs_to_delete(runs) == []
+
+
+def test_main_cleanup_preserves_baselines_artifacts_active_and_unrelated_runs(monkeypatch):
+    def push(identifier, **options):
+        options.setdefault("branch", "main")
+        return dict(_run(identifier, "2026-12-29", **options), event="push", run_attempt=1)
+
+    runs = [
+        push(1), push(2, conclusion="failure"), push(3, conclusion="cancelled"),
+        push(4), push(5, conclusion="failure"), push(6, status="in_progress"),
+        push(7, path=ANDROID), push(8, path=BOOTSTRAP), push(9, branch="feature"),
+        push(10, head_repo="other/YourAssistantAgent"), push(11, path=SECURITY),
+        dict(push(12), event="workflow_dispatch"), push(13, name="Unexpected"),
+        push(14, conclusion="cancelled"), push(15, conclusion="cancelled"),
+        push(16, conclusion="cancelled"), push(17, conclusion="cancelled"),
+    ]
+    deleted = []
+
+    def request(url, token, method="GET"):
+        if "runs?" in url:
+            return {"workflow_runs": runs}
+        if "/artifacts?" in url:
+            return {"artifacts": [{"expired": "/2/artifacts?" not in url}]}
+        identifier = int(url.rsplit("/", 1)[1])
+        if method == "DELETE":
+            deleted.append(identifier)
+            return
+        fresh = runs[identifier - 1].copy()
+        if identifier == 14:
+            fresh["status"] = "queued"
+        if identifier == 15:
+            fresh["run_attempt"] += 1
+        return fresh
+
+    monkeypatch.setattr(cleanup, "_request", request)
+    assert cleanup.cleanup_main("test", "Build Windows Setup", 16) == 0
+    assert deleted == [1, 3]
+
+
+def test_main_cleanup_pages_before_deletion_and_never_touches_development(monkeypatch):
+    rows = [dict(_run(i, "2026-12-29", branch="main", path=ANDROID),
+                 event="push", run_attempt=1) for i in range(1, 102)]
+    pages, deleted = [], []
+
+    def request(url, token, method="GET"):
+        if "runs?" in url:
+            assert not deleted
+            page = int(url.split("page=")[-1])
+            pages.append(page)
+            return {"workflow_runs": rows[(page - 1) * 100:page * 100]}
+        if "/artifacts?" in url:
+            return {"artifacts": [{"expired": False}]}
+        identifier = int(url.rsplit("/", 1)[1])
+        if method == "DELETE":
+            deleted.append(identifier)
+        return rows[identifier - 1]
+
+    monkeypatch.setattr(cleanup, "_request", request)
+    monkeypatch.setenv("GITHUB_REPOSITORY", cleanup.EXPECTED_REPOSITORY)
+    monkeypatch.setenv("GITHUB_TOKEN", "test")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.setenv("GITHUB_WORKFLOW", "Build Android Companion")
+    monkeypatch.setenv("GITHUB_RUN_ID", "102")
+    assert cleanup.main() == 0
+    assert pages == [1, 2] and deleted == list(range(1, 101))

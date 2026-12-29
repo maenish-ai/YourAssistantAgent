@@ -51,7 +51,7 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout "$AGENT_KEY" -out "$AGENT_CERT" -days 1 -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1'
           mkdir -p app/src/debug/res/raw
           cp "$AGENT_CERT" app/src/debug/res/raw/loopback.crt
-          echo '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="@raw/loopback"/></trust-anchors></base-config></network-security-config>' > app/src/debug/res/xml/network.xml
+          echo '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/><certificates src="@raw/loopback"/></trust-anchors></base-config></network-security-config>' > app/src/debug/res/xml/network.xml
           AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa python3 agent.py &
           timeout 240 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
           for i in {1..100}; do
@@ -63,11 +63,12 @@ jobs:
           gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          for method in reopen coldStart; do
+          for method in publicProbe reopen coldStart; do
             adb shell am force-stop ai.maenish.cloud
             adb shell am instrument -w -e class "ai.maenish.cloud.RecoveryTest#$method" ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/$method.log"
             grep -F 'OK (1 test)' "$RUNNER_TEMP/$method.log"
           done
+          adb logcat -d -s PublicProbe:I
           python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (3,)'
           python3 -c 'import sqlite3; rows=sqlite3.connect("jobs.sqlite").execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall(); assert rows[2][1]==rows[0][0]'
           cd delivery
@@ -75,7 +76,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.12-debug
+          name: Cloud-0.1.0-alpha.13-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

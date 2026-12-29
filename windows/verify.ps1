@@ -2,6 +2,10 @@ $ErrorActionPreference = 'Stop'
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /define:CI_TEST /codepage:65001 /target:winexe /out:Verify.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll Assistant.cs
 if ($LASTEXITCODE) { throw "Test compilation failed" }
+$probe = Start-Process .\Verify.exe -ArgumentList '--public-probe' -PassThru
+if (!$probe.WaitForExit(45000)) { $probe.Kill(); throw "Public probe timed out" }
+if ($probe.ExitCode) { throw "Public probe parsing failed" }
+Get-Content probe.log
 $env:AGENT_TOKEN = [Guid]::NewGuid().ToString('N')
 $env:AGENT_CERT = "$env:RUNNER_TEMP\loop.crt"
 $env:AGENT_KEY = "$env:RUNNER_TEMP\loop.key"

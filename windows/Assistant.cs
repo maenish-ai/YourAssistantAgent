@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.12")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.13")]
 
 class Job {
     public string host, token, id, prompt, result, parent;
@@ -22,6 +22,8 @@ class Job {
 
 class LicenseInfo { public string spdx_id { get; set; } }
 class WikiPage {
+    public string language { get; set; }
+    public string pushed_at { get; set; }
     public string full_name { get; set; }
     public LicenseInfo license { get; set; }
     public bool archived { get; set; }
@@ -33,7 +35,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.12";
+    const string VersionLabel = "0.1.0-alpha.13";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -143,11 +145,16 @@ class Assistant : Form {
         var rows=new StringBuilder("العنوان,الوصف,المصدر\r\n");
         if(github) {
             text=new StringBuilder("مشاريع GitHub • راجع الترخيص وتكاليف التشغيل");
-            rows=new StringBuilder("المشروع,الوصف,الترخيص,المصدر\r\n");
+            rows=new StringBuilder("المشروع,الوصف,الترخيص,اللغة,آخر دفع UTC,المصدر\r\n");
         }
         int count=0;
         foreach(var page in pages.Where(x=>x.id>0).Take(5)) {
             string license="غير محدد";
+            string language=String.IsNullOrWhiteSpace(page.language) ? "غير محدد" : page.language;
+            DateTime pushed;
+            var culture=System.Globalization.CultureInfo.InvariantCulture;
+            string date=DateTime.TryParseExact(page.pushed_at,"yyyy-MM-dd'T'HH:mm:ss'Z'",culture,
+                System.Globalization.DateTimeStyles.None,out pushed) ? pushed.ToString("yyyy-MM-dd",culture) : "غير محدد";
             if(github) {
                 page.title=page.full_name;
                 if(page.archived || page.disabled || page.@private || !Regex.IsMatch(page.title??"", @"^[a-zA-Z0-9-]{1,39}/(?![.]{1,2}\z)[a-zA-Z0-9._-]{1,100}\z")) continue;
@@ -157,16 +164,24 @@ class Assistant : Form {
             if(String.IsNullOrWhiteSpace(page.title)) continue;
             text.Append("\n\n").Append(++count).Append(" • ").Append(page.title);
             if(!String.IsNullOrWhiteSpace(page.description)) text.Append("\n").Append(page.description);
-            if(github) text.Append("\nالترخيص • ").Append(license);
+            if(github) text.Append("\nالترخيص • ").Append(license).Append(" • ").Append(language).Append("\nآخر دفع UTC • ").Append(date);
             string link=github ? "https://github.com/"+page.title : "https://ar.wikipedia.org/?curid="+page.id.ToString(System.Globalization.CultureInfo.InvariantCulture);
             text.Append("\n").Append(link);
             rows.Append(Cell(page.title)).Append(',').Append(Cell(page.description)).Append(',');
-            if(github) rows.Append(Cell(license)).Append(',');
+            if(github) rows.Append(Cell(license)).Append(',').Append(Cell(language)).Append(',').Append(Cell(date)).Append(',');
             rows.Append(Cell(link)).Append("\r\n");
         }
         csv=count>0 ? rows.ToString() : null;
         if(count==0) text.Append("\nلم نجد نتائج");
         return text.ToString();
+    }
+    static async Task<string> FetchPublic(string query, bool github) {
+            using(var web=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false})) {
+                web.Timeout=TimeSpan.FromSeconds(15);
+                web.MaxResponseContentBufferSize=131072;
+                web.DefaultRequestHeaders.UserAgent.ParseAdd("MaenishAssistant/0.1 (https://github.com/maenish-ai/YourAssistantAgent)");
+                return await web.GetStringAsync(github ? GithubUrl(query) : WikiUrl(query)).ConfigureAwait(false);
+            }
     }
     async Task SearchPublic(bool github) {
         string query=prompt.Text.Trim();
@@ -179,13 +194,8 @@ class Assistant : Form {
         follow.Enabled=projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=false;
         status.Text="جارٍ البحث…";
         try {
-            using(var web=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false})) {
-                web.Timeout=TimeSpan.FromSeconds(15);
-                web.MaxResponseContentBufferSize=131072;
-                web.DefaultRequestHeaders.UserAgent.ParseAdd("MaenishAssistant/0.1 (https://github.com/maenish-ai/YourAssistantAgent)");
-                chat.Text=RenderWiki(await web.GetStringAsync(github ? GithubUrl(query) : WikiUrl(query)),github);
-                status.Text=github ? "نتائج GitHub" : "نتائج ويكيبيديا العربية";
-            }
+            chat.Text=RenderWiki(await FetchPublic(query, github),github);
+            status.Text=github ? "نتائج GitHub" : "نتائج ويكيبيديا العربية";
         } catch(Exception) { status.Text="تعذّر البحث. حاول لاحقاً"; }
         finally { projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=true; }
     }
@@ -285,6 +295,20 @@ class Assistant : Form {
         Application.EnableVisualStyles();
         using(var app=new Assistant()) {
 #if CI_TEST
+            if(args.Contains("--public-probe")) {
+                foreach(bool github in new[] {false,true}) {
+                    string source=github?"GitHub":"Wikipedia";
+                    string endpoint=github?"https://github.com/":"https://ar.wikipedia.org/?curid=";
+                    string body;
+                    try { body=FetchPublic(github?"video editor":"عمان",github).GetAwaiter().GetResult(); }
+                    catch(HttpRequestException) { File.AppendAllText("probe.log",source+" unavailable\n"); continue; }
+                    catch(TaskCanceledException) { File.AppendAllText("probe.log",source+" timeout\n"); continue; }
+                    string rendered=app.RenderWiki(body,github);
+                    if(!rendered.Contains(endpoint) || app.csv==null || !app.csv.Contains(endpoint)) return 5;
+                    File.AppendAllText("probe.log",source+" live CSV OK\n");
+                }
+                return 0;
+            }
             if(args.Contains("--verify-sync") || args.Contains("--verify-restart")) {
                 // Trust only this run's exact leaf, inside the separate test executable.
                 System.Net.ServicePointManager.ServerCertificateValidationCallback =
@@ -325,8 +349,8 @@ class Assistant : Form {
             }
 #endif
             if(args.Contains("--smoke")) {
-                var repos=app.RenderWiki(@"{""items"": [{""id"": 1, ""full_name"": ""demo/tool"", ""license"": {""spdx_id"": ""MIT""}, ""html_url"": ""https://invalid.example/"", ""description"": ""=1+1""}, {""id"": 2, ""full_name"": ""bad/..""}, {""id"": 3, ""full_name"": ""demo/other"", ""license"": null}, {""id"": 4, ""full_name"": ""demo/hidden"", ""private"": true}, {""id"": 5, ""full_name"": ""demo/old"", ""archived"": true}]}",true);
-                if(!repos.Contains("https://github.com/demo/tool") || !app.csv.Contains("MIT") || !app.csv.Contains("'=1+1")
+                var repos=app.RenderWiki(@"{""items"": [{""id"": 1, ""full_name"": ""demo/tool"", ""language"": ""C++"", ""pushed_at"": ""2025-01-02T05:30:00Z"", ""license"": {""spdx_id"": ""MIT""}, ""html_url"": ""https://invalid.example/"", ""description"": ""=1+1""}, {""id"": 2, ""full_name"": ""bad/..""}, {""id"": 3, ""full_name"": ""demo/other"", ""license"": null}, {""id"": 4, ""full_name"": ""demo/hidden"", ""private"": true}, {""id"": 5, ""full_name"": ""demo/old"", ""archived"": true}]}",true);
+                if(!repos.Contains("https://github.com/demo/tool") || !app.csv.Contains("MIT") || !app.csv.Contains("C++") || !app.csv.Contains("2025-01-02") || !app.csv.Contains("'=1+1")
                     || !repos.Contains("غير محدد") || repos.Contains("invalid.example") || repos.Contains("bad/")
                     || repos.Contains("demo/old") || repos.Contains("demo/hidden") || GithubUrl("a&x").Contains("&x")) return 4;
                 var wiki=app.RenderWiki(@"{""pages"":[{""id"":42,""title"":""عمان"",""description"":""مدينة""}]}");

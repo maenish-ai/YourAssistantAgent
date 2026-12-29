@@ -58,7 +58,7 @@ final class Wiki {
             text.clear();
             text.append("مشاريع GitHub • راجع الترخيص وتكاليف التشغيل");
             results.csv.setLength(0);
-            results.csv.append("\ufeffالمشروع,الوصف,الترخيص,المصدر\r\n");
+            results.csv.append("\ufeffالمشروع,الوصف,الترخيص,اللغة,آخر دفع UTC,المصدر\r\n");
         }
         int hits=0;
         for (int i=0;i<pages.length() && hits<5;i++) {
@@ -66,6 +66,12 @@ final class Wiki {
             long id=page.optLong("id",0);
             String title=page.optString(github ? "full_name" : "title","").trim();
             String license="غير محدد";
+            String language=page.isNull("language") ? "" : page.optString("language").trim();
+            if (language.isEmpty()) language="غير محدد";
+            String date="غير محدد";
+            try {
+                date=java.time.Instant.parse(page.optString("pushed_at","")).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString();
+            } catch (java.time.DateTimeException ignored) {}
             if (github) {
                 if (!title.matches("[a-zA-Z0-9-]{1,39}/[a-zA-Z0-9._-]{1,100}") ||
                         title.endsWith("/.") || title.endsWith("/..") || page.optBoolean("archived")
@@ -77,12 +83,12 @@ final class Wiki {
             if (id<=0 || title.isEmpty()) continue;
             text.append("\n\n").append(Integer.toString(++hits)).append(" • ").append(title);
             if (!page.isNull("description")) text.append("\n").append(page.getString("description"));
-            if (github) text.append("\nالترخيص • ").append(license);
+            if (github) text.append("\nالترخيص • ").append(license).append(" • ").append(language).append("\nآخر دفع UTC • ").append(date);
             String link=github ? "https://github.com/"+title : "https://ar.wikipedia.org/?curid="+id;
             results.csv.append(cell(title)).append(',')
                     .append(cell(page.isNull("description") ? "" : page.getString("description")))
                     .append(',');
-            if (github) results.csv.append(cell(license)).append(',');
+            if (github) results.csv.append(cell(license)).append(',').append(cell(language)).append(',').append(cell(date)).append(',');
             results.csv.append(cell(link)).append("\r\n");
             text.append("\n");
             int start=text.length();

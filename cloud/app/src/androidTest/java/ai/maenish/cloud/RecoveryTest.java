@@ -5,9 +5,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class RecoveryTest {
+    @Test public void publicProbe() throws Exception {
+        for (boolean github : new boolean[]{false,true}) {
+            String source=github ? "GitHub" : "Wikipedia";
+            String prefix=github ? "https://github.com/" : "https://ar.wikipedia.org/?curid=";
+            try {
+                Wiki.Results result=Wiki.search(github ? "video editor" : "عمان",github);
+                assertTrue(result.count>0 && result.csv.toString().contains(prefix));
+                android.util.Log.i("PublicProbe",source+" live CSV OK");
+            } catch (java.io.IOException e) {
+                android.util.Log.w("PublicProbe",source+" unavailable "+e.getClass().getSimpleName());
+            }
+        }
+    }
     @Test public void reopen() throws Exception {
-        Wiki.Results repos=Wiki.render("{\"items\": [{\"id\": 1, \"full_name\": \"demo/tool\", \"license\": {\"spdx_id\": \"MIT\"}, \"html_url\": \"https://invalid.example/\", \"description\": \"=1+1\"}, {\"id\": 2, \"full_name\": \"bad/..\"}, {\"id\": 3, \"full_name\": \"demo/other\", \"license\": null}, {\"id\": 4, \"full_name\": \"demo/hidden\", \"private\": true}, {\"id\": 5, \"full_name\": \"demo/old\", \"archived\": true}]}",true);
+        Wiki.Results repos=Wiki.render("{\"items\": [{\"id\": 1, \"full_name\": \"demo/tool\", \"language\":\"C++\",\"pushed_at\":\"2025-01-02T05:30:00Z\", \"license\": {\"spdx_id\": \"MIT\"}, \"html_url\": \"https://invalid.example/\", \"description\": \"=1+1\"}, {\"id\": 2, \"full_name\": \"bad/..\"}, {\"id\": 3, \"full_name\": \"demo/other\", \"license\": null}, {\"id\": 4, \"full_name\": \"demo/hidden\", \"private\": true}, {\"id\": 5, \"full_name\": \"demo/old\", \"archived\": true}]}",true);
         assertEquals(2,repos.count);
+        assertTrue(repos.csv.toString().contains("C++"));
+        assertTrue(repos.csv.toString().contains("2025-01-02"));
         assertTrue(repos.csv.toString().contains("MIT"));
         assertTrue(repos.csv.toString().contains("'=1+1"));
         assertTrue(repos.text.toString().contains("غير محدد"));

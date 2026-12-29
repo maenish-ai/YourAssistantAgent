@@ -1,0 +1,187 @@
+package ai.maenish.cloud;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.*;
+import android.graphics.drawable.GradientDrawable;
+import java.io.*;
+import java.net.*;
+import java.util.UUID;
+import java.util.concurrent.*;
+import org.json.JSONObject;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+public class MainActivity extends Activity {
+    EditText host, token, prompt;
+    TextView result, status;
+    Button send, retry;
+    private LinearLayout panel;
+    private Store store;
+    private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int epoch;
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private <T extends TextView> T add(T view, String text, int size, int color, int bg) {
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(dp(16));
+        shape.setColor(bg);
+        view.setBackground(shape);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(10);
+        panel.addView(view, p);
+        return view;
+    }
+    private EditText field(String hint) {
+        EditText v = add(new EditText(this), "", 16, 0xff142f35, -1);
+        v.setHint(hint);
+        v.setHintTextColor(0xff53696e);
+        v.setSaveEnabled(false);
+        v.setSingleLine(true);
+        return v;
+    }
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xffedf5f3);
+        panel = new LinearLayout(this);
+        panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18),dp(36),dp(18),dp(42));
+        scroll.addView(panel);
+        setContentView(scroll);
+        add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: استعادة آخر مهمة بعد الإغلاق", 14, 0xff306468, 0);
+        host = field("عنوان خادمك الخاص  https://");
+        host.setTextDirection(View.TEXT_DIRECTION_LTR);
+        token = field("مفتاح الاتصال");
+        token.setInputType(129);
+        host.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) { token.setText(""); }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
+        prompt = field("مثلاً  قائمة خبز، حليب، تفاح");
+        prompt.setSingleLine(false);
+        prompt.setMinLines(2);
+        send = add(new Button(this), "إرسال المهمة", 17, -1, 0xff00685c);
+        status = add(new TextView(this), "أدخل بيانات خادمك الموثوق للبدء", 15, 0xff235259, 0);
+        result = add(new TextView(this), "", 18, 0xff173c40, -1);
+        result.setTextIsSelectable(true);
+        retry = add(new Button(this), "استعادة آخر مهمة", 15, 0xff174943, 0xffd3eae6);
+        send.setOnClickListener(v -> submit());
+        retry.setOnClickListener(v -> restore());
+        restore();
+    }
+    private void restore() {
+        try {
+            if (store == null) store = new Store(this);
+            JSONObject job = store.load();
+            if (job == null) { retry.setVisibility(View.GONE); return; }
+            host.setText(job.getString("host"));
+            token.setText(job.getString("token"));
+            fetch(job, ++epoch, 0);
+        } catch (Exception e) { status.setText("تعذّر فتح التخزين الآمن"); }
+    }
+    private void submit() {
+        String base = host.getText().toString().trim();
+        String secret = token.getText().toString().trim();
+        String text = prompt.getText().toString().trim();
+        if (!(base.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?") ||
+                (BuildConfig.DEBUG && base.equals("http://127.0.0.1:8787"))) ||
+                !secret.matches("[A-Za-z0-9_-]{32,128}") || text.isEmpty() || text.getBytes(UTF_8).length > 8192) {
+            status.setText("تحقق من عنوان HTTPS والمفتاح والطلب حتى ٨١٩٢ بايت");
+            return;
+        }
+        try {
+            JSONObject job = new JSONObject().put("host",base).put("token",secret)
+                    .put("id",UUID.randomUUID().toString()).put("prompt",text);
+            store.save(job);
+            prompt.setText("");
+            result.setText("");
+            fetch(job, ++epoch, 0);
+        } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
+    }
+    private void busy(boolean active) {
+        send.setEnabled(!active);
+        retry.setVisibility(active ? View.GONE : View.VISIBLE);
+        host.setEnabled(!active);
+        token.setEnabled(!active);
+    }
+    private void fetch(JSONObject job, int generation, int count) {
+        busy(true);
+        status.setText("بانتظار النتيجة…");
+        work.execute(() -> {
+            try {
+                JSONObject response = request(job);
+                runOnUiThread(() -> {
+                    if (generation != epoch) return;
+                    try {
+                        if (job.has("prompt")) {
+                            job.remove("prompt");
+                            store.save(job);
+                        }
+                        result.setText(response.getString("prompt"));
+                        if (!response.isNull("result")) {
+                            result.append("\n\n" + response.getString("result"));
+                            status.setText("وصل الرد");
+                            busy(false);
+                        } else if (count < 100) {
+                            timer.postDelayed(() -> fetch(job, generation, count + 1), 2000);
+                        } else {
+                            status.setText("ما زالت المهمة معلّقة. استعدها لاحقاً");
+                            busy(false);
+                        }
+                    } catch (Exception e) { busy(false); status.setText("تعذّر حفظ حالة المهمة"); }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (generation != epoch) return;
+                    busy(false);
+                    status.setText("تعذّر الاتصال. استعد آخر مهمة قبل إرسال طلب جديد");
+                });
+            }
+        });
+    }
+    private JSONObject request(JSONObject job) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(job.getString("host") + "/jobs/" + job.getString("id")).openConnection();
+        try {
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            c.setRequestProperty("Authorization","Bearer " + job.getString("token"));
+            if (job.has("prompt")) {
+                c.setRequestMethod("PUT");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type","text/plain; charset=utf-8");
+                try (OutputStream out = c.getOutputStream()) { out.write(job.getString("prompt").getBytes(UTF_8)); }
+            }
+            int code = c.getResponseCode();
+            if (code != 200 && code != 202) throw new IOException();
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] block = new byte[4096];
+                int n;
+                while ((n = in.read(block)) != -1) {
+                    if (buf.size() + n > 131072) throw new IOException();
+                    buf.write(block, 0, n);
+                }
+                JSONObject data = new JSONObject(buf.toString("UTF-8"));
+                if (!(data.get("prompt") instanceof String) || !data.has("result")
+                        || (code == 200 ? !(data.get("result") instanceof String) : !data.isNull("result")))
+                    throw new IOException();
+                return data;
+            }
+        } finally { c.disconnect(); }
+    }
+    @Override protected void onDestroy() {
+        epoch++;
+        timer.removeCallbacksAndMessages(null);
+        work.shutdownNow();
+        super.onDestroy();
+    }
+}

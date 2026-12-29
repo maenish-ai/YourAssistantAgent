@@ -1,258 +1,59 @@
 name: Build Android Companion
-
 on:
-  workflow_dispatch:
-  pull_request:
-    branches: [ main ]
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '**/*.md'
   push:
-    branches: [ main ]
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - '**/*.md'
-
-concurrency:
-  group: your-assistant-agent-android-${{ github.ref }}
-  cancel-in-progress: true
-
+    branches: [main]
+    paths-ignore: ['**/*.md', '*.md']
+permissions:
+  contents: read
 jobs:
   android:
     name: Build Android companion
-    permissions:
-      contents: read
-      actions: read
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: cd cloud && python3 -m unittest -v
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
         with:
-          # The action's default includes the retired SDK package "tools".
           packages: 'platform-tools platforms;android-35 build-tools;34.0.0 emulator system-images;android-35;google_apis;x86_64'
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - name: Install local TLS test dependencies
-        run: python -m pip install 'cryptography>=50,<51' 'platformdirs>=4.3,<5' 'requests>=2.32,<3' 'license-expression==30.4.4'
-      - name: Install bundled voice model converter
-        run: python -m pip install 'onnx==1.22.0'
-      - name: Restore private Android release key when configured
-        if: github.ref == 'refs/heads/main'
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Build and test recovery on Android 35
+        working-directory: cloud
         run: |
-          python - <<'PYKEY'
-          import base64, os
-          from pathlib import Path
-          encoded=os.environ.get('ANDROID_KEYSTORE_BASE64','')
-          if encoded:
-              path=Path(os.environ['RUNNER_TEMP'])/'yourassistant-release.jks'
-              path.write_bytes(base64.b64decode(encoded,validate=True))
-              path.chmod(0o600)
-              with open(os.environ['GITHUB_ENV'],'a') as output:
-                  output.write('YAA_ANDROID_KEYSTORE='+str(path)+'\n')
-          PYKEY
-      - name: Test, lint and build Android companion
-        env:
-          YAA_ANDROID_STORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_STORE_PASSWORD || '' }}
-          YAA_ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_ALIAS || '' }}
-          YAA_ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || '' }}
-        run: |
-          if [ -n "$YAA_ANDROID_KEYSTORE" ] || [ "$GITHUB_HEAD_REF" = "codex/cognitive-development" ] || [ "$GITHUB_REF" = "refs/heads/codex/cognitive-development" ]; then
-            gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest :app:assembleDebug :app:assembleRelease
-          else
-            gradle -p android --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest :app:assembleDebug
-          fi
-      - name: Upload signed Android release
-        if: env.YAA_ANDROID_KEYSTORE != ''
-        uses: actions/upload-artifact@v7
-        id: upload_signed
-        with:
-          name: YourAssistantAgent-Android-Release-v1.8.10
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
-      - name: Remove private Android key from runner
-        if: always()
-        run: rm -f "$RUNNER_TEMP/yourassistant-release.jks"
-      - uses: actions/upload-artifact@v7
-        id: upload_debug
-        with:
-          name: YourAssistantAgent-Android-Debug-v1.8.10
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@v7
-        if: github.ref == 'refs/heads/codex/cognitive-development' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'codex/cognitive-development')
-        id: upload_unsigned
-        with:
-          name: YourAssistantAgent-Android-Unsigned-v1.8.10
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Wait for Android uploads in this run's artifact list
-        shell: bash
-        timeout-minutes: 3
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DEBUG_ID: ${{ steps.upload_debug.outputs.artifact-id }}
-          UNSIGNED_ID: ${{ steps.upload_unsigned.outputs.artifact-id }}
-          SIGNED_ID: ${{ steps.upload_signed.outputs.artifact-id }}
-          EXPECT_UNSIGNED: ${{ steps.upload_unsigned.outcome == 'success' }}
-          EXPECT_SIGNED: ${{ steps.upload_signed.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          required=("$DEBUG_ID")
-          if [[ "$EXPECT_UNSIGNED" == true ]]; then required+=("$UNSIGNED_ID"); fi
-          if [[ "$EXPECT_SIGNED" == true ]]; then required+=("$SIGNED_ID"); fi
-          for id in "${required[@]}"; do
-            [[ "$id" =~ ^[1-9][0-9]+$ ]] || exit 1
-          done
-          for attempt in {1..12}; do
-            if ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
-              --jq '.artifacts[] | select(.expired == false) | .id'); then
-              ready=true
-              for id in "${required[@]}"; do
-                grep -Fxq "$id" <<< "$ids" || ready=false
-              done
-              if [[ "$ready" == true ]]; then exit 0; fi
-            fi
-            echo "Waiting for Android uploads (attempt $attempt of 12)"
-            sleep 5
-          done
-          echo "::error::Missing Android artifact ID in this run after bounded retries"
-          exit 1
-
-      - name: Download debug artifact by ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ github.run_id }}
-          artifact-ids: ${{ steps.upload_debug.outputs.artifact-id }}
-          path: ${{ runner.temp }}/verify-debug
-          merge-multiple: true
-          digest-mismatch: error
-      - name: Verify downloaded debug files
-        shell: bash
-        run: python scripts/verify_uploaded_artifact.py "android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/verify-debug"
-      - name: Download unsigned artifact by ID
-        if: steps.upload_unsigned.outcome == 'success'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ github.run_id }}
-          artifact-ids: ${{ steps.upload_unsigned.outputs.artifact-id }}
-          path: ${{ runner.temp }}/verify-unsigned
-          merge-multiple: true
-          digest-mismatch: error
-      - name: Verify downloaded unsigned files
-        if: steps.upload_unsigned.outcome == 'success'
-        shell: bash
-        run: python scripts/verify_uploaded_artifact.py "android/app/build/outputs/apk/release/app-release-unsigned.apk" "$RUNNER_TEMP/verify-unsigned"
-      - name: Download signed artifact by ID
-        if: steps.upload_signed.outcome == 'success'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ github.run_id }}
-          artifact-ids: ${{ steps.upload_signed.outputs.artifact-id }}
-          path: ${{ runner.temp }}/verify-signed
-          merge-multiple: true
-          digest-mismatch: error
-      - name: Verify downloaded signed files
-        if: steps.upload_signed.outcome == 'success'
-        shell: bash
-        run: python scripts/verify_uploaded_artifact.py "android/app/build/outputs/apk/release/app-release.apk" "$RUNNER_TEMP/verify-signed"
-
-      - name: Boot Android 35 emulator and smoke-test application startup
-        shell: bash
-        run: |
-          set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          if [ -e /dev/kvm ]; then
-            sudo chmod 666 /dev/kvm
-            ls -l /dev/kvm
-          else
-            echo "KVM device is unavailable on this runner."
-            exit 1
-          fi
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo "no" | avdmanager create avd -f -n yaa-ci-api35 -k "system-images;android-35;google_apis;x86_64" -d pixel_2 -p "$ANDROID_AVD_HOME/yaa-ci-api35.avd"
-          if [ ! -f "$ANDROID_AVD_HOME/yaa-ci-api35.ini" ]; then
-            avdmanager list avd || true
-            emulator -list-avds || true
-            find "$HOME/.android" -maxdepth 3 -type f -name '*.ini' -print
-            exit 1
-          fi
-          nohup emulator -avd yaa-ci-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel auto > "$RUNNER_TEMP/yaa-emulator.log" 2>&1 &
-          if ! timeout 180s adb wait-for-device; then
-            cat "$RUNNER_TEMP/yaa-emulator.log"
-            exit 1
-          fi
-          booted=false
-          for _ in $(seq 1 60); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-              booted=true
-              break
-            fi
-            sleep 5
+          sudo chmod 666 /dev/kvm
+          echo no | avdmanager create avd -f -n cloudtest -k "system-images;android-35;google_apis;x86_64" -d pixel_2
+          emulator -avd cloudtest -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa python3 agent.py &
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          timeout 240 adb wait-for-device
+          for i in {1..100}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 2
           done
-          if [ "$booted" != "true" ]; then
-            cat "$RUNNER_TEMP/yaa-emulator.log"
-            exit 1
-          fi
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          adb logcat -c
-          adb install -r "$RUNNER_TEMP/verify-debug/app-debug.apk"
-          adb shell am start -W -n ai.maenish.yourassistant/.MainActivity
-          sleep 8
-          pid="$(adb shell pidof ai.maenish.yourassistant | tr -d '\r')"
-          if [ -z "$pid" ]; then
-            adb logcat -d -s AndroidRuntime:E
-            exit 1
-          fi
-          crash_log="$(adb logcat -d -s AndroidRuntime:E)"
-          if printf '%s' "$crash_log" | grep -E 'FATAL EXCEPTION|Process: ai.maenish.yourassistant'; then
-            exit 1
-          fi
-          echo "MainActivity started successfully on API 35 emulator (pid $pid)"
-
-      - name: Exercise Arabic navigation, pairing, messages, ZIP, dictation, desktop receipts and file downloads on Android 35
-        timeout-minutes: 5
-        shell: bash
-        run: |
-          set -euo pipefail
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          adb shell am force-stop ai.maenish.yourassistant
-          adb install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          bash scripts/run_android_interactions.sh
-
+          adb reverse tcp:8787 tcp:8787
+          adb shell input keyevent 82
+          gradle --no-daemon :app:connectedDebugAndroidTest
+          python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (1,)'
+          cd app/build/outputs/apk/debug
+          sha256sum app-debug.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Cloud-0.1.0-alpha.1-debug
+          path: |
+            cloud/app/build/outputs/apk/debug/app-debug.apk
+            cloud/app/build/outputs/apk/debug/SHA256SUMS
   cleanup_runs:
-    name: Retain required CI evidence and delete duplicates
     needs: android
-    if: >-
-      ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' &&
-          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
-            github.event.pull_request.head.ref == 'codex/cognitive-development')) }}
-    timeout-minutes: 10
+    if: ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -261,9 +62,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Keep latest required evidence; delete older completed duplicates
+      - run: python3 scripts/cleanup_workflow_runs.py
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python3 scripts/cleanup_workflow_runs.py

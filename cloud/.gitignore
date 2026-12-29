@@ -1,0 +1,6 @@
+.gradle/
+build/
+*.sqlite*
+__pycache__/
+.env
+local.properties

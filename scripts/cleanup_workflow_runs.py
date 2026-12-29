@@ -254,6 +254,8 @@ def cleanup_main(token, workflow, current_id):
     while True:
         batch = _request(f"{base}?per_page=100&page={page}", token)["workflow_runs"]
         for run in batch:
+            if run.get("head_sha") == "d6dbf38820cd10fe27b7da436ad1dd5244023aa6":
+                continue  # Final archived build evidence
             if _main_candidate(run, path, current_id):
                 runs[run["id"]] = run
         if len(batch) < 100:

@@ -1,1 +1,0 @@
-انتقل العمل إلى [هدف المساعد السحابي](../CLOUD_GOAL.md) و[سجل المتابعة الحالي](../SESSION_HANDOFF.md). تعليمات الجيل السابق محفوظة في [الأرشيف](https://github.com/maenish-ai/YourAssistantAgent/tree/archive/pre-cloud-rebuild/docs).

@@ -1340,3 +1340,12 @@ Desktop downloads | CompanionDownloadTest.downloadMatchesListedFile | Check list
 ## 2026-12-29 — Source-only delivery
 
 F4/F5 partial. The [local exporter](FACTORY_SOURCE_DELIVERY_AR.md) accepts a validated Python CLI manifest, obtains explicit approval, records a durable local claim, links a staged ZIP without replacement and checks the published bytes. The source-only ledger has no worker privileges. Independent F3 review, execution isolation, arbitrary project generation, signing, distribution and conversational integration remain separate acceptance work.
+
+## 2026-12-29 — F5 and F6 source-only delivery checkpoint
+
+| Capability | Evidence | Remaining |
+| --- | --- | --- |
+| F5 offline Python starter ZIP | tests/test_factory_generator.py, tests/test_relay.py and Android StagedDownloadTest cover reviewed delivery, ledger recovery and digest checks before provider writes | Provider readback, broader provenance and executable outputs remain open |
+| F6 mobile chat | tests/test_remote_service.py covers Arabic preview, cancellation, fresh consent after service restart and changed archives. CompanionDownloadTest covers transport staging on API 35 | Physical paired device, full task timeline and broader outcome descriptions remain open |
+
+F3 independent review remains mandatory before any generated-code execution. No production acceptance is implied.

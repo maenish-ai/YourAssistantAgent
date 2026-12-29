@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Recover a reviewed source receipt after reconnect
+
+Base main fd63fe9b9c6edca92d98cb2fffde94e4d3e68f45. No open PRs. The bare /verify_source_zip command proposes the most recent matching assistant receipt in the current session's last 50 messages. Verification requires a fresh approval, the durable ledger and exact file bytes. No new persisted metadata. Named verification remains available. See FACTORY_SOURCE_DELIVERY_AR.md and TEST_EVIDENCE.md. Next verify hosted jobs and cleanup, then assess remaining F6 acceptance gaps against the factory matrix. Physical tests, independent F3 review and Pillow remain open.
+
 ## 2026-12-29 — Verified source download on Android
 
 Base main d505c56a4a3a985beab3c451761b2665b2614c0e. Added a dedicated source download button and SHA-256 verification before writing to the chosen provider. Older clients receive the text receipt only. Local relay round trip included duplicate confirmation. Next verify hosted lint, emulator, Windows and cleanup, then exercise receipt handling on reconnect. Independent F3 review, real devices and Pillow remain open.

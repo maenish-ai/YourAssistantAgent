@@ -2009,6 +2009,9 @@ class RemoteAssistant:
         return state, result
 
     def _source_request(self, text, session_id, generation):
+        if text.casefold() in {'استرجع آخر أرشيف مشروع', 'تحقق من آخر أرشيف مشروع', 'verify my last project archive'}:
+            self._source_action(session_id, generation, '', True)
+            return True
         match = re.fullmatch(
             r'(/verify_source_zip|/source_zip|(?:أنشئ|انشئ|اعمل) مشروع بايثون باسم|create python project named)'
             r'(?:\s+([\s\S]*))?', text, re.I)
@@ -2016,6 +2019,19 @@ class RemoteAssistant:
             return False
         self._source_action(session_id, generation, match[2] or '', match[1].lower() == '/verify_source_zip')
         return True
+
+    def _recent_source_receipt(self, session_id):
+        # History is only a name hint. It cannot authorize a write or prove delivery.
+        messages = self.db.recent_messages('hammer', limit=50, session_id=session_id)
+        for message in reversed(messages):
+            if message['role'] != 'assistant':
+                continue
+            match = re.fullmatch(
+                r'تم التحقق من ([a-z][a-z0-9_-]{0,47})-source\.zip في مجلد المشاركة\. SHA-256 ([0-9a-f]{64})',
+                message['content'])
+            if match:
+                return match.groups()
+        return None
 
     def _source_action(self, session_id, generation, name, verify, *, approved_id=None):
         from ..factory.contract import BuildState
@@ -2027,11 +2043,6 @@ class RemoteAssistant:
                 return
             if approved_id is None:
                 self._invalidate()
-            try:
-                manifest = python_cli_manifest(name)
-            except ValueError:
-                self._reply('مثال /source_zip demo_app. ابدأ بحرف إنجليزي صغير واستخدم حروفاً صغيرة وأرقاماً وشرطة أو شرطة سفلية حتى 48 محرفاً.')
-                return
             try:
                 self.check_desktop()
                 session = self.db.get_session(session_id)
@@ -2047,7 +2058,22 @@ class RemoteAssistant:
                         or self._active_desktop_runs or self.db.unresolved_desktop_mutation(session_id)):
                     self._reply('يلزم مجلد مشاركة محدد منفصل عن بيانات التطبيق وجلسة غير خاصة بلا إجراءات معلقة.')
                     return
+                receipt_digest = None
+                if verify and not name and approved_id is None:
+                    hint = self._recent_source_receipt(session_id)
+                    if not hint:
+                        self._reply('لم أجد إيصالاً حديثاً في هذه المحادثة. أرسل /verify_source_zip ثم اسم المشروع.', persist=False)
+                        return
+                    name, receipt_digest = hint
+                try:
+                    manifest = python_cli_manifest(name)
+                except ValueError:
+                    self._reply('مثال /source_zip demo_app. ابدأ بحرف إنجليزي صغير واستخدم حروفاً صغيرة وأرقاماً وشرطة أو شرطة سفلية حتى 48 محرفاً.')
+                    return
                 preview = preview_source(manifest, root)
+                if receipt_digest is not None and receipt_digest != preview.archive_sha256:
+                    self._reply('تختلف بصمة الإيصال عن القالب الحالي. راجع الأرشيف الأصلي على الكمبيوتر.', persist=False)
+                    return
                 if approved_id is None:
                     action = 'فحص فقط دون إنشاء' if verify else 'حفظ دون استبدال'
                     self._offer('source_zip', (session_id, generation, name, verify), preview.request_id,
@@ -2061,7 +2087,7 @@ class RemoteAssistant:
                 return
             except Exception as exc:
                 self.activity('source_zip_error', type(exc).__name__)
-                self._reply('تعذر تأكيد الأرشيف. افحص صلاحيات المشاركة والملف ثم استخدم /verify_source_zip ' + name)
+                self._reply('تعذر تأكيد الأرشيف. افحص صلاحيات المشاركة والملف ثم استخدم /verify_source_zip مع اسم المشروع.')
                 return
             if result == BuildState.SUCCEEDED:
                 self._reply(f'تم التحقق من {preview.destination.name} في مجلد المشاركة. SHA-256 {preview.archive_sha256}',

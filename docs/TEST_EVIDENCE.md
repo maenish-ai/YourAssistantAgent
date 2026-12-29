@@ -1502,3 +1502,12 @@ Linux pytest --import-mode=importlib tests/test_factory*.py tests/test_remote_se
 Base d505c56a4a3a985beab3c451761b2665b2614c0e. Android 52472242052 passed 12 emulator tests. Windows 52472241987 recorded 2773 passed and 27 skipped, build, reinstall and upgrade succeeded, audit failed on Pillow CVE-2026-137940. Cleanup 162328452673 and 162333770472 removed one obsolete run each, eight retained.
 
 Linux pytest --import-mode=importlib tests/test_relay.py tests/test_remote*.py tests/test_factory*.py tests/test_cleanup_workflow_runs.py recorded 731 passed and 10 skipped. A local encrypted relay delivered an Arabic request, two approvals with the same token, one receipt and a matching ZIP. Android unit and API 35 fixture tests added for digest mismatch and successful staging await hosted execution. No real phone or external relay tested.
+
+## 2026-12-29 — Recover a reviewed source receipt after reconnect
+
+Base main fd63fe9b9c6edca92d98cb2fffde94e4d3e68f45. Android 52513741428 passed 13 API 35 emulator tests. Windows 52513741382 passed build, reinstall and upgrade with 2775 tests passed and 26 skipped. Dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Cleanup jobs 162468091874 and 162473822188 deleted one obsolete run each with eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52513741382/artifacts/18141958382) SHA-256 bd292b8efd089b4cd4a9d93d9b8a6f7924ae4c0a576e14512a218f294a2a3f9b
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52513741428/artifacts/18140079814) SHA-256 d36721fda71af6b207ffa646e1b837274af96c634cc946b876ca79ef7f1b2017
+
+Linux pytest --import-mode=importlib tests/test_remote_service.py tests/test_remote_event_epochs.py tests/test_factory*.py tests/test_cleanup_workflow_runs.py tests/test_relay.py recorded 648 passed and 10 skipped. After adding natural-language recovery and removing input from permission errors, pytest --import-mode=importlib tests/test_remote_service.py -k 'source_zip or source_receipt' recorded 15 passed. Restart coverage reconstructs the assistant with the same database and state directory. No device reboot was performed.

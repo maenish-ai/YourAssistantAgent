@@ -3517,3 +3517,68 @@ def test_source_zip_verify_never_creates_missing_output(conversation, source_sha
         else:
             assert 'تم التحقق' in conversation.events[-1]['text']
     assert (source_share / 'hello-source.zip').is_file()
+
+
+def test_source_zip_resume_after_restart_requires_fresh_review(conversation, source_share, monkeypatch):
+    from yaa_lite.factory import source_delivery
+
+    original = conversation.assistant
+    original.text('/source_zip restored')
+    original.callback('approve:' + original._approval.token)
+    receipt = conversation.events[-1]['source_preview']
+    original.text('/source_zip abandoned')
+    stale = original._approval.token
+    original.close()
+    monkeypatch.setattr(source_delivery, '_publish', lambda *_: pytest.fail('Recovery wrote a ZIP'))
+    events = []
+    restarted = remote.RemoteAssistant(
+        conversation.db, conversation.settings, None, conversation.facebook,
+        lambda text, **kw: events.append({'text': text, **kw}), original.root,
+        controller=conversation.controller)
+    try:
+        assert restarted.session_id == original.session_id
+        restarted.callback('approve:' + stale)
+        assert not events
+        restarted.text('استرجع آخر أرشيف مشروع')
+        assert 'restored-source.zip' in events[-1]['text']
+        assert 'فحص فقط' in events[-1]['text'] and 'source_preview' not in events[-1]
+        restarted.callback('approve:' + stale)
+        assert restarted._approval is not None
+        restarted.callback('approve:' + restarted._approval.token)
+        assert events[-1]['source_preview'] == receipt
+        restarted.text('/verify_source_zip')
+        receipt.destination.write_bytes(b'x' * receipt.size)
+        restarted.callback('approve:' + restarted._approval.token)
+        assert 'تعذر' in events[-1]['text'] and 'source_preview' not in events[-1]
+        assert receipt.destination.read_bytes() == b'x' * receipt.size
+    finally:
+        restarted.close()
+
+
+def test_source_receipt_hint_is_scoped_and_never_authorizes_creation(conversation, source_share):
+    from yaa_lite.factory.generator import python_cli_manifest
+    from yaa_lite.factory.source_delivery import preview_source
+
+    assistant = conversation.assistant
+    preview = preview_source(python_cli_manifest('unknown'), source_share)
+    text = f'تم التحقق من unknown-source.zip في مجلد المشاركة. SHA-256 {preview.archive_sha256}'
+    other = conversation.db.create_session('hammer')
+    conversation.db.add_message('assistant', text, 'hammer', other)
+    conversation.db.add_message('user', text, 'hammer', assistant.session_id)
+    assistant.text('/verify_source_zip')
+    assert assistant._approval is None
+    conversation.db.add_message('assistant', text[:-64] + '0' * 64, 'hammer', assistant.session_id)
+    assistant.text('/verify_source_zip')
+    assert assistant._approval is None
+    conversation.db.add_message('assistant', text, 'hammer', assistant.session_id)
+    assistant.text('/verify_source_zip')
+    assistant.callback('approve:' + assistant._approval.token)
+    assert 'تعذر' in conversation.events[-1]['text']
+    assert not list(source_share.iterdir())
+
+
+def test_source_receipt_disabled_share_does_not_echo_unvalidated_input(conversation, source_share):
+    conversation.settings.remote_desktop_enabled = False
+    conversation.assistant.text('/verify_source_zip ../unvalidated-input')
+    assert 'unvalidated-input' not in str(conversation.events)
+    assert conversation.assistant._approval is None

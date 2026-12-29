@@ -34,7 +34,7 @@ def register_project(store: ArtifactStore, job_id: str, path):
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = archive.namelist()
-            if not names or len(names) > 100 or archive.testzip() is not None:
+            if not names or len(names) > 100 or len(set(names)) != len(names) or archive.testzip() is not None:
                 raise ArtifactError("Invalid ZIP members")
             for info in archive.infolist():
                 name = info.filename

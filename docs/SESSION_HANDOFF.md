@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Offline lifecycle journal recovery
+
+Base main 4f26bb2e651ba929ac1fa790cbe11b65e022f55f. No open PRs. Added bounded canonical replay against a separately supplied sequence and history digest. Active phases propose quarantine only. See F3_WORKER_CHANNEL_PROTOCOL.md. Next verify hosted results and retention, then evaluate an independent checkpoint adapter contract. No real journal provider or VM runtime is configured. F3 review, devices and Pillow remain open.
+
 ## 2026-12-29 — Worker lifecycle identity and failure retention
 
 Base main a32deb75cbbaa37a158586c95dfbbe09185ad46d. No open PRs. The Windows package passed the image module and codec self-test, but the strict dependency audit still fails on Pillow. F3 reducer changes reject wildcard endpoints and reused IDs, bind v2 ownership to the entire request and retain failures through cleanup. See F3_WORKER_CHANNEL_PROTOCOL.md. Next check hosted builds and retention, then assess recovery from recorded lifecycle events against an independent checkpoint. No backend registered. Physical tests and independent security review remain open.

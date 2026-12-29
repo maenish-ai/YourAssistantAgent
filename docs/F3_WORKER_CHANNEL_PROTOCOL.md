@@ -170,3 +170,11 @@ The non-executing reducer rejects nil UUIDs and the unsigned 32-bit wildcard for
 Each accepted event ID is reserved for the run. Only the exact immediately preceding event may be retried idempotently. Cleanup retains the most recent failure code and the ordered history of prior failures, including an interruption during cleanup. A destroyed VM can still represent a failed run. Destruction alone cannot authorize publication.
 
 These checks cover in-memory transitions. A production broker still needs independent durable replay protection, trusted host measurements, reviewed isolation and verified cleanup on each target platform. Execution stays disabled.
+
+## 2026-12-29 — Offline lifecycle journal replay
+
+`worker_vm_recovery.py` accepts canonical UTF-8 JSON in the `yaa-worker-vm-journal-v1` format. The envelope holds only the protocol and the ordered events. Each accepted transition appears once. The caller supplies the original request, expected sequence and expected history SHA-256 separately. Replaying the reducer reconstructs identities and phase without trusting serialized state fields. A missing, extra, duplicated, invalid or changed transition blocks recovery.
+
+The prototype caps input at 1 MiB and 256 events. An oversized journal or a restart that would exceed those limits requires manual reconciliation. Do not truncate history to fit. For a live phase the recovery plan proposes a deterministic host restart transition into quarantine. The broker must compare and commit this transition against the exact independently observed head before considering cleanup. An already quarantined or destroyed run needs no new transition. A lost commit response requires rereading the authoritative head.
+
+The function performs no I/O. It does not authenticate checkpoints, persist events, inspect live VM ownership, authorize cleanup or grant execution. Matching an old log against an old checkpoint cannot reveal rollback. An independently operated current checkpoint service and trusted host measurements remain mandatory.

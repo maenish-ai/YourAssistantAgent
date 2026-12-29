@@ -1585,3 +1585,12 @@ Base main a32deb75cbbaa37a158586c95dfbbe09185ad46d. Android 52540541633 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52540541633/artifacts/18153760778) SHA-256 4a015595848611f7af92a74c35bf85358ce48ee508d9d344ef798ab82fde141a
 
 Linux pytest --import-mode=importlib tests/test_factory_worker_vm_lifecycle.py passed 39. pytest --import-mode=importlib tests/test_factory*.py tests/test_cleanup_workflow_runs.py recorded 409 passed and 10 skipped. Covered nil IDs, VSOCK wildcard boundaries, policy-specific ownership, nonconsecutive duplicate IDs and interrupted cleanup. Pure reducer tests only. No VM, generated code or guest installation.
+
+## 2026-12-29 — Offline lifecycle journal replay
+
+Base main 4f26bb2e651ba929ac1fa790cbe11b65e022f55f. Android 52544271208 passed 15 emulator tests. Windows 52544271268 recorded 2801 passed and 26 skipped, build, reinstall and upgrade succeeded. Dependency audit failed on Pillow CVE-2026-137940. Cleanup jobs 162573029888 and 162582139998 each removed one older run with eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52544271268/artifacts/18156425902) SHA-256 265c97d67b8bcb22f3d843df2c87d5f850434ed3ff9d8e17204444ef48437135
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52544271208/artifacts/18153513650) SHA-256 dd3eeef3cb9caad78d248bf516289068aa1c88cd559fb7f6ae771f3a80da2adb
+
+Linux pytest --import-mode=importlib tests/test_factory_worker_vm*.py passed 45. pytest --import-mode=importlib tests/test_factory*.py tests/test_cleanup_workflow_runs.py recorded 415 passed and 10 skipped. Tests used synthetic checkpoints for all active phases, interrupted cleanup, altered requests and histories, duplicate fields and replay limits. No independent checkpoint provider, real worker or generated program was run.

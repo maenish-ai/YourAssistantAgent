@@ -502,3 +502,30 @@ def test_cleanup_restart_keeps_initial_failure_and_all_later_failures():
     assert destroyed.failure_history == ("policy_violation", "host_restart")
     assert len(destroyed.seen_event_ids) == destroyed.sequence
     assert failed.failure_history == ("policy_violation",)
+
+
+def test_restart_at_every_live_phase_keeps_vm_identity_but_never_resumes(monkeypatch):
+    from yaa_lite.factory.worker_vm_recovery import encode_worker_vm_journal, recover_worker_vm_lifecycle
+
+    events = []
+    advance = advance_worker_vm_lifecycle
+
+    def capture(record, event):
+        result = advance(record, event)
+        events.append(event)
+        return result
+
+    monkeypatch.setitem(globals(), "advance_worker_vm_lifecycle", capture)
+    live = create_worker_vm_lifecycle(_request())
+    for step in (_preflight, _provision, _start, _authenticate, _start_build, _finish_build,
+                 _start_export, _verify_output, _begin_cleanup):
+        live = step(live)
+        plan = recover_worker_vm_lifecycle(
+            live.request, encode_worker_vm_journal(tuple(events)),
+            expected_sequence=live.sequence, expected_history_sha256=live.history_sha256,
+        )
+        assert plan.record.phase == "quarantined"
+        assert plan.record.vm_id == live.vm_id and plan.record.overlay_id == live.overlay_id
+        assert plan.record.failure_code == "host_restart"
+        assert plan.record.sequence == live.sequence + 1
+        assert plan.pending_restart.kind == "host_restart"

@@ -34,7 +34,7 @@ def register_project(store: ArtifactStore, job_id: str, path):
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = archive.namelist()
-            if not names or len(names) > 100 or len(set(names)) != len(names) or archive.testzip() is not None:
+            if not names or len(names) > 100 or len(set(names)) != len(names):
                 raise ArtifactError("Invalid ZIP members")
             for info in archive.infolist():
                 name = info.filename
@@ -46,6 +46,8 @@ def register_project(store: ArtifactStore, job_id: str, path):
                     raise ArtifactError("Unsafe ZIP member")
             if sum(info.file_size for info in archive.infolist()) > 5 * 1024 * 1024:
                 raise ArtifactError("Uncompressed ZIP too large")
+            if archive.testzip() is not None:
+                raise ArtifactError("Corrupt ZIP member")
     except (zipfile.BadZipFile, EOFError) as exc:
         raise ArtifactError("Invalid ZIP encoding") from exc
     record = store.save(job_id, path.name, data, "project")

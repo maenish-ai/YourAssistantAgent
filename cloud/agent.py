@@ -59,6 +59,23 @@ def worker():
             wake.wait(5)
 
 
+def recent_history(db, key):
+    """Return up to nine preceding jobs in chronological order within the client budget."""
+    rows = db.execute("""SELECT prompt,result FROM jobs
+                         WHERE rowid < (SELECT rowid FROM jobs WHERE id=?)
+                         ORDER BY rowid DESC LIMIT 9""", (key,))
+    history = []
+    remaining = 48000
+    for prompt, result in rows:
+        entry = dict(prompt=prompt, result=result)
+        size = len(json.dumps(entry, ensure_ascii=False).encode()) + 2
+        if size > remaining:
+            break
+        history.append(entry)
+        remaining -= size
+    return history[::-1]
+
+
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
         self.request.settimeout(10)
@@ -97,9 +114,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
             if self.command == "PUT" and row[0] != prompt:
                 return self.send_error(409)
+            payload = dict(prompt=row[0], result=row[1])
+            if latest:
+                payload["id"] = row[2]
+            if self.headers.get("X-Recent-Jobs") == "1":
+                payload["history"] = recent_history(db, row[2])
         if row[1] is None:
             wake.set()
-        body = json.dumps(dict(prompt=row[0], result=row[1], id=row[2]) if latest else dict(prompt=row[0], result=row[1]), ensure_ascii=False).encode()
+        body = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(202 if row[1] is None else 200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")

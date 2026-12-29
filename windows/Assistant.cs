@@ -10,14 +10,18 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.5")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.6")]
 
 class Job {
     public string host, token, id, prompt, result;
+    public Job[] history;
+    public string Display() {
+        return "أنت • " + prompt + "\nالمساعد • " + (result ?? "قيد التنفيذ…");
+    }
 }
 
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.5";
+    const string VersionLabel = "0.1.0-alpha.6";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly Button sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
@@ -59,7 +63,7 @@ class Assistant : Form {
         send.Text="إرسال المهمة";
         send.BackColor=Color.FromArgb(0,104,92);
         send.ForeColor=Color.White;
-        sync.Text="استرجاع أحدث مهمة من الجهازين";
+        sync.Text="تحديث سجل الجهازين";
         sync.Click += async delegate { await Run(false,true); };
         restore.Text="استعادة آخر مهمة";
         demo.Text="تجربة محلية • حوّل نصاً مفصولاً بفواصل إلى قائمة";
@@ -106,6 +110,7 @@ class Assistant : Form {
             status.Text="جارٍ الاتصال…";
             for(int i=0;i<100 && !IsDisposed;i++) {
                 using(var req=new HttpRequestMessage(job.prompt==null?HttpMethod.Get:HttpMethod.Put,job.host+"/jobs/"+job.id)) {
+                    req.Headers.Add("X-Recent-Jobs","1");
                     req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
                     if(job.prompt!=null) req.Content=new StringContent(job.prompt,Encoding.UTF8,"text/plain");
                     using(var response=await client.SendAsync(req)) {
@@ -120,7 +125,10 @@ class Assistant : Form {
                             Save(job);
                         }
                         if(job.prompt!=null) { job.prompt=null; Save(job); }
-                        chat.Text=reply.prompt+"\n\n"+reply.result;
+                        var turns=(reply.history ?? new Job[0]).Concat(new[] {reply});
+                        chat.Text=String.Join("\n\n",turns.Select(item=>item.Display()));
+                        chat.SelectionStart=chat.TextLength;
+                        chat.ScrollToCaret();
                         if(code==200) { status.Text="وصل الرد"; return; }
                         status.Text="استلم الخادم طلبك…";
                     }
@@ -152,7 +160,7 @@ class Assistant : Form {
                     app.host.Text="https://localhost:8787";
                     app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
                     await app.Run(false,true);
-                    if(app.chat.Text.Contains("☐ حليب") && app.Read().id=="12345678-1234-1234-1234-123456789abc") exit=0;
+                    if(app.chat.Text.Contains("☐ خبز") && app.chat.Text.Contains("☐ حليب") && app.Read().id=="12345678-1234-1234-1234-123456789abc") exit=0;
                     app.Close();
                 };
                 Application.Run(app);

@@ -20,10 +20,10 @@ class TestJobs(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
 
-    def call(self, prompt=None, token="t"*40, key="a"*36):
+    def call(self, prompt=None, token="t"*40, key="a"*36, history=False):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
         conn.request("GET" if prompt is None else "PUT", "/jobs/" + key,
-                     prompt.encode() if prompt is not None else None, {"Authorization":"Bearer "+token})
+                     prompt.encode() if prompt is not None else None, {"Authorization":"Bearer "+token, "X-Recent-Jobs":str(int(history))})
         response = conn.getresponse()
         body = response.read()
         conn.close()
@@ -92,3 +92,15 @@ class TestJobs(unittest.TestCase):
         self.assertTrue(agent.process())
         self.assertEqual(self.call(key=first["id"])[1]["result"], "☐ خبز")
         self.assertEqual(self.call(key="latest")[1]["result"], "☐ حليب")
+
+    def test_history_is_authenticated_bounded_and_anchored(self):
+        for i in range(12):
+            self.call("قائمة " + str(i), key=f"{i:036x}")
+        self.assertNotIn("history", self.call(key="latest")[1])
+        self.assertEqual(self.call(key="latest", token="wrong", history=True)[0], 401)
+        prior = self.call(key="latest", history=True)[1]["history"]
+        self.assertEqual([x["prompt"] for x in prior], ["قائمة "+str(i) for i in range(2,11)])
+        self.assertIsNone(prior[-1]["result"])
+        self.assertTrue(agent.process())
+        anchored = self.call(key=f"{1:036x}", history=True)[1]
+        self.assertEqual(anchored["history"], [{"prompt":"قائمة 0","result":"☐ 0"}])

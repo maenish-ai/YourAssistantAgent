@@ -61,13 +61,13 @@ jobs:
           adb reverse tcp:8787 tcp:8787
           adb shell input keyevent 82
           gradle --no-daemon :app:connectedDebugAndroidTest
-          python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (1,)'
+          python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (2,)'
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.5-debug
+          name: Cloud-0.1.0-alpha.6-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

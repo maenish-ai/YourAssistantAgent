@@ -16,6 +16,8 @@ try {
     Start-Sleep 3
     if ($server.HasExited) { throw "Worker exited" }
     Write-Host "Submitting checklist from another client"
+    python -c "import os,ssl,urllib.request as u; r=u.Request('https://localhost:8787/jobs/12345678-1234-1234-1234-123456789abb','قائمة خبز'.encode(),{'Authorization':'Bearer '+os.environ['AGENT_TOKEN']},method='PUT'); print(u.urlopen(r,context=ssl.create_default_context(cafile=os.environ['AGENT_CERT']),timeout=10).status)"
+    if ($LASTEXITCODE) { throw "First submit failed" }
     python -c "import os,ssl,urllib.request as u; r=u.Request('https://localhost:8787/jobs/12345678-1234-1234-1234-123456789abc','قائمة حليب'.encode(),{'Authorization':'Bearer '+os.environ['AGENT_TOKEN']},method='PUT'); print(u.urlopen(r,context=ssl.create_default_context(cafile=os.environ['AGENT_CERT']),timeout=10).status)"
     if ($LASTEXITCODE) { throw "Submit failed" }
     Write-Host "Opening Windows client"

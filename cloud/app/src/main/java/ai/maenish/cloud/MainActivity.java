@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: استرجاع أحدث مهمة من الجهازين", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: تحديث سجل الجهازين", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
         retry = add(new Button(this), "استعادة آخر مهمة", 15, 0xff174943, 0xffd3eae6);
-        sync = add(new Button(this), "استرجاع أحدث مهمة من الجهازين", 15, 0xff174943, 0xffd3eae6);
+        sync = add(new Button(this), "تحديث سجل الجهازين", 15, 0xff174943, 0xffd3eae6);
         sync.setOnClickListener(v -> submit(true));
         demo = add(new Button(this), "تجربة محلية • تحويل النص إلى قائمة", 15, 0xff174943, 0xffd3eae6);
         demo.setOnClickListener(v -> {
@@ -150,9 +150,17 @@ public class MainActivity extends Activity {
                             job.remove("prompt");
                             store.save(job);
                         }
-                        result.setText(response.getString("prompt"));
+                        StringBuilder transcript = new StringBuilder();
+                        org.json.JSONArray history = response.optJSONArray("history");
+                        for (int i = 0; history != null && i < history.length(); i++) {
+                            JSONObject turn = history.getJSONObject(i);
+                            transcript.append("أنت • ").append(turn.getString("prompt"))
+                                .append("\nالمساعد • ").append(turn.isNull("result") ? "قيد التنفيذ…" : turn.getString("result"))
+                                .append("\n\n");
+                        }
+                        result.setText(transcript.append("أنت • ").append(response.getString("prompt")));
                         if (!response.isNull("result")) {
-                            result.append("\n\n" + response.getString("result"));
+                            result.append("\nالمساعد • " + response.getString("result"));
                             status.setText("وصل الرد");
                             busy(false);
                         } else if (count < 100) {
@@ -179,6 +187,7 @@ public class MainActivity extends Activity {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(8000);
             c.setReadTimeout(10000);
+            c.setRequestProperty("X-Recent-Jobs", "1");
             c.setRequestProperty("Authorization","Bearer " + job.getString("token"));
             if (job.has("prompt")) {
                 c.setRequestMethod("PUT");

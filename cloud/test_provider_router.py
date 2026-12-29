@@ -41,6 +41,14 @@ class ProviderRouterTests(unittest.TestCase):
         self.assertEqual(chosen.name, "second")
         self.assertEqual(artifact, b"image")
 
+    def test_blank_payloads_are_not_success(self):
+        for payload in (b"", "", [], {}):
+            with self.subTest(payload=payload), self.assertRaises(NoFreeProviderAvailable):
+                ProviderRouter([provider()]).execute("image", lambda p: payload)
+
+    def test_missing_verification_metadata_rejected(self):
+        self.assertEqual(ProviderRouter([provider(verified_at="")]).candidates("image"), [])
+
     def test_empty_result_is_not_success(self):
         with self.assertRaises(NoFreeProviderAvailable):
             ProviderRouter([provider()]).execute("image", lambda p: None)

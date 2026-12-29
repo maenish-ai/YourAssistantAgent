@@ -23,8 +23,11 @@ final class Wiki {
         if (!value.isEmpty() && "=+-@＝＋－＠".indexOf(value.charAt(0))>=0) value="'"+value;
         return "\"" + value.replace("\"","\"\"") + "\"";
     }
-    static Results search(String query) throws Exception {
-        HttpURLConnection c = (HttpURLConnection)new URL(url(query)).openConnection();
+    static String githubUrl(String query) {
+        return "https://api.github.com/search/repositories?q="+Uri.encode(query+" archived:false")+"&per_page=5";
+    }
+    static Results search(String query, boolean github) throws Exception {
+        HttpURLConnection c = (HttpURLConnection)new URL(github ? githubUrl(query) : url(query)).openConnection();
         try {
             c.setConnectTimeout(8000);
             c.setReadTimeout(12000);
@@ -40,26 +43,47 @@ final class Wiki {
                     if (data.size()+count>131072) throw new IOException();
                     data.write(bytes,0,count);
                 }
-                return render(data.toString("UTF-8"));
+                return render(data.toString("UTF-8"),github);
             }
         } finally { c.disconnect(); }
     }
     static Results render(String body) throws Exception {
-        JSONArray pages=new JSONObject(body).getJSONArray("pages");
+        return render(body,false);
+    }
+    static Results render(String body,boolean github) throws Exception {
+        JSONArray pages=new JSONObject(body).getJSONArray(github ? "items" : "pages");
         Results results=new Results();
         SpannableStringBuilder text=results.text;
+        if (github) {
+            text.clear();
+            text.append("مشاريع GitHub • راجع الترخيص وتكاليف التشغيل");
+            results.csv.setLength(0);
+            results.csv.append("\ufeffالمشروع,الوصف,الترخيص,المصدر\r\n");
+        }
         int hits=0;
         for (int i=0;i<pages.length() && hits<5;i++) {
             JSONObject page=pages.getJSONObject(i);
             long id=page.optLong("id",0);
-            String title=page.optString("title","").trim();
+            String title=page.optString(github ? "full_name" : "title","").trim();
+            String license="غير محدد";
+            if (github) {
+                if (!title.matches("[a-zA-Z0-9-]{1,39}/[a-zA-Z0-9._-]{1,100}") ||
+                        title.endsWith("/.") || title.endsWith("/..") || page.optBoolean("archived")
+                        || page.optBoolean("private") || page.optBoolean("disabled")) continue;
+                JSONObject info=page.optJSONObject("license");
+                String code=info==null ? "" : info.optString("spdx_id","");
+                if (code.matches("[a-zA-Z0-9.+-]{1,64}") && !code.equals("NOASSERTION") && !code.equals("NONE") && !code.equals("null")) license=code;
+            }
             if (id<=0 || title.isEmpty()) continue;
             text.append("\n\n").append(Integer.toString(++hits)).append(" • ").append(title);
             if (!page.isNull("description")) text.append("\n").append(page.getString("description"));
-            String link="https://ar.wikipedia.org/?curid="+id;
+            if (github) text.append("\nالترخيص • ").append(license);
+            String link=github ? "https://github.com/"+title : "https://ar.wikipedia.org/?curid="+id;
             results.csv.append(cell(title)).append(',')
                     .append(cell(page.isNull("description") ? "" : page.getString("description")))
-                    .append(',').append(cell(link)).append("\r\n");
+                    .append(',');
+            if (github) results.csv.append(cell(license)).append(',');
+            results.csv.append(cell(link)).append("\r\n");
             text.append("\n");
             int start=text.length();
             text.append(link);

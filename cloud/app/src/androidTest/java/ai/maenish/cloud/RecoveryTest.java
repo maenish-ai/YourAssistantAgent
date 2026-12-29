@@ -6,6 +6,14 @@ import static org.junit.Assert.*;
 
 public class RecoveryTest {
     @Test public void reopen() throws Exception {
+        Wiki.Results repos=Wiki.render("{\"items\": [{\"id\": 1, \"full_name\": \"demo/tool\", \"license\": {\"spdx_id\": \"MIT\"}, \"html_url\": \"https://invalid.example/\", \"description\": \"=1+1\"}, {\"id\": 2, \"full_name\": \"bad/..\"}, {\"id\": 3, \"full_name\": \"demo/other\", \"license\": null}, {\"id\": 4, \"full_name\": \"demo/hidden\", \"private\": true}, {\"id\": 5, \"full_name\": \"demo/old\", \"archived\": true}]}",true);
+        assertEquals(2,repos.count);
+        assertTrue(repos.csv.toString().contains("MIT"));
+        assertTrue(repos.csv.toString().contains("'=1+1"));
+        assertTrue(repos.text.toString().contains("غير محدد"));
+        assertTrue(repos.text.toString().contains("https://github.com/demo/tool"));
+        assertFalse(repos.text.toString().contains("invalid.example"));
+        assertFalse(Wiki.githubUrl("a&x").contains("&x"));
         String fixture = "{'pages':[{'id':42,'title':'عمان','description':'مدينة'}]}";
         Wiki.Results hits=Wiki.render(fixture);
         android.text.SpannableStringBuilder wiki=hits.text;
@@ -24,6 +32,10 @@ public class RecoveryTest {
                 assertTrue(a.confirmation.isShowing());
                 a.confirmation.cancel();
                 assertTrue(a.search.isEnabled());
+                a.projects.performClick();
+                assertTrue(a.confirmation.isShowing());
+                a.confirmation.cancel();
+                assertTrue(a.projects.isEnabled());
                 a.prompt.setText("");
             });
             app.onActivity(a -> {

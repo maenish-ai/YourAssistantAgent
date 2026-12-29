@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
     android.app.AlertDialog confirmation;
     Button table;
     private String csv;
-    Button search, follow, send, retry, demo, sync;
+    Button projects, search, follow, send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: تصدير نتائج البحث كجدول", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اكتشاف مشاريع GitHub", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -76,16 +76,20 @@ public class MainActivity extends Activity {
         prompt.setMinLines(2);
         send = add(new Button(this), "إرسال مستقل", 17, -1, 0xff00685c);
         search = add(new Button(this), "بحث في ويكيبيديا العربية", 16, 0xff174943, 0xffd3eae6);
-        search.setOnClickListener(v -> {
+        projects = add(new Button(this), "بحث في مشاريع GitHub", 16, 0xff174943, 0xffd3eae6);
+        View.OnClickListener confirmSearch = v -> {
+            boolean github = v == projects;
             String query=prompt.getText().toString().trim();
             if (query.isEmpty() || query.length()>160 || query.contains("\n")) {
                 status.setText("اكتب عبارة بحث في سطر واحد حتى ١٦٠ حرفاً"); return;
             }
-            confirmation = new android.app.AlertDialog.Builder(this).setTitle("إرسال إلى ويكيبيديا العربية؟")
+            confirmation = new android.app.AlertDialog.Builder(this).setTitle(github ? "إرسال إلى GitHub؟" : "إرسال إلى ويكيبيديا العربية؟")
                 .setMessage("سيُرسل هذا النص فقط للبحث العام. تجنّب المعلومات الخاصة.\n\n"+query)
                 .setNegativeButton("إلغاء",null)
-                .setPositiveButton("بحث",(dialog,which)->searchWiki(query)).show();
-        });
+                .setPositiveButton("بحث",(dialog,which)->searchPublic(query,github)).show();
+        };
+        projects.setOnClickListener(confirmSearch);
+        search.setOnClickListener(confirmSearch);
         status = add(new TextView(this), "أدخل بيانات خادمك الموثوق للبدء", 15, 0xff235259, 0);
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
@@ -231,13 +235,13 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
-    private void searchWiki(String query) {
+    private void searchPublic(String query, boolean github) {
         busy(true);
         int ticket=++epoch;
         status.setText("جارٍ البحث…");
         work.execute(() -> {
             try {
-                Wiki.Results hits=Wiki.search(query);
+                Wiki.Results hits=Wiki.search(query,github);
                 runOnUiThread(() -> {
                     if (ticket!=epoch) return;
                     busy(false);
@@ -247,18 +251,19 @@ public class MainActivity extends Activity {
                         table.setVisibility(View.VISIBLE);
                     }
                     result.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
-                    status.setText("نتائج ويكيبيديا • اضغط على الرابط لفتح المصدر");
+                    status.setText("نتائج البحث • اضغط على الرابط لفتح المصدر");
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (ticket!=epoch) return;
                     busy(false);
-                    status.setText("تعذّر البحث في ويكيبيديا. حاول لاحقاً");
+                    status.setText("تعذّر البحث. تحقق من الاتصال أو حاول لاحقاً");
                 });
             }
         });
     }
     private void busy(boolean active) {
+        projects.setEnabled(!active);
         search.setEnabled(!active);
         if (active) { clearTable(); setFollow(false); }
         sync.setEnabled(!active);

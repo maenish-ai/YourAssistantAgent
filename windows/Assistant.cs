@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.11")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.12")]
 
 class Job {
     public string host, token, id, prompt, result, parent;
@@ -20,19 +20,25 @@ class Job {
     }
 }
 
+class LicenseInfo { public string spdx_id { get; set; } }
 class WikiPage {
+    public string full_name { get; set; }
+    public LicenseInfo license { get; set; }
+    public bool archived { get; set; }
+    public bool disabled { get; set; }
+    public bool @private { get; set; }
     public long id { get; set; }
     public string title { get; set; }
     public string description { get; set; }
 }
-class WikiResults { public WikiPage[] pages { get; set; } }
+class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.11";
+    const string VersionLabel = "0.1.0-alpha.12";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
     string[] targets = new string[0];
-    readonly Button search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
+    readonly Button projects = new Button(), search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -51,10 +57,12 @@ class Assistant : Form {
         var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=15 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var actions=new TableLayoutPanel { RowCount=1, ColumnCount=2, Margin=System.Windows.Forms.Padding.Empty };
-        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        send.Dock=search.Dock=DockStyle.Fill;
+        var actions=new TableLayoutPanel { RowCount=1, ColumnCount=3, Margin=System.Windows.Forms.Padding.Empty };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,33));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,33));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));
+        actions.Controls.Add(projects,2,0);
+        projects.Dock=send.Dock=search.Dock=DockStyle.Fill;
         actions.Controls.Add(send,0,0);
         actions.Controls.Add(search,1,0);
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
@@ -72,12 +80,14 @@ class Assistant : Form {
         chat.ReadOnly=true;
         chat.DetectUrls=true;
         chat.LinkClicked += (sender,e) => {
-            if (!Regex.IsMatch(e.LinkText,@"^https://ar[.]wikipedia[.]org/[?]curid=[0-9]+$")) return;
+            if (!Regex.IsMatch(e.LinkText,@"^https://github[.]com/[a-zA-Z0-9-]{1,39}/(?![.]{1,2}$)[a-zA-Z0-9._-]{1,100}$") && !Regex.IsMatch(e.LinkText,@"^https://ar[.]wikipedia[.]org/[?]curid=[0-9]+$")) return;
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.LinkText){UseShellExecute=true}); }
             catch(Exception) { status.Text="تعذّر فتح الرابط"; }
         };
-        search.Text="بحث في ويكيبيديا العربية";
-        search.Click += async delegate { await SearchWiki(); };
+        projects.Text="مشاريع GitHub";
+        projects.Click += async delegate { await SearchPublic(true); };
+        search.Text="بحث ويكيبيديا";
+        search.Click += async delegate { await SearchPublic(false); };
         chat.BackColor=Color.White;
         chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
         prompt.Multiline=true;
@@ -123,42 +133,61 @@ class Assistant : Form {
         if(value.Length>0 && "=+-@＝＋－＠".IndexOf(value[0])>=0) value="'"+value;
         return "\"" + value.Replace("\"","\"\"") + "\"";
     }
-    string RenderWiki(string body) {
-        var pages=json.Deserialize<WikiResults>(body).pages;
+    static string GithubUrl(string query) {
+        return "https://api.github.com/search/repositories?q="+Uri.EscapeDataString(query+" archived:false")+"&per_page=5";
+    }
+    string RenderWiki(string body, bool github=false) {
+        var data=json.Deserialize<WikiResults>(body);
+        var pages=github ? data.items : data.pages;
         var text=new StringBuilder("ويكيبيديا العربية");
         var rows=new StringBuilder("العنوان,الوصف,المصدر\r\n");
+        if(github) {
+            text=new StringBuilder("مشاريع GitHub • راجع الترخيص وتكاليف التشغيل");
+            rows=new StringBuilder("المشروع,الوصف,الترخيص,المصدر\r\n");
+        }
         int count=0;
-        foreach(var page in pages.Where(x=>x.id>0 && !String.IsNullOrWhiteSpace(x.title)).Take(5)) {
+        foreach(var page in pages.Where(x=>x.id>0).Take(5)) {
+            string license="غير محدد";
+            if(github) {
+                page.title=page.full_name;
+                if(page.archived || page.disabled || page.@private || !Regex.IsMatch(page.title??"", @"^[a-zA-Z0-9-]{1,39}/(?![.]{1,2}\z)[a-zA-Z0-9._-]{1,100}\z")) continue;
+                string code=page.license==null ? "" : page.license.spdx_id;
+                if(Regex.IsMatch(code??"", @"^[a-zA-Z0-9.+-]{1,64}\z") && code!="NOASSERTION" && code!="NONE") license=code;
+            }
+            if(String.IsNullOrWhiteSpace(page.title)) continue;
             text.Append("\n\n").Append(++count).Append(" • ").Append(page.title);
             if(!String.IsNullOrWhiteSpace(page.description)) text.Append("\n").Append(page.description);
-            string link="https://ar.wikipedia.org/?curid="+page.id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if(github) text.Append("\nالترخيص • ").Append(license);
+            string link=github ? "https://github.com/"+page.title : "https://ar.wikipedia.org/?curid="+page.id.ToString(System.Globalization.CultureInfo.InvariantCulture);
             text.Append("\n").Append(link);
-            rows.Append(Cell(page.title)).Append(',').Append(Cell(page.description)).Append(',').Append(Cell(link)).Append("\r\n");
+            rows.Append(Cell(page.title)).Append(',').Append(Cell(page.description)).Append(',');
+            if(github) rows.Append(Cell(license)).Append(',');
+            rows.Append(Cell(link)).Append("\r\n");
         }
         csv=count>0 ? rows.ToString() : null;
         if(count==0) text.Append("\nلم نجد نتائج");
         return text.ToString();
     }
-    async Task SearchWiki() {
+    async Task SearchPublic(bool github) {
         string query=prompt.Text.Trim();
         if(query.Length==0 || query.Length>160 || query.Contains("\n")) {
             status.Text="اكتب عبارة بحث في سطر واحد حتى ١٦٠ حرفاً"; return;
         }
         if(MessageBox.Show(this,"سيُرسل هذا النص فقط للبحث العام. تجنّب المعلومات الخاصة.\n\n"+query,
-            "إرسال إلى ويكيبيديا العربية؟",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
+            github?"إرسال إلى GitHub؟":"إرسال إلى ويكيبيديا العربية؟",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
             MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
-        follow.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=false;
+        follow.Enabled=projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=false;
         status.Text="جارٍ البحث…";
         try {
             using(var web=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false})) {
                 web.Timeout=TimeSpan.FromSeconds(15);
                 web.MaxResponseContentBufferSize=131072;
                 web.DefaultRequestHeaders.UserAgent.ParseAdd("MaenishAssistant/0.1 (https://github.com/maenish-ai/YourAssistantAgent)");
-                chat.Text=RenderWiki(await web.GetStringAsync(WikiUrl(query)));
-                status.Text="نتائج ويكيبيديا العربية";
+                chat.Text=RenderWiki(await web.GetStringAsync(github ? GithubUrl(query) : WikiUrl(query)),github);
+                status.Text=github ? "نتائج GitHub" : "نتائج ويكيبيديا العربية";
             }
-        } catch(Exception) { status.Text="تعذّر البحث في ويكيبيديا. حاول لاحقاً"; }
-        finally { search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=true; }
+        } catch(Exception) { status.Text="تعذّر البحث. حاول لاحقاً"; }
+        finally { projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=true; }
     }
     void SaveTranscript(string path) {
         File.WriteAllText(path,chat.Text,new UTF8Encoding(true));
@@ -181,7 +210,7 @@ class Assistant : Form {
         csv=null;
         bool canFollow=follow.Enabled;
         follow.Enabled=false;
-        search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
+        projects.Enabled=search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
         try {
             Job job;
             if (resume) {
@@ -249,7 +278,7 @@ class Assistant : Form {
             }
             status.Text="استعد المهمة لاحقاً";
         } catch(Exception) { status.Text="تعذّر الاتصال أو فتح التخزين الآمن. جرّب الاستعادة"; }
-        finally { search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
+        finally { projects.Enabled=search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
     }
     [STAThread] static int Main(string[] args) {
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
@@ -296,6 +325,10 @@ class Assistant : Form {
             }
 #endif
             if(args.Contains("--smoke")) {
+                var repos=app.RenderWiki(@"{""items"": [{""id"": 1, ""full_name"": ""demo/tool"", ""license"": {""spdx_id"": ""MIT""}, ""html_url"": ""https://invalid.example/"", ""description"": ""=1+1""}, {""id"": 2, ""full_name"": ""bad/..""}, {""id"": 3, ""full_name"": ""demo/other"", ""license"": null}, {""id"": 4, ""full_name"": ""demo/hidden"", ""private"": true}, {""id"": 5, ""full_name"": ""demo/old"", ""archived"": true}]}",true);
+                if(!repos.Contains("https://github.com/demo/tool") || !app.csv.Contains("MIT") || !app.csv.Contains("'=1+1")
+                    || !repos.Contains("غير محدد") || repos.Contains("invalid.example") || repos.Contains("bad/")
+                    || repos.Contains("demo/old") || repos.Contains("demo/hidden") || GithubUrl("a&x").Contains("&x")) return 4;
                 var wiki=app.RenderWiki(@"{""pages"":[{""id"":42,""title"":""عمان"",""description"":""مدينة""}]}");
                 if(app.csv!="العنوان,الوصف,المصدر\r\n\"عمان\",\"مدينة\",\"https://ar.wikipedia.org/?curid=42\"\r\n"
                     || Cell("\t\u200f=1+2")!="\"'=1+2\"" || Cell("أ,\"ب\"\nج")!="\"أ,\"\"ب\"\" ج\"") return 3;

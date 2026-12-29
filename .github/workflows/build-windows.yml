@@ -29,9 +29,12 @@ jobs:
           }
           $hash = (Get-FileHash $setup).Hash
           $hash | Tee-Object -FilePath out/SHA256SUMS
+      - name: Verify latest task over loopback TLS
+        working-directory: windows
+        run: ./verify.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.4-Windows
+          name: Cloud-0.1.0-alpha.5-Windows
           path: windows/out/
   cleanup_runs:
     needs: windows

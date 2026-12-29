@@ -72,7 +72,8 @@ class Handler(BaseHTTPRequestHandler):
         if not TOKEN or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                                 ("Bearer " + TOKEN).encode()):
             return self.send_error(401)
-        if not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
+        latest = self.command == "GET" and self.path == "/jobs/latest"
+        if not latest and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
             return self.send_error(404)
         key = self.path[6:]
         with sqlite3.connect(DB) as db:
@@ -88,14 +89,17 @@ class Handler(BaseHTTPRequestHandler):
                 if not prompt or len(raw) != int(size):
                     return self.send_error(400)
                 db.execute("INSERT OR IGNORE INTO jobs VALUES(?,?,NULL)", (key, prompt))
-            row = db.execute("SELECT prompt,result FROM jobs WHERE id=?", (key,)).fetchone()
+            if latest:
+                row = db.execute("SELECT prompt,result,id FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+            else:
+                row = db.execute("SELECT prompt,result,id FROM jobs WHERE id=?", (key,)).fetchone()
             if not row:
                 return self.send_error(404)
             if self.command == "PUT" and row[0] != prompt:
                 return self.send_error(409)
         if row[1] is None:
             wake.set()
-        body = json.dumps(dict(prompt=row[0], result=row[1]), ensure_ascii=False).encode()
+        body = json.dumps(dict(prompt=row[0], result=row[1], id=row[2]) if latest else dict(prompt=row[0], result=row[1]), ensure_ascii=False).encode()
         self.send_response(202 if row[1] is None else 200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")

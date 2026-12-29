@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class MainActivity extends Activity {
     EditText host, token, prompt;
     TextView result, status;
-    Button send, retry, demo;
+    Button send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: تجربة القوائم بدون اتصال", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: استرجاع أحدث مهمة من الجهازين", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
         retry = add(new Button(this), "استعادة آخر مهمة", 15, 0xff174943, 0xffd3eae6);
+        sync = add(new Button(this), "استرجاع أحدث مهمة من الجهازين", 15, 0xff174943, 0xffd3eae6);
+        sync.setOnClickListener(v -> submit(true));
         demo = add(new Button(this), "تجربة محلية • تحويل النص إلى قائمة", 15, 0xff174943, 0xffd3eae6);
         demo.setOnClickListener(v -> {
             String input = prompt.getText().toString().trim();
@@ -84,7 +86,7 @@ public class MainActivity extends Activity {
             result.setText(list.toString().trim());
             status.setText("تجربة محلية بدون نموذج أو اتصال");
         });
-        send.setOnClickListener(v -> submit());
+        send.setOnClickListener(v -> submit(false));
         retry.setOnClickListener(v -> restore());
         restore();
     }
@@ -98,25 +100,31 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("تعذّر فتح التخزين الآمن"); }
     }
-    private void submit() {
+    private void submit(boolean latest) {
         String base = host.getText().toString().trim();
         String secret = token.getText().toString().trim();
         String text = prompt.getText().toString().trim();
         if (!base.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?") ||
-                !secret.matches("[A-Za-z0-9_-]{32,128}") || text.isEmpty() || text.getBytes(UTF_8).length > 8192) {
+                !secret.matches("[A-Za-z0-9_-]{32,128}") || (!latest && (text.isEmpty() || text.getBytes(UTF_8).length > 8192))) {
             status.setText("تحقق من عنوان HTTPS والمفتاح والطلب حتى ٨١٩٢ بايت");
             return;
         }
         try {
             JSONObject job = new JSONObject().put("host",base).put("token",secret)
                     .put("id",UUID.randomUUID().toString()).put("prompt",text);
-            store.save(job);
-            prompt.setText("");
+            if (latest) {
+                job.put("id", "latest");
+                job.remove("prompt");
+            } else {
+                store.save(job);
+                prompt.setText("");
+            }
             result.setText("");
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
     private void busy(boolean active) {
+        sync.setEnabled(!active);
         demo.setEnabled(!active);
         send.setEnabled(!active);
         retry.setVisibility(active ? View.GONE : View.VISIBLE);
@@ -132,6 +140,12 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (generation != epoch) return;
                     try {
+                        if ("latest".equals(job.getString("id"))) {
+                            String id = response.getString("id");
+                            if (!UUID.fromString(id).toString().equals(id)) throw new IOException();
+                            job.put("id", id);
+                            store.save(job);
+                        }
                         if (job.has("prompt")) {
                             job.remove("prompt");
                             store.save(job);

@@ -34,6 +34,16 @@ public class RecoveryTest {
             }
             assertTrue(reply[0], reply[0].contains("باريس"));
             app.onActivity(a -> {
+                a.sync.performClick();
+                assertFalse(a.sync.isEnabled());
+            });
+            for (int i=0; i<40; i++) {
+                app.onActivity(a -> reply[0] = a.result.getText().toString());
+                if (reply[0].contains("باريس")) break;
+                Thread.sleep(500);
+            }
+            assertTrue(reply[0], reply[0].contains("باريس"));
+            app.onActivity(a -> {
                 a.host.setText("https://example.org");
                 assertEquals("", a.token.getText().toString());
             });

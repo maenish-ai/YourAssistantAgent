@@ -20,9 +20,9 @@ class TestJobs(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
 
-    def call(self, prompt=None, token="t"*40):
+    def call(self, prompt=None, token="t"*40, key="a"*36):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
-        conn.request("GET" if prompt is None else "PUT", "/jobs/" + "a"*36,
+        conn.request("GET" if prompt is None else "PUT", "/jobs/" + key,
                      prompt.encode() if prompt is not None else None, {"Authorization":"Bearer "+token})
         response = conn.getresponse()
         body = response.read()
@@ -78,3 +78,17 @@ class TestJobs(unittest.TestCase):
             with patch.dict(agent.os.environ, {name: "path"}, clear=True):
                 with self.assertRaises(ValueError):
                     agent.create_server(0)
+
+    def test_cross_device_latest(self):
+        self.assertEqual(self.call(key="latest")[0], 404)
+        self.assertEqual(self.call("bad", key="latest")[0], 404)
+        self.call("قائمة خبز")
+        self.assertEqual(self.call(key="latest", token="wrong")[0], 401)
+        code, first = self.call(key="latest")
+        self.assertEqual(code, 202)
+        self.assertEqual(first["id"], "a"*36)
+        self.call("قائمة حليب", key="b"*36)
+        self.assertTrue(agent.process())
+        self.assertTrue(agent.process())
+        self.assertEqual(self.call(key=first["id"])[1]["result"], "☐ خبز")
+        self.assertEqual(self.call(key="latest")[1]["result"], "☐ حليب")

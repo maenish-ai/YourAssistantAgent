@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Retire stale approval controls on event replay
+
+Base main 8b175bb8d4b636a4aa6568dc85ab109fce438b02. No open PRs. Replay retains the preview text but drops approval tokens after supersession, clearing or observed expiry. The source UI test cancels, recreates the activity and requests a fresh preview before saving. The TLS fixture exercises replay of a cancelled token against the replacement. Next verify hosted jobs and retention, then assess remaining acceptance gaps. Independent F3 review, physical devices and Pillow remain open.
+
 ## 2026-12-29 — Android source approval and save UI
 
 Base main 5a277e0b96a96476cb5497eb2aa9ccb94473880d. No open PRs. Android keeps approval buttons available during standalone project status queries. CompanionSourceTest now uses the composer, approval buttons and FilesActivity through a controlled document picker result with a real MediaStore URI. Next verify hosted results and cleanup. Physical picker use, real devices, independent F3 review and Pillow remain open.

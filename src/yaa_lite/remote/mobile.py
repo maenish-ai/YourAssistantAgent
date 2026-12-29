@@ -11,6 +11,7 @@ import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -98,6 +99,10 @@ class MobileServer:
             raise MobileServerError('Android message exceeds event limit')
         if approval_token is not None and not _NONCE.fullmatch(approval_token):
             raise MobileServerError('Invalid approval identifier')
+        if approval_token:
+            expiry = time.time() + 900 if expires_at is None else float(expires_at)
+            if not math.isfinite(expiry):
+                raise MobileServerError('Invalid approval expiry')
         if dictation_id is not None and not _NONCE.fullmatch(str(dictation_id)):raise MobileServerError('Invalid dictation identifier')
         with self._lock:
             if self._stopping.is_set():
@@ -125,8 +130,15 @@ class MobileServer:
                 event.update(type='dictation',dictation_id=str(dictation_id))
                 if dictation_text is not None:event['dictation_text']=str(dictation_text)[:5000]
                 if dictation_error is not None:event['dictation_error']=str(dictation_error)[:500]
+            if clear_approval or approval_token:
+                # Retain preview text, but never replay superseded controls, even
+                # when the invalidation falls on a later page than the preview.
+                for previous in self._events:
+                    previous.pop('token', None)
             if approval_token:
-                event.update(token=approval_token, expires_at=float(expires_at or time.time() + 900))
+                event['expires_at'] = expiry
+                if expiry > time.time():
+                    event['token'] = approval_token
             self._events.append(event)
             return dict(event)
 
@@ -160,9 +172,12 @@ class MobileServer:
             # bytes, not character count: full Arabic previews can be large.
             # Leave room for envelope fields and delimiters.
             encoded_size = 1024
+            now = time.time()
             for event in self._events:
                 if not reset and event['id'] <= after:
                     continue
+                if 'token' in event and event['expires_at'] <= now:
+                    event.pop('token')
                 event_size = len(json.dumps(event, ensure_ascii=False).encode('utf-8')) + 2
                 if selected and (len(selected) >= 100 or encoded_size + event_size > MAX_EVENTS_RESPONSE_BYTES):
                     break

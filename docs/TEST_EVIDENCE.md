@@ -1556,3 +1556,12 @@ Base main 5a277e0b96a96476cb5497eb2aa9ccb94473880d. Android 52530644782 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52530644782/artifacts/18149456232) SHA-256 2b3e21c357b4aee5740bcb1980d5779488883173ec7db31154728743060a0bfd
 
 Linux pytest --import-mode=importlib tests/test_android*.py tests/test_cleanup_workflow_runs.py tests/test_remote_service.py -k 'android or cleanup or source_status or source_zip or phone_receipt' passed 59 with 196 deselected. A Java 21 smoke check of the extracted query matcher accepted Arabic and slash queries and rejected write and multiline commands. Hosted UI verification pending. The picker result is supplied by instrumentation.
+
+## 2026-12-29 — Retire stale approval controls on event replay
+
+Base main 8b175bb8d4b636a4aa6568dc85ab109fce438b02. Android 52533652868 passed 15 emulator tests including source approval, status, save UI and receipt with the document picker result substituted. Windows 52533652867 passed build, upgrade and reinstall with 2785 tests passed and 26 skipped. Audit failed on Pillow CVE-2026-137940. Cleanup 162535893945 and 162541333529 each removed one obsolete run, eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52533652867/artifacts/18150866300) SHA-256 03c2e0aff2f7aa54d23bb0da177d84444cafca8b9b694c601d69db96bffcc0c2
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52533652868/artifacts/18148614096) SHA-256 857c1b063048760f1659656edbc05ae05538b6b7c2bb11b7fde77fda0ff27955
+
+Linux pytest --import-mode=importlib tests/test_mobile*.py tests/test_remote*.py tests/test_android*.py tests/test_relay.py tests/test_cleanup_workflow_runs.py recorded 407 passed. With the extended TLS replay case, pytest --import-mode=importlib tests/test_android_source_fixture.py tests/test_mobile_server.py -k 'disposable or approval or preview or opaque' recorded 6 passed and 18 deselected. Tests covered replacement across pages, expiry, cancellation, reuse against a fresh preview and post-approval token removal. Activity recreation awaits hosted emulator verification.

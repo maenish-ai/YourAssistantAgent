@@ -38,10 +38,19 @@ def test_disposable_source_service(tmp_path, monkeypatch):
     try:
         call('/v1/messages', {'text': '/source_zip forbidden'}, 403)
         call('/v1/messages', {'text': 'أنشئ مشروع بايثون باسم mobile_demo'}, 202)
+        original = last()
+        call('/v1/approvals', {'token': original['token'], 'approve': False}, 202)
+        assert last()['clear_approval']
+        assert original['token'].encode() not in call('/v1/events')
+        call('/v1/messages', {'text': 'أنشئ مشروع بايثون باسم mobile_demo'}, 202)
         preview = last()
+        assert preview['token'] != original['token']
+        call('/v1/approvals', {'token': original['token'], 'approve': True}, 202)
+        assert last() == preview
         assert not list((tmp_path / 'share').iterdir())
         call('/v1/approvals', {'token': preview['token'], 'approve': True}, 202)
         event = last()
+        assert preview['token'].encode() not in call('/v1/events')
         data = call('/v1/files/download?path=mobile_demo-source.zip')
         digest = hashlib.sha256(data).hexdigest()
         assert digest in preview['text'] and digest == event['source_sha256']

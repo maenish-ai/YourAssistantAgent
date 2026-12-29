@@ -93,8 +93,23 @@ public class CompanionSourceTest {
                 click(activity, "المحادثة");
             });
             send(screen, "أنشئ مشروع بايثون باسم mobile_demo");
-            JSONObject preview = await(client, 0, "type", "approval");
+            JSONObject original = await(client, 0, "type", "approval");
             String approve = "موافق — نفّذ";
+            waitForView(screen, "إلغاء");
+            screen.onActivity(activity -> click(activity, "إلغاء"));
+            JSONObject cancelled = await(client, original.getLong("id"), "text", "تم إلغاء العملية");
+            String cancelText = "المساعد\n" + cancelled.getString("text");
+            waitForView(screen, cancelText);
+            screen.recreate();
+            waitForView(screen, cancelText);
+            screen.onActivity(activity -> {
+                assertNull(find(activity.findViewById(android.R.id.content), approve));
+                assertNull(find(activity.findViewById(android.R.id.content), "إلغاء"));
+            });
+            assertEquals(0, client.files("").getJSONArray("entries").length());
+            send(screen, "أنشئ مشروع بايثون باسم mobile_demo");
+            JSONObject preview = await(client, cancelled.getLong("id"), "type", "approval");
+            assertFalse(original.getString("token").equals(preview.getString("token")));
             waitForView(screen, approve);
             String previewText = "معاينة قبل التنفيذ\n" + preview.getString("text");
             screen.onActivity(activity -> shown(activity, previewText));

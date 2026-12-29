@@ -7,6 +7,7 @@ import queue
 import socket
 import stat
 import threading
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import zipfile
@@ -117,16 +118,17 @@ def test_duplicate_request_returns_same_job_and_conflict_rejected(companion):
 
 def test_event_polling_is_replayable_and_buttons_have_opaque_token(companion):
     server, _ = companion
+    expiry = time.time() + 120
     server.send_message(0, 'First')
     server.send_message(0, 'Review these files', {'inline_keyboard': [[
         {'text': 'Approve', 'callback_data': 'approve:opaque_nonce_123'},
         {'text': 'Cancel', 'callback_data': 'cancel:opaque_nonce_123'},
-    ]], 'expires_at': 123456789})
+    ]], 'expires_at': expiry})
     result = request(server, '/v1/events?after=0')[1]
     assert result == request(server, '/v1/events?after=0')[1]
     assert result['cursor'] == 2
     assert result['events'][1]['token'] == 'opaque_nonce_123'
-    assert result['events'][1]['expires_at'] == 123456789
+    assert result['events'][1]['expires_at'] == expiry
     assert result['events'][1]['type'] == 'approval'
     assert TOKEN not in json.dumps(result)
     assert request(server, '/v1/events?after=2')[1]['events'] == []
@@ -240,6 +242,7 @@ def test_clear_approval_is_replayed_to_phone(companion):
     server.publish('Review', approval_token='opaque_nonce_123')
     server.publish('', clear_approval=True)
     events = request(server, '/v1/events?after=0')[1]['events']
+    assert events[0]['text'] == 'Review' and 'token' not in events[0]
     assert events[-1]['clear_approval'] is True
     assert events[-1]['type'] == 'message'
     assert events[-1]['text'] == ''
@@ -456,3 +459,31 @@ def test_chat_draft_preview_requires_pairing_and_desktop_access(companion):
     status, data, _ = request(server, path)
     assert status == 200 and data == {'draft_ready': True, 'frame_id': 'bound'}
     assert calls == ['checked']
+
+
+def test_replaced_preview_is_inert_even_before_replay_reaches_last_page(companion):
+    server, _ = companion
+    server.publish('Old preview', approval_token='old_approval_nonce')
+    for i in range(105):
+        server.publish(str(i))
+    server.publish('Current preview', approval_token='new_approval_nonce')
+    first = request(server, '/v1/events?after=0')[1]
+    assert first['has_more'] and first['events'][0]['text'] == 'Old preview'
+    assert 'old_approval_nonce' not in json.dumps(first)
+    last = request(server, '/v1/events?after=' + str(first['cursor']))[1]
+    assert last['events'][-1]['token'] == 'new_approval_nonce'
+
+
+def test_replay_retires_expired_approval_without_losing_preview(companion, monkeypatch):
+    server, _ = companion
+    now = time.time()
+    server.publish('Review', approval_token='expiring_nonce_123', expires_at=now + 90)
+    assert 'token' in server._snapshot(0)['events'][0]
+    monkeypatch.setattr('yaa_lite.remote.mobile.time.time', lambda: now + 91)
+    assert 'token' not in server._snapshot(0)['events'][0]
+    monkeypatch.setattr('yaa_lite.remote.mobile.time.time', lambda: now)
+    assert 'token' not in server._snapshot(0)['events'][0]
+    assert server._snapshot(0)['events'][0]['text'] == 'Review'
+    assert 'token' not in server.publish('Expired', approval_token='already_expired_1', expires_at=0)
+    with pytest.raises(MobileServerError):
+        server.publish('Invalid', approval_token='invalid_expiry_1', expires_at=float('nan'))

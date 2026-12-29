@@ -22,6 +22,7 @@ public final class FilesActivity extends Activity {
     private volatile boolean destroyed;
     private boolean busy;
     private long downloadSize = -1;
+    private String expectedDigest;
     private String pairing;
 
     static String pairingId(String url, String token) throws Exception {
@@ -43,7 +44,7 @@ public final class FilesActivity extends Activity {
     private long lastProgress;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        if(state!=null){folder=state.getString("folder","");downloadPath=state.getString("downloadPath","");downloadSize=state.getLong("downloadSize",-1);}
+        if(state!=null){folder=state.getString("folder","");downloadPath=state.getString("downloadPath","");downloadSize=state.getLong("downloadSize",-1);expectedDigest=state.getString("expectedDigest");}
         LinearLayout root=AppUi.root(this);AppUi.header(this,root,"ملفات الكمبيوتر","نقل مشفّر • حتى 256 MB للملف",true);
         status=AppUi.label(this,"",12,true);status.setText("ملفات المجلد الذي أتحته في إعدادات الكمبيوتر. اضغط الملف لتنزيله إلى الهاتف.");root.addView(status);
         LinearLayout bar=new LinearLayout(this);
@@ -67,6 +68,8 @@ public final class FilesActivity extends Activity {
             api.progress((done,total)->{long now=android.os.SystemClock.elapsedRealtime();if(done==total||now-lastProgress>250){lastProgress=now;main.post(()->{if(!destroyed)status.setText("جاري النقل • "+AppUi.size(done)+" / "+AppUi.size(total));});}});
             if (state==null && getIntent().hasExtra("download_path")) {
                 downloadPath=getIntent().getStringExtra("download_path");
+                expectedDigest=getIntent().getStringExtra("source_sha256");
+                downloadSize=getIntent().getLongExtra("source_size", -1);
                 Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,getIntent().getStringExtra("download_name"));
                 startActivityForResult(save,2);
             } else if (downloadPath.isEmpty()) load(folder);}catch(Exception e){status.setText("ارجع للمحادثة واضبط الاتصال أولاً.");}
@@ -82,6 +85,8 @@ public final class FilesActivity extends Activity {
         if (code == 2) {
             String path = downloadPath;
             long size = downloadSize;
+            String digest = expectedDigest;
+            expectedDigest = null;
             downloadPath = "";
             downloadSize = -1;
             if (destroyed || api == null || busy || path == null || path.isEmpty()) return;
@@ -95,7 +100,7 @@ public final class FilesActivity extends Activity {
             network.execute(() -> {
                 try {
                     if (!stillPaired()) throw new ApiClient.ApiException("تغيّر الاتصال. أعد اختيار الملف.");
-                    StagedDownload.save(getCacheDir(), size, output -> api.downloadFile(path, output),
+                    StagedDownload.save(getCacheDir(), size, digest, output -> api.downloadFile(path, output),
                             () -> {
                                 if (!stillPaired()) throw new IOException("Pairing changed");
                                 return getContentResolver().openOutputStream(destination, "wt");
@@ -118,6 +123,6 @@ public final class FilesActivity extends Activity {
     }
     private void done(String message){main.post(()->{if(!destroyed){busy=false;status.setText(message);}});}
     private void error(Exception e){done(e instanceof ApiClient.ApiException?e.getMessage():"تعذر نقل الملف. افحص الاتصال أو حجم الملف؛ قد يوجد تنزيل جزئي.");}
-    @Override protected void onSaveInstanceState(Bundle state){state.putString("pairing",pairing);state.putString("folder",folder);state.putString("downloadPath",downloadPath);state.putLong("downloadSize",downloadSize);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){state.putString("pairing",pairing);state.putString("folder",folder);state.putString("downloadPath",downloadPath);state.putLong("downloadSize",downloadSize);state.putString("expectedDigest",expectedDigest);super.onSaveInstanceState(state);}
     @Override protected void onDestroy(){destroyed=true;main.removeCallbacksAndMessages(null);if(api!=null)api.close();network.shutdownNow();super.onDestroy();}
 }

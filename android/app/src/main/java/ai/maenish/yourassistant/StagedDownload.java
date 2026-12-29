@@ -25,11 +25,30 @@ final class StagedDownload {
 
     static void save(File cache, long listedSize, Transfer transfer, Destination destination,
                      BooleanSupplier cancelled) throws IOException, ApiClient.ApiException {
+        save(cache, listedSize, null, transfer, destination, cancelled);
+    }
+
+    static void save(File cache, long listedSize, String expectedDigest, Transfer transfer,
+                     Destination destination, BooleanSupplier cancelled) throws IOException, ApiClient.ApiException {
         if (cancelled.getAsBoolean()) throw new IOException("Cancelled");
         Path temp = Files.createTempFile(cache.toPath(), "download-", ".part");
         try (SeekableByteChannel channel = Files.newByteChannel(temp,
                 StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE)) {
-            transfer.receive(Channels.newOutputStream(channel));
+            OutputStream staged = Channels.newOutputStream(channel);
+            if (expectedDigest == null) {
+                transfer.receive(staged);
+            } else {
+                java.security.MessageDigest digest;
+                try {
+                    digest = java.security.MessageDigest.getInstance("SHA-256");
+                } catch (java.security.NoSuchAlgorithmException e) {
+                    throw new IOException(e);
+                }
+                transfer.receive(new java.security.DigestOutputStream(staged, digest));
+                if (!RelayCrypto.hex(digest.digest()).equals(expectedDigest)) {
+                    throw new ApiClient.ApiException("تغيّر محتوى الأرشيف. أعد فحص المشروع من المحادثة.");
+                }
+            }
             long size = channel.size();
             if (listedSize >= 0 && size != listedSize) {
                 throw new ApiClient.ApiException("تغيّر حجم الملف. حدّث المجلد وأعد الاختيار.");

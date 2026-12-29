@@ -22,6 +22,16 @@ public class StagedDownloadTest {
         assertEquals(0, cache.getRoot().list().length);
     }
 
+    @Test public void reviewedDigestRejectsSameSizeSubstitutionBeforeOpeningProvider() throws Exception {
+        String digest = "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a";
+        assertThrows(ApiClient.ApiException.class, () -> StagedDownload.save(cache.getRoot(), 1, digest,
+                out -> out.write(2), UNTOUCHED, () -> false));
+        ByteArrayOutputStream saved = new ByteArrayOutputStream();
+        StagedDownload.save(cache.getRoot(), 1, digest, out -> out.write(1), () -> saved, () -> false);
+        assertArrayEquals(new byte[]{1}, saved.toByteArray());
+        assertEquals(0, cache.getRoot().list().length);
+    }
+
     @Test public void changedSizeNeverOpensProvider() {
         for (long listed : new long[]{0, 2}) {
             assertThrows(ApiClient.ApiException.class, () -> StagedDownload.save(cache.getRoot(), listed,

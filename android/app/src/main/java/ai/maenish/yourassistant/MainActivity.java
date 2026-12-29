@@ -795,6 +795,17 @@ public final class MainActivity extends Activity {
                     speech.append(text);
                 }
             }
+            if (event.has("source_path") && event.optString("source_sha256").matches("[a-f0-9]{64}")
+                    && event.optLong("source_size", -1) > 0) {
+                String source = event.optString("source_path");
+                Button saveSource = button("حفظ أرشيف المشروع بعد التحقق", () -> {
+                    if (connected) startActivity(new Intent(this, FilesActivity.class)
+                            .putExtra("download_path", source).putExtra("download_name", source)
+                            .putExtra("source_sha256", event.optString("source_sha256"))
+                            .putExtra("source_size", event.optLong("source_size")));
+                });
+                transcript.addView(saveSource); trimAndScroll();
+            }
             if (event.has("download_path")) {
                 Button download = button("حفظ الملف على الهاتف", () -> {
                     if (connected) startActivity(new Intent(this, FilesActivity.class)

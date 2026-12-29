@@ -93,7 +93,7 @@ class MobileServer:
 
     def publish(self, text: str, approval_token: str | None = None, expires_at: float | None = None,
                 clear_approval: bool = False, download_path=None, download_name=None,
-                dictation_id=None,dictation_text=None,dictation_error=None, progress=None) -> dict:
+                dictation_id=None,dictation_text=None,dictation_error=None, progress=None, source_preview=None) -> dict:
         if len(str(text)) > 65536:
             raise MobileServerError('Android message exceeds event limit')
         if approval_token is not None and not _NONCE.fullmatch(approval_token):
@@ -115,6 +115,10 @@ class MobileServer:
                 event['progress'] = {'state': state, 'step': max(0, min(100, int(progress.get('step', 0))))}
             if clear_approval:
                 event['clear_approval'] = True
+            if source_preview is not None:
+                # Older clients must not offer an unchecked download.
+                event.update(source_path=source_preview.destination.name,
+                             source_sha256=source_preview.archive_sha256, source_size=source_preview.size)
             if download_path is not None:
                 event.update(type='file', download_path=str(download_path), download_name=str(download_name or 'download'))
             if dictation_id is not None:

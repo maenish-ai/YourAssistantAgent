@@ -618,3 +618,44 @@ def test_relay_download_rejects_change_between_blocks(relay, change):
     result, _ = relay.rpc('download_chunk', {'transfer': start['transfer'], 'offset': CHUNK})
     assert not result['ok'] and 'data' not in result and 'sha256' not in result
     assert not relay.bridge.transfers
+
+
+def test_reviewed_source_zip_round_trip_over_encrypted_relay(relay, tmp_path, monkeypatch):
+    from yaa_lite.config import Settings
+    from yaa_lite.remote.relay_protocol import unb64
+    from yaa_lite.remote.service import RemoteAssistant
+    from yaa_lite.storage.db import ChatDB
+
+    mobile = relay.bridge.server
+    private = tmp_path / 'private'
+    private.mkdir()
+    monkeypatch.setattr('yaa_lite.remote.service.data_dir', lambda: private)
+    settings = Settings(remote_desktop_enabled=True, remote_files_root=str(relay.folder))
+    mobile.handler = RemoteAssistant(ChatDB(private / 'chat.db'), settings, None, SimpleNamespace(),
+                                     mobile.publish, private / 'state', controller=SimpleNamespace())
+
+    def api(path, body=None):
+        response, _ = relay.rpc('http', http_args('GET' if body is None else 'POST', path, body))
+        assert response['status'] == (200 if body is None else 202)
+        return json.loads(unb64(response['body']))
+
+    api('/v1/messages', {'text': 'أنشئ مشروع بايثون باسم relay_demo'})
+    wait_for(lambda: mobile._events and mobile._events[-1]['type'] == 'approval')
+    preview = api('/v1/events')['events'][-1]
+    assert not list(relay.folder.iterdir())
+    approval = {'token': preview['token'], 'approve': True}
+    api('/v1/approvals', approval)
+    api('/v1/approvals', approval)
+    mobile._jobs.join()
+    events = api('/v1/events')['events']
+    receipt, = [event for event in events if 'source_path' in event]
+    assert receipt['source_path'] == 'relay_demo-source.zip'
+    assert 'download_path' not in receipt
+    assert receipt['source_sha256'] in preview['text']
+    start, _ = relay.rpc('download_start', {'path': receipt['source_path']})
+    chunk, _ = relay.rpc('download_chunk', {'transfer': start['transfer'], 'offset': 0})
+    data = unb64(chunk['data'])
+    assert chunk['done'] and len(data) == receipt['source_size']
+    assert hashlib.sha256(data).hexdigest() == receipt['source_sha256']
+    assert zipfile.is_zipfile(io.BytesIO(data))
+    assert 'relay_demo' not in repr(relay.broker.channels)

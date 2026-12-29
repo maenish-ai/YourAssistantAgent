@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Verified source download on Android
+
+Base main d505c56a4a3a985beab3c451761b2665b2614c0e. Added a dedicated source download button and SHA-256 verification before writing to the chosen provider. Older clients receive the text receipt only. Local relay round trip included duplicate confirmation. Next verify hosted lint, emulator, Windows and cleanup, then exercise receipt handling on reconnect. Independent F3 review, real devices and Pillow remain open.
+
 ## 2026-12-29 — Owner chat source preview
 
 Base main 1cfb18d40d524cfb62eb128aaca15b2da2382e74. Added Arabic and English requests, /source_zip and /verify_source_zip for the offline Python CLI starter. See FACTORY_SOURCE_DELIVERY_AR.md. Uses the source ledger and one-shot approval, no execution. Next verify hosted builds and retention, then test the phone-to-PC route through the transport. Independent F3 review, real devices and the Pillow advisory remain open.

@@ -1496,3 +1496,9 @@ Linux ran PYTHONPATH=src:. python -m pytest -q --import-mode=importlib tests/tes
 Base 1cfb18d40d524cfb62eb128aaca15b2da2382e74. Android 52469688002 succeeded. Windows 52469688073 recorded 2761 passed and 27 skipped, build and upgrade passed, audit failed on Pillow CVE-2026-137940. Cleanup jobs 162319901022 and 162323731861 each removed one obsolete run, eight retained. PyPI still lists GHSA-rr9w-vmjp-9cg9 on 13.0.0.
 
 Linux pytest --import-mode=importlib tests/test_factory*.py tests/test_remote_service.py tests/test_cleanup_workflow_runs.py recorded 604 passed and 10 skipped. After also excluding shares nested under app data and adding verification coverage, tests/test_remote_service.py -k source_zip recorded 12 passed. Service tests cover consent, cancellation, replacement directories, permission changes, invalid names, tampering and missing receipts. No physical device or generated program was run.
+
+## 2026-12-29 — Verified source download
+
+Base d505c56a4a3a985beab3c451761b2665b2614c0e. Android 52472242052 passed 12 emulator tests. Windows 52472241987 recorded 2773 passed and 27 skipped, build, reinstall and upgrade succeeded, audit failed on Pillow CVE-2026-137940. Cleanup 162328452673 and 162333770472 removed one obsolete run each, eight retained.
+
+Linux pytest --import-mode=importlib tests/test_relay.py tests/test_remote*.py tests/test_factory*.py tests/test_cleanup_workflow_runs.py recorded 731 passed and 10 skipped. A local encrypted relay delivered an Arabic request, two approvals with the same token, one receipt and a matching ZIP. Android unit and API 35 fixture tests added for digest mismatch and successful staging await hosted execution. No real phone or external relay tested.

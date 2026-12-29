@@ -223,7 +223,7 @@ class RemoteAssistant:
         temporary.replace(path)
         return identifier
 
-    def _reply(self, text: str, *, token=None, expires_at=None, session_id=None, clear_approval=False, persist=True) -> None:
+    def _reply(self, text: str, *, token=None, expires_at=None, session_id=None, clear_approval=False, persist=True, source_preview=None) -> None:
         with self._lock:
             if self._closed:
                 return
@@ -240,7 +240,8 @@ class RemoteAssistant:
                 prefix = f'({i + 1}/{len(chunks)})\n' if len(chunks) > 1 else ''
                 self.publish(prefix + chunk, approval_token=token if final else None,
                              expires_at=expires_at if final else None,
-                             clear_approval=clear_approval and i == 0)
+                             clear_approval=clear_approval and i == 0,
+                             **({'source_preview': source_preview} if final and source_preview else {}))
 
     def _invalidate(self) -> None:
         with self._lock:
@@ -2063,7 +2064,8 @@ class RemoteAssistant:
                 self._reply('تعذر تأكيد الأرشيف. افحص صلاحيات المشاركة والملف ثم استخدم /verify_source_zip ' + name)
                 return
             if result == BuildState.SUCCEEDED:
-                self._reply(f'تم التحقق من {preview.destination.name} في مجلد المشاركة. SHA-256 {preview.archive_sha256}')
+                self._reply(f'تم التحقق من {preview.destination.name} في مجلد المشاركة. SHA-256 {preview.archive_sha256}',
+                            source_preview=preview)
             else:
                 self._reply('النتيجة غير محسومة. افحص الملف ثم استخدم /verify_source_zip ' + name)
 

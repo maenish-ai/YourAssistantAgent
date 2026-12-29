@@ -25,6 +25,26 @@ public class CompanionDownloadTest {
     }
 
     @Test
+    public void changedReviewedContentNeverReachesDestination() throws Exception {
+        ApiClient client = fixtureClient();
+        try {
+            JSONObject item = client.files("").getJSONArray("entries").getJSONObject(0);
+            String path = item.getString("path");
+            try {
+                StagedDownload.save(androidx.test.core.app.ApplicationProvider.getApplicationContext().getCacheDir(),
+                        item.getLong("size"), new String(new char[64]).replace('\0', '0'),
+                        output -> client.downloadFile(path, output),
+                        () -> { throw new AssertionError("Opened destination on mismatch"); }, () -> false);
+                fail("Accepted a different digest");
+            } catch (ApiClient.ApiException expected) {
+                assertTrue(expected.getMessage().contains("محتوى الأرشيف"));
+            }
+        } finally {
+            client.close();
+        }
+    }
+
+    @Test
     public void interruptedDownloadKeepsDestinationClosed() throws Exception {
         ApiClient client = fixtureClient();
         try {
@@ -70,7 +90,8 @@ public class CompanionDownloadTest {
             ByteArrayOutputStream downloaded = new ByteArrayOutputStream();
             String path = item.getString("path");
             StagedDownload.save(androidx.test.core.app.ApplicationProvider.getApplicationContext().getCacheDir(),
-                    item.getLong("size"), output -> client.downloadFile(path, output),
+                    item.getLong("size"), RelayCrypto.hex(java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(expected.toByteArray())), output -> client.downloadFile(path, output),
                     () -> downloaded, () -> false);
             assertEquals(item.getLong("size"), downloaded.size());
             assertArrayEquals(expected.toByteArray(), downloaded.toByteArray());

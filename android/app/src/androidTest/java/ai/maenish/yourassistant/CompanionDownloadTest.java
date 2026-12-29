@@ -25,6 +25,53 @@ public class CompanionDownloadTest {
     }
 
     @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    @android.annotation.TargetApi(29)
+    public void savedArchiveReadBackFromDownloads() throws Exception {
+        android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        android.content.ContentResolver resolver = context.getContentResolver();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+                "yaa-fixture-" + java.util.UUID.randomUUID() + ".zip");
+        values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+        values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+        android.net.Uri uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        assertNotNull(uri);
+        try {
+            ByteArrayOutputStream archive = new ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(archive)) {
+                zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
+                zip.putNextEntry(new java.util.zip.ZipEntry("README.txt"));
+                zip.write(new byte[70000]);
+                zip.closeEntry();
+            }
+            byte[] bytes = archive.toByteArray();
+            String digest = RelayCrypto.hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+            StagedDownload.save(context.getCacheDir(), bytes.length, digest, out -> out.write(bytes),
+                    () -> resolver.openOutputStream(uri, "wt"), () -> false);
+            try (java.io.InputStream stream = resolver.openInputStream(uri)) {
+                StagedDownload.verifySaved(stream, bytes.length, digest, () -> false);
+            }
+            bytes[0] ^= 1;
+            try (java.io.OutputStream out = resolver.openOutputStream(uri, "wt")) {
+                assertNotNull(out);
+                out.write(bytes);
+            }
+            try (java.io.InputStream stream = resolver.openInputStream(uri)) {
+                assertNotNull(stream);
+                try {
+                    StagedDownload.verifySaved(stream, bytes.length, digest, () -> false);
+                    fail("Accepted changed provider bytes");
+                } catch (java.io.IOException mismatch) {
+                    assertTrue(mismatch.getMessage().contains("did not match"));
+                }
+            }
+        } finally {
+            resolver.delete(uri, null, null);
+        }
+    }
+
+    @Test
     public void changedReviewedContentNeverReachesDestination() throws Exception {
         ApiClient client = fixtureClient();
         try {

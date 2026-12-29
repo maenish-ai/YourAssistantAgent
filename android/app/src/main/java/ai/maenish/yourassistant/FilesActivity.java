@@ -106,7 +106,22 @@ public final class FilesActivity extends Activity {
                                 return getContentResolver().openOutputStream(destination, "wt");
                             },
                             () -> destroyed || Thread.currentThread().isInterrupted());
-                    done("تم تنزيل الملف إلى المكان الذي اخترته.");
+                    if (digest == null) {
+                        done("تم تنزيل الملف إلى المكان الذي اخترته.");
+                        return;
+                    }
+                    try {
+                        if (destroyed || !stillPaired()) throw new IOException("Pairing changed");
+                        try (InputStream saved = getContentResolver().openInputStream(destination)) {
+                            StagedDownload.verifySaved(saved, size, digest,
+                                    () -> destroyed || Thread.currentThread().isInterrupted());
+                        }
+                        if (!stillPaired()) throw new IOException("Pairing changed");
+                    } catch (IOException | RuntimeException unavailable) {
+                        done("تعذر تأكيد النسخة المحفوظة. قد يكون الملف موجوداً. افحصه قبل استخدامه أو إعادة التنزيل.");
+                        return;
+                    }
+                    done("تم حفظ الأرشيف والتحقق من حجم النسخة المحفوظة وبصمتها.");
                 } catch (Exception e) {
                     error(e);
                 }

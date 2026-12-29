@@ -1,5 +1,6 @@
 package ai.maenish.yourassistant;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import org.junit.Rule;
@@ -13,6 +14,21 @@ public class StagedDownloadTest {
     private static final StagedDownload.Destination UNTOUCHED = () -> {
         throw new AssertionError("Destination opened before transfer verification");
     };
+
+    @Test public void savedDocumentMustMatchSizeAndDigest() throws Exception {
+        String digest = "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a";
+        StagedDownload.verifySaved(new ByteArrayInputStream(new byte[]{1}), 1, digest, () -> false);
+        for (byte[] wrong : new byte[][]{ {}, {2}, {1, 2} }) {
+            assertThrows(IOException.class, () -> StagedDownload.verifySaved(
+                    new ByteArrayInputStream(wrong), 1, digest, () -> false));
+        }
+        assertThrows(IOException.class, () -> StagedDownload.verifySaved(null, 1, digest, () -> false));
+        ByteArrayInputStream large = new ByteArrayInputStream(new byte[100000]);
+        assertThrows(IOException.class, () -> StagedDownload.verifySaved(large, 1, digest, () -> true));
+        assertEquals(100000, large.available());
+        assertThrows(IOException.class, () -> StagedDownload.verifySaved(large, 1, digest, () -> false));
+        assertEquals(99998, large.available());
+    }
 
     @Test public void brokenTransportNeverOpensProvider() {
         assertThrows(ApiClient.ApiException.class, () -> StagedDownload.save(cache.getRoot(), 2, out -> {

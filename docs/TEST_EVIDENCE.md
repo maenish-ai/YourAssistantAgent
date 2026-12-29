@@ -1520,3 +1520,12 @@ Base main 52b33b234b6c4aae72462e3998fc5e37362f2fcc. Android 52517060321 passed 1
 - [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52517060321/artifacts/18143411669) SHA-256 30160299a40585588c86259ffde95cb7f880b2840bb89d22b04073bbdac7a985
 
 Linux pytest --import-mode=importlib tests/test_factory*.py tests/test_remote_service.py tests/test_cleanup_workflow_runs.py tests/test_relay.py recorded 651 passed and 10 skipped. After refining expired consent and malformed names, pytest --import-mode=importlib tests/test_remote_service.py tests/test_factory_generator.py -k 'source_status or delivery_history or source_zip or source_receipt' recorded 19 passed. Covered missing and incomplete ledgers, stale output, interrupted writes and unchanged approval tokens.
+
+## 2026-12-29 — Android reviewed document readback
+
+Base main 2a9781bfbcc90f3dc17a072189bc36cb7532bcf5. Android 52520605584 passed 13 emulator tests. Windows 52520605592 recorded 2783 passed and 25 skipped, build, reinstall and upgrade passed. Dependency audit failed on Pillow 13.0.0 CVE-2026-137940. Cleanup 162491449246 and 162498535757 removed one obsolete run each with eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52520605592/artifacts/18145337655) SHA-256 f582dec6cb0d1a273cd856aab41b06c3b72bcea31ac357d728a805f42b3cbbef
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52520605584/artifacts/18145041276) SHA-256 939fb5e35e5a4f8bf70a59a4cc737493e166c65bb1e126ed6403769cfb88a1ba
+
+Linux pytest --import-mode=importlib tests/test_android*.py tests/test_cleanup_workflow_runs.py passed 40. A temporary Java 21 harness compiled StagedDownload and RelayCrypto with an ApiException stand-in and verified local file readback at 0, 1, 65535, 65536, 65537 and 70000 bytes, rejection of trailing data and same-size substitutions for nonempty files. This does not exercise Android storage. API 35 coverage awaits hosted execution.

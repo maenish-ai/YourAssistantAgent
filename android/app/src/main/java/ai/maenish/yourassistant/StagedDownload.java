@@ -23,6 +23,34 @@ final class StagedDownload {
         OutputStream open() throws IOException;
     }
 
+    private static java.security.MessageDigest sha256() throws IOException {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** Read at most the reviewed length plus one byte, even for a streaming provider. */
+    static void verifySaved(InputStream input, long size, String expectedDigest,
+                            BooleanSupplier cancelled) throws IOException {
+        if (input == null || size < 0 || expectedDigest == null) throw new IOException("Missing receipt");
+        java.security.MessageDigest digest = sha256();
+        byte[] buffer = new byte[65536];
+        long remaining = size;
+        while (remaining > 0) {
+            if (cancelled.getAsBoolean()) throw new IOException("Cancelled");
+            int count = input.read(buffer, 0, (int) Math.min(remaining, buffer.length));
+            if (count <= 0) throw new IOException("Incomplete saved document");
+            digest.update(buffer, 0, count);
+            remaining -= count;
+        }
+        if (cancelled.getAsBoolean() || input.read() != -1
+                || !RelayCrypto.hex(digest.digest()).equals(expectedDigest)) {
+            throw new IOException("Saved document did not match the preview");
+        }
+    }
+
     static void save(File cache, long listedSize, Transfer transfer, Destination destination,
                      BooleanSupplier cancelled) throws IOException, ApiClient.ApiException {
         save(cache, listedSize, null, transfer, destination, cancelled);
@@ -38,12 +66,7 @@ final class StagedDownload {
             if (expectedDigest == null) {
                 transfer.receive(staged);
             } else {
-                java.security.MessageDigest digest;
-                try {
-                    digest = java.security.MessageDigest.getInstance("SHA-256");
-                } catch (java.security.NoSuchAlgorithmException e) {
-                    throw new IOException(e);
-                }
+                java.security.MessageDigest digest = sha256();
                 transfer.receive(new java.security.DigestOutputStream(staged, digest));
                 if (!RelayCrypto.hex(digest.digest()).equals(expectedDigest)) {
                     throw new ApiClient.ApiException("تغيّر محتوى الأرشيف. أعد فحص المشروع من المحادثة.");

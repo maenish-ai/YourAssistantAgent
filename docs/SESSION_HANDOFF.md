@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Android reviewed document readback
+
+Base main 2a9781bfbcc90f3dc17a072189bc36cb7532bcf5. No open PRs. FilesActivity now reopens reviewed source downloads after close and checks size and SHA-256. Failed readback leaves the document untouched and reports uncertainty. Required Android cases now include both digest substitution before writing and MediaStore Downloads readback. Next verify hosted builds and retention, then assess end-to-end phone receipt feedback. F3 independent review, real devices, cloud providers and Pillow remain open.
+
 ## 2026-12-29 — Source delivery stage history
 
 Base main 52b33b234b6c4aae72462e3998fc5e37362f2fcc. No open PRs. Added Arabic and English project status queries and /source_status NAME. The read-only ledger view distinguishes historical delivery stages from live pending or expired consent. It never verifies current output or authorizes delivery. The delivery path also checks recorded transitions. See FACTORY_SOURCE_DELIVERY_AR.md. Next check hosted CI and cleanup, then address Android provider readback after staged transfer. F3 independent review, physical device acceptance and Pillow remain open.

@@ -13,7 +13,17 @@ final class Wiki {
     static String url(String query) {
         return "https://ar.wikipedia.org/w/rest.php/v1/search/page?q=" + Uri.encode(query) + "&limit=5";
     }
-    static SpannableStringBuilder search(String query) throws Exception {
+    static final class Results {
+        final SpannableStringBuilder text = new SpannableStringBuilder("ويكيبيديا العربية");
+        final StringBuilder csv = new StringBuilder("\ufeffالعنوان,الوصف,المصدر\r\n");
+        int count;
+    }
+    static String cell(String text) {
+        String value=text.replaceAll("[\\p{Cc}\\p{Cf}\\p{Z}]+"," ").trim();
+        if (!value.isEmpty() && "=+-@＝＋－＠".indexOf(value.charAt(0))>=0) value="'"+value;
+        return "\"" + value.replace("\"","\"\"") + "\"";
+    }
+    static Results search(String query) throws Exception {
         HttpURLConnection c = (HttpURLConnection)new URL(url(query)).openConnection();
         try {
             c.setConnectTimeout(8000);
@@ -34,9 +44,10 @@ final class Wiki {
             }
         } finally { c.disconnect(); }
     }
-    static SpannableStringBuilder render(String body) throws Exception {
+    static Results render(String body) throws Exception {
         JSONArray pages=new JSONObject(body).getJSONArray("pages");
-        SpannableStringBuilder text=new SpannableStringBuilder("ويكيبيديا العربية");
+        Results results=new Results();
+        SpannableStringBuilder text=results.text;
         int hits=0;
         for (int i=0;i<pages.length() && hits<5;i++) {
             JSONObject page=pages.getJSONObject(i);
@@ -46,12 +57,16 @@ final class Wiki {
             text.append("\n\n").append(Integer.toString(++hits)).append(" • ").append(title);
             if (!page.isNull("description")) text.append("\n").append(page.getString("description"));
             String link="https://ar.wikipedia.org/?curid="+id;
+            results.csv.append(cell(title)).append(',')
+                    .append(cell(page.isNull("description") ? "" : page.getString("description")))
+                    .append(',').append(cell(link)).append("\r\n");
             text.append("\n");
             int start=text.length();
             text.append(link);
             text.setSpan(new URLSpan(link),start,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         if (hits==0) text.append("\nلم نجد نتائج");
-        return text;
+        results.count=hits;
+        return results;
     }
 }

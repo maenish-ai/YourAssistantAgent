@@ -7,12 +7,16 @@ import static org.junit.Assert.*;
 public class RecoveryTest {
     @Test public void reopen() throws Exception {
         String fixture = "{'pages':[{'id':42,'title':'عمان','description':'مدينة'}]}";
-        android.text.SpannableStringBuilder wiki=Wiki.render(fixture);
+        Wiki.Results hits=Wiki.render(fixture);
+        android.text.SpannableStringBuilder wiki=hits.text;
+        assertEquals("\ufeffالعنوان,الوصف,المصدر\r\n\"عمان\",\"مدينة\",\"https://ar.wikipedia.org/?curid=42\"\r\n",hits.csv.toString());
+        assertEquals("\"'=1+2\"", Wiki.cell("\t\u200f=1+2"));
+        assertEquals("\"أ,\"\"ب\"\" ج\"", Wiki.cell("أ,\"ب\"\nج"));
         assertTrue(wiki.toString().contains("عمان"));
         assertEquals("https://ar.wikipedia.org/?curid=42",
             wiki.getSpans(0,wiki.length(),android.text.style.URLSpan.class)[0].getURL());
         assertFalse(Wiki.url("a&x").contains("&x"));
-        assertTrue(Wiki.render("{'pages':[]}").toString().contains("لم نجد"));
+        assertTrue(Wiki.render("{'pages':[]}").text.toString().contains("لم نجد"));
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             app.onActivity(a -> {
                 a.prompt.setText("عمان");

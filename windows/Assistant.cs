@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.10")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.11")]
 
 class Job {
     public string host, token, id, prompt, result, parent;
@@ -27,7 +27,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.10";
+    const string VersionLabel = "0.1.0-alpha.11";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -81,11 +81,16 @@ class Assistant : Form {
         chat.BackColor=Color.White;
         chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
         prompt.Multiline=true;
-        export.Text="حفظ النص الظاهر • TXT";
+        export.Text="حفظ النص • TXT أو جدول البحث • CSV";
         export.Click += delegate {
-            using(var picker=new SaveFileDialog {FileName="assistant.txt", Filter="Text (*.txt)|*.txt", DefaultExt="txt"}) {
+            var selectedCsv=csv;
+            using(var picker=new SaveFileDialog {FileName="assistant", Filter=selectedCsv==null ? "Text (*.txt)|*.txt" : "Text (*.txt)|*.txt|CSV (*.csv)|*.csv", DefaultExt="txt"}) {
                 if(picker.ShowDialog(this)!=DialogResult.OK) return;
-                try { SaveTranscript(picker.FileName); status.Text="تم حفظ النص"; }
+                try {
+                    if (picker.FilterIndex==2 && selectedCsv!=null) File.WriteAllText(picker.FileName,selectedCsv,new UTF8Encoding(true));
+                    else SaveTranscript(picker.FileName);
+                    status.Text="تم حفظ الملف";
+                }
                 catch(Exception) { status.Text="تعذّر حفظ الملف"; }
             }
         };
@@ -101,7 +106,7 @@ class Assistant : Form {
         sync.Click += async delegate { await Run(false,true); };
         restore.Text="استعادة آخر مهمة";
         demo.Text="تجربة محلية • حوّل نصاً مفصولاً بفواصل إلى قائمة";
-        demo.Click += delegate { follow.Enabled=false; chat.Text=Checklist(prompt.Text); status.Text="تجربة محلية بدون نموذج أو اتصال"; };
+        demo.Click += delegate { follow.Enabled=false; csv=null; chat.Text=Checklist(prompt.Text); status.Text="تجربة محلية بدون نموذج أو اتصال"; };
         send.Click += async delegate { await Run(false); };
         restore.Click += async delegate { await Run(true); };
         Shown += async delegate { if (!Environment.GetCommandLineArgs().Contains("--smoke") && File.Exists(file)) await Run(true); };
@@ -112,15 +117,25 @@ class Assistant : Form {
     static string WikiUrl(string query) {
         return "https://ar.wikipedia.org/w/rest.php/v1/search/page?q="+Uri.EscapeDataString(query)+"&limit=5";
     }
+    string csv;
+    static string Cell(string text) {
+        var value=Regex.Replace(text ?? "",@"[\p{Cc}\p{Cf}\p{Z}]+"," ").Trim();
+        if(value.Length>0 && "=+-@＝＋－＠".IndexOf(value[0])>=0) value="'"+value;
+        return "\"" + value.Replace("\"","\"\"") + "\"";
+    }
     string RenderWiki(string body) {
         var pages=json.Deserialize<WikiResults>(body).pages;
         var text=new StringBuilder("ويكيبيديا العربية");
+        var rows=new StringBuilder("العنوان,الوصف,المصدر\r\n");
         int count=0;
         foreach(var page in pages.Where(x=>x.id>0 && !String.IsNullOrWhiteSpace(x.title)).Take(5)) {
             text.Append("\n\n").Append(++count).Append(" • ").Append(page.title);
             if(!String.IsNullOrWhiteSpace(page.description)) text.Append("\n").Append(page.description);
-            text.Append("\nhttps://ar.wikipedia.org/?curid=").Append(page.id);
+            string link="https://ar.wikipedia.org/?curid="+page.id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            text.Append("\n").Append(link);
+            rows.Append(Cell(page.title)).Append(',').Append(Cell(page.description)).Append(',').Append(Cell(link)).Append("\r\n");
         }
+        csv=count>0 ? rows.ToString() : null;
         if(count==0) text.Append("\nلم نجد نتائج");
         return text.ToString();
     }
@@ -163,6 +178,7 @@ class Assistant : Form {
         return json.Deserialize<Job>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)));
     }
     async Task Run(bool resume, bool latest=false, bool replyToLast=false) {
+        csv=null;
         bool canFollow=follow.Enabled;
         follow.Enabled=false;
         search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
@@ -281,6 +297,8 @@ class Assistant : Form {
 #endif
             if(args.Contains("--smoke")) {
                 var wiki=app.RenderWiki(@"{""pages"":[{""id"":42,""title"":""عمان"",""description"":""مدينة""}]}");
+                if(app.csv!="العنوان,الوصف,المصدر\r\n\"عمان\",\"مدينة\",\"https://ar.wikipedia.org/?curid=42\"\r\n"
+                    || Cell("\t\u200f=1+2")!="\"'=1+2\"" || Cell("أ,\"ب\"\nج")!="\"أ,\"\"ب\"\" ج\"") return 3;
                 if(!wiki.Contains("عمان") || !wiki.Contains("https://ar.wikipedia.org/?curid=42")
                     || WikiUrl("a&x").Contains("&x") || !app.RenderWiki(@"{""pages"":[]}").Contains("لم نجد")) return 2;
                 app.prompt.Text="خبز، حليب";

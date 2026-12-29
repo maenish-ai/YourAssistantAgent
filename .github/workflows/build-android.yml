@@ -75,7 +75,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.10-debug
+          name: Cloud-0.1.0-alpha.11-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

@@ -7,8 +7,8 @@ android {
         minSdk 26
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 35
-        versionCode 10
-        versionName '0.1.0-alpha.10'
+        versionCode 11
+        versionName '0.1.0-alpha.11'
     }
 }
 dependencies { androidTestImplementation 'androidx.test:core:1.6.1'; androidTestImplementation 'androidx.test:runner:1.6.2' }

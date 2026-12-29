@@ -19,6 +19,8 @@ public class MainActivity extends Activity {
     Spinner choices;
     private final java.util.ArrayList<String> targets = new java.util.ArrayList<>();
     android.app.AlertDialog confirmation;
+    Button table;
+    private String csv;
     Button search, follow, send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
@@ -59,7 +61,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: بحث ويكيبيديا بدون خادم خاص", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: تصدير نتائج البحث كجدول", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -110,26 +112,38 @@ public class MainActivity extends Activity {
             for (String item : input.split("[،,\n]")) {
                 if (!item.trim().isEmpty()) list.append("☐ ").append(item.trim()).append("\n");
             }
+            clearTable();
             result.setText(list.toString().trim());
             status.setText("تجربة محلية بدون نموذج أو اتصال");
         });
         Button export = add(new Button(this), "حفظ النص الظاهر • TXT", 15, 0xff174943, 0xffd3eae6);
+        table = add(new Button(this), "حفظ جدول البحث • CSV", 15, 0xff174943, 0xffd3eae6);
+        table.setVisibility(View.GONE);
+        table.setOnClickListener(v -> chooseFile(csv, "text/csv", "research.csv"));
         export.setOnClickListener(v -> {
             if (result.length() == 0) { status.setText("لا يوجد نص للحفظ"); return; }
-            snapshot = result.getText().toString();
-            Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "assistant.txt");
-            try { startActivityForResult(picker, 18); }
-            catch (android.content.ActivityNotFoundException e) {
-                snapshot = null;
-                status.setText("لا يوجد تطبيق لاختيار الملف");
-            }
+            chooseFile(result.getText().toString(), "text/plain", "assistant.txt");
         });
         send.setOnClickListener(v -> submit(false, false));
         retry.setOnClickListener(v -> restore());
         restore();
     }
     private String snapshot;
+    private void chooseFile(String text, String mime, String name) {
+        if (text == null) return;
+        snapshot = text;
+        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(mime).putExtra(Intent.EXTRA_TITLE, name);
+        try { startActivityForResult(picker, 18); }
+        catch (android.content.ActivityNotFoundException e) {
+            snapshot = null;
+            status.setText("لا يوجد تطبيق لاختيار الملف");
+        }
+    }
+    private void clearTable() {
+        csv = null;
+        table.setVisibility(View.GONE);
+    }
     static void writeText(OutputStream out, String value) throws IOException {
         out.write(value.getBytes(UTF_8));
     }
@@ -148,7 +162,7 @@ public class MainActivity extends Activity {
                     if (out == null) throw new IOException();
                     writeText(out, text);
                 }
-                runOnUiThread(() -> status.setText("تم حفظ النص"));
+                runOnUiThread(() -> status.setText("تم حفظ الملف"));
             } catch (IOException | RuntimeException e) {
                 runOnUiThread(() -> status.setText("تعذّر حفظ الملف"));
             }
@@ -223,11 +237,15 @@ public class MainActivity extends Activity {
         status.setText("جارٍ البحث…");
         work.execute(() -> {
             try {
-                android.text.SpannableStringBuilder text=Wiki.search(query);
+                Wiki.Results hits=Wiki.search(query);
                 runOnUiThread(() -> {
                     if (ticket!=epoch) return;
                     busy(false);
-                    result.setText(text);
+                    result.setText(hits.text);
+                    if (hits.count>0) {
+                        csv=hits.csv.toString();
+                        table.setVisibility(View.VISIBLE);
+                    }
                     result.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
                     status.setText("نتائج ويكيبيديا • اضغط على الرابط لفتح المصدر");
                 });
@@ -242,7 +260,7 @@ public class MainActivity extends Activity {
     }
     private void busy(boolean active) {
         search.setEnabled(!active);
-        if (active) setFollow(false);
+        if (active) { clearTable(); setFollow(false); }
         sync.setEnabled(!active);
         demo.setEnabled(!active);
         send.setEnabled(!active);

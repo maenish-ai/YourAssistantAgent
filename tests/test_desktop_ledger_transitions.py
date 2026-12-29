@@ -117,3 +117,55 @@ def test_owner_can_reconcile_unknown_mutation_as_not_done_without_executing_it(t
     stored = db.get_desktop_run(session, run)
     assert stored["steps"][0]["state"] == "rejected"
     assert db.unresolved_desktop_mutation(session) is None
+
+
+def test_pending_general_mutation_cannot_be_claimed_again_after_reload(tmp_path):
+    path = tmp_path / 'ledger.db'
+    db = ChatDB(path)
+    session = db.create_session('hammer')
+    run = db.start_desktop_run(session)
+    assert db.checkpoint_desktop_step(run, 1, 'open_url', 'pending')
+    reopened = ChatDB(path)
+    assert not reopened.checkpoint_desktop_step(run, 1, 'open_url', 'pending')
+    assert reopened.unresolved_desktop_mutation(session)['state'] == 'pending'
+    assert db.checkpoint_desktop_step(run, 1, 'open_url', 'returned')
+
+
+def test_competing_general_runs_cannot_both_claim_mutations(tmp_path):
+    path = tmp_path / 'ledger.db'
+    db = ChatDB(path)
+    session = db.create_session('hammer')
+    first = db.start_desktop_run(session)
+    second = db.start_desktop_run(session)
+    other = ChatDB(path)
+    assert not db.unresolved_desktop_mutation(session)
+    assert not other.unresolved_desktop_mutation(session)
+    assert db.checkpoint_desktop_step(first, 1, 'open_url', 'pending')
+    assert not other.checkpoint_desktop_step(second, 1, 'recycle_file', 'pending')
+    assert other.checkpoint_desktop_step(second, 2, 'list_windows', 'pending')
+    assert db.checkpoint_desktop_step(first, 1, 'open_url', 'unknown')
+    assert not other.checkpoint_desktop_step(second, 1, 'recycle_file', 'pending')
+    assert db.resolve_desktop_step(session, first, 1, 'completed')
+    assert other.checkpoint_desktop_step(second, 1, 'recycle_file', 'pending')
+
+
+def test_simultaneous_mutations_have_one_durable_winner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    path = tmp_path / 'ledger.db'
+    stores = [ChatDB(path), ChatDB(path)]
+    session = stores[0].create_session('hammer')
+    runs = [store.start_desktop_run(session) for store in stores]
+    barrier = Barrier(2, timeout=10)
+
+    def claim(i):
+        barrier.wait()
+        return stores[i].checkpoint_desktop_step(runs[i], 1, 'window_action', 'pending')
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claimed = list(pool.map(claim, [0, 1]))
+    assert sum(claimed) == 1
+    reopened = ChatDB(path)
+    assert reopened.unresolved_desktop_mutation(session)['run_id'] == runs[claimed.index(True)]
+    assert reopened.get_desktop_run(session, runs[claimed.index(False)])['steps'] == []

@@ -1841,16 +1841,31 @@ class ChatDB:
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> bool:
         if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
             return False
+        # Claim general mutations in the INSERT itself. Two callers may have
+        # both observed an empty ledger before either one reached dispatch.
+        guard = ""
+        bindings = ()
+        if state == "pending" and tool not in _DESKTOP_READ_ONLY_TOOLS:
+            placeholders = ",".join("?" for _ in _DESKTOP_READ_ONLY_TOOLS)
+            guard = (
+                "AND (kind<>'general' OR NOT EXISTS ("
+                "SELECT 1 FROM desktop_runs r JOIN desktop_run_steps s ON s.run_id=r.id "
+                "WHERE r.session_id=desktop_runs.session_id AND s.state IN ('pending','unknown') "
+                f"AND s.tool NOT IN ({placeholders}) "
+                f"AND NOT (r.kind IN {_APP_READ_KINDS} AND s.tool IN {_APP_READ_TOOLS}))) "
+            )
+            bindings = _DESKTOP_READ_ONLY_TOOLS
         with self._lock, self._connect() as con:
             cursor = con.execute(
                 "INSERT INTO desktop_run_steps(run_id,step,tool,state) "
                 "SELECT id,?,?,? FROM desktop_runs WHERE id=? AND state='running' AND kind<>'app_read_branch' "
                 "AND (kind='general' OR EXISTS (SELECT 1 FROM desktop_run_steps "
                 "WHERE run_id=desktop_runs.id AND step=? AND tool=?)) "
+                f"{guard}"
                 "ON CONFLICT(run_id,step) DO UPDATE SET state=excluded.state "
                 "WHERE desktop_run_steps.tool=excluded.tool "
                 "AND (desktop_run_steps.state IN ('planned','pending') OR (desktop_run_steps.state IN ('rejected','skipped') AND EXISTS (SELECT 1 FROM desktop_runs AS retry WHERE retry.id=excluded.run_id AND retry.kind='app_read_workflow')))",
-                (step, tool, state, run_id, step, tool),
+                (step, tool, state, run_id, step, tool, *bindings),
             )
             return bool(cursor.rowcount)
 

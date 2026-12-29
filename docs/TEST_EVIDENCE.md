@@ -1459,3 +1459,11 @@ Base 9265494bd79fdf2697cb36fa6ed77005578522ed passed Android 52382637184. Window
 Five digit cases failed before the fix. Linux PYTHONPATH=src:. python -m pytest -q tests/test_memory*.py tests/test_semantic_memory*.py tests/test_xquad*.py tests/test_qrcd*.py passed 154 tests with no failures or skips. actionlint 1.7.12 and git diff --check passed. Running tools/evaluate_xquad_memory.py on the same digest-verified public data before and after yielded identical JSON across all nine directions (536 queries each). Arabic top-1 459, top-5 508 and empty 8. Synthetic identifier tests demonstrate the change separately.
 
 Main d10db25cb68d15541b182ed95e1aa2e86b08b69b passed Android 52458069851. Windows 52458069939 recorded 2727 passed and 26 skipped (job 162280043834). Reinstall, migration and Chromium passed. All nine lexical result rows from job 162280043413 matched local output field by field. The overall Windows workflow failed on Pillow 13.0.0 CVE-2026-137940 in job 162280043851.
+
+## 2026-12-29 — General desktop dispatch recovery
+
+On c5e6a329e89d4d2dc93e6ff8fd9f4323af5f30ca six new cases demonstrated missing direct checkpoints, repeated claims, refusal handling and competing runs. Tests include two simultaneous SQLite connections with a barrier, simulated SystemExit followed by reopening, and approved file cancellation. The stop-test wrapper now propagates the real checkpoint result. No Windows UI was driven locally.
+
+Linux with isolated HOME and PYTHONPATH=src:. passed both commands without failures or skips:
+- 374 passed with python -m pytest -q tests/test_desktop*.py tests/test_current_page_evidence.py tests/test_colloquial_shopping_intent.py tests/test_remote_service.py tests/test_zip_extraction_recovery.py tests/test_read_workflow.py tests/test_file_action_graph*.py
+- 92 passed with python -m pytest -q tests/test_{branch_receipt_store,inventory_continuation_storage,read_graph,smart_agent_v160,task_contract}.py

@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-29 — General desktop dispatch recovery
+
+Base main c5e6a329e89d4d2dc93e6ff8fd9f4323af5f30ca. db.py checks unresolved mutations in the same INSERT as a general pending claim. desktop_agent.py checkpoints direct actions and stops model dispatch on refusal. service.py requires a ledger before approved file moves and limits missing-run desktop tasks to reads. 466 focused tests passed, including separate database connections and simulated interruption. Next check hosted builds and review file and mixed graph dispatch for equivalent concurrency guards. F4 remains partial. Independent F3 review, physical acceptance and the Pillow audit remain open.
+
 ## 2026-12-29 — Arabic digit matching in note search
 
 Based on main 9265494bd79fdf2697cb36fa6ed77005578522ed. All nine hosted threshold comparisons ran. Arabic results matched local measurements. memory_retrieval.py now normalizes Arabic-Indic and extended Arabic-Indic digits for lexical matching. Tests cover mixed identifiers, consent, unchanged text and leading zeros. evaluate_minilm.py and build-windows.yml now report lexical metrics alongside embeddings. 154 local tests passed. Verified main d10db25cb68d15541b182ed95e1aa2e86b08b69b. All nine lexical rows matched locally. Windows passed 2727 with 26 skips. Android, reinstall, upgrade and Chromium passed. Next review the pending F4 recovery acceptance cases against implementation. Pillow audit, physical devices and independent F3 review remain open.

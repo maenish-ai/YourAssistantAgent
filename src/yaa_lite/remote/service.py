@@ -2820,8 +2820,11 @@ class RemoteAssistant:
                     self._reply(f'تعذر {label}: {exc}', session_id=session_id)
             return
         run_id = self.db.start_desktop_run(session_id)
-        if run_id is not None:
-            self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending')
+        if run_id is None or not self.db.checkpoint_desktop_step(run_id, 1, approval.kind, 'pending'):
+            if run_id is not None:
+                self.db.finish_desktop_run(run_id, 'stopped')
+            reply('تعذر تسجيل الخطوة. لم أغيّر الملف. افحص سجل المهام قبل إعادة الطلب.')
+            return
         with self._lock:
             permitted = current() and getattr(self.settings, 'remote_desktop_enabled', False)
             if not permitted:
@@ -2931,6 +2934,9 @@ class RemoteAssistant:
                 )
                 with self._lock:
                     run_id = self.db.start_desktop_run(approval_session)
+                if run_id is None:
+                    allow_mutations = False
+                    mutation_block_reason = 'تعذر إنشاء سجل للمهمة.'
                 verified_state = None
 
                 def record_outcome(state):

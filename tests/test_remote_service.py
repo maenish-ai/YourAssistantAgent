@@ -1750,9 +1750,10 @@ def test_stop_after_file_checkpoint_prevents_approved_move(conversation, tmp_pat
     checkpoint = conversation.db.checkpoint_desktop_step
 
     def stop_at_checkpoint(run_id, step, tool, state):
-        checkpoint(run_id, step, tool, state)
+        saved = checkpoint(run_id, step, tool, state)
         if state == 'pending':
             assistant.stop_desktop_task()
+        return saved
 
     monkeypatch.setattr(conversation.db, 'checkpoint_desktop_step', stop_at_checkpoint)
     assistant.text('/trash report.txt')
@@ -3212,3 +3213,20 @@ def test_draft_review_binds_frame_and_bridge(conversation, monkeypatch, change):
     assert assistant.desktop_text(data)['state'] == expected
     assert assistant.desktop_text(data)['state'] == 'failed'
     assert len(calls) == (2 if change in ('none', 'ambiguous', 'changed') else 1)
+
+
+def test_reviewed_file_action_stops_if_checkpoint_refused(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    root = tmp_path / 'shared'
+    root.mkdir()
+    source = root / 'report.txt'
+    source.write_text('keep')
+    assistant = conversation.assistant
+    assistant.files = RemoteFiles(root)
+    conversation.settings.remote_desktop_enabled = True
+    assistant.text('/trash report.txt')
+    monkeypatch.setattr(assistant.db, 'checkpoint_desktop_step', lambda *args: False)
+    assistant.callback('approve:' + assistant._approval.token)
+    assert source.read_text() == 'keep'
+    assert conversation.db.latest_desktop_run(assistant.session_id)['state'] == 'stopped'

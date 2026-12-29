@@ -422,8 +422,19 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
         name,args=direct
         if not allow_mutations and name != 'read_web_page':
             return finish('failed', mutation_block_reason + ' لم أرسل أي إجراء جديد.')
+        publish('بدأت المهمة: '+_progress_label(name))
+        if name == 'read_web_page':
+            return finish(*_read_current_page(browser_bridge, desktop.cancel.is_set, checkpoint))
+
+        def record_direct(state):
+            return checkpoint is None or checkpoint(1, name, state) is not False
+
+        if not record_direct('pending'):
+            return finish('failed', 'تعذر تسجيل الخطوة. لم أرسل أي إجراء جديد.')
+        if desktop.cancel.is_set() or time.monotonic() > deadline:
+            record_direct('skipped')
+            return finish('stopped', 'أُوقفت المهمة قبل تنفيذ الإجراء.')
         try:
-            publish('بدأت المهمة: '+_progress_label(name))
             if name=='active_window':
                 windows=desktop.list_windows()['windows'];active=next((w for w in windows if w['active']),None)
                 if not active:raise ValueError('لا توجد نافذة مستخدم نشطة قابلة للتحكم. اطلب عرض النوافذ واختر واحدة.')
@@ -434,22 +445,28 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             elif name=='open_named_application':result=_open_named_application(desktop, args['target'])
             elif name=='shop_search':
                 result = desktop.open_url(args['url'])
-                if result.get('ok') is not False:
-                    return finish('unverified',
-                        'أرسلت طلب فتح بحث الأسعار. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
-                        'ما تحققت بعد من السعر النهائي أو التوصيل.')
-            elif name=='read_web_page':
-                return finish(*_read_current_page(browser_bridge, desktop.cancel.is_set, checkpoint))
             elif name=='open_url':
                 link = urlsplit(args['url'])
                 if (browser_bridge and browser_bridge.connected and args.get('search')
                         and link.hostname == 'www.facebook.com' and link.path == '/search/pages/'):
-                    return _find_facebook_page(browser_bridge, parse_qs(link.query)['q'][0], desktop.cancel.is_set)
-                result=desktop.open_url(args['url'])
+                    message = _find_facebook_page(browser_bridge, parse_qs(link.query)['q'][0], desktop.cancel.is_set)
+                    record_direct('returned')
+                    return finish('unverified', message)
+                else:
+                    result = desktop.open_url(args['url'])
             elif name=='browser_action':result=desktop.browser_action(**args)
             else:raise ValueError('Unknown direct desktop action')
-            if isinstance(result,dict) and result.get('ok') is False:
+            if not isinstance(result, dict):
+                raise AmbiguousDesktopAction('Missing desktop response')
+            if result.get('ok') is False:
+                record_direct('rejected')
                 return finish('failed', 'تعذر تنفيذ الإجراء: '+str(result.get('error') or 'لم تقبل أداة الكمبيوتر الإجراء.'))
+            if not record_direct('returned'):
+                return finish('unverified', 'تعذر حفظ نتيجة الإجراء. افحص الشاشة قبل إعادة الطلب.')
+            if name == 'shop_search':
+                return finish('unverified',
+                    'أرسلت طلب فتح بحث الأسعار. بعد تحميل النتائج اختر عرضاً، ثم اطلب «اقرأ الصفحة الحالية». '
+                    'ما تحققت بعد من السعر النهائي أو التوصيل.')
             message = str(result.get('result') or 'أُرسل الإجراء إلى الكمبيوتر. راقب الشاشة للتأكد من النتيجة.')
             if name == 'open_url':
                 if args.get('search'):
@@ -459,8 +476,13 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
                 return finish('stopped' if desktop.cancel.is_set() else 'done', message)
             return finish('unverified', message)
         except AmbiguousDesktopAction:
+            record_direct('unknown')
             return finish('unverified', 'نتيجة الإجراء غير مؤكدة. افحص الشاشة قبل إعادة المحاولة.')
         except Exception as exc:
+            if not isinstance(exc, ValueError) and checkpoint is not None:
+                record_direct('unknown')
+                return finish('unverified', 'نتيجة الإجراء غير مؤكدة. افحص الشاشة قبل إعادة المحاولة.')
+            record_direct('rejected')
             return finish('stopped' if desktop.cancel.is_set() else 'failed', 'تعذر تنفيذ الإجراء: '+str(exc))
     observation = _view(_observe(desktop))
     messages = [{'role': 'system', 'content': (
@@ -577,8 +599,8 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
             return finish('stopped', 'أُوقفت المهمة قبل الخطوة التالية.')
         publish(f'خطوة {step + 1}: {_progress_label(name)}')
         recorded_tool = name if isinstance(name, str) and name in allowed_names else 'unsupported_tool'
-        if checkpoint:
-            checkpoint(step + 1, recorded_tool, 'pending')
+        if checkpoint and checkpoint(step + 1, recorded_tool, 'pending') is False:
+            return finish('failed', 'تعذر تسجيل الخطوة. لم أرسل أي إجراء جديد.')
         if desktop.cancel.is_set():
             if checkpoint:
                 checkpoint(step + 1, recorded_tool, 'skipped')
@@ -644,7 +666,9 @@ def run_desktop_task(runtime, desktop, instruction, publish, *, max_steps=24, fi
         except Exception as exc:
             result = {'ok': False, 'error': str(exc)}
         if checkpoint:
-            checkpoint(step + 1, recorded_tool, 'rejected' if result.get('ok') is False else 'returned')
+            terminal = 'rejected' if result.get('ok') is False else 'returned'
+            if checkpoint(step + 1, recorded_tool, terminal) is False:
+                return finish('unverified', 'تعذر حفظ نتيجة الخطوة. افحص الشاشة قبل إعادة الطلب.')
         if result.get('ok') is False:
             failure_streak_error = str(result.get('error') or 'لم تقبل الأداة الإجراء')[:300]
             if action_key == failure_streak_key:

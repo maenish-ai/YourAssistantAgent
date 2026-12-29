@@ -1036,3 +1036,43 @@ def test_legacy_file_graph_stop_during_output_hash_keeps_write_unverified(tmp_pa
     assert (root / "out" / "source.txt").is_file()
     assert checkpoints == [(1, "copy_file", "pending"), (1, "copy_file", "unknown")]
     assert recorded == []
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+@pytest.mark.parametrize("conflict", ["pending", "unknown"])
+def test_late_mutation_blocks_graph_write_at_dispatch(tmp_path, mixed, conflict):
+    from yaa_lite.agent.workflow_graph import execute_mixed_workflow_graph
+    from yaa_lite.storage.db import ChatDB
+
+    files = _files(tmp_path)
+    (files.root / "report.txt").write_text("original")
+    db = ChatDB(tmp_path / "ledger.db")
+    session = db.create_session("hammer")
+    nodes = _mixed_workflow_nodes() if mixed else _copy_into_created_folder()
+    start = db.start_mixed_workflow_run if mixed else db.start_file_action_graph_run
+    run = start(session, nodes)
+    assert run is not None
+    other = ChatDB(db.path)
+    competing = other.start_desktop_run(session)
+    assert other.checkpoint_desktop_step(competing, 1, "move_file", "pending")
+    if conflict == "unknown":
+        assert other.checkpoint_desktop_step(competing, 1, "move_file", "unknown")
+
+    def checkpoint(*args):
+        return db.checkpoint_desktop_step(run, *args)
+
+    reads = []
+    if mixed:
+        state, _ = execute_mixed_workflow_graph(
+            nodes, files, reads.append, lambda *_: None, checkpoint,
+            permitted=lambda: True, cancelled=lambda: False,
+            record_result=lambda *_: pytest.fail("Unexpected write receipt"))
+        assert reads == ["list_windows"]
+        assert state == "unverified"
+    else:
+        state, _ = execute_graph(nodes, files, lambda *_: None, checkpoint,
+                                 permitted=lambda: True, cancelled=lambda: False)
+        assert state == "failed"
+    assert not (files.root / "archive").exists()
+    assert db.unresolved_desktop_mutation(session)["run_id"] == competing
+    assert db.get_desktop_run(session, run)["steps"][int(mixed)]["state"] == "planned"

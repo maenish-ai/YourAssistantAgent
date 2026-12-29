@@ -1467,3 +1467,7 @@ On c5e6a329e89d4d2dc93e6ff8fd9f4323af5f30ca six new cases demonstrated missing d
 Linux with isolated HOME and PYTHONPATH=src:. passed both commands without failures or skips:
 - 374 passed with python -m pytest -q tests/test_desktop*.py tests/test_current_page_evidence.py tests/test_colloquial_shopping_intent.py tests/test_remote_service.py tests/test_zip_extraction_recovery.py tests/test_read_workflow.py tests/test_file_action_graph*.py
 - 92 passed with python -m pytest -q tests/test_{branch_receipt_store,inventory_continuation_storage,read_graph,smart_agent_v160,task_contract}.py
+
+## 2026-12-29 — Late conflicts before file and mixed graph dispatch
+
+On 801a929d43796bd1385e2c4b6b0b4e3f0216ab26 all four late-conflict tests failed. After the fix, both graph types refused writes for pending and unknown actions recorded through a second connection. The mixed plan still completed its initial read. Linux ran both preceding test groups plus tests/test_workflow_graph.py in one invocation. 514 passed, zero failed or skipped. GitHub checks for the combined head supersede the pending runs for the base.

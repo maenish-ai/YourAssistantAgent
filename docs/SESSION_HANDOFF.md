@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-29 — Guard graph dispatch after planning
+
+Base main 801a929d43796bd1385e2c4b6b0b4e3f0216ab26. The checkpoint in db.py now guards general, file and mixed writes. test_file_action_graph.py exercises late conflicts with actual temporary files. 514 focused tests passed. Next verify combined hosted checks, then review crash recovery of pending writes and owner reconciliation. F4 remains partial. Independent F3 review, physical devices and the dependency audit remain open.
+
 ## 2026-12-29 — General desktop dispatch recovery
 
 Base main c5e6a329e89d4d2dc93e6ff8fd9f4323af5f30ca. db.py checks unresolved mutations in the same INSERT as a general pending claim. desktop_agent.py checkpoints direct actions and stops model dispatch on refusal. service.py requires a ledger before approved file moves and limits missing-run desktop tasks to reads. 466 focused tests passed, including separate database connections and simulated interruption. Next check hosted builds and review file and mixed graph dispatch for equivalent concurrency guards. F4 remains partial. Independent F3 review, physical acceptance and the Pillow audit remain open.

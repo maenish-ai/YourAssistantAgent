@@ -1841,14 +1841,14 @@ class ChatDB:
     def checkpoint_desktop_step(self, run_id: int, step: int, tool: str, state: str) -> bool:
         if step < 1 or state not in {"pending", "returned", "rejected", "unknown", "skipped"}:
             return False
-        # Claim general mutations in the INSERT itself. Two callers may have
+        # Claim desktop and file mutations in the INSERT itself. Two callers may have
         # both observed an empty ledger before either one reached dispatch.
         guard = ""
         bindings = ()
         if state == "pending" and tool not in _DESKTOP_READ_ONLY_TOOLS:
             placeholders = ",".join("?" for _ in _DESKTOP_READ_ONLY_TOOLS)
             guard = (
-                "AND (kind<>'general' OR NOT EXISTS ("
+                "AND (kind NOT IN ('general','file_action_graph','mixed_workflow') OR NOT EXISTS ("
                 "SELECT 1 FROM desktop_runs r JOIN desktop_run_steps s ON s.run_id=r.id "
                 "WHERE r.session_id=desktop_runs.session_id AND s.state IN ('pending','unknown') "
                 f"AND s.tool NOT IN ({placeholders}) "

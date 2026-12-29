@@ -9,3 +9,10 @@
 > افتح maenish-ai/YourAssistantAgent على أحدث main. اقرأ AGENTS.md وCLOUD_GOAL.md وSESSION_HANDOFF.md. تحقق من آخر دفعة ثم أكمل من أول خطوة غير مثبتة، واختبر وحدّث سجل المتابعة مع كل دفعة.
 
 [الجيل السابق ووثائقه](https://github.com/maenish-ai/YourAssistantAgent/tree/archive/pre-cloud-rebuild)
+
+## تنزيل 0.1.0-alpha.5
+
+- [مثبّت ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52578972776/artifacts/18167244307) غير موقّع. فك الضغط وشغّل Setup على Windows بحسابك العادي.
+- [تطبيق أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52578972808/artifacts/18170170600) بتوقيع تجريبي. فك الضغط لملف APK. لم يُختبر التحديث فوق نسخة سابقة بمفتاح مختلف.
+
+الروابط من GitHub Actions مؤقتة وقد تتطلب تسجيل الدخول. جرّب «تجربة محلية» بلا مفتاح. مثال «خبز، حليب، تفاح» ينتج قائمة فقط. للمحادثة أدخل عنوان خادم HTTPS الخاص ومفتاحه على الجهازين. بعد إرسال رسالة من أحدهما، اضغط «استرجاع أحدث مهمة من الجهازين» على الآخر. يعمل هذا مع خادم alpha.5 لمالك واحد. لا توجد استضافة مرفقة أو مزامنة تلقائية للمحادثة بأكملها.

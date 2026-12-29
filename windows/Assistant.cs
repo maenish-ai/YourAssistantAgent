@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.9")]
+[assembly:System.Reflection.AssemblyVersion("0.1.0.10")]
 
 class Job {
     public string host, token, id, prompt, result, parent;
@@ -20,13 +20,19 @@ class Job {
     }
 }
 
+class WikiPage {
+    public long id { get; set; }
+    public string title { get; set; }
+    public string description { get; set; }
+}
+class WikiResults { public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.9";
+    const string VersionLabel = "0.1.0-alpha.10";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
     string[] targets = new string[0];
-    readonly Button export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
+    readonly Button search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -45,9 +51,15 @@ class Assistant : Form {
         var grid = new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=1, RowCount=15 };
         Controls.Add(grid);
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var actions=new TableLayoutPanel { RowCount=1, ColumnCount=2, Margin=System.Windows.Forms.Padding.Empty };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        send.Dock=search.Dock=DockStyle.Fill;
+        actions.Controls.Add(send,0,0);
+        actions.Controls.Add(search,1,0);
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,send,choices,follow,restore,sync,demo,export,status };
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,actions,choices,follow,restore,sync,demo,export,status };
         int[] heights = {48,30,36,30,36,0,60,42,36,42,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
@@ -58,7 +70,14 @@ class Assistant : Form {
         host.TextChanged += delegate { token.Clear(); };
         token.UseSystemPasswordChar=true;
         chat.ReadOnly=true;
-        chat.DetectUrls=false;
+        chat.DetectUrls=true;
+        chat.LinkClicked += (sender,e) => {
+            if (!Regex.IsMatch(e.LinkText,@"^https://ar[.]wikipedia[.]org/[?]curid=[0-9]+$")) return;
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.LinkText){UseShellExecute=true}); }
+            catch(Exception) { status.Text="تعذّر فتح الرابط"; }
+        };
+        search.Text="بحث في ويكيبيديا العربية";
+        search.Click += async delegate { await SearchWiki(); };
         chat.BackColor=Color.White;
         chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
         prompt.Multiline=true;
@@ -90,6 +109,42 @@ class Assistant : Form {
         client.MaxResponseContentBufferSize=131072;
     }
 
+    static string WikiUrl(string query) {
+        return "https://ar.wikipedia.org/w/rest.php/v1/search/page?q="+Uri.EscapeDataString(query)+"&limit=5";
+    }
+    string RenderWiki(string body) {
+        var pages=json.Deserialize<WikiResults>(body).pages;
+        var text=new StringBuilder("ويكيبيديا العربية");
+        int count=0;
+        foreach(var page in pages.Where(x=>x.id>0 && !String.IsNullOrWhiteSpace(x.title)).Take(5)) {
+            text.Append("\n\n").Append(++count).Append(" • ").Append(page.title);
+            if(!String.IsNullOrWhiteSpace(page.description)) text.Append("\n").Append(page.description);
+            text.Append("\nhttps://ar.wikipedia.org/?curid=").Append(page.id);
+        }
+        if(count==0) text.Append("\nلم نجد نتائج");
+        return text.ToString();
+    }
+    async Task SearchWiki() {
+        string query=prompt.Text.Trim();
+        if(query.Length==0 || query.Length>160 || query.Contains("\n")) {
+            status.Text="اكتب عبارة بحث في سطر واحد حتى ١٦٠ حرفاً"; return;
+        }
+        if(MessageBox.Show(this,"سيُرسل هذا النص فقط للبحث العام. تجنّب المعلومات الخاصة.\n\n"+query,
+            "إرسال إلى ويكيبيديا العربية؟",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+        follow.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=false;
+        status.Text="جارٍ البحث…";
+        try {
+            using(var web=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false})) {
+                web.Timeout=TimeSpan.FromSeconds(15);
+                web.MaxResponseContentBufferSize=131072;
+                web.DefaultRequestHeaders.UserAgent.ParseAdd("MaenishAssistant/0.1 (https://github.com/maenish-ai/YourAssistantAgent)");
+                chat.Text=RenderWiki(await web.GetStringAsync(WikiUrl(query)));
+                status.Text="نتائج ويكيبيديا العربية";
+            }
+        } catch(Exception) { status.Text="تعذّر البحث في ويكيبيديا. حاول لاحقاً"; }
+        finally { search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=true; }
+    }
     void SaveTranscript(string path) {
         File.WriteAllText(path,chat.Text,new UTF8Encoding(true));
     }
@@ -110,7 +165,7 @@ class Assistant : Form {
     async Task Run(bool resume, bool latest=false, bool replyToLast=false) {
         bool canFollow=follow.Enabled;
         follow.Enabled=false;
-        sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
+        search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
         try {
             Job job;
             if (resume) {
@@ -178,7 +233,7 @@ class Assistant : Form {
             }
             status.Text="استعد المهمة لاحقاً";
         } catch(Exception) { status.Text="تعذّر الاتصال أو فتح التخزين الآمن. جرّب الاستعادة"; }
-        finally { sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
+        finally { search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
     }
     [STAThread] static int Main(string[] args) {
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
@@ -225,6 +280,9 @@ class Assistant : Form {
             }
 #endif
             if(args.Contains("--smoke")) {
+                var wiki=app.RenderWiki(@"{""pages"":[{""id"":42,""title"":""عمان"",""description"":""مدينة""}]}");
+                if(!wiki.Contains("عمان") || !wiki.Contains("https://ar.wikipedia.org/?curid=42")
+                    || WikiUrl("a&x").Contains("&x") || !app.RenderWiki(@"{""pages"":[]}").Contains("لم نجد")) return 2;
                 app.prompt.Text="خبز، حليب";
                 app.Visible=true;
                 app.demo.PerformClick();

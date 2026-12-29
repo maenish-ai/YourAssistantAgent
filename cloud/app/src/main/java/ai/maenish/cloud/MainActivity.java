@@ -18,7 +18,8 @@ public class MainActivity extends Activity {
     TextView result, status;
     Spinner choices;
     private final java.util.ArrayList<String> targets = new java.util.ArrayList<>();
-    Button follow, send, retry, demo, sync;
+    android.app.AlertDialog confirmation;
+    Button search, follow, send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -58,7 +59,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اختيار رد سابق للمتابعة", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: بحث ويكيبيديا بدون خادم خاص", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -72,6 +73,17 @@ public class MainActivity extends Activity {
         prompt.setSingleLine(false);
         prompt.setMinLines(2);
         send = add(new Button(this), "إرسال مستقل", 17, -1, 0xff00685c);
+        search = add(new Button(this), "بحث في ويكيبيديا العربية", 16, 0xff174943, 0xffd3eae6);
+        search.setOnClickListener(v -> {
+            String query=prompt.getText().toString().trim();
+            if (query.isEmpty() || query.length()>160 || query.contains("\n")) {
+                status.setText("اكتب عبارة بحث في سطر واحد حتى ١٦٠ حرفاً"); return;
+            }
+            confirmation = new android.app.AlertDialog.Builder(this).setTitle("إرسال إلى ويكيبيديا العربية؟")
+                .setMessage("سيُرسل هذا النص فقط للبحث العام. تجنّب المعلومات الخاصة.\n\n"+query)
+                .setNegativeButton("إلغاء",null)
+                .setPositiveButton("بحث",(dialog,which)->searchWiki(query)).show();
+        });
         status = add(new TextView(this), "أدخل بيانات خادمك الموثوق للبدء", 15, 0xff235259, 0);
         result = add(new TextView(this), "", 18, 0xff173c40, -1);
         result.setTextIsSelectable(true);
@@ -205,7 +217,31 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
+    private void searchWiki(String query) {
+        busy(true);
+        int ticket=++epoch;
+        status.setText("جارٍ البحث…");
+        work.execute(() -> {
+            try {
+                android.text.SpannableStringBuilder text=Wiki.search(query);
+                runOnUiThread(() -> {
+                    if (ticket!=epoch) return;
+                    busy(false);
+                    result.setText(text);
+                    result.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+                    status.setText("نتائج ويكيبيديا • اضغط على الرابط لفتح المصدر");
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (ticket!=epoch) return;
+                    busy(false);
+                    status.setText("تعذّر البحث في ويكيبيديا. حاول لاحقاً");
+                });
+            }
+        });
+    }
     private void busy(boolean active) {
+        search.setEnabled(!active);
         if (active) setFollow(false);
         sync.setEnabled(!active);
         demo.setEnabled(!active);
@@ -301,6 +337,7 @@ public class MainActivity extends Activity {
         } finally { c.disconnect(); }
     }
     @Override protected void onDestroy() {
+        if (confirmation != null) confirmation.dismiss();
         epoch++;
         timer.removeCallbacksAndMessages(null);
         work.shutdownNow();

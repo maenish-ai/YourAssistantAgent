@@ -6,7 +6,22 @@ import static org.junit.Assert.*;
 
 public class RecoveryTest {
     @Test public void reopen() throws Exception {
+        String fixture = "{'pages':[{'id':42,'title':'عمان','description':'مدينة'}]}";
+        android.text.SpannableStringBuilder wiki=Wiki.render(fixture);
+        assertTrue(wiki.toString().contains("عمان"));
+        assertEquals("https://ar.wikipedia.org/?curid=42",
+            wiki.getSpans(0,wiki.length(),android.text.style.URLSpan.class)[0].getURL());
+        assertFalse(Wiki.url("a&x").contains("&x"));
+        assertTrue(Wiki.render("{'pages':[]}").toString().contains("لم نجد"));
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            app.onActivity(a -> {
+                a.prompt.setText("عمان");
+                a.search.performClick();
+                assertTrue(a.confirmation.isShowing());
+                a.confirmation.cancel();
+                assertTrue(a.search.isEnabled());
+                a.prompt.setText("");
+            });
             app.onActivity(a -> {
                 a.demo.performClick();
                 assertTrue(a.result.getText().toString().contains("☐ حليب"));

@@ -33,6 +33,7 @@ _FAILURE_EVENTS = frozenset({
     "identity_mismatch", "quota_exceeded", "build_failed",
 })
 _RECORD_MARKER = object()
+_VSOCK_ANY = (1 << 32) - 1  # Reserved for wildcard CID and port, never an exact peer.
 
 
 class WorkerVmLifecycleError(RuntimeError):
@@ -62,6 +63,8 @@ def _require_uuid(value: object, label: str) -> str:
         normalized = str(UUID(value))
     except (ValueError, AttributeError) as exc:
         raise WorkerVmLifecycleError(f"Worker VM lifecycle {label} is invalid.") from exc
+    if value == "00000000-0000-0000-0000-000000000000":
+        raise WorkerVmLifecycleError(f"Worker VM lifecycle {label} cannot be a nil UUID.")
     if value != normalized:
         raise WorkerVmLifecycleError(f"Worker VM lifecycle {label} must be a canonical lowercase UUID.")
     return value
@@ -100,7 +103,7 @@ class WorkerVmLifecycleRequest:
                     or not self.transport_endpoint.isascii()
                     or not self.transport_endpoint.isdecimal()
                     or str(int(self.transport_endpoint)) != self.transport_endpoint
-                    or not 1 <= int(self.transport_endpoint) <= (1 << 32) - 1):
+                    or not 1 <= int(self.transport_endpoint) < _VSOCK_ANY):
                 raise WorkerVmLifecycleError("Worker VM lifecycle VSOCK port is invalid.")
         else:
             raise WorkerVmLifecycleError("Worker VM lifecycle transport kind is unsupported.")
@@ -151,6 +154,8 @@ class WorkerVmLifecycleRecord:
     archive_sha256: str | None = None
     receipt_sha256: str | None = None
     failure_code: str | None = None
+    failure_history: tuple[str, ...] = ()
+    seen_event_ids: frozenset[str] = field(default_factory=frozenset, repr=False)
     last_event_id: str | None = None
     last_event_sha256: str | None = None
     _verification_marker: object = field(default=None, init=False, repr=False, compare=False)
@@ -174,12 +179,8 @@ def worker_vm_ownership_tag(request: WorkerVmLifecycleRequest) -> str:
     if not isinstance(request, WorkerVmLifecycleRequest):
         raise WorkerVmLifecycleError("A validated worker VM lifecycle request is required.")
     return sha256(_canonical_json({
-        "protocol": "yaa-worker-vm-owner-v1",
-        "run_id": request.run_id,
-        "nonce_sha256": request.nonce_sha256,
-        "manifest_sha256": request.manifest_sha256,
-        "worker_image_sha256": request.worker_image_sha256,
-        "profile_id": request.profile_id,
+        "protocol": "yaa-worker-vm-owner-v2",
+        "request": vars(request),
     })).hexdigest()
 
 
@@ -234,7 +235,9 @@ def _advance_record(
         "phase": phase,
         "sequence": sequence,
         "history_sha256": history,
-        "failure_code": failure_code,
+        "failure_code": failure_code or record.failure_code,
+        "failure_history": record.failure_history + ((failure_code,) if failure_code else ()),
+        "seen_event_ids": record.seen_event_ids | {event.event_id},
         "last_event_id": event.event_id,
         "last_event_sha256": digest,
     })
@@ -255,6 +258,8 @@ def advance_worker_vm_lifecycle(
         if event_sha == record.last_event_sha256:
             return record
         raise WorkerVmLifecycleError("Worker VM lifecycle event ID was reused with different evidence.")
+    if event.event_id in record.seen_event_ids:
+        raise WorkerVmLifecycleError("A prior worker VM lifecycle event ID cannot be reused.")
     if record.phase == "destroyed":
         raise WorkerVmLifecycleError("Destroyed worker VM lifecycle records are terminal.")
 
@@ -304,7 +309,7 @@ def advance_worker_vm_lifecycle(
             raise WorkerVmLifecycleError("Provisioned VM isolation, no-egress or resource limits are not enforced.")
         guest_cid = evidence["guest_cid"]
         if request.transport_kind == "vsock":
-            if type(guest_cid) is not int or not 3 <= guest_cid <= (1 << 32) - 1:
+            if type(guest_cid) is not int or not 3 <= guest_cid < _VSOCK_ANY:
                 raise WorkerVmLifecycleError("Hypervisor-assigned VSOCK guest CID is invalid.")
         elif guest_cid is not None:
             raise WorkerVmLifecycleError("Hyper-V lifecycle records must not contain a VSOCK guest CID.")

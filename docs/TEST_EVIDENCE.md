@@ -1576,3 +1576,12 @@ Base main d8c7c1e682262d354e719ed10487f6996032fe72. Android 52536699684 passed 1
 Linux pytest --import-mode=importlib tests/test_packaged_image_runtime.py tests/test_local_ocr.py tests/test_image*.py tests/test_packaging_branding_v143.py tests/test_cleanup_workflow_runs.py recorded 76 passed and 8 skipped. python launcher.py --self-test passed with Pillow 13.0.0. The PyInstaller spec compiled. Frozen checks await hosted Windows execution.
 
 [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) concerns arithmetic in ImageMath. Source inspection found no direct application use. The frozen checks test module availability and collected native files. They do not patch developer environments or establish that the entire dependency is safe. Do not waive the strict audit.
+
+## 2026-12-29 — F3 worker lifecycle identity and failure retention
+
+Base main a32deb75cbbaa37a158586c95dfbbe09185ad46d. Android 52540541633 passed 15 emulator tests. Windows 52540541620 recorded 2793 passed and 25 skipped, packaged image runtime self-test, reinstall and upgrade passed. Audit failed on Pillow CVE-2026-137940. Cleanup 162560160053 and 162567614678 each removed one obsolete run, eight retained.
+
+- [Windows Setup](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52540541620/artifacts/18154071561) SHA-256 4e149d886c6a9d17aac9b71db8889eb23127a1191e58dceaac10d89d70cf7826
+- [Android Debug](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52540541633/artifacts/18153760778) SHA-256 4a015595848611f7af92a74c35bf85358ce48ee508d9d344ef798ab82fde141a
+
+Linux pytest --import-mode=importlib tests/test_factory_worker_vm_lifecycle.py passed 39. pytest --import-mode=importlib tests/test_factory*.py tests/test_cleanup_workflow_runs.py recorded 409 passed and 10 skipped. Covered nil IDs, VSOCK wildcard boundaries, policy-specific ownership, nonconsecutive duplicate IDs and interrupted cleanup. Pure reducer tests only. No VM, generated code or guest installation.

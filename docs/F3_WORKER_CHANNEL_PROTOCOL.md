@@ -162,3 +162,11 @@ The reducer binds the request to the run/nonce/manifest/image/profile and exact 
 Cancellation, timeout, disconnect, host restart, identity mismatch, policy violation, quota breach or build failure moves the record to `quarantined`; a quarantined run cannot resume. Destruction is accepted only for the exact host ownership tag and only marked complete after the VM and overlay are absent, the channel is closed and the session secret is discarded. Exact duplicate last events are idempotent; reusing an event ID with different evidence is rejected. The reducer's marker is not copied by `dataclasses.replace()`.
 
 The typed event objects are **not authenticated evidence**. A future broker must construct them from trusted hypervisor/OS measurements and persist the state in the independent monotonic journal before using the reducer. The prototype cannot prove no-egress, quota enforcement, peer identity, cleanup or rollback resistance by itself. Its 30 local tests validate only the reducer contract. No VM, provider, credential, transport adapter, guest agent or executable backend was created; keep the built-in registry empty and execution disabled.
+
+## 2026-12-29 — Exact endpoints and cleanup history
+
+The non-executing reducer rejects nil UUIDs and the unsigned 32-bit wildcard for either a VSOCK guest CID or port. The ownership tag uses the domain `yaa-worker-vm-owner-v2` and the canonical complete lifecycle request, including transport, output manifest and both policy digests. A v1 tag must never authorize cleanup under v2. There is no deployed backend or migration of existing VM resources.
+
+Each accepted event ID is reserved for the run. Only the exact immediately preceding event may be retried idempotently. Cleanup retains the most recent failure code and the ordered history of prior failures, including an interruption during cleanup. A destroyed VM can still represent a failed run. Destruction alone cannot authorize publication.
+
+These checks cover in-memory transitions. A production broker still needs independent durable replay protection, trusted host measurements, reviewed isolation and verified cleanup on each target platform. Execution stays disabled.

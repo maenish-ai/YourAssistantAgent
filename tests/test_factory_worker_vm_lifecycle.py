@@ -448,3 +448,57 @@ def test_provisioning_and_startup_must_enforce_no_egress_resource_limits_and_fre
 def test_lifecycle_events_reject_nested_or_non_scalar_untrusted_evidence():
     with pytest.raises(WorkerVmLifecycleError, match="scalar fields only"):
         WorkerVmLifecycleEvent("nested-evidence", "preflight_ok", {"host_paths": ["C:/"]})
+
+
+def test_reserved_vsock_wildcards_are_not_dedicated_endpoints():
+    wildcard = (1 << 32) - 1
+    with pytest.raises(WorkerVmLifecycleError, match="VSOCK port"):
+        _request(transport_kind="vsock", transport_endpoint=str(wildcard))
+    request = _request(transport_kind="vsock", transport_endpoint=str(wildcard - 1))
+    ready = _preflight(create_worker_vm_lifecycle(request))
+    with pytest.raises(WorkerVmLifecycleError, match="guest CID"):
+        _provision(ready, guest_cid=wildcard)
+    assert _provision(ready, guest_cid=wildcard - 1).guest_cid == wildcard - 1
+
+
+def test_nil_service_vm_and_overlay_ids_cannot_bind_a_worker(monkeypatch):
+    nil = "00000000-0000-0000-0000-000000000000"
+    with pytest.raises(WorkerVmLifecycleError, match="service GUID"):
+        _request(transport_endpoint=nil)
+    ready = _preflight(create_worker_vm_lifecycle(_request()))
+    for key in ("VM_ID", "OVERLAY_ID"):
+        with monkeypatch.context() as patch:
+            patch.setitem(globals(), key, nil)
+            with pytest.raises(WorkerVmLifecycleError, match="nil UUID"):
+                _provision(ready)
+
+
+@pytest.mark.parametrize("change", [
+    {"resource_policy_sha256": "1" * 64}, {"network_policy_sha256": "2" * 64},
+    {"output_manifest_sha256": "3" * 64}, {"transport_endpoint": OVERLAY_ID},
+    {"transport_kind": "vsock", "transport_endpoint": "4050"},
+])
+def test_ownership_is_specific_to_the_entire_request(change):
+    request = _request()
+    assert worker_vm_ownership_tag(request) != worker_vm_ownership_tag(replace(request, **change))
+
+
+def test_nonconsecutive_event_reuse_rejected_even_for_otherwise_valid_transition():
+    record = _provision(_preflight(create_worker_vm_lifecycle(_request())))
+    assert record.seen_event_ids == frozenset({"event-1", "event-2"})
+    with pytest.raises(WorkerVmLifecycleError, match="cannot be reused"):
+        _event(record, "timeout", event_id="event-1")
+    assert _event(record, "timeout").phase == "quarantined"
+
+
+def test_cleanup_restart_keeps_initial_failure_and_all_later_failures():
+    failed = _event(_verified_record(), "policy_violation")
+    cleaning = _begin_cleanup(failed)
+    assert cleaning.failure_code == "policy_violation"
+    interrupted = _event(cleaning, "host_restart")
+    destroyed = _confirm_cleanup(_begin_cleanup(interrupted))
+    assert destroyed.phase == "destroyed"
+    assert destroyed.failure_code == "host_restart"
+    assert destroyed.failure_history == ("policy_violation", "host_restart")
+    assert len(destroyed.seen_event_ids) == destroyed.sequence
+    assert failed.failure_history == ("policy_violation",)

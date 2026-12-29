@@ -5,6 +5,10 @@
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
 
+## 2026-12-29 — Worker lifecycle identity and failure retention
+
+Base main a32deb75cbbaa37a158586c95dfbbe09185ad46d. No open PRs. The Windows package passed the image module and codec self-test, but the strict dependency audit still fails on Pillow. F3 reducer changes reject wildcard endpoints and reused IDs, bind v2 ownership to the entire request and retain failures through cleanup. See F3_WORKER_CHANNEL_PROTOCOL.md. Next check hosted builds and retention, then assess recovery from recorded lifecycle events against an independent checkpoint. No backend registered. Physical tests and independent security review remain open.
+
 ## 2026-12-29 — Narrow packaged image runtime
 
 Base main d8c7c1e682262d354e719ed10487f6996032fe72. No open PRs. PyPI still reports CVE-2026-137940 for Pillow 13.0.0. Exclude unused PIL.ImageMath and PIL._imagingmath from Windows packaging, check collected files and frozen imports, and exercise PNG/JPEG in startup checks. This is a distribution mitigation only. Keep pip-audit --strict unchanged and require a fixed dependency before clearing the advisory. Next verify Windows frozen startup, hosted jobs and retention. Physical devices and independent F3 review remain open.

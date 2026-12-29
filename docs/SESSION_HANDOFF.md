@@ -1,12 +1,12 @@
 # SESSION HANDOFF — authoritative cross-chat state
 
-**Last verified:** 2026-12-28 (UTC)
+**Last verified:** 2026-12-29 (UTC)
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
-## 2026-12-28 — Arabic digit matching in note search
+## 2026-12-29 — Arabic digit matching in note search
 
-Based on main 9265494bd79fdf2697cb36fa6ed77005578522ed. All nine hosted threshold comparisons ran. Arabic results matched local measurements. memory_retrieval.py now normalizes Arabic-Indic and extended Arabic-Indic digits for lexical matching. Tests cover mixed identifiers, consent, unchanged text and leading zeros. evaluate_minilm.py and build-windows.yml now report lexical metrics alongside embeddings. 154 local tests passed. Next verify nine hosted lexical rows against the local report. Pillow audit, physical devices and independent F3 review remain open.
+Based on main 9265494bd79fdf2697cb36fa6ed77005578522ed. All nine hosted threshold comparisons ran. Arabic results matched local measurements. memory_retrieval.py now normalizes Arabic-Indic and extended Arabic-Indic digits for lexical matching. Tests cover mixed identifiers, consent, unchanged text and leading zeros. evaluate_minilm.py and build-windows.yml now report lexical metrics alongside embeddings. 154 local tests passed. Verified main d10db25cb68d15541b182ed95e1aa2e86b08b69b. All nine lexical rows matched locally. Windows passed 2727 with 26 skips. Android, reinstall, upgrade and Chromium passed. Next review the pending F4 recovery acceptance cases against implementation. Pillow audit, physical devices and independent F3 review remain open.
 
 ## 2026-12-28 — XQuAD threshold sensitivity
 

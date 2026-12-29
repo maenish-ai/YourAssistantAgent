@@ -1453,7 +1453,9 @@ Local actionlint 1.7.12 and git diff --check passed. 35 passed, zero skipped or 
 Main b192da8f7bff8080fc35db7c9fec786c3c17c78f passed Android run 52380141398. In Windows run 52380141365, retrieval job 162018279015 logged nine directions. Build, reinstall, upgrade, Chromium, Bandit, compilation and actionlint passed. Dependency audit failed on Pillow CVE-2026-137940.
 Linux with tools/requirements-xquad.txt and PYTHONPATH=src:. ran python -m pytest -q tests/test_xquad*.py tests/test_qrcd*.py (90 passed, zero failed or skipped). python -m tools.evaluate_minilm --download-public verified pinned public inputs and computed 36 direction/cutoff combinations. Results in XQUAD_MEMORY.md.
 
-## 2026-12-28 — Arabic digit matching
+## 2026-12-29 — Arabic digit matching
 
 Base 9265494bd79fdf2697cb36fa6ed77005578522ed passed Android 52382637184. Windows 52382637208 passed build, reinstall, upgrade and Chromium. Job 162026811214 reported all nine threshold comparisons. The dependency audit failed.
 Five digit cases failed before the fix. Linux PYTHONPATH=src:. python -m pytest -q tests/test_memory*.py tests/test_semantic_memory*.py tests/test_xquad*.py tests/test_qrcd*.py passed 154 tests with no failures or skips. actionlint 1.7.12 and git diff --check passed. Running tools/evaluate_xquad_memory.py on the same digest-verified public data before and after yielded identical JSON across all nine directions (536 queries each). Arabic top-1 459, top-5 508 and empty 8. Synthetic identifier tests demonstrate the change separately.
+
+Main d10db25cb68d15541b182ed95e1aa2e86b08b69b passed Android 52458069851. Windows 52458069939 recorded 2727 passed and 26 skipped (job 162280043834). Reinstall, migration and Chromium passed. All nine lexical result rows from job 162280043413 matched local output field by field. The overall Windows workflow failed on Pillow 13.0.0 CVE-2026-137940 in job 162280043851.

@@ -2007,6 +2007,66 @@ class RemoteAssistant:
                     self._active_inventory_runs.discard(run_id)
         return state, result
 
+    def _source_request(self, text, session_id, generation):
+        match = re.fullmatch(
+            r'(/verify_source_zip|/source_zip|(?:أنشئ|انشئ|اعمل) مشروع بايثون باسم|create python project named)'
+            r'(?:\s+([\s\S]*))?', text, re.I)
+        if not match:
+            return False
+        self._source_action(session_id, generation, match[2] or '', match[1].lower() == '/verify_source_zip')
+        return True
+
+    def _source_action(self, session_id, generation, name, verify, *, approved_id=None):
+        from ..factory.contract import BuildState
+        from ..factory.generator import python_cli_manifest
+        from ..factory.source_delivery import deliver_source, preview_source
+
+        with self._lock:
+            if self._closed or self.session_id != session_id or self._reply_generation != generation:
+                return
+            if approved_id is None:
+                self._invalidate()
+            try:
+                manifest = python_cli_manifest(name)
+            except ValueError:
+                self._reply('مثال /source_zip demo_app. ابدأ بحرف إنجليزي صغير واستخدم حروفاً صغيرة وأرقاماً وشرطة أو شرطة سفلية حتى 48 محرفاً.')
+                return
+            try:
+                self.check_desktop()
+                session = self.db.get_session(session_id)
+                configured = getattr(self.settings, 'remote_files_root', '')
+                root = self.files.root
+                ledger = data_dir() / 'factory-source.sqlite3'
+                if (not session or session['is_private'] or not configured or self.files.all_drives
+                        or getattr(self.settings, 'remote_files_all_drives', False)
+                        or Path(configured).expanduser().resolve(strict=True) != root
+                        or ledger.resolve().is_relative_to(root)
+                        or root.is_relative_to(ledger.parent.resolve())
+                        or self._active_file_action_runs or self._active_mixed_workflow_runs
+                        or self._active_desktop_runs or self.db.unresolved_desktop_mutation(session_id)):
+                    self._reply('يلزم مجلد مشاركة محدد منفصل عن بيانات التطبيق وجلسة غير خاصة بلا إجراءات معلقة.')
+                    return
+                preview = preview_source(manifest, root)
+                if approved_id is None:
+                    action = 'فحص فقط دون إنشاء' if verify else 'حفظ دون استبدال'
+                    self._offer('source_zip', (session_id, generation, name, verify), preview.request_id,
+                                f'{action} في مجلد المشاركة {root.name} لملف {preview.destination.name}\n'
+                                f'قالب Python 3.11 لسطر الأوامر على Windows. مصادر فقط بلا تثبيت أو تشغيل.\n'
+                                f'{preview.size} بايت · SHA-256 {preview.archive_sha256}')
+                    return
+                result = deliver_source(manifest, root, ledger, approved_id=approved_id, reconcile=verify)
+            except FileExistsError:
+                self._reply('الملف موجود. لم أستبدله. اختر اسماً آخر.')
+                return
+            except Exception as exc:
+                self.activity('source_zip_error', type(exc).__name__)
+                self._reply('تعذر تأكيد الأرشيف. افحص صلاحيات المشاركة والملف ثم استخدم /verify_source_zip ' + name)
+                return
+            if result == BuildState.SUCCEEDED:
+                self._reply(f'تم التحقق من {preview.destination.name} في مجلد المشاركة. SHA-256 {preview.archive_sha256}')
+            else:
+                self._reply('النتيجة غير محسومة. افحص الملف ثم استخدم /verify_source_zip ' + name)
+
     def _offer_move_reconciliation(self, text):
         match = re.fullmatch(r'/verify_move(?:\s+(.*))?', text, re.I)
         if not match:
@@ -2423,6 +2483,8 @@ class RemoteAssistant:
             active_file_plan = bool(self._active_file_action_runs or self._active_mixed_workflow_runs)
         if active_file_plan and not text.casefold().startswith("/task_status"):
             self._reply("هناك خطة كمبيوتر قيد التنفيذ. أرسل /task_status لمراجعة حالتها أو /stop_file_plan لإيقاف الخطوات التالية.")
+            return
+        if self._source_request(text, request_session_id, reply_generation):
             return
         from ..agent.intent import is_discussion_request
 
@@ -2906,6 +2968,8 @@ class RemoteAssistant:
                 Path(approval.payload.archive).unlink(missing_ok=True)
         elif approval.kind == 'read_image':
             self._read_reviewed_image(approval, approval_session)
+        elif approval.kind == 'source_zip':
+            self._source_action(*approval.payload, approved_id=approval.signature)
         elif approval.kind == 'verify_move':
             self._verify_move(approval, approval_session)
         elif approval.kind == 'resolve_desktop_action':

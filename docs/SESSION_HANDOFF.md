@@ -4,6 +4,11 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+
+## 2026-12-29 — Owner chat source preview
+
+Base main 1cfb18d40d524cfb62eb128aaca15b2da2382e74. Added Arabic and English requests, /source_zip and /verify_source_zip for the offline Python CLI starter. See FACTORY_SOURCE_DELIVERY_AR.md. Uses the source ledger and one-shot approval, no execution. Next verify hosted builds and retention, then test the phone-to-PC route through the transport. Independent F3 review, real devices and the Pillow advisory remain open.
+
 ## 2026-12-29 — Local source ZIP delivery
 
 Base main 3d92e40ec810269ff2c2e9940731c52ac3a8354d. Both cleanup jobs succeeded, removing 23 stale runs and leaving eight. factory/source_delivery.py and tools/export_factory_source.py add approval-bound local export and explicit reconciliation of the reviewed Python CLI ZIP. See FACTORY_SOURCE_DELIVERY_AR.md and factory-example.json. Linux 399 passed and 10 skipped. Next check hosted platform results and cleanup logs, then assess owner-facing preview integration. No generated code execution. F3 review, physical tests and Pillow remain open.

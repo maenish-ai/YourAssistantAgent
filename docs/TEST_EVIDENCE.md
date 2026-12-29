@@ -1490,3 +1490,9 @@ Six interrupted move cases failed before the fix. The Linux recovery group plus 
 
 Main 3d92e40ec810269ff2c2e9940731c52ac3a8354d passed Android run 52466531385. Windows run 52466531468 recorded 2754 passed and 26 skipped with successful reinstall, migration and Chromium. Audit failed on Pillow CVE-2026-137940. Cleanup jobs 162309715920 and 162315264536 removed 12 Android and 11 Windows runs. The API then listed eight retained runs including all three development records.
 Linux ran PYTHONPATH=src:. python -m pytest -q --import-mode=importlib tests/test_factory*.py tests/test_cleanup_workflow_runs.py with isolated HOME. 399 passed, 10 skipped. A real subprocess exited after linking the ZIP and before committing the receipt. Reconciliation preserved the original file. The interactive exporter produced sample_app-source.zip, 1061 bytes, SHA256 0e4f56fe48fd76ac31bce91c5a238ad4ea464e6d1a3abb1291d7b1453bbc9779. unzip -t verified all four entries. No ZIP member was executed.
+
+## 2026-12-29 — Owner chat source preview
+
+Base 1cfb18d40d524cfb62eb128aaca15b2da2382e74. Android 52469688002 succeeded. Windows 52469688073 recorded 2761 passed and 27 skipped, build and upgrade passed, audit failed on Pillow CVE-2026-137940. Cleanup jobs 162319901022 and 162323731861 each removed one obsolete run, eight retained. PyPI still lists GHSA-rr9w-vmjp-9cg9 on 13.0.0.
+
+Linux pytest --import-mode=importlib tests/test_factory*.py tests/test_remote_service.py tests/test_cleanup_workflow_runs.py recorded 604 passed and 10 skipped. After also excluding shares nested under app data and adding verification coverage, tests/test_remote_service.py -k source_zip recorded 12 passed. Service tests cover consent, cancellation, replacement directories, permission changes, invalid names, tampering and missing receipts. No physical device or generated program was run.

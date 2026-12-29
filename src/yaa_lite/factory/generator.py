@@ -11,7 +11,7 @@ import json
 from types import MappingProxyType
 from typing import Mapping
 
-from .contract import ProjectManifest, validate_manifest
+from .contract import _PROJECT_ID, ProjectManifest, validate_manifest
 from .source_archive import SourceArchive, build_source_archive
 
 
@@ -164,13 +164,13 @@ def manifest_digest(manifest: ProjectManifest) -> str:
     return _manifest_digest(_validated_manifest(manifest))
 
 
-def _render(template: ProjectTemplate, manifest: ProjectManifest) -> dict[str, bytes]:
-    display_name = manifest.options.get("display_name", manifest.project_id.replace("_", " ").title())
-    description = manifest.options.get("description", "A generated command-line project.")
+def _render(template: ProjectTemplate, project_id: str, options: Mapping[str, str]) -> dict[str, bytes]:
+    display_name = options.get("display_name", project_id.replace("_", " ").title())
+    description = options.get("description", "A generated command-line project.")
     values = {
         b"{{DISPLAY_NAME}}": display_name.encode("utf-8"),
         b"{{DESCRIPTION}}": description.encode("utf-8"),
-        b"{{PROJECT_ID}}": manifest.project_id.encode("ascii"),
+        b"{{PROJECT_ID}}": project_id.encode("ascii"),
     }
     generated = {}
     for path, source in template.files.items():
@@ -181,6 +181,26 @@ def _render(template: ProjectTemplate, manifest: ProjectManifest) -> dict[str, b
             raise TemplateMismatchError("Reviewed template contains an unresolved placeholder.")
         generated[path] = content
     return generated
+
+
+def python_cli_manifest(project_id: str) -> ProjectManifest:
+    """Prepare the closed, offline starter with no user-supplied template options."""
+    if not isinstance(project_id, str) or not _PROJECT_ID.fullmatch(project_id):
+        raise ValueError("Invalid project ID")
+    template = _PYTHON_CLI
+    files = _render(template, project_id, {})
+    return validate_manifest({
+        "schema_version": 1, "project_id": project_id,
+        "template_id": template.template_id, "template_version": template.version,
+        "template_sha256": template.sha256, "target_platforms": list(template.target_platforms),
+        "runtime_profile_ids": ["windows-python-3.11"], "build_profile_ids": [],
+        "requested_outputs": ["source_zip"], "resource_policy_id": "standard-v1",
+        "network_policy_id": "offline-v1", "dependencies": [], "options": {},
+        "source_files": [
+            {"path": path, "sha256": sha256(data).hexdigest(), "size_bytes": len(data)}
+            for path, data in sorted(files.items())
+        ],
+    })
 
 
 def generate_project(manifest: ProjectManifest) -> GeneratedProject:
@@ -207,7 +227,7 @@ def generate_project(manifest: ProjectManifest) -> GeneratedProject:
     if "package_name" in manifest.options:
         raise TemplateMismatchError("The selected template does not support a package_name option.")
 
-    generated = _render(template, manifest)
+    generated = _render(template, manifest.project_id, manifest.options)
     expected = {item.path: item for item in manifest.source_files}
     if set(generated) != set(expected):
         raise TemplateMismatchError("Manifest source file list does not match the reviewed template output.")
@@ -241,4 +261,5 @@ __all__ = [
     "TemplateNotFoundError",
     "generate_project",
     "manifest_digest",
+    "python_cli_manifest",
 ]

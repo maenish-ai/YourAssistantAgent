@@ -3431,3 +3431,89 @@ def test_move_reconciliation_requires_absent_source_and_matching_prior_output(
     assistant.callback("approve:" + assistant._approval.token)
     assert db.unresolved_desktop_mutation(session) is None
     assert load(session, run)["evidence"]["move"] == evidence
+
+
+@pytest.fixture
+def source_share(conversation, tmp_path, monkeypatch):
+    from yaa_lite.remote.files import RemoteFiles
+
+    share = tmp_path / 'share'
+    share.mkdir()
+    private = tmp_path / 'private'
+    private.mkdir()
+    monkeypatch.setattr(remote, 'data_dir', lambda: private)
+    conversation.settings.remote_desktop_enabled = True
+    conversation.settings.remote_files_root = str(share)
+    conversation.settings.remote_files_all_drives = False
+    conversation.assistant.files = RemoteFiles(share)
+    return share
+
+
+def test_source_zip_review_and_verification(conversation, source_share):
+    from hashlib import sha256
+
+    assistant = conversation.assistant
+    assistant.text('أنشئ مشروع بايثون باسم demo_app')
+    preview = conversation.events[-1]['text']
+    token = assistant._approval.token
+    assert not list(source_share.iterdir())
+    assistant.callback('cancel:' + token)
+    assistant.callback('approve:' + token)
+    assert not list(source_share.iterdir())
+    assistant.text('/source_zip demo_app')
+    token = assistant._approval.token
+    assistant.callback('approve:' + token)
+    path = source_share / 'demo_app-source.zip'
+    assert sha256(path.read_bytes()).hexdigest() in preview
+    with zipfile.ZipFile(path) as archive:
+        assert b'demo_app' in archive.read('pyproject.toml')
+    path.write_bytes(b'changed')
+    assistant.callback('approve:' + token)
+    for command in ('/verify_source_zip', '/source_zip'):
+        assistant.text(command + ' demo_app')
+        assistant.callback('approve:' + assistant._approval.token)
+        assert 'تعذر' in conversation.events[-1]['text']
+        assert path.read_bytes() == b'changed'
+    assert not conversation.controller.calls
+
+
+@pytest.mark.parametrize('change', ['disable', 'replace', 'unset', 'all', 'private_ledger'])
+def test_source_zip_rechecks_scope(conversation, source_share, change, monkeypatch):
+    assistant = conversation.assistant
+    assistant.text('/source_zip demo')
+    token = assistant._approval.token
+    if change == 'disable':
+        conversation.settings.remote_desktop_enabled = False
+    elif change == 'replace':
+        source_share.rename(source_share.with_name('old'))
+        source_share.mkdir()
+    elif change == 'unset':
+        conversation.settings.remote_files_root = ''
+    elif change == 'all':
+        conversation.settings.remote_files_all_drives = True
+    else:
+        monkeypatch.setattr(remote, 'data_dir', lambda: source_share)
+    assistant.callback('approve:' + token)
+    assert not list(source_share.iterdir())
+
+
+@pytest.mark.parametrize('name', ['../bad', 'Upper', 'one two', 'a' * 49, ''])
+def test_source_zip_rejects_invalid_names(conversation, source_share, name):
+    conversation.assistant.text('/source_zip ' + name)
+    assert conversation.assistant._approval is None
+    assert not conversation.controller.calls
+    assert not list(source_share.iterdir())
+
+
+def test_source_zip_verify_never_creates_missing_output(conversation, source_share):
+    assistant = conversation.assistant
+    for index, command in enumerate(['/verify_source_zip', '/source_zip', '/verify_source_zip']):
+        assistant.text(command + ' hello')
+        assistant.callback('approve:' + assistant._approval.token)
+        if index == 0:
+            assert not list(source_share.iterdir())
+            assert command == '/verify_source_zip'
+            assert 'تعذر' in conversation.events[-1]['text']
+        else:
+            assert 'تم التحقق' in conversation.events[-1]['text']
+    assert (source_share / 'hello-source.zip').is_file()

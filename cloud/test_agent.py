@@ -72,3 +72,9 @@ class TestJobs(unittest.TestCase):
         self.assertIn("باريس", response[1]["result"])
         self.assertEqual(response, self.call(prompt))
         self.assertFalse(agent.process())
+
+    def test_incomplete_tls_config_fails_closed(self):
+        for name in ("AGENT_CERT", "AGENT_KEY"):
+            with patch.dict(agent.os.environ, {name: "path"}, clear=True):
+                with self.assertRaises(ValueError):
+                    agent.create_server(0)

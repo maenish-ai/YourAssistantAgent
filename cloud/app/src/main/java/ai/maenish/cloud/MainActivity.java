@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: دعم نموذج عربي محلي على الخادم", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اتصال مشفّر ومتابعة حالة الطلب", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -91,8 +91,7 @@ public class MainActivity extends Activity {
         String base = host.getText().toString().trim();
         String secret = token.getText().toString().trim();
         String text = prompt.getText().toString().trim();
-        if (!(base.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?") ||
-                (BuildConfig.DEBUG && base.equals("http://127.0.0.1:8787"))) ||
+        if (!base.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?") ||
                 !secret.matches("[A-Za-z0-9_-]{32,128}") || text.isEmpty() || text.getBytes(UTF_8).length > 8192) {
             status.setText("تحقق من عنوان HTTPS والمفتاح والطلب حتى ٨١٩٢ بايت");
             return;
@@ -114,7 +113,7 @@ public class MainActivity extends Activity {
     }
     private void fetch(JSONObject job, int generation, int count) {
         busy(true);
-        status.setText("بانتظار النتيجة…");
+        status.setText(job.has("prompt") ? "جارٍ الإرسال…" : "استلم الخادم طلبك…");
         work.execute(() -> {
             try {
                 JSONObject response = request(job);
@@ -131,6 +130,7 @@ public class MainActivity extends Activity {
                             status.setText("وصل الرد");
                             busy(false);
                         } else if (count < 100) {
+                            status.setText("استلم الخادم طلبك…");
                             timer.postDelayed(() -> fetch(job, generation, count + 1), 2000);
                         } else {
                             status.setText("ما زالت المهمة معلّقة. استعدها لاحقاً");

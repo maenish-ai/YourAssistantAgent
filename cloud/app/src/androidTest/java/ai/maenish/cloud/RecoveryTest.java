@@ -8,21 +8,29 @@ public class RecoveryTest {
     @Test public void reopen() throws Exception {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             app.onActivity(a -> {
-                a.host.setText("http://127.0.0.1:8787");
+                a.host.setText("https://127.0.0.1:8787");
                 a.token.setText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-                a.prompt.setText("قائمة خبز، حليب");
+                a.prompt.setText("ما هي عاصمة فرنسا؟ أجب بالعربية فقط");
                 a.send.performClick();
                 assertFalse(a.send.isEnabled());
             });
+            String[] status = {""};
+            for (int i = 0; i < 100; i++) {
+                app.onActivity(a -> status[0] = a.status.getText().toString());
+                if (status[0].startsWith("استلم")) break;
+                Thread.sleep(100);
+            }
+            assertTrue(status[0], status[0].startsWith("استلم"));
         }
+        Thread.sleep(2000);
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             String[] reply = {""};
-            for (int i=0; i<40; i++) {
+            for (int i=0; i<360; i++) {
                 app.onActivity(a -> reply[0] = a.result.getText().toString());
-                if (reply[0].contains("☐ حليب")) break;
+                if (reply[0].contains("باريس")) break;
                 Thread.sleep(500);
             }
-            assertEquals("قائمة خبز، حليب\n\n☐ خبز\n☐ حليب", reply[0]);
+            assertTrue(reply[0], reply[0].contains("باريس"));
             app.onActivity(a -> {
                 a.host.setText("https://example.org");
                 assertEquals("", a.token.getText().toString());

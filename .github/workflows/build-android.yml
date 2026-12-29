@@ -39,8 +39,20 @@ jobs:
           echo no | avdmanager create avd -f -n cloudtest -k "system-images;android-35;google_apis;x86_64" -d pixel_2 -p "$ANDROID_AVD_HOME/cloudtest.avd"
           adb start-server
           nohup emulator -avd cloudtest -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          gradle --no-daemon :app:assembleDebug
+          mkdir delivery
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/
+          export LOCAL_GGUF="$RUNNER_TEMP/qwen.gguf"
+          curl -fsSL --retry 3 --max-time 300 -o "$LOCAL_GGUF" https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf
+          echo "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5  $LOCAL_GGUF" | sha256sum -c -
+          # Only the test rebuild trusts the temporary loopback certificate.
+          export AGENT_KEY="$RUNNER_TEMP/local.key"
+          export AGENT_CERT="$RUNNER_TEMP/local.crt"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$AGENT_KEY" -out "$AGENT_CERT" -days 1 -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1'
+          mkdir -p app/src/debug/res/raw
+          cp "$AGENT_CERT" app/src/debug/res/raw/loopback.crt
+          echo '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="@raw/loopback"/></trust-anchors></base-config></network-security-config>' > app/src/debug/res/xml/network.xml
           AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa python3 agent.py &
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
           timeout 240 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
           for i in {1..100}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
@@ -50,14 +62,15 @@ jobs:
           adb shell input keyevent 82
           gradle --no-daemon :app:connectedDebugAndroidTest
           python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (1,)'
-          cd app/build/outputs/apk/debug
+          cd delivery
+          if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.1.0-alpha.2-debug
+          name: Cloud-0.1.0-alpha.3-debug
           path: |
-            cloud/app/build/outputs/apk/debug/app-debug.apk
-            cloud/app/build/outputs/apk/debug/SHA256SUMS
+            cloud/delivery/app-debug.apk
+            cloud/delivery/SHA256SUMS
   cleanup_runs:
     needs: android
     if: ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' }}

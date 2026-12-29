@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import ssl
 import threading
 import subprocess
 from pathlib import Path
@@ -59,6 +60,10 @@ def worker():
 
 
 class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        self.request.settimeout(10)
+        super().setup()
+
     def log_message(self, *args):
         pass
 
@@ -101,10 +106,27 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_PUT = handle_job
 
 
+def create_server(port=8787):
+    cert, key = os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY")
+    context = None
+    if cert is not None or key is not None:
+        if not cert or not key:
+            raise ValueError("Both AGENT_CERT and AGENT_KEY are required")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(cert, key)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    if context:
+        server.socket = context.wrap_socket(server.socket, server_side=True,
+                                            do_handshake_on_connect=False)
+    return server
+
+
 if __name__ == "__main__":
     if not re.fullmatch("[A-Za-z0-9_-]{32,128}", TOKEN):
         raise SystemExit("Set a random AGENT_TOKEN of 32–128 URL-safe characters")
     os.umask(0o077)
     init()
+    server = create_server()
     threading.Thread(target=worker, daemon=True).start()
-    ThreadingHTTPServer(("127.0.0.1", 8787), Handler).serve_forever()
+    server.serve_forever()

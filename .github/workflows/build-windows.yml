@@ -30,6 +30,7 @@ jobs:
           $hash = (Get-FileHash $setup).Hash
           $hash | Tee-Object -FilePath out/SHA256SUMS
       - name: Verify latest task over loopback TLS
+        timeout-minutes: 3
         working-directory: windows
         run: ./verify.ps1
       - uses: actions/upload-artifact@v7

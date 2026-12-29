@@ -8,15 +8,20 @@ $env:AGENT_KEY = "$env:RUNNER_TEMP\loop.key"
 $env:AGENT_DB = "$env:RUNNER_TEMP\loop.sqlite"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout $env:AGENT_KEY -out $env:AGENT_CERT -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost'
 if ($LASTEXITCODE) { throw "TLS setup failed" }
-$cert = Import-Certificate -FilePath $env:AGENT_CERT -CertStoreLocation Cert:\CurrentUser\Root
+$env:TEST_CERT_HASH = python -c "import os,ssl,hashlib; print(hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(os.environ['AGENT_CERT']).read())).hexdigest())"
+if ($LASTEXITCODE) { throw "Certificate fingerprint failed" }
 try {
+    Write-Host "Starting private HTTPS worker"
     $server = Start-Process python -ArgumentList '../cloud/agent.py' -PassThru
     Start-Sleep 3
     if ($server.HasExited) { throw "Worker exited" }
-    $body = [Text.Encoding]::UTF8.GetBytes("قائمة حليب")
-    Invoke-RestMethod -Method Put -Uri 'https://localhost:8787/jobs/12345678-1234-1234-1234-123456789abc' -Headers @{Authorization="Bearer $env:AGENT_TOKEN"} -ContentType 'text/plain; charset=utf-8' -Body $body
-    if ((Start-Process .\Verify.exe -ArgumentList '--verify-sync' -Wait -PassThru).ExitCode) { throw "Sync test failed" }
+    Write-Host "Submitting checklist from another client"
+    python -c "import os,ssl,urllib.request as u; r=u.Request('https://localhost:8787/jobs/12345678-1234-1234-1234-123456789abc','قائمة حليب'.encode(),{'Authorization':'Bearer '+os.environ['AGENT_TOKEN']},method='PUT'); print(u.urlopen(r,context=ssl.create_default_context(cafile=os.environ['AGENT_CERT']),timeout=10).status)"
+    if ($LASTEXITCODE) { throw "Submit failed" }
+    Write-Host "Opening Windows client"
+    $test = Start-Process .\Verify.exe -ArgumentList '--verify-sync' -PassThru
+    if (!$test.WaitForExit(60000)) { $test.Kill(); throw "Sync timed out" }
+    if ($test.ExitCode) { throw "Sync test failed" }
 } finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
-    Remove-Item -LiteralPath $cert.PSPath
 }

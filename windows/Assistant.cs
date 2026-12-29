@@ -137,6 +137,16 @@ class Assistant : Form {
         using(var app=new Assistant()) {
 #if CI_TEST
             if(args.Contains("--verify-sync")) {
+                // Trust only this run's exact leaf, inside the separate test executable.
+                System.Net.ServicePointManager.ServerCertificateValidationCallback =
+                    (sender, cert, chain, errors) => {
+                        if (cert == null || (errors & ~System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors) != 0)
+                            return false;
+                        using (var hash = SHA256.Create()) {
+                            var digest = BitConverter.ToString(hash.ComputeHash(cert.GetRawCertData())).Replace("-", "").ToLowerInvariant();
+                            return digest == Environment.GetEnvironmentVariable("TEST_CERT_HASH");
+                        }
+                    };
                 int exit=1;
                 app.Shown += async delegate {
                     app.host.Text="https://localhost:8787";

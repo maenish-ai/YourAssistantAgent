@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: استعادة آخر مهمة بعد الإغلاق", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: دعم نموذج عربي محلي على الخادم", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");

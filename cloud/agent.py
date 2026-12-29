@@ -5,7 +5,8 @@ import os
 import re
 import sqlite3
 import threading
-import urllib.request
+import subprocess
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DB = os.getenv("AGENT_DB", "jobs.sqlite")
@@ -23,16 +24,15 @@ def answer(prompt):
         items = [x.strip() for x in re.split("[،,\n]", prompt[6:]) if x.strip()]
         if items:
             return "\n".join("☐ " + x for x in items)
-    model = os.getenv("LOCAL_MODEL")
+    model = os.getenv("LOCAL_GGUF")
     if not model:
         return "النموذج المحلي غير متصل. جرّب كتابة قائمة خبز، حليب، تفاح"
-    data = json.dumps(dict(model=model, prompt=prompt, stream=False,
-                           options=dict(num_predict=512))).encode()
-    client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data,
-                                 {"Content-Type": "application/json"})
-    with client.open(req, timeout=180) as response:
-        result = json.loads(response.read(131072))["response"]
+    # Never pass the owner's bearer token to the inference process.
+    env = {key: os.environ[key] for key in ("PATH", "HOME", "LOCAL_GGUF") if key in os.environ}
+    proc = subprocess.run(["node", str(Path(__file__).with_name("infer.mjs").resolve())],
+                          input=prompt.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          env=env, timeout=180, check=True)
+    result = json.loads(proc.stdout)["response"]
     if not isinstance(result, str) or not result.strip():
         raise ValueError()
     return result[:12000]
@@ -45,7 +45,7 @@ def process():
             return False
         try:
             result = answer(row[1])
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             result = "تعذّر الاتصال بالنموذج المحلي. أعد المحاولة لاحقاً."
         db.execute("UPDATE jobs SET result=? WHERE id=?", (result, row[0]))
         return True

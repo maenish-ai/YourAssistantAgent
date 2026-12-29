@@ -48,3 +48,27 @@ class TestJobs(unittest.TestCase):
     def test_no_paid_fallback(self):
         with patch.dict(agent.os.environ, {}, clear=True):
             self.assertIn("غير متصل", agent.answer("hello"))
+
+    def test_model_isolated(self):
+        with patch.dict(agent.os.environ, {"LOCAL_GGUF":"/model", "AGENT_TOKEN":"private"}), \
+                patch.object(agent.subprocess, "run") as run:
+            run.return_value.stdout = b'{"response":"ok"}'
+            self.assertEqual(agent.answer("سلام"), "ok")
+            args, kwargs = run.call_args
+            self.assertNotIn("AGENT_TOKEN", kwargs["env"])
+            self.assertEqual(kwargs["input"], "سلام".encode())
+            self.assertNotIn("سلام", args[0])
+            run.side_effect = agent.subprocess.TimeoutExpired("node", 180)
+            self.call("test")
+            self.assertTrue(agent.process())
+            self.assertIn("تعذّر", self.call()[1]["result"])
+
+    @unittest.skipUnless(agent.os.getenv("LOCAL_GGUF"), "real CPU model not configured")
+    def test_real_arabic_reply(self):
+        prompt = "ما هي عاصمة فرنسا؟ أجب بالعربية فقط"
+        self.assertEqual(self.call(prompt)[0], 202)
+        self.assertTrue(agent.process())
+        response = self.call()
+        self.assertIn("باريس", response[1]["result"])
+        self.assertEqual(response, self.call(prompt))
+        self.assertFalse(agent.process())

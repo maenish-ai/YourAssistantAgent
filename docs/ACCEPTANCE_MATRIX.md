@@ -1336,3 +1336,7 @@ Android text recovery | CompanionDesktopTextTest.pendingReceiptSurvivesReconnect
 ## 2026-12-17 — Staged Android downloads
 
 Desktop downloads | CompanionDownloadTest.downloadMatchesListedFile | Check listing, Arabic filename with plus sign, 172032 exact bytes and missing file | Physical provider failure and network trials pending.
+
+## 2026-12-29 — Source-only delivery
+
+F4/F5 partial. The [local exporter](FACTORY_SOURCE_DELIVERY_AR.md) accepts a validated Python CLI manifest, obtains explicit approval, records a durable local claim, links a staged ZIP without replacement and checks the published bytes. The source-only ledger has no worker privileges. Independent F3 review, execution isolation, arbitrary project generation, signing, distribution and conversational integration remain separate acceptance work.

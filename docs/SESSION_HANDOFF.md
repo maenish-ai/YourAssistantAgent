@@ -4,6 +4,10 @@
 **Repository:** `maenish-ai/YourAssistantAgent`  
 **Current publication target:** `main` (owner requested incremental updates)
 **Status:** Active development; not production-ready; do not claim 100% completion.
+## 2026-12-29 — Local source ZIP delivery
+
+Base main 3d92e40ec810269ff2c2e9940731c52ac3a8354d. Both cleanup jobs succeeded, removing 23 stale runs and leaving eight. factory/source_delivery.py and tools/export_factory_source.py add approval-bound local export and explicit reconciliation of the reviewed Python CLI ZIP. See FACTORY_SOURCE_DELIVERY_AR.md and factory-example.json. Linux 399 passed and 10 skipped. Next check hosted platform results and cleanup logs, then assess owner-facing preview integration. No generated code execution. F3 review, physical tests and Pillow remain open.
+
 ## 2026-12-29 — Main run retention and interrupted moves
 
 Base main 94cefa484af2bd6e81c1dd140db689e41c990a14. Owner requests continuous Actions cleanup. Both platform jobs now prune their own older completed main pushes using scripts/cleanup_workflow_runs.py. Check the retained IDs and deletion logs after each batch. File and mixed recovery now check source absence, parent identity and previous output content before accepting a move. Next verify both hosted cleanup jobs and remaining runs. F4, independent F3 review, physical testing and Pillow remain open.

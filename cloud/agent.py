@@ -2,6 +2,7 @@
 import hmac
 import hashlib
 import image_service
+import ad_service
 from artifact_store import ArtifactError, ArtifactStore
 from provider_router import NoFreeProviderAvailable
 import json
@@ -74,13 +75,19 @@ def process():
                     if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state='queued'", (row[0],)).rowcount:
                         return False
                 try:
-                    manifest = json.dumps(image_service.generate(DB,row[0],row[1]))
-                except (NoFreeProviderAvailable, ValueError, OSError):
+                    if row[2]:
+                        source = db.execute("SELECT manifest FROM images WHERE id=?", (row[2],)).fetchone()
+                        manifest = json.dumps(ad_service.render(DB, row[0], row[2], json.loads(source[0]), row[1]))
+                    else:
+                        manifest = json.dumps(image_service.generate(DB,row[0],row[1]))
+                except (NoFreeProviderAvailable, ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
                     pass
             elif image[0] == "running":
                 return False
             state = "ready" if manifest else "failed"
             result = "تم تجهيز ثلاث صور من Pollinations Classic" if manifest else "لم تكتمل الصور. لا توجد رسوم أو إعادة تلقائية."
+            if row[2]:
+                result = "إعلانك جاهز • ٣٠ ثانية" if manifest else "تعذّر تجهيز الإعلان. تحقق من الصور وFFmpeg والخط العربي على الخادم."
             db.execute("UPDATE images SET state=?,manifest=? WHERE id=?", (state,manifest,row[0]))
             db.execute("UPDATE jobs SET result=? WHERE id=?", (result,row[0]))
             return True
@@ -129,7 +136,7 @@ class Handler(BaseHTTPRequestHandler):
         if not TOKEN or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                                 ("Bearer " + TOKEN).encode()):
             return self.send_error(401)
-        download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip)", self.path)
+        download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip|ad[.]mp4)", self.path)
         if download and self.command == "GET":
             with sqlite3.connect(DB) as db:
                 record = db.execute("SELECT manifest FROM images WHERE id=? AND state='ready'", (download[1],)).fetchone()
@@ -139,7 +146,9 @@ class Handler(BaseHTTPRequestHandler):
                 store = ArtifactStore(DB+".files")
                 manifest = json.loads(record[0])
                 archive = download[2] == "images.zip"
-                if archive:
+                if download[2] == "ad.mp4" and manifest.get("video_sha256"):
+                    data = store.read(download[1],manifest["video_sha256"]+".mp4")
+                elif archive:
                     data = image_service.bundle(store,download[1],manifest["artifacts"])
                     if hashlib.sha256(data).hexdigest() != manifest.get("archive_sha256"):
                         return self.send_error(404)
@@ -150,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ArtifactError,OSError):
                 return self.send_error(404)
             self.send_response(200)
-            self.send_header("Content-Type","application/zip" if archive else "image/png")
+            self.send_header("Content-Type","application/zip" if archive else "video/mp4" if download[2]=="ad.mp4" else "image/png")
             self.send_header("Content-Disposition","attachment; filename="+download[2])
             self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff")
@@ -163,7 +172,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         latest = self.command == "GET" and self.path == "/jobs/latest"
         follow = self.command == "PUT" and re.fullmatch("/follow/([a-f0-9-]{36})/([a-f0-9-]{36})", self.path)
-        parent = follow[2] if follow else None
+        ad = self.command == "PUT" and re.fullmatch("/ads/([a-f0-9-]{36})/([a-f0-9-]{36})", self.path)
+        parent = ad[2] if ad else follow[2] if follow else None
+        if ad:
+            images = ad
         if not images and not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
             return self.send_error(404)
         key = images[1] if images else follow[1] if follow else self.path[6:]
@@ -184,6 +196,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_error(409)
                 if images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):
                     return self.send_error(400)
+                if ad:
+                    try:
+                        ad_service.captions(prompt)
+                    except ValueError:
+                        return self.send_error(400)
+                    if not db.execute("SELECT 1 FROM images JOIN jobs USING(id) WHERE id=? AND state='ready' AND parent IS NULL", (parent,)).fetchone():
+                        return self.send_error(409)
                 inserted = db.execute("INSERT OR IGNORE INTO jobs(id,prompt,parent) VALUES(?,?,?)", (key, prompt, parent))
                 if images and inserted.rowcount:
                     db.execute("INSERT INTO images VALUES(?, 'queued', NULL)", (key,))

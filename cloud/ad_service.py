@@ -1,0 +1,63 @@
+"""Compose an owner's existing three images offline. Never interpolate user text into filters."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from artifact_store import ArtifactStore
+
+FONT = Path("/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf")
+
+
+def captions(prompt):
+    lines = [part.strip() for part in prompt.split("|")]
+    if len(lines) != 3 or not all(re.fullmatch(r"[\u0621-\u063a\u0641-\u0652٠-٩0-9 ،؟!.]{1,24}", line)
+                                 and re.search(r"[\u0621-\u063a\u0641-\u064a]", line) for line in lines):
+        raise ValueError("Expected three short Arabic lines")
+    return lines
+
+
+def render(database, key, parent, source, prompt):
+    lines = captions(prompt)
+    store = ArtifactStore(database+".files")
+    if not FONT.is_file() or len(source["artifacts"]) != 3:
+        raise ValueError("Missing Arabic font or source images")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+
+        def run(*args):
+            return subprocess.run(args, cwd=tmp, check=True, timeout=90,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL,
+                                  env={"PATH": os.environ["PATH"], "XDG_CACHE_HOME": tmp}).stdout
+
+        for i, item in enumerate(source["artifacts"]):
+            (root/"scene.png").write_bytes(store.read(parent, item["name"]))
+            graph = ["scale=720:720", "pad=720:1080:0:0:color=0x092634",
+                     "drawbox=x=54:y=757:w=612:h=2:color=0xe8b56a:t=fill"]
+            for j, line in enumerate(lines):
+                (root/f"line{j}").write_text(line, encoding="utf-8")
+                color = "efbd7a" if i == j else "ffffff"
+                size = min(48 if i == j else 40, 600 // len(line))
+                graph.append(f"drawtext=fontfile={FONT}:textfile=line{j}:expansion=none:"
+                             f"text_shaping=1:fontsize={size}:fontcolor=0x{color}:x=(w-text_w)/2:y={792+j*88}")
+            graph.extend(["fade=t=in:d=0.5", "fade=t=out:st=9.4:d=0.6", "format=yuv420p"])
+            run("ffmpeg", "-loop", "1", "-framerate", "24", "-i", "scene.png", "-vf", ",".join(graph),
+                "-frames:v", "240", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast",
+                "-crf", "18", "-maxrate", "800k", "-bufsize", "1M", f"{i}.mp4")
+        (root/"list").write_text("file 0.mp4\nfile 1.mp4\nfile 2.mp4\n")
+        run("ffmpeg", "-f", "concat", "-i", "list", "-f", "lavfi", "-i",
+            "anoisesrc=color=pink:d=30:r=48000:amplitude=0.35:seed=234", "-af",
+            "highpass=f=85,lowpass=f=3100,tremolo=f=0.16:d=0.88,afade=t=in:d=1,afade=t=out:st=28:d=2",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "ad.mp4")
+        streams = json.loads(run("ffprobe", "-v", "error", "-show_streams", "-of", "json", "ad.mp4"))["streams"]
+        if ([s["codec_name"] for s in streams] != ["h264", "aac"]
+                or streams[0]["nb_frames"] != "720"
+                or not all(abs(float(s["duration"])-30) < 0.05 for s in streams)
+                or (root/"ad.mp4").stat().st_size > 4194304):
+            raise ValueError("Invalid ad")
+        run("ffmpeg", "-v", "error", "-xerror", "-i", "ad.mp4", "-f", "null", "-")
+        record = store.save(key, "ad.mp4", (root/"ad.mp4").read_bytes(), "video")
+        return dict(provider="FFmpeg", cost=0, artifacts=[record], video_sha256=record["sha256"])

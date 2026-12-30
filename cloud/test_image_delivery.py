@@ -99,3 +99,41 @@ class ImageDelivery(unittest.TestCase):
         (store.root/self.job).symlink_to(store.root,target_is_directory=True)
         with self.assertRaises(ArtifactError):
             store.save(self.job,"test.png",png(1),"image")
+
+    def test_ad_requires_ready_images_and_validates_download(self):
+        ad = "12345678-1234-1234-1234-123456789abc"
+        route = "/ads/"+ad+"/"+self.job
+        title = "شراع | رحلة بحرية | احجز الآن".encode()
+        self.assertEqual(self.call(route,title,False)[0],401)
+        self.assertEqual(self.call(route,title)[0],409)
+        with sqlite3.connect(agent.DB) as db:
+            db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,?,?)",(self.job,"boat","ready"))
+            db.execute("INSERT INTO images VALUES(?, 'ready', '{}')",(self.job,))
+        self.assertEqual(self.call(route,b"invalid")[0],400)
+        self.assertEqual(self.call(route,title)[0],202)
+        self.assertEqual(self.call("/follow/"+ad+"/"+self.job,title)[0],409)
+        url="/artifacts/"+ad+"/ad.mp4"
+        self.assertEqual(self.call(url)[0],404)
+        store=ArtifactStore(agent.DB+".files")
+        record=store.save(ad,"ad.mp4",b"sample"*20,"video")
+        with patch.object(agent.ad_service,"render",return_value=dict(video_sha256=record["sha256"],artifacts=[record])) as render:
+            self.assertTrue(agent.process())
+            self.assertEqual(self.call(route,title)[0],200)
+            self.assertFalse(agent.process())
+            render.assert_called_once()
+        self.assertEqual(self.call(url,owner=False)[0],401)
+        self.assertEqual(self.call(url),(200,b"sample"*20))
+        self.assertEqual(self.call("/artifacts/"+ad+"/images.zip")[0],404)
+        (store.root/ad/record["name"]).write_bytes(b"bad")
+        self.assertEqual(self.call(url)[0],404)
+
+    def test_local_ffmpeg(self):
+        import shutil
+        if not (agent.ad_service.FONT.exists() and shutil.which("ffmpeg") and shutil.which("ffprobe")):
+            self.skipTest("Requires the ad server's FFmpeg and Noto Arabic")
+        store = ArtifactStore(agent.DB+".files")
+        source = {"artifacts":[store.save(self.job,"test.png",png(i),"image") for i in (1,90,210)]}
+        key = "12345678-1234-1234-1234-123456789abc"
+        video = agent.ad_service.render(agent.DB,key,self.job,source,"شراع | رحلة بحرية | احجز الآن")
+        data = store.read(key,video["video_sha256"]+".mp4")
+        self.assertEqual(data[4:8],b"ftyp")

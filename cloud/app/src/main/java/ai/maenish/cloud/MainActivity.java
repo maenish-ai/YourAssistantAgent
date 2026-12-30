@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
     Spinner choices;
     private final java.util.ArrayList<String> targets = new java.util.ArrayList<>();
     android.app.AlertDialog confirmation;
-    Button table, images, download;
+    Button table, images, download, makeAd;
     byte[] pendingArchive;
     private String csv;
     Button projects, search, follow, send, retry, demo, sync;
@@ -81,6 +81,8 @@ public class MainActivity extends Activity {
             .setMessage("سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة.")
             .setNegativeButton("إلغاء",null)
             .setPositiveButton("إنشاء الصور",(d,w)->submit(false,false,true)).show());
+        makeAd = add(new Button(this), "إعلان من الصور • ٣٠ ثانية", 16, -1, 0xff00685c);
+        makeAd.setVisibility(View.GONE);
         download = add(new Button(this), "حفظ الصور الثلاث • ZIP", 16, -1, 0xff00685c);
         download.setVisibility(View.GONE);
         search = add(new Button(this), "بحث في ويكيبيديا العربية", 16, 0xff174943, 0xffd3eae6);
@@ -110,7 +112,7 @@ public class MainActivity extends Activity {
         follow.setOnClickListener(v -> submit(false, true));
         token.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
-            public void onTextChanged(CharSequence s,int start,int before,int count) { setFollow(false); download.setVisibility(View.GONE); }
+            public void onTextChanged(CharSequence s,int start,int before,int count) { setFollow(false); download.setVisibility(View.GONE); makeAd.setVisibility(View.GONE); }
             public void afterTextChanged(android.text.Editable s) {}
         });
         sync = add(new Button(this), "تحديث سجل الجهازين", 15, 0xff174943, 0xffd3eae6);
@@ -166,7 +168,7 @@ public class MainActivity extends Activity {
             pendingArchive = null;
             if (code != RESULT_OK || data == null || data.getData() == null) return;
             if (archive == null || !"content".equals(data.getData().getScheme())) {
-                status.setText("أعد تنزيل الصور للحفظ"); return;
+                status.setText("أعد تنزيل الملف للحفظ"); return;
             }
             work.execute(() -> {
                 try {
@@ -174,8 +176,8 @@ public class MainActivity extends Activity {
                         if (out == null) throw new IOException();
                         out.write(archive);
                     }
-                    runOnUiThread(() -> status.setText("تم حفظ الصور الثلاث"));
-                } catch (Exception e) { runOnUiThread(() -> status.setText("تعذّر حفظ الصور")); }
+                    runOnUiThread(() -> status.setText("تم حفظ الملف"));
+                } catch (Exception e) { runOnUiThread(() -> status.setText("تعذّر حفظ الملف")); }
             });
             return;
         }
@@ -231,15 +233,15 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("تعذّر فتح التخزين الآمن"); }
     }
-    private void saveImages(JSONObject job, String digest, int generation) {
+    private void saveImages(JSONObject job, String digest, int generation, boolean video) {
         if (!host.getText().toString().trim().equals(job.optString("host")) ||
                 !token.getText().toString().trim().equals(job.optString("token"))) return;
         download.setEnabled(false);
-        status.setText("جارٍ تنزيل الصور والتحقق منها…");
+        status.setText("جارٍ تنزيل الملف والتحقق منها…");
         work.execute(() -> {
             try {
                 String id = UUID.fromString(job.getString("id")).toString();
-                URL url = new URL(job.getString("host")+"/artifacts/"+id+"/images.zip");
+                URL url = new URL(job.getString("host")+"/artifacts/"+id+(video?"/ad.mp4":"/images.zip"));
                 HttpURLConnection c = (HttpURLConnection)url.openConnection();
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 try {
@@ -267,21 +269,24 @@ public class MainActivity extends Activity {
                     status.setText("اختر مكان الحفظ");
                     try {
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
-                            .putExtra(Intent.EXTRA_TITLE,"images.zip"),19);
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(video?"video/mp4":"application/zip")
+                            .putExtra(Intent.EXTRA_TITLE,video?"ad.mp4":"images.zip"),19);
                     } catch (RuntimeException e) { pendingArchive=null; status.setText("تعذّر فتح منتقي الملفات"); }
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (generation!=epoch) return;
                     download.setEnabled(true);
-                    status.setText("تعذّر تنزيل الصور أو التحقق منها");
+                    status.setText("تعذّر تنزيل الملف أو التحقق منها");
                 });
             }
         });
     }
     private void submit(boolean latest, boolean continuation) { submit(latest,continuation,false); }
     private void submit(boolean latest, boolean continuation, boolean createImages) {
+        submit(latest,continuation,createImages,null);
+    }
+    private void submit(boolean latest, boolean continuation, boolean createImages, String source) {
         String base = host.getText().toString().trim();
         String secret = token.getText().toString().trim();
         String text = prompt.getText().toString().trim();
@@ -296,6 +301,16 @@ public class MainActivity extends Activity {
         try {
             JSONObject job = new JSONObject().put("host",base).put("token",secret)
                     .put("id",UUID.randomUUID().toString()).put("prompt",text);
+            if (source!=null) {
+                String[] parts=text.split("[|]",-1);
+                boolean valid=parts.length==3;
+                for(String part:parts) valid &= part.trim().matches("[ء-غف-ْ٠-٩0-9 ،؟!.]{1,24}") && part.matches(".*[ء-غف-ي].*");
+                if(!valid) {
+                    status.setText("اكتب ثلاث عبارات عربية حتى ٢٤ حرفاً لكل منها مثل شراع | رحلة عند الشروق | راسلنا للحجز");
+                    return;
+                }
+                job.put("ad",true).put("parent",source);
+            }
             if (createImages) job.put("images",true);
             if (continuation) {
                 JSONObject prior = store.load();
@@ -344,7 +359,7 @@ public class MainActivity extends Activity {
     }
     private void busy(boolean active) {
         images.setEnabled(!active);
-        if (active) download.setVisibility(View.GONE);
+        if (active) { download.setVisibility(View.GONE); makeAd.setVisibility(View.GONE); }
         projects.setEnabled(!active);
         search.setEnabled(!active);
         if (active) { clearTable(); setFollow(false); }
@@ -389,12 +404,20 @@ public class MainActivity extends Activity {
                             status.setText("وصل الرد");
                             busy(false);
                             if ("ready".equals(response.optString("image_state"))) {
-                                String digest=response.getJSONObject("delivery").getString("archive_sha256");
+                                JSONObject delivery=response.getJSONObject("delivery");
+                                boolean video=delivery.has("video_sha256");
+                                String digest=delivery.getString(video?"video_sha256":"archive_sha256");
+                                download.setText(video?"حفظ الإعلان MP4":"حفظ الصور الثلاث ZIP");
+                                if(!video) {
+                                    String source=job.getString("id");
+                                    makeAd.setOnClickListener(v -> submit(false,false,false,source));
+                                    makeAd.setVisibility(View.VISIBLE);
+                                }
                                 if (!digest.matches("[a-f0-9]{64}")) throw new IOException();
-                                download.setOnClickListener(v -> saveImages(job,digest,generation));
+                                download.setOnClickListener(v -> saveImages(job,digest,generation,video));
                                 download.setEnabled(true);
                                 download.setVisibility(View.VISIBLE);
-                                status.setText("الصور جاهزة للحفظ");
+                                status.setText(video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل");
                             }
                         } else if (count < (response.has("image_state") ? 400 : 100)) {
                             status.setText("استلم الخادم طلبك…");
@@ -419,7 +442,8 @@ public class MainActivity extends Activity {
                 ? "/follow/" + job.getString("id") + "/" + job.getString("parent")
                 : "/jobs/" + job.getString("id");
         boolean publish = job.has("prompt") && job.optBoolean("images");
-        if (publish) path="/images/"+job.getString("id");
+        if (job.has("prompt") && job.optBoolean("ad")) path="/ads/"+job.getString("id")+"/"+job.getString("parent");
+        else if (publish) path="/images/"+job.getString("id");
         HttpURLConnection c = (HttpURLConnection) new URL(job.getString("host") + path).openConnection();
         try {
             c.setInstanceFollowRedirects(false);

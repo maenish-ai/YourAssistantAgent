@@ -437,7 +437,7 @@ public class MainActivity extends Activity {
     }
     private void fetch(JSONObject job, int generation, int count) {
         busy(true);
-        status.setText(job.has("prompt") ? "جارٍ الإرسال…" : "استلم الخادم طلبك…");
+        if (count==0) status.setText(job.has("prompt") ? "جارٍ الإرسال…" : "استلم الخادم طلبك…");
         work.execute(() -> {
             try {
                 JSONObject response = request(job);
@@ -468,7 +468,7 @@ public class MainActivity extends Activity {
                             busy(false);
                             fillChoices(job,response,history,generation);
                         } else if (count < (response.has("image_state") ? 400 : 100)) {
-                            status.setText("استلم الخادم طلبك…");
+                            status.setText(response.optString("progress_text","استلم الخادم طلبك…"));
                             timer.postDelayed(() -> fetch(job, generation, count + 1), 2000);
                         } else {
                             status.setText("ما زالت المهمة معلّقة. استعدها لاحقاً");

@@ -35,7 +35,7 @@ jobs:
         run: ./verify.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.2.0-preview.4-Windows
+          name: Cloud-0.2.0-preview.5-Windows
           path: windows/out/
   cleanup_runs:
     needs: windows

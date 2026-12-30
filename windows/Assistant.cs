@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.4")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.5")]
 
 class Delivery { public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -18,10 +18,11 @@ class Job {
     public string project_state { get; set; }
     public Delivery delivery;
     public string image_state { get; set; }
+    public string progress_text { get; set; }
     public string host, token, id, prompt, result, parent;
     public Job[] history;
     public string Display() {
-        return "أنت • " + prompt + "\nالمساعد • " + (result ?? "قيد التنفيذ…");
+        return "أنت • " + prompt + "\nالمساعد • " + (result ?? progress_text ?? "قيد التنفيذ…");
     }
 }
 
@@ -40,7 +41,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.4";
+    const string VersionLabel = "0.2.0-preview.5";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -394,7 +395,7 @@ class Assistant : Form {
                             SelectAttachment();
                             return;
                         }
-                        status.Text="استلم الخادم طلبك…";
+                        status.Text=reply.progress_text??"استلم الخادم طلبك…";
                     }
                 }
                 await Task.Delay(2000);

@@ -5,7 +5,6 @@ import image_service
 import ad_service
 import calculator
 from artifact_store import ArtifactError, ArtifactStore
-from provider_router import NoFreeProviderAvailable
 import json
 import os
 import re
@@ -67,7 +66,10 @@ def answer(prompt, history=None):
 
 def process():
     with sqlite3.connect(DB) as db:
-        row = db.execute("SELECT id,prompt,parent FROM jobs WHERE result IS NULL ORDER BY rowid LIMIT 1").fetchone()
+        row = db.execute("""SELECT j.id,j.prompt,j.parent FROM jobs j LEFT JOIN images i ON i.id=j.id
+                            WHERE j.result IS NULL AND (i.state IS NULL OR j.parent IS NOT NULL
+                            OR i.state='interrupted' OR ? >= ?) ORDER BY j.rowid LIMIT 1""",
+                         (image_service.time.time(),image_service.blocked_until(db))).fetchone()
         if not row:
             return False
         project = db.execute("SELECT state FROM projects WHERE id=?", (row[0],)).fetchone()
@@ -95,22 +97,29 @@ def process():
         image = db.execute("SELECT state FROM images WHERE id=?", (row[0],)).fetchone()
         if image:
             manifest = None
-            if image[0] == "queued":
+            reason = "interrupted"
+            if image[0] in ("queued","waiting"):
                 with sqlite3.connect(DB) as claim:
-                    if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state='queued'", (row[0],)).rowcount:
+                    if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state IN ('queued','waiting')", (row[0],)).rowcount:
                         return False
                 try:
                     if row[2]:
                         source = db.execute("SELECT manifest FROM images WHERE id=?", (row[2],)).fetchone()
                         manifest = json.dumps(ad_service.render(DB, row[0], row[2], json.loads(source[0]), row[1]))
                     else:
-                        manifest = json.dumps(image_service.generate(DB,row[0],row[1]))
-                except (NoFreeProviderAvailable, ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
+                        reason = "storage"
+                        delivery, reason = image_service.generate(DB,row[0],row[1])
+                        if reason == "waiting":
+                            db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
+                            return True
+                        if delivery:
+                            manifest = json.dumps(delivery)
+                except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
                     pass
             elif image[0] == "running":
                 return False
             state = "ready" if manifest else "failed"
-            result = "تم تجهيز ثلاث صور من Pollinations Classic" if manifest else "لم تكتمل الصور. لا توجد رسوم أو إعادة تلقائية."
+            result = "تم تجهيز ثلاث صور من Pollinations Classic" if manifest else image_service.failure_message(reason)
             if row[2]:
                 result = "إعلانك جاهز • ٣٠ ثانية" if manifest else "تعذّر تجهيز الإعلان. تحقق من الصور وFFmpeg والخط العربي على الخادم."
             db.execute("UPDATE images SET state=?,manifest=? WHERE id=?", (state,manifest,row[0]))
@@ -265,6 +274,14 @@ class Handler(BaseHTTPRequestHandler):
                     payload["delivery"] = json.loads(calc[1])
             if media:
                 payload["image_state"] = media[0]
+                if not row[3] and row[1] is None:
+                    stats = image_service.progress(db,row[2])
+                    payload["image_progress"] = stats
+                    payload["progress_text"] = f"تم التحقق من {stats['completed']} من 3 صور"
+                    if media[0]=="running":
+                        payload["progress_text"] += " • جارٍ التنفيذ"
+                    elif stats["retry_after"]:
+                        payload["progress_text"] += f" • الانتظار {stats['retry_after']} ثانية على الأقل"
                 if media[1]:
                     payload["delivery"] = json.loads(media[1])
             if latest:

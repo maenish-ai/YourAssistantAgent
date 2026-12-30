@@ -49,19 +49,30 @@ class ImageDelivery(unittest.TestCase):
         self.assertEqual(self.call("/jobs/"+self.job,b"boat")[0],409)
         with patch.object(image_service,"fetch",return_value=b"test") as fetch, \
                 patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]), \
-                patch.object(image_service.time,"sleep") as wait:
+                patch.object(image_service.time,"time",return_value=1000) as clock:
             self.assertTrue(agent.process())
-            self.assertEqual(wait.call_count,2)
+            self.assertFalse(agent.process())
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_progress"],
+                             dict(completed=1,total=3,retry_after=46))
+            self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],404)
+            agent.init()
+            other="/jobs/"+"a"*36
+            self.assertEqual(self.call(other,"قائمة ماء".encode())[0],202)
+            self.assertTrue(agent.process())
+            self.assertEqual(self.call(other)[0],200)
+            for second in (1046,1092):
+                clock.return_value=second
+                self.assertTrue(agent.process())
             self.assertEqual(fetch.call_count,3)
             self.assertEqual(self.call(request,b"boat",consent=True)[0],200)
             self.assertFalse(agent.process())
-        records = json.loads(self.call("/jobs/latest")[1])["delivery"]["artifacts"]
+        records = json.loads(self.call("/jobs/"+self.job)[1])["delivery"]["artifacts"]
         self.assertEqual(len(records),3)
         url = "/artifacts/"+self.job+"/images.zip"
         self.assertEqual(self.call(url,owner=False)[0],401)
         status,data = self.call(url)
         self.assertEqual(status,200)
-        self.assertEqual(hashlib.sha256(data).hexdigest(),json.loads(self.call("/jobs/latest")[1])["delivery"]["archive_sha256"])
+        self.assertEqual(hashlib.sha256(data).hexdigest(),json.loads(self.call("/jobs/"+self.job)[1])["delivery"]["archive_sha256"])
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual([archive.read(n) for n in archive.namelist()],[png(i) for i in (1,2,3)])
         for i,record in enumerate(records):
@@ -78,9 +89,13 @@ class ImageDelivery(unittest.TestCase):
         self.call("/images/"+self.job,b"boat",consent=True)
         errors = [urllib.error.HTTPError("",code,"",headers,None)
                   for code,headers in [(503,{"Retry-After":"60"}),(402,{})]]
-        with patch.object(image_service,"fetch",side_effect=errors) as fetch, patch.object(image_service.time,"sleep") as wait:
+        with patch.object(image_service,"fetch",side_effect=errors) as fetch, patch.object(image_service.time,"time",return_value=1000) as clock:
             agent.process()
-            wait.assert_any_call(60)
+            clock.return_value=1059
+            self.assertFalse(agent.process())
+            clock.return_value=1060
+            self.assertTrue(agent.process())
+            self.assertIn("الدفع",json.loads(self.call("/jobs/latest")[1])["result"])
             self.assertEqual(fetch.call_count,2)
         self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
 
@@ -195,3 +210,42 @@ class ImageDelivery(unittest.TestCase):
             self.assertEqual(status,200)
             self.assertEqual(turn["delivery"],{field:hashlib.sha256(data).hexdigest()})
         self.assertEqual(self.call("/artifacts/"+history[0]["id"]+"/ad.mp4")[0],404)
+
+    def test_quota_limits_survive_restart(self):
+        from email.utils import formatdate
+        url="/images/"+self.job
+        self.call(url,b"boat",consent=True)
+        error=urllib.error.HTTPError("",429,"secret",{"Retry-After":formatdate(1360,usegmt=True)},None)
+        with patch.object(image_service.time,"time",return_value=1000) as clock, patch.object(image_service,"fetch",side_effect=error) as fetch:
+            self.assertTrue(agent.process())
+            reply=json.loads(self.call("/jobs/latest")[1])
+            self.assertIn("حدّ الطلبات",reply["result"])
+            self.assertNotIn("secret",reply["result"])
+            self.assertEqual(self.call(url,b"boat",consent=True)[0],200)
+            agent.init()
+            self.call("/images/"+"b"*36,b"other",consent=True)
+            clock.return_value=1359
+            self.assertFalse(agent.process())
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_progress"]["retry_after"],1)
+            fetch.assert_called_once()
+
+    def test_temporary_error_limit(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        errors=[urllib.error.HTTPError("",503,"",{},None) for _ in range(3)]
+        with patch.object(image_service.time,"time") as clock, patch.object(image_service,"fetch",side_effect=errors) as fetch:
+            for t in [1000,1046,1092]:
+                clock.return_value=t
+                self.assertTrue(agent.process())
+            self.assertEqual(fetch.call_count,3)
+            self.assertFalse(agent.process())
+        self.assertIn("503",json.loads(self.call("/jobs/latest")[1])["result"])
+
+    def test_duplicate_stops_early(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        with patch.object(image_service.time,"time",return_value=1000) as clock, patch.object(image_service,"fetch",return_value=b"x"), patch.object(image_service,"decode",return_value=png(1)):
+            self.assertTrue(agent.process())
+            clock.return_value=1046
+            self.assertTrue(agent.process())
+            self.assertFalse(agent.process())
+        self.assertIn("مكررة",json.loads(self.call("/jobs/latest")[1])["result"])
+        self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],404)

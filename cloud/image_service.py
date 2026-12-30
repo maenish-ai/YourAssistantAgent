@@ -1,5 +1,6 @@
 """Only public, explicitly approved descriptions. Single worker per egress IP."""
 import hashlib
+import json
 import content_filter
 import scene_check
 import http.client
@@ -232,3 +233,45 @@ def generate(database, key, prompt, campaign=False):
     if topic:
         delivery["scene_subject"] = topic
     return delivery, "ready"
+
+
+def recover_campaign(database, key, visual, reason):
+    """Use only a complete matching standalone set from this owner's local history."""
+    if reason not in {"http_429", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
+        return None
+    topic = scene_check.subject(visual)
+    if not topic:
+        return None
+    with sqlite3.connect(database) as db:
+        row = db.execute('''SELECT j.id, i.manifest FROM jobs j JOIN images i ON i.id=j.id
+                            WHERE j.prompt=? AND j.parent IS NULL AND i.state='ready'
+                            AND j.rowid < (SELECT rowid FROM jobs WHERE id=?)
+                            ORDER BY j.rowid DESC LIMIT 1''', (visual,key)).fetchone()
+    if not row:
+        return None
+    parent, manifest = row
+    source = json.loads(manifest)
+    if (source.get("screened") != content_filter.POLICY or source.get("scene_subject") != topic
+            or source.get("provider") != CLASSIC.name or source.get("video_sha256")):
+        return None
+    names = [record["name"] for record in source["artifacts"]]
+    if len(names) != 3 or len(set(names)) != 3 or not all(n.endswith(".png") for n in names):
+        return None
+    store = ArtifactStore(database+".files")
+    if hashlib.sha256(bundle(store,parent,source["artifacts"])).hexdigest()!=source["archive_sha256"]:
+        return None
+    images = [store.read(parent,name) for name in names]
+    for data in images:
+        content_filter.check(data)
+        scene_check.check(data,topic)
+    records = [store.save(key,"image.png",data,"image") for data in images]
+    digest = hashlib.sha256(bundle(store,key,records)).hexdigest()
+    if digest != source["archive_sha256"]:
+        return None
+    with sqlite3.connect(database) as db:
+        db.execute("DELETE FROM image_parts WHERE id=?", (key,))
+        db.executemany("INSERT INTO image_parts VALUES(?,?,?)",
+                       [(key,index,name) for index,name in enumerate(names)])
+    return dict(screened=content_filter.POLICY, provider="local_history", cost=0,
+                artifacts=records, scene_subject=topic, archive_sha256=digest,
+                recovery=dict(source_job=parent, reason=reason))

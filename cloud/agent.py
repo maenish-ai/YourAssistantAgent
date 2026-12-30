@@ -100,6 +100,7 @@ def process():
         image = db.execute("SELECT state FROM images WHERE id=?", (row[0],)).fetchone()
         if image:
             manifest = None
+            recovery = None
             reason = "interrupted"
             if image[0] in ("queued","waiting"):
                 with sqlite3.connect(DB) as claim:
@@ -116,6 +117,10 @@ def process():
                         if reason == "waiting":
                             db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
                             return True
+                        if separator and not delivery:
+                            delivery = image_service.recover_campaign(DB,row[0],visual,reason)
+                            if delivery:
+                                recovery = delivery["recovery"]
                         if delivery:
                             manifest = json.dumps(delivery)
                             if separator:
@@ -123,6 +128,8 @@ def process():
                                 video = ad_service.render(DB,row[0],row[0],delivery,lines)
                                 video["scene_subject"] = scene_check.subject(visual)
                                 video["source_sha256"] = delivery["archive_sha256"]
+                                if recovery:
+                                    video["recovery"] = recovery
                                 manifest = json.dumps(video)
                                 reason = "campaign_ready"
                 except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
@@ -135,6 +142,8 @@ def process():
                 result = "اكتملت الصور وتعذّر تركيب الإعلان. احفظ الصور أو أعد تركيب الإعلان من السجل."
             if reason == "campaign_ready":
                 result = "إعلانك جاهز • ٣٠ ثانية من ثلاث صور مع نص عربي ومؤثر صوتي."
+            if recovery and manifest:
+                result += " تعذّر التوليد، فاستخدمنا ثلاث صور سابقة مطابقة من سجلّك."
             if row[2]:
                 result = "إعلانك جاهز • ٣٠ ثانية" if manifest else "تعذّر تجهيز الإعلان. تحقق من الصور وFFmpeg والخط العربي على الخادم."
             db.execute("UPDATE images SET state=?,manifest=? WHERE id=?", (state,manifest,row[0]))

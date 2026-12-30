@@ -6,7 +6,9 @@ import os
 from pathlib import Path
 
 MODEL_SHA256 = "0898a3facfdb27f0a041e57649b4989cfd094e4a0040d6ae75ed69917dfc7328"
+SUNSET = ("beach", "Ocean waves breaking on a sandy beach at sunset, no people, no text")
 TEMPLATES = {
+    "رحلة شاطئية": SUNSET,
     "رحلات بحرية": ("boat", "Watercolor painting of a red sailing boat on turquoise sea at sunrise with golden clouds"),
     "رحلة إلى المنارة": ("lighthouse", "Watercolor painting of a white lighthouse with a red roof on a rocky island at sunset, turquoise sea"),
     "مقهى": ("coffee", "A ceramic cup of coffee on a wooden cafe table in warm morning light, no people, no text"),
@@ -42,7 +44,7 @@ class Mismatch(ValueError):
 
 IMAGE_PLANS = {
     "البحر": ("beach", "Ocean waves breaking on a sandy beach, blue sea and clear sky, no people, no text"),
-    "البحر عند الغروب": ("beach", "Ocean waves breaking on a sandy beach at sunset, no people, no text"),
+    "البحر عند الغروب": SUNSET,
     "قارب شراعي": TEMPLATES["رحلات بحرية"],
     "منارة": TEMPLATES["رحلة إلى المنارة"],
     "فنجان قهوة": TEMPLATES["مقهى"],

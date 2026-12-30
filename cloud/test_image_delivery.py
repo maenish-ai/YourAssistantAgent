@@ -499,3 +499,51 @@ class ImageDelivery(unittest.TestCase):
                      "السعر ناقص ١٠","الطول ضرب العرض | x+y","الطول زائد <script>","السعر ناقص الخصم ثم الشحن",
                      "الطول ضرب "+("س"*29),"الطول ضرب العرض ضرب الارتفاع","الطول تقسيم"):
             self.assertEqual(agent.planner.propose("حاسبة تجريبية تساوي "+expr)[0],"clarify",expr)
+
+    def prepare_beach(self):
+        visual=agent.planner.propose("صور عن البحر عند الغروب")[1]
+        self.call("/images/"+self.job,visual.encode(),consent=True)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check"), \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",return_value=b"x"), \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]):
+            for second in (1000,1046,1092):
+                clock.return_value=second
+                self.assertTrue(agent.process())
+        return agent.planner.propose("فيديو إعلاني لرحلة شاطئية")[1]
+
+    def test_campaign_timeout_rechecks_exact_history(self):
+        spec=self.prepare_beach()
+        key="a"*36
+        self.call("/campaigns/"+key,spec.encode(),consent=True)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check") as check, \
+                patch.object(image_service,"fetch",side_effect=TimeoutError) as fetch, \
+                patch.object(agent.ad_service,"render",return_value=dict(screened=agent.content_filter.POLICY,video_sha256="b"*64)):
+            agent.content_filter.check.reset_mock()
+            self.assertTrue(agent.process())
+            fetch.assert_called_once()
+            self.assertEqual(check.call_count,3)
+            self.assertEqual(agent.content_filter.check.call_count,3)
+        agent.init()
+        reply=json.loads(self.call("/jobs/latest")[1])
+        self.assertIn("سابقة",reply["result"])
+        self.assertEqual(reply["delivery"]["recovery"],dict(source_job=self.job,reason="timeout"))
+        self.assertEqual(self.call("/artifacts/"+key+"/images.zip"),self.call("/artifacts/"+self.job+"/images.zip"))
+
+    def test_no_reuse_on_mismatch_unsafe_or_standalone(self):
+        spec=self.prepare_beach()
+        visual=spec.splitlines()[0]
+        with patch.object(agent.scene_check,"session"),patch.object(agent.ad_service,"render") as render, \
+                patch.object(image_service,"generate",return_value=(None,"timeout")) as generate:
+            cases=[("images",visual,"timeout"),("campaigns",spec,"unsafe"),("campaigns",spec,"http_402"),
+                   ("campaigns",agent.planner.propose("فيديو إعلاني لمقهى")[1],"network"),
+                   ("campaigns",spec,"http_429")]
+            for i,(route,body,reason) in enumerate(cases):
+                generate.return_value=(None,reason)
+                key=str(i)*36
+                self.call("/"+route+"/"+key,body.encode(),consent=True)
+                with patch.object(agent.scene_check,"check",side_effect=agent.scene_check.Mismatch()) as check:
+                    self.assertTrue(agent.process())
+                    self.assertEqual(check.call_count,int(reason=="http_429"))
+                self.assertEqual(self.call("/artifacts/"+key+"/images.zip")[0],404)
+            render.assert_not_called()

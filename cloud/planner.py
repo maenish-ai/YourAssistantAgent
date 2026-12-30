@@ -13,6 +13,33 @@ CALCULATORS = {
 PREFIX = re.compile(r"^(?:(?:بدي|أريد|اريد|ممكن|لو سمحت|أنشئ|انشئ|اعمل|إعمل|اعملي|اعمللي|صمم|صمّم|سوي|سويلي|سوّي|لي|مشروع|برنامج|تطبيق) +){0,8}")
 
 
+OPERATIONS = {
+    "زائد": "x+y", "ناقص": "x-y", "ضرب": "x*y", "في": "x*y",
+    "تقسيم": "x/y", "مقسوم على": "x/y", "مقسومة على": "x/y",
+}
+SEPARATOR = re.compile(r" (تساوي|يساوي|من|=) ")
+OPERATOR = re.compile(r" (" + "|".join(OPERATIONS) + r") ")
+
+
+def custom_calculator(name):
+    # Only emit a fixed expression. Never translate a free-form suffix into code.
+    parts = SEPARATOR.split(name)
+    if len(parts) != 3:
+        return None
+    title, _, formula = parts
+    terms = OPERATOR.split(formula)
+    if len(terms) != 3:
+        return None
+    first, operation, second = terms
+    labels = ("حاسبة " + title, first, second)
+    if first == second or any(not re.fullmatch(r"[ء-غف-ي ]{1,28}", label) for label in labels):
+        return None
+    if any(set(label.split()) & {"ثم","بعد","قبل","و","أو","او","بالمئة","بالمائة","نسبة","ناقص","زائد","ضرب","تقسيم","مقسوم","مقسومة"}
+           for label in (first, second)):
+        return None
+    return " | ".join((*labels, OPERATIONS[operation]))
+
+
 def propose(text):
     if len(text)>400 or not text.isprintable():
         return None
@@ -22,10 +49,10 @@ def propose(text):
     match = re.fullmatch(r"حاسبة (.+)", request)
     if match:
         name = match[1]
-        spec = CALCULATORS.get(name) or CALCULATORS.get("ال"+name)
+        spec = CALCULATORS.get(name) or CALCULATORS.get("ال"+name) or custom_calculator(name)
         if spec:
             return "calculator", spec
-        return "clarify", "أي حاسبة تريد؟ أدعم الخصم ومساحة المستطيل ومحيطه والسعر مع الضريبة ومتوسط عددين."
+        return "clarify", "ما اسم الحاسبة وكيف أحسب النتيجة؟ مثال «حاسبة الربح تساوي سعر البيع ناقص سعر الشراء». استخدم مدخلين وعملية واحدة من زائد وناقص وضرب وتقسيم."
     if request.startswith("صورة "):
         return "images", request[5:]
     match = re.fullmatch(r"(?:(?:3|٣|ثلاث|ثلاثة) )?صور (?:مختلفة )?(?:عن |لـ |ل )?(.+)",request)

@@ -482,3 +482,20 @@ class ImageDelivery(unittest.TestCase):
             self.assertEqual(fetch.call_count,3)
             self.assertEqual(check.call_count,6)
             self.assertEqual(json.loads(self.call("/jobs/latest")[1])["delivery"]["scene_subject"],"beach")
+
+    def test_arabic_custom_project_review(self):
+        for verb,formula in [("زائد","x+y"),("ناقص","x-y"),("ضرب","x*y"),("تقسيم","x/y"),
+                             ("مقسومة على","x/y"),("في","x*y")]:
+            text="اعملي مشروع حاسبة النتيجة تساوي العدد الأول "+verb+" العدد الثاني"
+            code,data=self.call("/jobs/"+self.job,text.encode(),plan=True)
+            plan=json.loads(data)
+            self.assertEqual((code,plan["action"]),(200,"calculator"))
+            self.assertEqual(plan["result"],"حاسبة النتيجة | العدد الأول | العدد الثاني | "+formula)
+        self.assertFalse(agent.process())
+        self.assertEqual(self.call("/jobs/"+self.job)[0],404)
+
+    def test_custom_project_ambiguous_or_unsafe(self):
+        for expr in ("السعر ناقص الخصم زائد الشحن","السعر ناقص السعر","السعر ضرب نسبة الخصم",
+                     "السعر ناقص ١٠","الطول ضرب العرض | x+y","الطول زائد <script>","السعر ناقص الخصم ثم الشحن",
+                     "الطول ضرب "+("س"*29),"الطول ضرب العرض ضرب الارتفاع","الطول تقسيم"):
+            self.assertEqual(agent.planner.propose("حاسبة تجريبية تساوي "+expr)[0],"clarify",expr)

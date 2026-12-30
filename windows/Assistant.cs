@@ -288,12 +288,19 @@ class Assistant : Form {
     Job Read() {
         return json.Deserialize<Job>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)));
     }
+#if CI_TEST
+    DialogResult? simulatedChoice;
+#endif
     async Task DownloadImages(Job job) {
         if(job==null || job.host!=host.Text.Trim().TrimEnd('/') || job.token!=token.Text.Trim()) return;
         bool video=job.delivery.video_sha256!=null;
         bool originals=false;
         if(video && Regex.IsMatch(job.delivery.source_sha256??"",@"^[a-f0-9]{64}\z")) {
-            var choice=MessageBox.Show(this,"نعم لحفظ الإعلان MP4\nلا لحفظ الصور الثلاث ZIP","اختيار الملف",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
+            var choice=
+#if CI_TEST
+                simulatedChoice ??
+#endif
+                MessageBox.Show(this,"نعم لحفظ الإعلان MP4\nلا لحفظ الصور الثلاث ZIP","اختيار الملف",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
             if(choice!=DialogResult.Yes && choice!=DialogResult.No) return;
             originals=choice==DialogResult.No;
             video=!originals;
@@ -509,9 +516,16 @@ class Assistant : Form {
                                 var delivery=app.ready.delivery;
                                 if((n==3 && delivery.project_sha256==null) || (n==2 && delivery.archive_sha256==null)
                                    || (n==1 && delivery.video_sha256==null)) break;
+                                if(n==1) {
+                                    if(delivery.source_sha256==null) break;
+                                    app.simulatedChoice=DialogResult.Yes;
+                                }
                                 await app.DownloadImages(app.ready);
                                 if(app.status.Text!=(n==1?"MP4 verified":"ZIP verified")) break;
                                 if(n==1) {
+                                    app.simulatedChoice=DialogResult.No;
+                                    await app.DownloadImages(app.ready);
+                                    if(app.status.Text!="ZIP verified" || !app.download.Enabled) break;
                                     app.choices.SelectedIndex=0;
                                     if(!app.download.Enabled && app.ready==null) exit=0;
                                 }

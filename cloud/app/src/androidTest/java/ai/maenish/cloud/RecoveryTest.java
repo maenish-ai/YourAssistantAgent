@@ -198,8 +198,10 @@ public class RecoveryTest {
             };
             inst.addMonitor(picker);
             try {
-                for(int n=3;n>=1;n--) {
-                    final int position=n;
+                for(int n=3;n>=0;n--) {
+                    final int position=Math.max(1,n);
+                    final int option=1-n;
+                    if (n==0) names[1]="images.zip";
                     app.onActivity(a -> { current[0]=a; a.choices.setSelection(position); });
                     inst.waitForIdleSync();
                     Thread.sleep(400);
@@ -207,9 +209,15 @@ public class RecoveryTest {
                         assertTrue(a.download.isShown());
                         assertEquals(position==2,a.makeAd.isShown());
                         a.download.performClick();
+                        if (position==1) {
+                            assertTrue(a.confirmation.isShowing());
+                            android.widget.ListView list=a.confirmation.getListView();
+                            assertEquals(2,list.getCount());
+                            assertTrue(list.performItemClick(null,option,list.getItemIdAtPosition(option)));
+                        }
                     });
                     byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
-                    assertNotNull("Expected "+names[n]+" at the save dialog",bytes);
+                    assertNotNull("Expected "+names[position]+" at the save dialog",bytes);
                     if(n==1) {
                         assertEquals("ftyp",new String(bytes,4,4,java.nio.charset.StandardCharsets.US_ASCII));
                     } else {
@@ -221,7 +229,7 @@ public class RecoveryTest {
                                     String page=new String(zip.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
                                     assertTrue(page.contains("حاسبة المساحة"));
                                     matched++;
-                                } else if(n==2 && entry.getName().endsWith(".png")) matched++;
+                                } else if((n==2 || n==0) && entry.getName().endsWith(".png")) matched++;
                             }
                             assertEquals(n==3?1:3,matched);
                         }

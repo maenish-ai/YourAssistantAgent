@@ -29,6 +29,8 @@ def add_media(db, store):
     images, video, newest = (str(uuid.uuid4()) for _ in range(3))
     records = [store.save(images, "sample.png", png(i), "image") for i in (1, 110, 240)]
     archive = hashlib.sha256(bundle(store, images, records)).hexdigest()
+    sources = [store.save(video, "source.png", png(i), "image") for i in (11, 80, 175)]
+    source_digest = hashlib.sha256(bundle(store, video, sources)).hexdigest()
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/"sample.mp4"
         subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi",
@@ -37,10 +39,13 @@ def add_media(db, store):
         item = store.save(video, "sample.mp4", path.read_bytes(), "video")
     for key, parent, title, delivery in [
         (images, None, "CI images", dict(artifacts=records, archive_sha256=archive)),
-        (video, images, "CI video", dict(artifacts=[item], video_sha256=item["sha256"]))]:
+        (video, None, "CI video", dict(artifacts=[item], video_sha256=item["sha256"],
+                                      scene_subject="synthetic", source_sha256=source_digest))]:
         delivery["screened"] = content_filter.POLICY  # synthetic CI-only media
         db.execute("INSERT INTO jobs(id,parent,prompt,result) VALUES(?,?,?,?)",(key,parent,title,"ready"))
         db.execute("INSERT INTO images VALUES(?,'ready',?)",(key,json.dumps(delivery)))
+    db.executemany("INSERT INTO image_parts VALUES(?,?,?)",
+                   [(video, i, source["name"]) for i, source in enumerate(sources)])
     db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,'newer','CI text')",(newest,))
 
 

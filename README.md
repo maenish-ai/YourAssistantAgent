@@ -14,11 +14,11 @@
 
 بصمات SHA-256 بعد فك الضغط
 
-- Setup `aa8aff186c39702634b27dd028914d690049c6e822c6a855dfa194f5d3e8ceb0`
-- APK `4c67ca7bbc85c67f2d0d023c42e1603e43f71f96f6970066cfe2f845ddc451ab`
+- Setup `fdaaece1f892b2f6d29b9b711988cf1867eb65b5b346f665c72f57f5258cbc98`
+- APK `bf30c9e30e18076b1ed5cf2f88d0524c2d1189296e41c8ee56f1a474e5133bbf`
 
-- [مثبّت ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52687097466/artifacts/18214557734) غير موقّع. فك الضغط وشغّل Setup على Windows بحسابك العادي.
-- [تطبيق أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52687097504/artifacts/18214012618) بتوقيع تجريبي. فك الضغط لملف APK. لم يُختبر التحديث فوق نسخة سابقة بمفتاح مختلف.
+- [مثبّت ويندوز](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52724455732/artifacts/18229162499) غير موقّع. فك الضغط وشغّل Setup على Windows بحسابك العادي.
+- [تطبيق أندرويد](https://github.com/maenish-ai/YourAssistantAgent/actions/runs/52724455779/artifacts/18229768965) بتوقيع تجريبي. فك الضغط لملف APK. لم يُختبر التحديث فوق نسخة سابقة بمفتاح مختلف.
 
 الروابط من GitHub Actions مؤقتة وقد تتطلب تسجيل الدخول. جرّب زر القائمة المحلية بلا مفتاح. مثال «خبز، حليب، تفاح» ينتج قائمة فقط. للمحادثة أدخل عنوان خادم HTTPS الخاص ومفتاحه على الجهازين. بعد إرسال رسالة من أحدهما، اضغط «تحديث سجل الجهازين» على الآخر. يعرض آخر عشر مهام ضمن حد حجم الرد. يعمل هذا مع خادم 0.2.0-preview.3 لمالك واحد. لا توجد استضافة مرفقة أو مزامنة تلقائية للمحادثة بأكملها.
 

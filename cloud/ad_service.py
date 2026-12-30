@@ -1,5 +1,6 @@
 """Compose an owner's existing three images offline. Never interpolate user text into filters."""
 import json
+import content_filter
 import os
 from pathlib import Path
 import re
@@ -24,6 +25,7 @@ def render(database, key, parent, source, prompt):
     store = ArtifactStore(database+".files")
     if not FONT.is_file() or len(source["artifacts"]) != 3:
         raise ValueError("Missing Arabic font or source images")
+    content_filter.verify_source(store,parent,source)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
 
@@ -60,4 +62,4 @@ def render(database, key, parent, source, prompt):
             raise ValueError("Invalid ad")
         run("ffmpeg", "-v", "error", "-xerror", "-i", "ad.mp4", "-f", "null", "-")
         record = store.save(key, "ad.mp4", (root/"ad.mp4").read_bytes(), "video")
-        return dict(provider="FFmpeg", cost=0, artifacts=[record], video_sha256=record["sha256"])
+        return dict(screened=content_filter.POLICY, provider="FFmpeg", cost=0, artifacts=[record], video_sha256=record["sha256"])

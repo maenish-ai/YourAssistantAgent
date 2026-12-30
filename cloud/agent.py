@@ -4,6 +4,7 @@ import hashlib
 import image_service
 import ad_service
 import calculator
+import content_filter
 import planner
 from artifact_store import ArtifactError, ArtifactStore
 import json
@@ -200,6 +201,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 store = ArtifactStore(DB+".files")
                 manifest = json.loads(record[0])
+                if table == "images":
+                    content_filter.verify_source(store, download[1], manifest)
                 archive = download[2] == "images.zip"
                 if download[2] == "project.zip":
                     data = store.read(download[1],manifest["project_sha256"]+".zip")
@@ -213,6 +216,8 @@ class Handler(BaseHTTPRequestHandler):
                     data = store.read(download[1],download[2])
                 else:
                     return self.send_error(404)
+            except (content_filter.Unavailable,content_filter.Rejected):
+                return self.send_error(403)
             except (ArtifactError,OSError):
                 return self.send_error(404)
             self.send_response(200)

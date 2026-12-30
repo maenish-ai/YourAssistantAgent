@@ -8,6 +8,7 @@ import sys
 import uuid
 
 import agent
+import content_filter
 from artifact_store import ArtifactStore
 
 SPECS = {
@@ -37,6 +38,7 @@ def add_media(db, store):
     for key, parent, title, delivery in [
         (images, None, "CI images", dict(artifacts=records, archive_sha256=archive)),
         (video, images, "CI video", dict(artifacts=[item], video_sha256=item["sha256"]))]:
+        delivery["screened"] = content_filter.POLICY  # synthetic CI-only media
         db.execute("INSERT INTO jobs(id,parent,prompt,result) VALUES(?,?,?,?)",(key,parent,title,"ready"))
         db.execute("INSERT INTO images VALUES(?,'ready',?)",(key,json.dumps(delivery)))
     db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,'newer','CI text')",(newest,))

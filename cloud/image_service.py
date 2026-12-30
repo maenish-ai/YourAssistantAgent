@@ -1,5 +1,6 @@
 """Only public, explicitly approved descriptions. Single worker per egress IP."""
 import hashlib
+import content_filter
 import http.client
 import io
 import zipfile
@@ -95,6 +96,8 @@ def retry_seconds(header):
 
 
 FAILURES = {
+    "filter_unavailable": "تعذّر فحص المحتوى. تحقق من نموذج CONTENT_MODEL واعتماداته على الخادم.",
+    "unsafe": "حُجبت النتيجة لأن فحص المحتوى لم يؤكد سلامتها. لم يُسلّم أي ملف.",
     "interrupted": "توقف الخادم أثناء التنفيذ. لم نكرر طلباً قد يكون وصل إلى الخدمة.",
     "http_402": "طلبت الخدمة الدفع. توقفنا دون دفع.",
     "http_429": "بلغت الخدمة حدّ الطلبات. انتظر قبل إرسال طلب جديد.",
@@ -122,6 +125,10 @@ def generate(database, key, prompt):
     """One provider request per turn. Only committed waiting states are resumable."""
     if not ProviderRouter([CLASSIC]).candidates("image"):
         return None, "unavailable"
+    try:
+        content_filter.session()
+    except content_filter.Unavailable:
+        return None, "filter_unavailable"
     store = ArtifactStore(database+".files")
     with sqlite3.connect(database) as db:
         names = [r[0] for r in db.execute("SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
@@ -130,7 +137,12 @@ def generate(database, key, prompt):
         if attempt >= 3 or index >= 3:
             return None, "interrupted"
         for name in names:
-            store.read(key,name)
+            try:
+                content_filter.check(store.read(key,name))
+            except content_filter.Unavailable:
+                return None, "filter_unavailable"
+            except content_filter.Rejected:
+                return None, "unsafe"
         slot = index + attempt*3
         db.execute("INSERT INTO image_attempts VALUES(?,?,?,?)", (key,slot,time.time(),"started"))
 
@@ -146,9 +158,14 @@ def generate(database, key, prompt):
             elif hashlib.sha256(data).hexdigest()+".png" in names:
                 outcome = "duplicate"
             else:
+                content_filter.check(data)
                 outcome = "storage"
                 record = store.save(key, "image.png", data, "image")
                 outcome = "decoded"
+        except content_filter.Rejected:
+            outcome = "unsafe"
+        except content_filter.Unavailable:
+            outcome = "filter_unavailable"
         except (FileNotFoundError, subprocess.TimeoutExpired):
             outcome = "decoder"
         except subprocess.CalledProcessError:
@@ -181,4 +198,4 @@ def generate(database, key, prompt):
     records = [dict(job_id=key, name=name, sha256=name[:-4], kind="image",
                     bytes=len(store.read(key,name))) for name in names]
     digest = hashlib.sha256(bundle(store,key,records)).hexdigest()
-    return dict(provider=CLASSIC.name, cost=0, artifacts=records, archive_sha256=digest), "ready"
+    return dict(screened=content_filter.POLICY, provider=CLASSIC.name, cost=0, artifacts=records, archive_sha256=digest), "ready"

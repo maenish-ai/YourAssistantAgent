@@ -39,5 +39,10 @@ def propose(text):
             return "clarify", "اكتب موضوعاً عربياً قصيراً، مثلاً اعملي فيديو إعلاني لمقهى على البحر. المدة المتاحة ٣٠ ثانية."
         lines = subject+" | اكتشف التفاصيل | تواصل معنا اليوم"
         captions(lines)
-        return "campaign", subject+"، تصوير إعلاني، ضوء طبيعي، بدون كتابة\n"+lines
+        visual = {
+            "رحلات بحرية": "A white sailing yacht on turquoise sea at sunset, scenic travel photography, wide shot, no people, no text",
+            "مقهى": "A ceramic cup of coffee on a wooden cafe table in warm morning light, no people, no text",
+            "مقهى على البحر": "A cup of coffee on a cafe terrace overlooking the sea, morning sunlight, no people, no text",
+        }.get(subject, subject+"، تصوير إعلاني، ضوء طبيعي، بدون كتابة")
+        return "campaign", visual+"\n"+lines
     return None

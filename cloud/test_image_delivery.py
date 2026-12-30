@@ -23,6 +23,10 @@ class ImageDelivery(unittest.TestCase):
         config = patch.multiple(agent, DB=temporary.name+"/jobs.sqlite", TOKEN="owner")
         config.start()
         self.addCleanup(config.stop)
+        for name in ("session","check"):
+            gate = patch.object(agent.content_filter,name)
+            gate.start()
+            self.addCleanup(gate.stop)
         agent.init()
         server = agent.ThreadingHTTPServer(("127.0.0.1", 0),agent.Handler)
         self.port = server.server_port
@@ -133,7 +137,7 @@ class ImageDelivery(unittest.TestCase):
         self.assertEqual(self.call(url)[0],404)
         store=ArtifactStore(agent.DB+".files")
         record=store.save(ad,"ad.mp4",b"sample"*20,"video")
-        with patch.object(agent.ad_service,"render",return_value=dict(video_sha256=record["sha256"],artifacts=[record])) as render:
+        with patch.object(agent.ad_service,"render",return_value=dict(screened=agent.content_filter.POLICY,video_sha256=record["sha256"],artifacts=[record])) as render:
             self.assertTrue(agent.process())
             self.assertEqual(self.call(route,title)[0],200)
             self.assertFalse(agent.process())
@@ -291,3 +295,30 @@ class ImageDelivery(unittest.TestCase):
         self.assertIn("تعذّر",result["result"])
         self.assertIn("archive_sha256",result["delivery"])
         self.assertNotIn("video_sha256",result["delivery"])
+
+    def test_missing_filter_prevents_external_request(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        agent.content_filter.session.side_effect=agent.content_filter.Unavailable()
+        with patch.object(image_service,"fetch") as fetch:
+            self.assertTrue(agent.process())
+            fetch.assert_not_called()
+        reply=json.loads(self.call("/jobs/latest")[1])
+        self.assertIn("CONTENT_MODEL",reply["result"])
+        self.assertNotIn("delivery",reply)
+
+    def test_rejection_prevents_storage_and_rendering(self):
+        self.call("/campaigns/"+self.job,"بحر\nرحلة | مغامرة | احجز الآن".encode(),consent=True)
+        agent.content_filter.check.side_effect=agent.content_filter.Rejected()
+        with patch.object(image_service,"fetch",return_value=b"x"), patch.object(image_service,"decode",return_value=png(1)), patch.object(agent.ad_service,"render") as render:
+            self.assertTrue(agent.process())
+            render.assert_not_called()
+        self.assertFalse(list(Path(agent.DB+".files").rglob("*.png")))
+        self.assertIn("حُجبت",json.loads(self.call("/jobs/latest")[1])["result"])
+        self.assertEqual(self.call("/artifacts/"+self.job+"/ad.mp4")[0],404)
+
+    def test_legacy_video_cannot_skip_screening(self):
+        store=ArtifactStore(agent.DB+".files")
+        item=store.save(self.job,"ad.mp4",b"old","video")
+        with sqlite3.connect(agent.DB) as db:
+            db.execute("INSERT INTO images VALUES(?, 'ready', ?)",(self.job,json.dumps(dict(video_sha256=item["sha256"],artifacts=[item]))))
+        self.assertEqual(self.call("/artifacts/"+self.job+"/ad.mp4")[0],403)

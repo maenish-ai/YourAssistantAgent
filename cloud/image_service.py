@@ -82,7 +82,7 @@ def long_quota_pause(db, now):
     if not limit or limit[0] <= now + 120:
         return False
     last = db.execute("SELECT outcome FROM image_attempts ORDER BY started DESC, rowid DESC LIMIT 1").fetchone()
-    return bool(last and last[0] == "http_429")
+    return bool(last and last[0] in ("http_429", "classic_quota_402"))
 
 
 def progress(db, key):
@@ -113,6 +113,7 @@ FAILURES = {
     "filter_unavailable": "تعذّر فحص المحتوى. تحقق من نموذج CONTENT_MODEL واعتماداته على الخادم.",
     "unsafe": "حُجبت النتيجة لأن فحص المحتوى لم يؤكد سلامتها. لم يُسلّم أي ملف.",
     "interrupted": "توقف الخادم أثناء التنفيذ. لم نكرر طلباً قد يكون وصل إلى الخدمة.",
+    "classic_quota_402": "بلغت الخدمة حدّ الطلبات المجانية (402). انتظر قبل إرسال طلب جديد. لم يتم الدفع.",
     "http_402": "طلبت الخدمة الدفع. توقفنا دون دفع.",
     "http_429": "بلغت الخدمة حدّ الطلبات. انتظر قبل إرسال طلب جديد.",
     "http_403": "رفضت الخدمة الوصول. لم نحاول تجاوز الرفض.",
@@ -187,7 +188,7 @@ def generate(database, key, prompt, campaign=False):
                 return None, "filter_unavailable"
             except content_filter.Rejected:
                 return None, "unsafe"
-        quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome='http_429' LIMIT 1",
+        quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome IN ('http_429','classic_quota_402') LIMIT 1",
                                 (key,)).fetchone()
         slot = index + attempt*3
         db.execute("INSERT INTO image_attempts VALUES(?,?,?,?)", (key,slot,time.time(),"started"))
@@ -231,7 +232,11 @@ def generate(database, key, prompt, campaign=False):
         outcome = "http_" + str(error.code)
         delay = retry_seconds(error.headers.get("Retry-After") if error.headers else None)
         retry = error.code in (502,503,504) and attempt<2 and delay is not None and delay<=120
-        if error.code == 429:
+        # Classic documents 402 + Retry-After as a wait for the next free slot.
+        # Only repeat the same unauthenticated request, never a payment challenge.
+        if error.code == 402 and delay is not None and delay > 0:
+            outcome = "classic_quota_402"
+        if outcome in ("http_429", "classic_quota_402"):
             # Only one provider-directed pause per approved job, even after a restart.
             retry = not quota_seen and attempt < 2 and delay is not None and 0 < delay <= 120
         error.close()
@@ -264,7 +269,7 @@ def generate(database, key, prompt, campaign=False):
 
 def recover_campaign(database, key, visual, reason):
     """Use only a complete matching standalone set from this owner's local history."""
-    if reason not in {"quota_pause", "http_429", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
+    if reason not in {"quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
         return None
     topic = scene_check.subject(visual)
     if not topic:

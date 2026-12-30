@@ -356,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif stats["retry_after"]:
                         last = db.execute("SELECT outcome FROM image_attempts WHERE id=? ORDER BY started DESC LIMIT 1",
                                           (row[2],)).fetchone()
-                        if last and last[0] == "http_429":
+                        if last and last[0] in ("http_429", "classic_quota_402"):
                             payload["progress_text"] += " • مهلة حدّ الطلبات"
                         payload["progress_text"] += f" • الانتظار {stats['retry_after']} ثانية على الأقل"
                 if media[1]:

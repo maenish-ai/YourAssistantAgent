@@ -623,3 +623,34 @@ class ImageDelivery(unittest.TestCase):
         for data in (b"",b"x"*3071,None):
             with self.assertRaises(agent.content_filter.Unavailable):
                 image_service.distinct_preview(data,[])
+
+    def test_classic_free_slot_preserved_across_restart(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        limits=[urllib.error.HTTPError("",code,"",{"Retry-After":"65"},None) for code in (402,429)]
+        with patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",side_effect=limits) as fetch:
+            self.assertTrue(agent.process())
+            agent.init()
+            reply=json.loads(self.call("/jobs/latest")[1])
+            self.assertIn("حدّ الطلبات",reply["progress_text"])
+            self.assertEqual(reply["image_progress"]["retry_after"],65)
+            clock.return_value=1064
+            self.assertFalse(agent.process())
+            clock.return_value=1065
+            self.assertTrue(agent.process())
+            self.assertEqual(fetch.call_args_list[0],fetch.call_args_list[1])
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
+            clock.return_value=1200
+            self.assertFalse(agent.process())
+            self.assertEqual(fetch.call_count,2)
+
+    def test_classic_payment_without_positive_delay_never_retried(self):
+        for index,value in enumerate(("0","bad","-1")):
+            key=str(index)*36
+            self.call("/images/"+key,b"boat",consent=True)
+            error=urllib.error.HTTPError("",402,"",{"Retry-After":value},None)
+            with patch.object(image_service.time,"time",return_value=1000+index*100), \
+                    patch.object(image_service,"fetch",side_effect=error) as fetch:
+                self.assertTrue(agent.process())
+                self.assertIn("الدفع",json.loads(self.call("/jobs/latest")[1])["result"])
+                fetch.assert_called_once()

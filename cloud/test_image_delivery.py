@@ -30,8 +30,10 @@ class ImageDelivery(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
 
-    def call(self, path, body=None, owner=True, consent=False):
+    def call(self, path, body=None, owner=True, consent=False, plan=False):
         headers = {"Authorization":"Bearer owner" if owner else "Bearer wrong"}
+        if plan:
+            headers["X-Plan"]="arabic-v1"
         if consent:
             headers["X-Public-Consent"] = image_service.CONSENT
         conn = http.client.HTTPConnection("127.0.0.1",self.port,timeout=5)
@@ -249,3 +251,43 @@ class ImageDelivery(unittest.TestCase):
             self.assertFalse(agent.process())
         self.assertIn("مكررة",json.loads(self.call("/jobs/latest")[1])["result"])
         self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],404)
+
+    def test_campaign_requires_review_and_separates_captions(self):
+        route="/jobs/"+self.job
+        text="اعملي فيديو إعلاني لرحلات بحرية".encode()
+        code,data=self.call(route,text,plan=True)
+        proposal=json.loads(data)
+        self.assertEqual((code,proposal["action"]),(200,"campaign"))
+        self.assertFalse(agent.process())
+        self.assertEqual(self.call(route)[0],404)
+        path="/campaigns/"+self.job
+        spec=proposal["result"].encode()
+        self.assertEqual(self.call(path,spec)[0],403)
+        self.assertEqual(self.call(path,b"missing",consent=True)[0],400)
+        self.assertEqual(self.call(path,spec,consent=True)[0],202)
+        visual,lines=proposal["result"].split("\n")
+        with patch.object(image_service,"generate",return_value=({"archive_sha256":"a"*64},"ready")) as gen, patch.object(agent.ad_service,"render",return_value={"video_sha256":"b"*64}) as render:
+            self.assertTrue(agent.process())
+            gen.assert_called_once_with(agent.DB,self.job,visual)
+            self.assertEqual(render.call_args.args[-1],lines)
+            self.assertFalse(agent.process())
+        self.assertEqual(json.loads(self.call(route)[1])["delivery"]["video_sha256"],"b"*64)
+
+    def test_arabic_review_no_execution(self):
+        for text,action in [("بدي حاسبة خصم","calculator"),("حاسبة الرواتب","clarify"),
+                            ("اعملي ٣ صور مختلفة عن البحر","images"),("صور ليل","images"),
+                            ("فيديو إعلاني","clarify")]:
+            code,data=self.call("/jobs/"+self.job,text.encode(),plan=True)
+            self.assertEqual((code,json.loads(data)["action"]),(200,action))
+        self.assertFalse(agent.process())
+        self.assertIsNone(agent.planner.propose("كيف أصمم فيديو إعلاني؟"))
+        self.assertEqual(self.call("/jobs/"+self.job,"بدي حاسبة خصم".encode())[0],202)
+
+    def test_campaign_video_failure_preserves_images(self):
+        self.call("/campaigns/"+self.job,"بحر\nرحلة | مغامرة | احجز الآن".encode(),consent=True)
+        with patch.object(image_service,"generate",return_value=({"archive_sha256":"a"*64},"ready")), patch.object(agent.ad_service,"render",side_effect=OSError):
+            agent.process()
+        result=json.loads(self.call("/jobs/latest")[1])
+        self.assertIn("تعذّر",result["result"])
+        self.assertIn("archive_sha256",result["delivery"])
+        self.assertNotIn("video_sha256",result["delivery"])

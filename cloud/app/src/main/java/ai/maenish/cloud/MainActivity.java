@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         prompt = field("مثلاً  قائمة خبز، حليب، تفاح");
         prompt.setSingleLine(false);
         prompt.setMinLines(2);
-        send = add(new Button(this), "إرسال مستقل", 17, -1, 0xff00685c);
+        send = add(new Button(this), "إرسال ذكي", 17, -1, 0xff00685c);
         calculate = add(new Button(this), "إنشاء مشروع حاسبة", 16, -1, 0xff00685c);
         calculate.setOnClickListener(v -> {
             if (prompt.getText().toString().split("[|]",-1).length!=4) {
@@ -86,10 +86,15 @@ public class MainActivity extends Activity {
             submit(false,false,false,null,true);
         });
         images = add(new Button(this), "إنشاء ٣ صور", 16, -1, 0xff00685c);
-        images.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-            .setMessage("سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة.")
+        images.setOnClickListener(v -> {
+            String approved=prompt.getText().toString().trim();
+            confirmation=new android.app.AlertDialog.Builder(this)
+            .setMessage("سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة.\n\n"+approved)
             .setNegativeButton("إلغاء",null)
-            .setPositiveButton("إنشاء الصور",(d,w)->submit(false,false,true)).show());
+            .setPositiveButton("إنشاء الصور",(d,w)->{
+                    if(approved.equals(prompt.getText().toString().trim())) submit(false,false,true);
+                }).show();
+        });
         makeAd = add(new Button(this), "إعلان من الصور • ٣٠ ثانية", 16, -1, 0xff00685c);
         makeAd.setVisibility(View.GONE);
         download = add(new Button(this), "حفظ الصور الثلاث • ZIP", 16, -1, 0xff00685c);
@@ -290,6 +295,11 @@ public class MainActivity extends Activity {
             if (job == null) { retry.setVisibility(View.GONE); return; }
             host.setText(job.getString("host"));
             token.setText(job.getString("token"));
+            if (job.optBoolean("draft")) {
+                prompt.setText(job.getString("prompt"));
+                status.setText("مسودة لم تُنفذ");
+                return;
+            }
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("تعذّر فتح التخزين الآمن"); }
     }
@@ -435,6 +445,41 @@ public class MainActivity extends Activity {
         host.setEnabled(!active);
         token.setEnabled(!active);
     }
+    private void review(JSONObject job,JSONObject response,int generation) throws Exception {
+        if(!job.has("prompt") || job.has("parent") || job.optBoolean("images") || job.optBoolean("calculator")
+                || !job.getString("prompt").equals(response.getString("prompt"))) throw new IOException();
+        String action=response.getString("action"), spec=response.getString("result");
+        job.put("draft",true);
+        store.save(job);
+        prompt.setText(job.getString("prompt"));
+        busy(false);
+        if ("clarify".equals(action)) {
+            result.setText(spec);
+            status.setText("وضّح الطلب");
+            return;
+        }
+        boolean calc="calculator".equals(action), campaign="campaign".equals(action);
+        if(!calc && !campaign && !"images".equals(action)) throw new IOException();
+        String[] parts=spec.split("\n",-1);
+        if(parts.length!=(campaign?2:1) || spec.length()>800) throw new IOException();
+        String message=calc?"إنشاء واختبار حاسبة على خادمك وحفظها بصيغة ZIP.\n\n"+spec:
+                "توليد ٣ صور. سيُرسل الوصف التالي إلى Pollinations Classic وقد يُخزّن علناً. تجنّب المعلومات الخاصة.\n\n"+parts[0]+
+                (campaign?"\n\nتركيب إعلان ٣٠ ثانية على خادمك بهذه العبارات\n"+parts[1]:"");
+        status.setText("مسودة لم تُنفذ");
+        confirmation=new android.app.AlertDialog.Builder(this).setTitle("مراجعة الخطة قبل التنفيذ")
+            .setMessage(message).setNegativeButton("إلغاء",null)
+            .setPositiveButton("تنفيذ",(d,w)->{
+                if(generation!=epoch || !host.getText().toString().trim().equals(job.optString("host"))
+                        || !token.getText().toString().trim().equals(job.optString("token"))) return;
+                try {
+                    job.remove("draft");
+                    job.put("prompt",spec).put("images",!calc).put("calculator",calc).put("campaign",campaign);
+                    store.save(job);
+                    prompt.setText("");
+                    fetch(job,++epoch,0);
+                } catch(Exception e) { status.setText("لم تُحفظ الخطة ولم تُرسل"); }
+            }).show();
+    }
     private void fetch(JSONObject job, int generation, int count) {
         busy(true);
         if (count==0) status.setText(job.has("prompt") ? "جارٍ الإرسال…" : "استلم الخادم طلبك…");
@@ -444,6 +489,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (generation != epoch) return;
                     try {
+                        if(response.has("action")) { review(job,response,generation); return; }
                         if ("latest".equals(job.getString("id"))) {
                             String id = response.getString("id");
                             if (!UUID.fromString(id).toString().equals(id)) throw new IOException();
@@ -492,7 +538,7 @@ public class MainActivity extends Activity {
         boolean publish = job.has("prompt") && job.optBoolean("images");
         if (job.has("prompt") && job.optBoolean("calculator")) path="/projects/"+job.getString("id");
         else if (job.has("prompt") && job.optBoolean("ad")) path="/ads/"+job.getString("id")+"/"+job.getString("parent");
-        else if (publish) path="/images/"+job.getString("id");
+        else if (publish) path=(job.optBoolean("campaign")?"/campaigns/":"/images/")+job.getString("id");
         HttpURLConnection c = (HttpURLConnection) new URL(job.getString("host") + path).openConnection();
         try {
             c.setInstanceFollowRedirects(false);
@@ -501,6 +547,7 @@ public class MainActivity extends Activity {
             c.setRequestProperty("X-Recent-Jobs", "1");
             c.setRequestProperty("Authorization","Bearer " + job.getString("token"));
             if (job.has("prompt")) {
+                if (path.startsWith("/jobs/")) c.setRequestProperty("X-Plan","arabic-v1");
                 if (publish) c.setRequestProperty("X-Public-Consent","pollinations-public-v1");
                 c.setRequestMethod("PUT");
                 c.setDoOutput(true);

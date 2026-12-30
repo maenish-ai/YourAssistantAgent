@@ -12,7 +12,7 @@ from artifact_store import ArtifactStore
 
 SPECS = {
     "windows": "حاسبة المساحة | الطول | العرض | x*y",
-    "android": "حاسبة الخصم | السعر | النسبة | x*(1-y/100)",
+    "android": "حاسبة الخصم | السعر | نسبة الخصم | x*(1-y/100)",
 }
 
 

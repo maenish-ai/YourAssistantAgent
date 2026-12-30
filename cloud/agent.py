@@ -4,6 +4,7 @@ import hashlib
 import image_service
 import ad_service
 import calculator
+import planner
 from artifact_store import ArtifactError, ArtifactStore
 import json
 import os
@@ -108,18 +109,28 @@ def process():
                         manifest = json.dumps(ad_service.render(DB, row[0], row[2], json.loads(source[0]), row[1]))
                     else:
                         reason = "storage"
-                        delivery, reason = image_service.generate(DB,row[0],row[1])
+                        visual, separator, lines = row[1].partition("\n")
+                        delivery, reason = image_service.generate(DB,row[0],visual)
                         if reason == "waiting":
                             db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
                             return True
                         if delivery:
                             manifest = json.dumps(delivery)
+                            if separator:
+                                reason = "images_only"
+                                video = ad_service.render(DB,row[0],row[0],delivery,lines)
+                                manifest = json.dumps(video)
+                                reason = "campaign_ready"
                 except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
                     pass
             elif image[0] == "running":
                 return False
             state = "ready" if manifest else "failed"
             result = "تم تجهيز ثلاث صور من Pollinations Classic" if manifest else image_service.failure_message(reason)
+            if reason == "images_only":
+                result = "اكتملت الصور وتعذّر تركيب الإعلان. احفظ الصور أو أعد تركيب الإعلان من السجل."
+            if reason == "campaign_ready":
+                result = "إعلانك جاهز • ٣٠ ثانية من ثلاث صور مع نص عربي ومؤثر صوتي."
             if row[2]:
                 result = "إعلانك جاهز • ٣٠ ثانية" if manifest else "تعذّر تجهيز الإعلان. تحقق من الصور وFFmpeg والخط العربي على الخادم."
             db.execute("UPDATE images SET state=?,manifest=? WHERE id=?", (state,manifest,row[0]))
@@ -215,6 +226,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         project = self.command == "PUT" and re.fullmatch("/projects/([a-f0-9-]{36})", self.path)
         images = self.command == "PUT" and re.fullmatch("/images/([a-f0-9-]{36})", self.path)
+        campaign = self.command == "PUT" and re.fullmatch("/campaigns/([a-f0-9-]{36})", self.path)
+        images = images or campaign
         if images and self.headers.get("X-Public-Consent") != image_service.CONSENT:
             return self.send_error(403)
         latest = self.command == "GET" and self.path == "/jobs/latest"
@@ -241,14 +254,27 @@ class Handler(BaseHTTPRequestHandler):
                 if parent and (parent == key or not db.execute(
                         "SELECT 1 FROM jobs WHERE id=? AND result IS NOT NULL", (parent,)).fetchone()):
                     return self.send_error(409)
-                if images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):
+                if not (images or project or parent) and self.headers.get("X-Plan")=="arabic-v1":
+                    proposal = planner.propose(prompt)
+                    if proposal and not db.execute("SELECT 1 FROM jobs WHERE id=?", (key,)).fetchone():
+                        action,spec = proposal
+                        return self.send_payload(dict(prompt=prompt,result=spec,action=action),200)
+                if campaign:
+                    visual, _, lines = prompt.partition("\n")
+                    if not visual.strip() or not visual.isprintable() or len(raw)>1200 or visual in {".",".."}:
+                        return self.send_error(400)
+                    try:
+                        ad_service.captions(lines)
+                    except ValueError:
+                        return self.send_error(400)
+                elif images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):
                     return self.send_error(400)
                 if ad:
                     try:
                         ad_service.captions(prompt)
                     except ValueError:
                         return self.send_error(400)
-                    if not db.execute("SELECT 1 FROM images JOIN jobs USING(id) WHERE id=? AND state='ready' AND parent IS NULL", (parent,)).fetchone():
+                    if not db.execute("SELECT 1 FROM images JOIN jobs USING(id) WHERE id=? AND state='ready' AND parent IS NULL AND manifest NOT LIKE '%video_sha256%'", (parent,)).fetchone():
                         return self.send_error(409)
                 inserted = db.execute("INSERT OR IGNORE INTO jobs(id,prompt,parent) VALUES(?,?,?)", (key, prompt, parent))
                 if project and inserted.rowcount:
@@ -290,8 +316,11 @@ class Handler(BaseHTTPRequestHandler):
                 payload["history"] = recent_history(db, row[2])
         if row[1] is None:
             wake.set()
+        self.send_payload(payload,202 if row[1] is None else 200)
+
+    def send_payload(self, payload, status):
         body = json.dumps(payload, ensure_ascii=False).encode()
-        self.send_response(202 if row[1] is None else 200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))

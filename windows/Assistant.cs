@@ -10,11 +10,12 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.5")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.6")]
 
 class Delivery { public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
-    public bool images, ad, calculator;
+    public bool images, ad, calculator, campaign, draft;
+    public string action { get; set; }
     public string project_state { get; set; }
     public Delivery delivery;
     public string image_state { get; set; }
@@ -41,7 +42,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.5";
+    const string VersionLabel = "0.2.0-preview.6";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -116,7 +117,7 @@ class Assistant : Form {
             if (Encoding.UTF8.GetByteCount(prompt.Text.Trim())>1200 || Regex.IsMatch(prompt.Text.Trim(),@"[\r\n]")) {
                 status.Text="اكتب وصفاً بسطر واحد حتى ١٢٠٠ بايت"; return;
             }
-            if(MessageBox.Show(this,"سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة. المتابعة؟","إنشاء ثلاث صور",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+            if(MessageBox.Show(this,"سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة.\n\n"+prompt.Text.Trim(),"إنشاء ثلاث صور",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
                 await Run(false,false,false,true);
         };
         download.Text="حفظ الصور ZIP";
@@ -176,7 +177,7 @@ class Assistant : Form {
                 catch(Exception) { status.Text="تعذّر حفظ الملف"; }
             }
         };
-        send.Text="إرسال مستقل";
+        send.Text="إرسال ذكي";
         follow.Text="متابعة الرد المختار";
         choices.SelectedIndexChanged += delegate { SelectAttachment(); };
         follow.EnabledChanged += delegate { choices.Enabled=follow.Enabled; SelectAttachment(); };
@@ -331,6 +332,7 @@ class Assistant : Form {
                 job=Read();
                 host.Text=job.host;
                 token.Text=job.token;
+                if(job.draft) { prompt.Text=job.prompt; status.Text="مسودة لم تُنفذ"; return; }
             } else {
                 job=new Job {calculator=project,images=createImages,ad=source!=null,parent=source,host=host.Text.Trim().TrimEnd('/'),token=token.Text.Trim(),id=Guid.NewGuid().ToString(),prompt=prompt.Text.Trim()};
                 if (!Regex.IsMatch(job.host,@"^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$") ||
@@ -352,9 +354,10 @@ class Assistant : Form {
                 var path=job.prompt!=null && job.parent!=null ? "/follow/"+job.id+"/"+job.parent : "/jobs/"+job.id;
                 if(job.calculator && job.prompt!=null) path="/projects/"+job.id;
                 else if(job.ad && job.prompt!=null) path="/ads/"+job.id+"/"+job.parent;
-                else if(job.images && job.prompt!=null) path="/images/"+job.id;
+                else if(job.images && job.prompt!=null) path=(job.campaign?"/campaigns/":"/images/")+job.id;
                 using(var req=new HttpRequestMessage(job.prompt==null?HttpMethod.Get:HttpMethod.Put,job.host+path)) {
                     if(job.images && job.prompt!=null) req.Headers.Add("X-Public-Consent","pollinations-public-v1");
+                    if(job.prompt!=null && path.StartsWith("/jobs/")) req.Headers.Add("X-Plan","arabic-v1");
                     req.Headers.Add("X-Recent-Jobs","1");
                     req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
                     if(job.prompt!=null) req.Content=new StringContent(job.prompt,Encoding.UTF8,"text/plain");
@@ -363,6 +366,31 @@ class Assistant : Form {
                         if(code!=200 && code!=202) throw new IOException();
                         var reply=json.Deserialize<Job>(await response.Content.ReadAsStringAsync());
                         if(reply.prompt==null || (code==200)!=(reply.result!=null)) throw new IOException();
+                        if(reply.action!=null) {
+                            if(code!=200 || job.prompt==null || job.prompt!=reply.prompt || !path.StartsWith("/jobs/")) throw new IOException();
+                            job.draft=true;
+                            Save(job);
+                            bool calcPlan=reply.action=="calculator", campaignPlan=reply.action=="campaign";
+                            if(reply.action=="clarify") {
+                                chat.Text=reply.result; prompt.Text=job.prompt; status.Text="وضّح الطلب"; return;
+                            }
+                            if(!calcPlan && !campaignPlan && reply.action!="images") throw new IOException();
+                            var parts=reply.result.Split('\n');
+                            if(parts.Length!=(campaignPlan?2:1) || reply.result.Length>800) throw new IOException();
+                            string review=calcPlan?"إنشاء واختبار حاسبة على خادمك وحفظها بصيغة ZIP.\n\n"+reply.result:
+                                "توليد ٣ صور. سيُرسل الوصف التالي إلى Pollinations Classic وقد يُخزّن علناً. تجنّب المعلومات الخاصة.\n\n"+parts[0]+
+                                (campaignPlan?"\n\nتركيب إعلان ٣٠ ثانية على خادمك بهذه العبارات\n"+parts[1]:"");
+                            if(MessageBox.Show(this,review,"مراجعة الخطة قبل التنفيذ",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+                                prompt.Text=job.prompt; status.Text="لم تُنفذ الخطة"; return;
+                            }
+                            job.draft=false;
+                            job.calculator=calcPlan;
+                            job.images=!calcPlan;
+                            job.campaign=campaignPlan;
+                            job.prompt=reply.result;
+                            Save(job);
+                            continue;
+                        }
                         if(reply.image_state!=null && !job.ad) job.images=true;
                         if(job.id=="latest") {
                             Guid parsed;
@@ -456,6 +484,9 @@ class Assistant : Form {
                     app.host.Text="https://localhost:8787";
                     app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
                     if(args.Contains("--relay-send")) {
+                        app.prompt.Text="بدي حاسبة";
+                        await app.Run(false);
+                        if(!app.Read().draft || app.status.Text!="وضّح الطلب") { app.Close(); return; }
                         app.prompt.Text="حاسبة المساحة | الطول | العرض | x*y";
                         await app.Run(false,false,false,false,null,true);
                         if(app.ready!=null && app.ready.delivery.project_sha256!=null) exit=0;

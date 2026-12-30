@@ -135,11 +135,25 @@ public class RecoveryTest {
             MainActivity.writeText(out, restored[0]);
             assertEquals(restored[0], out.toString("UTF-8"));
             assertFalse(restored[0].contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-            app.onActivity(a -> {
-                a.prompt.setText("حاسبة الخصم | السعر | النسبة | x*(1-y/100)");
-                a.calculate.performClick();
-                assertFalse(a.calculate.isEnabled());
-            });
+            for (String text : new String[]{"اعملي فيديو إعلاني لمقهى", "بدي مشروع حاسبة خصم"}) {
+                app.onActivity(a -> {
+                    a.prompt.setText(text);
+                    a.send.performClick();
+                    assertFalse(a.send.isEnabled());
+                });
+                boolean[] reviewing={false};
+                for (int i=0; i<60 && !reviewing[0]; i++) {
+                    Thread.sleep(250);
+                    app.onActivity(a -> reviewing[0]=a.confirmation!=null && a.confirmation.isShowing());
+                }
+                assertTrue(reviewing[0]);
+                app.onActivity(a -> {
+                    boolean cancel=text.contains("فيديو");
+                    a.confirmation.getButton(cancel?android.content.DialogInterface.BUTTON_NEGATIVE:
+                            android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+                });
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            }
             for (int i=0; i<60; i++) {
                 app.onActivity(a -> restored[0] = a.follow.isEnabled() ? a.result.getText().toString() : "");
                 if (!restored[0].isEmpty()) break;

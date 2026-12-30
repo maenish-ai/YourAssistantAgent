@@ -547,3 +547,46 @@ class ImageDelivery(unittest.TestCase):
                     self.assertEqual(check.call_count,int(reason=="http_429"))
                 self.assertEqual(self.call("/artifacts/"+key+"/images.zip")[0],404)
             render.assert_not_called()
+
+    def test_long_quota_pause_reuses_only_matching_campaign(self):
+        spec=self.prepare_beach()
+        short="a"*36
+        self.call("/images/"+short,b"quota",consent=True)
+        throttle=urllib.error.HTTPError("",429,"",{"Retry-After":"600"},None)
+        with patch.object(image_service.time,"time",return_value=1200) as clock, \
+                patch.object(image_service,"fetch",side_effect=throttle) as fetch:
+            self.assertTrue(agent.process())
+            fetch.assert_called_once()
+            fetch.reset_mock()
+            self.call("/images/"+"b"*36,spec.splitlines()[0].encode(),consent=True)
+            self.call("/campaigns/"+"c"*36,agent.planner.propose("فيديو إعلاني لمقهى")[1].encode(),consent=True)
+            self.call("/campaigns/"+"d"*36,spec.encode(),consent=True)
+            agent.init()
+            with patch.object(agent.scene_check,"check") as check, \
+                    patch.object(agent.ad_service,"render",return_value=dict(screened=agent.content_filter.POLICY,video_sha256="b"*64)):
+                self.assertTrue(agent.process())
+                self.assertTrue(agent.process())
+                self.assertFalse(agent.process())
+                self.assertEqual(check.call_count,3)
+            result=json.loads(self.call("/jobs/latest")[1])
+            self.assertIn("دون إرسال",result["result"])
+            self.assertEqual(result["delivery"]["recovery"]["reason"],"quota_pause")
+            self.assertEqual(json.loads(self.call("/jobs/"+"c"*36)[1])["image_state"],"waiting")
+            self.assertEqual(json.loads(self.call("/jobs/"+"b"*36)[1])["image_state"],"queued")
+            clock.return_value=1799
+            self.assertFalse(agent.process())
+            fetch.assert_not_called()
+            clock.return_value=1800
+            with patch.object(agent.scene_check,"session"):
+                self.assertTrue(agent.process())
+            fetch.assert_called_once()
+
+    def test_regular_pause_never_shortcuts_new_campaign(self):
+        spec=self.prepare_beach()
+        self.call("/campaigns/"+"d"*36,spec.encode(),consent=True)
+        with patch.object(image_service.time,"time",return_value=1100), \
+                patch.object(image_service,"fetch") as fetch, \
+                patch.object(image_service,"recover_campaign") as recover:
+            self.assertFalse(agent.process())
+            fetch.assert_not_called()
+            recover.assert_not_called()

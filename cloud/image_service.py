@@ -77,6 +77,14 @@ def blocked_until(db):
     return max(last + 46 if last else 0, limit[0] if limit else 0)
 
 
+def long_quota_pause(db, now):
+    limit = db.execute("SELECT until FROM image_limits WHERE provider=?", (CLASSIC.name,)).fetchone()
+    if not limit or limit[0] <= now + 120:
+        return False
+    last = db.execute("SELECT outcome FROM image_attempts ORDER BY started DESC, rowid DESC LIMIT 1").fetchone()
+    return bool(last and last[0] == "http_429")
+
+
 def progress(db, key):
     count = db.execute("SELECT COUNT(*) FROM image_parts WHERE id=?", (key,)).fetchone()[0]
     delay = max(0, math.ceil(blocked_until(db) - time.time()))
@@ -98,6 +106,7 @@ def retry_seconds(header):
 
 
 FAILURES = {
+    "quota_pause": "لم نتمكّن من التحقق من الصور السابقة أثناء انتظار الحصة. لم نرسل طلباً خارجياً.",
     "scene_unavailable": "تعذّر تشغيل فحص المشهد. تحقق من SCENE_MODEL على الخادم.",
     "scene_unknown": "لا يمكن التحقق من موضوع الإعلان. راجع الخطة مجدداً أو اختر صوراً من السجل.",
     "scene_mismatch": "لم تطابق إحدى الصور الموضوع بثقة كافية. توقف التنفيذ قبل التسليم.",
@@ -237,7 +246,7 @@ def generate(database, key, prompt, campaign=False):
 
 def recover_campaign(database, key, visual, reason):
     """Use only a complete matching standalone set from this owner's local history."""
-    if reason not in {"http_429", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
+    if reason not in {"quota_pause", "http_429", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
         return None
     topic = scene_check.subject(visual)
     if not topic:

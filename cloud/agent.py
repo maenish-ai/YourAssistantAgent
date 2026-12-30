@@ -69,10 +69,14 @@ def answer(prompt, history=None):
 
 def process():
     with sqlite3.connect(DB) as db:
+        now = image_service.time.time()
+        blocked = now < image_service.blocked_until(db)
+        local_only = blocked and image_service.long_quota_pause(db,now)
         row = db.execute("""SELECT j.id,j.prompt,j.parent FROM jobs j LEFT JOIN images i ON i.id=j.id
                             WHERE j.result IS NULL AND (i.state IS NULL OR j.parent IS NOT NULL
-                            OR i.state='interrupted' OR ? >= ?) ORDER BY j.rowid LIMIT 1""",
-                         (image_service.time.time(),image_service.blocked_until(db))).fetchone()
+                            OR i.state='interrupted' OR ? OR
+                            (? AND i.state='queued' AND instr(j.prompt,char(10))>0))
+                            ORDER BY j.rowid LIMIT 1""", (not blocked,local_only)).fetchone()
         if not row:
             return False
         project = db.execute("SELECT state FROM projects WHERE id=?", (row[0],)).fetchone()
@@ -113,14 +117,18 @@ def process():
                     else:
                         reason = "storage"
                         visual, separator, lines = row[1].partition("\n")
-                        delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator))
-                        if reason == "waiting":
-                            db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
-                            return True
-                        if separator and not delivery:
+                        if local_only:
+                            delivery, reason = None, "quota_pause"
+                        else:
+                            delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator))
+                        if separator and not delivery and reason != "waiting":
                             delivery = image_service.recover_campaign(DB,row[0],visual,reason)
                             if delivery:
                                 recovery = delivery["recovery"]
+                        if reason == "waiting" or (local_only and not delivery):
+                            # No matching history. Resume normal generation only after the limit expires.
+                            db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
+                            return True
                         if delivery:
                             manifest = json.dumps(delivery)
                             if separator:
@@ -143,7 +151,10 @@ def process():
             if reason == "campaign_ready":
                 result = "إعلانك جاهز • ٣٠ ثانية من ثلاث صور مع نص عربي ومؤثر صوتي."
             if recovery and manifest:
-                result += " تعذّر التوليد، فاستخدمنا ثلاث صور سابقة مطابقة من سجلّك."
+                if recovery["reason"] == "quota_pause":
+                    result += " استخدمنا ثلاث صور سابقة من سجلّك أثناء انتظار الحصة، دون إرسال طلب خارجي."
+                else:
+                    result += " تعذّر التوليد، فاستخدمنا ثلاث صور سابقة مطابقة من سجلّك."
             if row[2]:
                 result = "إعلانك جاهز • ٣٠ ثانية" if manifest else "تعذّر تجهيز الإعلان. تحقق من الصور وFFmpeg والخط العربي على الخادم."
             db.execute("UPDATE images SET state=?,manifest=? WHERE id=?", (state,manifest,row[0]))

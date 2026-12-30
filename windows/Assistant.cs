@@ -10,9 +10,9 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.6")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.7")]
 
-class Delivery { public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
+class Delivery { public string source_sha256 { get; set; } public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
     public bool images, ad, calculator, campaign, draft;
     public string action { get; set; }
@@ -42,7 +42,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.6";
+    const string VersionLabel = "0.2.0-preview.7";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -57,7 +57,7 @@ class Assistant : Form {
         bool video=ready!=null && ready.delivery.video_sha256!=null;
         bool calc=ready!=null && ready.delivery.project_sha256!=null;
         download.Enabled=ready!=null;
-        download.Text=calc?"حفظ المشروع":video?"حفظ MP4":ready!=null?"حفظ الصور ZIP":"حفظ المرفق";
+        download.Text=calc?"حفظ المشروع":video?(ready.delivery.source_sha256!=null?"MP4 أو ZIP":"حفظ MP4"):ready!=null?"حفظ الصور ZIP":"حفظ المرفق";
         demo.Visible=ready==null || video || calc;
         makeAd.Visible=ready!=null && !video && !calc;
         if(follow.Enabled && index>=0)
@@ -290,8 +290,15 @@ class Assistant : Form {
     }
     async Task DownloadImages(Job job) {
         if(job==null || job.host!=host.Text.Trim().TrimEnd('/') || job.token!=token.Text.Trim()) return;
-        download.Enabled=false;
         bool video=job.delivery.video_sha256!=null;
+        bool originals=false;
+        if(video && Regex.IsMatch(job.delivery.source_sha256??"",@"^[a-f0-9]{64}\z")) {
+            var choice=MessageBox.Show(this,"نعم لحفظ الإعلان MP4\nلا لحفظ الصور الثلاث ZIP","اختيار الملف",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
+            if(choice!=DialogResult.Yes && choice!=DialogResult.No) return;
+            originals=choice==DialogResult.No;
+            video=!originals;
+        }
+        download.Enabled=false;
         string name=job.delivery.project_sha256!=null?"project.zip":video?"ad.mp4":"images.zip";
         try {
             using(var http=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false}))
@@ -300,7 +307,7 @@ class Assistant : Form {
                 http.MaxResponseContentBufferSize=4194304;
                 http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
                 var bytes=await http.GetByteArrayAsync(job.host+"/artifacts/"+Guid.ParseExact(job.id,"D").ToString()+"/"+name);
-                if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
+                if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(originals?job.delivery.source_sha256:job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
                     throw new IOException();
 #if CI_TEST
                 if(Environment.GetCommandLineArgs().Contains("--verify-restart") || Environment.GetCommandLineArgs().Contains("--relay-receive")) {

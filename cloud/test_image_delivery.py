@@ -363,3 +363,26 @@ class ImageDelivery(unittest.TestCase):
         scores[1]=float("nan")
         self.assertFalse(agent.scene_check.matches("boat",scores))
         self.assertFalse(agent.scene_check.matches("boat",[30]))
+
+    def test_campaign_zip_after_restart(self):
+        self.call("/campaigns/"+self.job,agent.planner.propose("فيديو إعلاني لمقهى")[1].encode(),consent=True)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check"), \
+                patch.object(image_service,"fetch",return_value=b"test"), \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]), \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(agent.ad_service,"render",return_value=dict(screened=agent.content_filter.POLICY,video_sha256="b"*64)):
+            for second in (1000,1046,1092):
+                clock.return_value=second
+                self.assertTrue(agent.process())
+        agent.init()
+        path="/artifacts/"+self.job+"/images.zip"
+        self.assertEqual(self.call(path,owner=False)[0],401)
+        status,data=self.call(path)
+        self.assertEqual(status,200)
+        digest=json.loads(self.call("/jobs/latest")[1])["delivery"]["source_sha256"]
+        self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual([archive.read(n) for n in archive.namelist()],[png(1),png(2),png(3)])
+        with sqlite3.connect(agent.DB) as db:
+            db.execute("DELETE FROM image_parts WHERE id=? AND idx=1",(self.job,))
+        self.assertEqual(self.call(path)[0],404)

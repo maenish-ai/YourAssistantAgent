@@ -249,7 +249,17 @@ public class MainActivity extends Activity {
                 makeAd.setOnClickListener(v -> submit(false,false,false,id));
                 makeAd.setVisibility(View.VISIBLE);
             }
-            download.setOnClickListener(v -> saveImages(target,digest,generation,video,calc));
+            String source=delivery.optString("source_sha256","");
+            if (video && source.matches("[a-f0-9]{64}")) {
+                download.setText("حفظ الإعلان أو الصور");
+                download.setOnClickListener(v -> {
+                    confirmation=new android.app.AlertDialog.Builder(this).setTitle("اختيار الملف")
+                        .setItems(new String[]{"الإعلان MP4","الصور الثلاث ZIP"},(dialog,index) -> {
+                            if (selectedAttachment==target)
+                                saveImages(target,index==0?digest:source,generation,index==0,false);
+                        }).setNegativeButton("إلغاء",null).show();
+                });
+            } else download.setOnClickListener(v -> saveImages(target,digest,generation,video,calc));
             download.setEnabled(true);
             download.setVisibility(View.VISIBLE);
             status.setText(calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل");

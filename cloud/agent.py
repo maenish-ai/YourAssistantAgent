@@ -122,6 +122,7 @@ def process():
                                 reason = "images_only"
                                 video = ad_service.render(DB,row[0],row[0],delivery,lines)
                                 video["scene_subject"] = scene_check.subject(visual)
+                                video["source_sha256"] = delivery["archive_sha256"]
                                 manifest = json.dumps(video)
                                 reason = "campaign_ready"
                 except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
@@ -168,10 +169,9 @@ def recent_history(db, key):
         entry = dict(prompt=prompt, result=result, id=identifier)
         if manifest and result is not None:
             delivery = json.loads(manifest)
-            for field in ("archive_sha256", "video_sha256", "project_sha256"):
+            for field in ("archive_sha256", "video_sha256", "project_sha256", "source_sha256"):
                 if re.fullmatch("[a-f0-9]{64}", delivery.get(field, "")):
-                    entry["delivery"] = {field: delivery[field]}
-                    break
+                    entry.setdefault("delivery", {})[field] = delivery[field]
         size = len(json.dumps(entry, ensure_ascii=False).encode()) + 2
         if size > remaining:
             break
@@ -211,8 +211,26 @@ class Handler(BaseHTTPRequestHandler):
                 elif download[2] == "ad.mp4" and manifest.get("video_sha256"):
                     data = store.read(download[1],manifest["video_sha256"]+".mp4")
                 elif archive:
-                    data = image_service.bundle(store,download[1],manifest["artifacts"])
-                    if hashlib.sha256(data).hexdigest() != manifest.get("archive_sha256"):
+                    records = manifest.get("artifacts", [])
+                    expected = manifest.get("archive_sha256")
+                    if manifest.get("video_sha256"):
+                        # Only automatic campaigns retain screened originals under this job.
+                        if not manifest.get("scene_subject") or manifest.get("screened") != content_filter.POLICY:
+                            return self.send_error(404)
+                        with sqlite3.connect(DB) as db:
+                            records = [{"name": row[0]} for row in db.execute(
+                                "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (download[1],))]
+                        if len(records) != 3 or len({r["name"] for r in records}) != 3 or any(
+                                not re.fullmatch(r"[a-f0-9]{64}[.]png", r["name"]) for r in records):
+                            return self.send_error(404)
+                        expected = manifest.get("source_sha256")
+                        if expected is None:  # Older screened campaigns lack a ZIP digest.
+                            for item in records:
+                                content_filter.check(store.read(download[1],item["name"]))
+                    elif not expected or len(records) != 3:
+                        return self.send_error(404)
+                    data = image_service.bundle(store,download[1],records)
+                    if expected is not None and hashlib.sha256(data).hexdigest() != expected:
                         return self.send_error(404)
                 elif any(a["name"] == download[2] for a in manifest["artifacts"]):
                     data = store.read(download[1],download[2])

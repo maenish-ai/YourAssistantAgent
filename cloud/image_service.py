@@ -121,7 +121,7 @@ FAILURES = {
     "timeout": "انتهت مهلة خدمة الصور. جرّب لاحقاً.",
     "decoder": "تعذّر تشغيل قارئ الصور. تحقق من JDK على الخادم.",
     "invalid": "لم تصل صورة يمكن التحقق منها. لم نرسل ملفاً ناقصاً.",
-    "duplicate": "أعادت الخدمة صوراً مكررة. جرّب وصفاً مختلفاً.",
+    "duplicate": "أعادت الخدمة صوراً مكررة أو متشابهة جداً. جرّب وصفاً مختلفاً.",
     "storage": "تعذّر حفظ الصور أو التحقق من الملفات المحفوظة.",
     "unavailable": "لا توجد خدمة مجانية معتمدة متاحة لهذا الطلب.",
 }
@@ -133,6 +133,17 @@ def failure_message(code):
     if code.startswith("http_") and code[5:].isdigit():
         return f"تعذّر إكمال الصور. ردّت الخدمة بالرمز {code[5:]}. جرّب لاحقاً."
     return "تعذّر إكمال الصور. لم تُسلّم مجموعة ناقصة."
+
+
+def distinct_preview(preview, previous):
+    """Conservative near-duplicate gate on decoded pixels, independent of file encoding."""
+    if not isinstance(preview, bytes) or len(preview) != 32*32*3:
+        raise content_filter.Unavailable("Missing RGB preview")
+    for other in previous:
+        # Mean absolute difference over all RGB channels, on an 8-bit scale.
+        if sum(abs(a-b) for a,b in zip(preview,other)) <= 4*len(preview):
+            return False
+    return True
 
 
 def generate(database, key, prompt, campaign=False):
@@ -158,10 +169,14 @@ def generate(database, key, prompt, campaign=False):
         attempt = db.execute("SELECT COUNT(*) FROM image_attempts WHERE id=? AND slot%3=?", (key,index)).fetchone()[0]
         if attempt >= 3 or index >= 3:
             return None, "interrupted"
+        previews = []
         for name in names:
             try:
                 prior = store.read(key,name)
-                content_filter.check(prior)
+                preview = content_filter.check(prior)
+                if not distinct_preview(preview, previews):
+                    return None, "duplicate"
+                previews.append(preview)
                 if topic:
                     scene_check.check(prior,topic)
             except scene_check.Mismatch:
@@ -189,12 +204,15 @@ def generate(database, key, prompt, campaign=False):
             elif hashlib.sha256(data).hexdigest()+".png" in names:
                 outcome = "duplicate"
             else:
-                content_filter.check(data)
+                preview = content_filter.check(data)
                 if topic:
                     scene_check.check(data,topic)
-                outcome = "storage"
-                record = store.save(key, "image.png", data, "image")
-                outcome = "decoded"
+                if distinct_preview(preview, previews):
+                    outcome = "storage"
+                    record = store.save(key, "image.png", data, "image")
+                    outcome = "decoded"
+                else:
+                    outcome = "duplicate"
         except scene_check.Mismatch:
             outcome = "scene_mismatch"
         except scene_check.Unavailable:
@@ -270,8 +288,12 @@ def recover_campaign(database, key, visual, reason):
     if hashlib.sha256(bundle(store,parent,source["artifacts"])).hexdigest()!=source["archive_sha256"]:
         return None
     images = [store.read(parent,name) for name in names]
+    previews = []
     for data in images:
-        content_filter.check(data)
+        preview = content_filter.check(data)
+        if not distinct_preview(preview, previews):
+            return None
+        previews.append(preview)
         scene_check.check(data,topic)
     records = [store.save(key,"image.png",data,"image") for data in images]
     digest = hashlib.sha256(bundle(store,key,records)).hexdigest()

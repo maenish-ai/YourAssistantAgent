@@ -27,6 +27,7 @@ class ImageDelivery(unittest.TestCase):
             gate = patch.object(agent.content_filter,name)
             gate.start()
             self.addCleanup(gate.stop)
+        agent.content_filter.check.side_effect = lambda data: hashlib.sha256(data).digest()*96
         agent.init()
         server = agent.ThreadingHTTPServer(("127.0.0.1", 0),agent.Handler)
         self.port = server.server_port
@@ -590,3 +591,35 @@ class ImageDelivery(unittest.TestCase):
             self.assertFalse(agent.process())
             fetch.assert_not_called()
             recover.assert_not_called()
+
+    def test_near_duplicate_not_stored_after_restart(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        agent.content_filter.check.side_effect=[bytes([100])*3072,bytes([100])*3072,bytes([103])*3072]
+        with patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",return_value=b"x") as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2)]):
+            self.assertTrue(agent.process())
+            agent.init()
+            clock.return_value=1046
+            self.assertTrue(agent.process())
+            self.assertFalse(agent.process())
+            self.assertEqual(fetch.call_count,2)
+        self.assertIn("متشابهة",json.loads(self.call("/jobs/latest")[1])["result"])
+        self.assertEqual(len(list(Path(agent.DB+".files").rglob("*.png"))),1)
+        self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],404)
+
+    def test_recovery_rejects_near_duplicate_history(self):
+        spec=self.prepare_beach()
+        key="a"*36
+        self.call("/campaigns/"+key,spec.encode(),consent=True)
+        agent.content_filter.check.side_effect=[bytes([100])*3072,bytes([200])*3072,bytes([104])*3072]
+        with patch.object(image_service,"generate",return_value=(None,"timeout")), \
+                patch.object(agent.scene_check,"check"),patch.object(agent.ad_service,"render") as render:
+            self.assertTrue(agent.process())
+            render.assert_not_called()
+        self.assertEqual(self.call("/artifacts/"+key+"/ad.mp4")[0],404)
+
+    def test_preview_invalid_or_incomplete(self):
+        for data in (b"",b"x"*3071,None):
+            with self.assertRaises(agent.content_filter.Unavailable):
+                image_service.distinct_preview(data,[])

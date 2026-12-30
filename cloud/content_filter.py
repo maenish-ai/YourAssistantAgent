@@ -38,6 +38,7 @@ def session():
 
 
 def check(data):
+    """Reject unsafe content and return a small RGB preview for local comparisons."""
     runner = session()
     try:
         from PIL import Image
@@ -46,6 +47,7 @@ def check(data):
             if image.size != (512,512):
                 raise ValueError()
             rgb = image.convert("RGB").resize((384,384), Image.Resampling.BILINEAR)
+            preview = rgb.resize((32,32), Image.Resampling.BOX).tobytes()
             pixels = np.asarray(rgb, dtype=np.float32).transpose(2,0,1)[None]/127.5-1
         logits = runner.run(None, {"pixel_values":pixels})[0]
         if logits.shape != (1,2) or not np.isfinite(logits).all():
@@ -57,6 +59,7 @@ def check(data):
         raise Unavailable("Image check failed") from exc
     if not safe:
         raise Rejected("Unsafe or uncertain image")
+    return preview
 
 
 def verify_source(store, key, delivery):

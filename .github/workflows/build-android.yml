@@ -14,7 +14,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: cd cloud && python3 -m unittest -v
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/calc"
+          "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r cloud/requirements-calculator.txt
+          cd cloud
+          "$RUNNER_TEMP/calc/bin/python" -m unittest -v
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -52,7 +56,7 @@ jobs:
           mkdir -p app/src/debug/res/raw
           cp "$AGENT_CERT" app/src/debug/res/raw/loopback.crt
           echo '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/><certificates src="@raw/loopback"/></trust-anchors></base-config></network-security-config>' > app/src/debug/res/xml/network.xml
-          AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa python3 agent.py &
+          AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "$RUNNER_TEMP/calc/bin/python" agent.py &
           timeout 240 adb wait-for-device || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
           for i in {1..100}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
@@ -69,14 +73,14 @@ jobs:
             grep -F 'OK (1 test)' "$RUNNER_TEMP/$method.log"
           done
           adb logcat -d -s PublicProbe:I
-          python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (3,)'
+          python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (4,)'
           python3 -c 'import sqlite3; rows=sqlite3.connect("jobs.sqlite").execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall(); assert rows[2][1]==rows[0][0]'
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.2.0-preview.2-debug
+          name: Cloud-0.2.0-preview.3-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

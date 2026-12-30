@@ -135,6 +135,22 @@ public class RecoveryTest {
             MainActivity.writeText(out, restored[0]);
             assertEquals(restored[0], out.toString("UTF-8"));
             assertFalse(restored[0].contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+            app.onActivity(a -> {
+                a.prompt.setText("حاسبة الخصم | السعر | النسبة | x*(1-y/100)");
+                a.calculate.performClick();
+                assertFalse(a.calculate.isEnabled());
+            });
+            for (int i=0; i<60; i++) {
+                app.onActivity(a -> restored[0] = a.follow.isEnabled() ? a.result.getText().toString() : "");
+                if (!restored[0].isEmpty()) break;
+                Thread.sleep(500);
+            }
+            assertTrue(restored[0],restored[0].contains("مشروع الحاسبة جاهز"));
+            app.onActivity(a -> {
+                assertTrue(a.download.isShown());
+                assertTrue(a.download.isEnabled());
+                assertFalse(a.makeAd.isShown());
+            });
         }
     }
 }

@@ -14,6 +14,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout $env:AGENT_KEY -out $env:AGENT
 if ($LASTEXITCODE) { throw "TLS setup failed" }
 $env:TEST_CERT_HASH = python -c "import os,ssl,hashlib; print(hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(os.environ['AGENT_CERT']).read())).hexdigest())"
 if ($LASTEXITCODE) { throw "Certificate fingerprint failed" }
+python -m pip install --only-binary=:all: -r ../cloud/requirements-calculator.txt
+if ($LASTEXITCODE) { throw "Calculator runtime installation failed" }
 try {
     Write-Host "Starting private HTTPS worker"
     $server = Start-Process python -ArgumentList '../cloud/agent.py' -PassThru
@@ -32,7 +34,7 @@ try {
     $next = Start-Process .\Verify.exe -ArgumentList '--verify-restart' -PassThru
     if (!$next.WaitForExit(40000)) { $next.Kill(); throw "Restore timed out" }
     if ($next.ExitCode) { throw "Restore failed" }
-    python -c "import os,sqlite3; assert sqlite3.connect(os.environ['AGENT_DB']).execute('select count(*) from jobs').fetchone() == (3,)"
+    python -c "import os,sqlite3; assert sqlite3.connect(os.environ['AGENT_DB']).execute('select count(*) from jobs').fetchone() == (4,)"
     if ($LASTEXITCODE) { throw "Unexpected job count" }
 } finally {
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }

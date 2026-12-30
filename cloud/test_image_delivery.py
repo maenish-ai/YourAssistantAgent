@@ -137,3 +137,42 @@ class ImageDelivery(unittest.TestCase):
         video = agent.ad_service.render(agent.DB,key,self.job,source,"شراع | رحلة بحرية | احجز الآن")
         data = store.read(key,video["video_sha256"]+".mp4")
         self.assertEqual(data[4:8],b"ftyp")
+
+    def test_project_delivery(self):
+        import importlib.util
+        if not importlib.util.find_spec("wasmtime"):
+            self.skipTest("Install requirements-calculator.txt")
+        import wasmtime
+        route = "/projects/"+self.job
+        download = "/artifacts/"+self.job+"/project.zip"
+        spec = "حاسبة الخصم | السعر | النسبة | x*(1-y/100)".encode()
+        self.assertEqual(self.call(route,spec,False)[0],401)
+        self.assertEqual(self.call(route,spec)[0],202)
+        self.assertEqual(self.call("/jobs/"+self.job,spec)[0],409)
+        self.assertEqual(self.call("/images/"+self.job,spec,consent=True)[0],409)
+        self.assertEqual(self.call(download)[0],404)
+        self.assertTrue(agent.process())
+        self.assertEqual(self.call(route,spec)[0],200)
+        self.assertFalse(agent.process())
+        delivery = json.loads(self.call("/jobs/latest")[1])["delivery"]
+        self.assertEqual(self.call(download,owner=False)[0],401)
+        self.assertEqual(self.call(download.replace("project","images"))[0],404)
+        code,data = self.call(download)
+        self.assertEqual(code,200)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),delivery["project_sha256"])
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            store = wasmtime.Store()
+            module = wasmtime.Module(store.engine,archive.read("calculator.wasm"))
+            self.assertFalse(module.imports)
+            calc = wasmtime.Instance(store,module,[]).exports(store)["calculate"]
+            self.assertEqual(calc(store,120.,25.),90.)
+        (Path(agent.DB+".files")/self.job/delivery["artifacts"][0]["name"]).write_bytes(b"changed")
+        self.assertEqual(self.call(download)[0],404)
+
+    def test_bad_project(self):
+        spec = "اختبار | سعر | عدد | x**y".encode()
+        self.assertEqual(self.call("/projects/"+self.job,spec)[0],202)
+        self.assertTrue(agent.process())
+        result = json.loads(self.call("/jobs/latest")[1])
+        self.assertEqual(result["project_state"],"failed")
+        self.assertNotIn("delivery",result)

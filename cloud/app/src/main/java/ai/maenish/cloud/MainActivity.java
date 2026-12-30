@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
     Spinner choices;
     private final java.util.ArrayList<String> targets = new java.util.ArrayList<>();
     android.app.AlertDialog confirmation;
-    Button table, images, download, makeAd;
+    Button table, images, download, makeAd, calculate;
     byte[] pendingArchive;
     private String csv;
     Button projects, search, follow, send, retry, demo, sync;
@@ -76,6 +76,14 @@ public class MainActivity extends Activity {
         prompt.setSingleLine(false);
         prompt.setMinLines(2);
         send = add(new Button(this), "إرسال مستقل", 17, -1, 0xff00685c);
+        calculate = add(new Button(this), "إنشاء مشروع حاسبة", 16, -1, 0xff00685c);
+        calculate.setOnClickListener(v -> {
+            if (prompt.getText().toString().split("[|]",-1).length!=4) {
+                status.setText("مثال: حاسبة الخصم | السعر | النسبة | x*(1-y/100)");
+                return;
+            }
+            submit(false,false,false,null,true);
+        });
         images = add(new Button(this), "إنشاء ٣ صور", 16, -1, 0xff00685c);
         images.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
             .setMessage("سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة.")
@@ -233,7 +241,7 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("تعذّر فتح التخزين الآمن"); }
     }
-    private void saveImages(JSONObject job, String digest, int generation, boolean video) {
+    private void saveImages(JSONObject job, String digest, int generation, boolean video, boolean calc) {
         if (!host.getText().toString().trim().equals(job.optString("host")) ||
                 !token.getText().toString().trim().equals(job.optString("token"))) return;
         download.setEnabled(false);
@@ -241,7 +249,7 @@ public class MainActivity extends Activity {
         work.execute(() -> {
             try {
                 String id = UUID.fromString(job.getString("id")).toString();
-                URL url = new URL(job.getString("host")+"/artifacts/"+id+(video?"/ad.mp4":"/images.zip"));
+                URL url = new URL(job.getString("host")+"/artifacts/"+id+(calc?"/project.zip":video?"/ad.mp4":"/images.zip"));
                 HttpURLConnection c = (HttpURLConnection)url.openConnection();
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 try {
@@ -270,7 +278,7 @@ public class MainActivity extends Activity {
                     try {
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                             .addCategory(Intent.CATEGORY_OPENABLE).setType(video?"video/mp4":"application/zip")
-                            .putExtra(Intent.EXTRA_TITLE,video?"ad.mp4":"images.zip"),19);
+                            .putExtra(Intent.EXTRA_TITLE,calc?"project.zip":video?"ad.mp4":"images.zip"),19);
                     } catch (RuntimeException e) { pendingArchive=null; status.setText("تعذّر فتح منتقي الملفات"); }
                 });
             } catch (Exception e) {
@@ -287,6 +295,9 @@ public class MainActivity extends Activity {
         submit(latest,continuation,createImages,null);
     }
     private void submit(boolean latest, boolean continuation, boolean createImages, String source) {
+        submit(latest,continuation,createImages,source,false);
+    }
+    private void submit(boolean latest, boolean continuation, boolean createImages, String source, boolean project) {
         String base = host.getText().toString().trim();
         String secret = token.getText().toString().trim();
         String text = prompt.getText().toString().trim();
@@ -311,6 +322,7 @@ public class MainActivity extends Activity {
                 }
                 job.put("ad",true).put("parent",source);
             }
+            if (project) job.put("calculator",true);
             if (createImages) job.put("images",true);
             if (continuation) {
                 JSONObject prior = store.load();
@@ -358,6 +370,7 @@ public class MainActivity extends Activity {
         });
     }
     private void busy(boolean active) {
+        calculate.setEnabled(!active);
         images.setEnabled(!active);
         if (active) { download.setVisibility(View.GONE); makeAd.setVisibility(View.GONE); }
         projects.setEnabled(!active);
@@ -403,21 +416,22 @@ public class MainActivity extends Activity {
                             fillChoices(job.getString("id"), response, history);
                             status.setText("وصل الرد");
                             busy(false);
-                            if ("ready".equals(response.optString("image_state"))) {
+                            if ("ready".equals(response.optString("image_state")) || "ready".equals(response.optString("project_state"))) {
                                 JSONObject delivery=response.getJSONObject("delivery");
                                 boolean video=delivery.has("video_sha256");
-                                String digest=delivery.getString(video?"video_sha256":"archive_sha256");
-                                download.setText(video?"حفظ الإعلان MP4":"حفظ الصور الثلاث ZIP");
-                                if(!video) {
+                                boolean calc=delivery.has("project_sha256");
+                                String digest=delivery.getString(calc?"project_sha256":video?"video_sha256":"archive_sha256");
+                                download.setText(calc?"حفظ المشروع ZIP":video?"حفظ الإعلان MP4":"حفظ الصور الثلاث ZIP");
+                                if(!video && !calc) {
                                     String source=job.getString("id");
                                     makeAd.setOnClickListener(v -> submit(false,false,false,source));
                                     makeAd.setVisibility(View.VISIBLE);
                                 }
                                 if (!digest.matches("[a-f0-9]{64}")) throw new IOException();
-                                download.setOnClickListener(v -> saveImages(job,digest,generation,video));
+                                download.setOnClickListener(v -> saveImages(job,digest,generation,video,calc));
                                 download.setEnabled(true);
                                 download.setVisibility(View.VISIBLE);
-                                status.setText(video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل");
+                                status.setText(calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل");
                             }
                         } else if (count < (response.has("image_state") ? 400 : 100)) {
                             status.setText("استلم الخادم طلبك…");
@@ -442,7 +456,8 @@ public class MainActivity extends Activity {
                 ? "/follow/" + job.getString("id") + "/" + job.getString("parent")
                 : "/jobs/" + job.getString("id");
         boolean publish = job.has("prompt") && job.optBoolean("images");
-        if (job.has("prompt") && job.optBoolean("ad")) path="/ads/"+job.getString("id")+"/"+job.getString("parent");
+        if (job.has("prompt") && job.optBoolean("calculator")) path="/projects/"+job.getString("id");
+        else if (job.has("prompt") && job.optBoolean("ad")) path="/ads/"+job.getString("id")+"/"+job.getString("parent");
         else if (publish) path="/images/"+job.getString("id");
         HttpURLConnection c = (HttpURLConnection) new URL(job.getString("host") + path).openConnection();
         try {

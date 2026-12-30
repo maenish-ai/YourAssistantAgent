@@ -3,6 +3,7 @@ import hmac
 import hashlib
 import image_service
 import ad_service
+import calculator
 from artifact_store import ArtifactError, ArtifactStore
 from provider_router import NoFreeProviderAvailable
 import json
@@ -23,6 +24,8 @@ wake = threading.Event()
 def init():
     with sqlite3.connect(DB) as db:
         image_service.init_images(db)
+        db.execute("CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, state TEXT, manifest TEXT)")
+        db.execute("UPDATE projects SET state='interrupted' WHERE state='running'")
         db.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, prompt TEXT, result TEXT)")
 
 
@@ -67,6 +70,28 @@ def process():
         row = db.execute("SELECT id,prompt,parent FROM jobs WHERE result IS NULL ORDER BY rowid LIMIT 1").fetchone()
         if not row:
             return False
+        project = db.execute("SELECT state FROM projects WHERE id=?", (row[0],)).fetchone()
+        if project:
+            manifest = None
+            if project[0] == "running":
+                return False
+            result = "توقّف إنشاء المشروع. أعد إرسال الطلب."
+            if project[0] == "queued":
+                if not db.execute("UPDATE projects SET state='running' WHERE id=? AND state='queued'", (row[0],)).rowcount:
+                    return False
+                db.commit()
+                try:
+                    manifest = json.dumps(calculator.generate(DB, row[0], row[1]))
+                    result = "مشروع الحاسبة جاهز. نجحت أربع حالات حسابية معزولة. فك الضغط وافتح index.html."
+                except ImportError:
+                    result = "ثبّت Wasmtime على خادم المالك لتوليد الحاسبات."
+                except (SyntaxError, ValueError, ArithmeticError):
+                    result = "راجع الصيغة واستخدم المتغيرين x و y. مثال: حاسبة الخصم | السعر | النسبة | x*(1-y/100)"
+                except Exception:
+                    result = "تعذّر بناء المشروع أو اختباره أو حفظه على الخادم."
+            db.execute("UPDATE projects SET state=?,manifest=? WHERE id=?", ("ready" if manifest else "failed",manifest,row[0]))
+            db.execute("UPDATE jobs SET result=? WHERE id=?", (result,row[0]))
+            return True
         image = db.execute("SELECT state FROM images WHERE id=?", (row[0],)).fetchone()
         if image:
             manifest = None
@@ -136,17 +161,20 @@ class Handler(BaseHTTPRequestHandler):
         if not TOKEN or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                                 ("Bearer " + TOKEN).encode()):
             return self.send_error(401)
-        download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip|ad[.]mp4)", self.path)
+        download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip|project[.]zip|ad[.]mp4)", self.path)
         if download and self.command == "GET":
             with sqlite3.connect(DB) as db:
-                record = db.execute("SELECT manifest FROM images WHERE id=? AND state='ready'", (download[1],)).fetchone()
+                table = "projects" if download[2] == "project.zip" else "images"
+                record = db.execute(f"SELECT manifest FROM {table} WHERE id=? AND state='ready'", (download[1],)).fetchone()
             if not record:
                 return self.send_error(404)
             try:
                 store = ArtifactStore(DB+".files")
                 manifest = json.loads(record[0])
                 archive = download[2] == "images.zip"
-                if download[2] == "ad.mp4" and manifest.get("video_sha256"):
+                if download[2] == "project.zip":
+                    data = store.read(download[1],manifest["project_sha256"]+".zip")
+                elif download[2] == "ad.mp4" and manifest.get("video_sha256"):
                     data = store.read(download[1],manifest["video_sha256"]+".mp4")
                 elif archive:
                     data = image_service.bundle(store,download[1],manifest["artifacts"])
@@ -159,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ArtifactError,OSError):
                 return self.send_error(404)
             self.send_response(200)
-            self.send_header("Content-Type","application/zip" if archive else "video/mp4" if download[2]=="ad.mp4" else "image/png")
+            self.send_header("Content-Type","application/zip" if download[2].endswith(".zip") else "video/mp4" if download[2]=="ad.mp4" else "image/png")
             self.send_header("Content-Disposition","attachment; filename="+download[2])
             self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff")
@@ -167,6 +195,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        project = self.command == "PUT" and re.fullmatch("/projects/([a-f0-9-]{36})", self.path)
         images = self.command == "PUT" and re.fullmatch("/images/([a-f0-9-]{36})", self.path)
         if images and self.headers.get("X-Public-Consent") != image_service.CONSENT:
             return self.send_error(403)
@@ -176,9 +205,9 @@ class Handler(BaseHTTPRequestHandler):
         parent = ad[2] if ad else follow[2] if follow else None
         if ad:
             images = ad
-        if not images and not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
+        if not project and not images and not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
             return self.send_error(404)
-        key = images[1] if images else follow[1] if follow else self.path[6:]
+        key = project[1] if project else images[1] if images else follow[1] if follow else self.path[6:]
         with sqlite3.connect(DB) as db:
             if self.command == "PUT":
                 size = self.headers.get("Content-Length", "")
@@ -204,6 +233,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not db.execute("SELECT 1 FROM images JOIN jobs USING(id) WHERE id=? AND state='ready' AND parent IS NULL", (parent,)).fetchone():
                         return self.send_error(409)
                 inserted = db.execute("INSERT OR IGNORE INTO jobs(id,prompt,parent) VALUES(?,?,?)", (key, prompt, parent))
+                if project and inserted.rowcount:
+                    db.execute("INSERT INTO projects VALUES(?, 'queued', NULL)", (key,))
                 if images and inserted.rowcount:
                     db.execute("INSERT INTO images VALUES(?, 'queued', NULL)", (key,))
             if latest:
@@ -215,9 +246,14 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == "PUT" and (row[0] != prompt or row[3] != parent):
                 return self.send_error(409)
             media = db.execute("SELECT state,manifest FROM images WHERE id=?", (row[2],)).fetchone()
-            if self.command == "PUT" and bool(media) != bool(images):
+            calc = db.execute("SELECT state,manifest FROM projects WHERE id=?", (row[2],)).fetchone()
+            if self.command == "PUT" and (bool(media) != bool(images) or bool(calc) != bool(project)):
                 return self.send_error(409)
             payload = dict(prompt=row[0], result=row[1])
+            if calc:
+                payload["project_state"] = calc[0]
+                if calc[1]:
+                    payload["delivery"] = json.loads(calc[1])
             if media:
                 payload["image_state"] = media[0]
                 if media[1]:

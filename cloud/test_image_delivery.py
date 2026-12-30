@@ -391,3 +391,53 @@ class ImageDelivery(unittest.TestCase):
         with sqlite3.connect(agent.DB) as db:
             db.execute("DELETE FROM image_parts WHERE id=? AND idx=1",(self.job,))
         self.assertEqual(self.call(path)[0],404)
+
+    def test_one_quota_pause_preserves_progress_after_restart(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        throttle=urllib.error.HTTPError("",429,"",{"Retry-After":"80"},None)
+        with patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",side_effect=[b"a",throttle,b"b",b"c"]) as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]):
+            self.assertTrue(agent.process())
+            clock.return_value=1046
+            self.assertTrue(agent.process())
+            agent.init()
+            reply=json.loads(self.call("/jobs/latest")[1])
+            self.assertIn("حدّ الطلبات",reply["progress_text"])
+            self.assertEqual(reply["image_progress"],dict(completed=1,total=3,retry_after=80))
+            clock.return_value=1125
+            self.assertFalse(agent.process())
+            for clock.return_value in (1126,1172):
+                self.assertTrue(agent.process())
+            self.assertEqual(fetch.call_count,4)
+            self.assertEqual(fetch.call_args_list[1],fetch.call_args_list[2])
+            self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],200)
+
+    def test_repeat_quota_stops_across_slots(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        def throttle():
+            return urllib.error.HTTPError("",429,"",{"Retry-After":"1"},None)
+        with patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",side_effect=[throttle(),b"a",throttle()]) as fetch, \
+                patch.object(image_service,"decode",return_value=png(1)):
+            self.assertTrue(agent.process())
+            clock.return_value=1045
+            self.assertFalse(agent.process())
+            for clock.return_value in (1046,1092):
+                self.assertTrue(agent.process())
+            clock.return_value=1200
+            self.assertFalse(agent.process())
+            self.assertEqual(fetch.call_count,3)
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
+
+    def test_quota_without_clear_short_delay_stops(self):
+        for number,delay in enumerate((None,"0","bad","121","9"*5000)):
+            key=str(number)*36
+            self.call("/images/"+key,b"boat",consent=True)
+            headers={} if delay is None else {"Retry-After":delay}
+            throttle=urllib.error.HTTPError("",429,"",headers,None)
+            with patch.object(image_service.time,"time",return_value=1000+number*200), \
+                    patch.object(image_service,"fetch",side_effect=throttle) as fetch:
+                self.assertTrue(agent.process())
+                self.assertEqual(json.loads(self.call("/jobs/"+key)[1])["image_state"],"failed")
+                fetch.assert_called_once()

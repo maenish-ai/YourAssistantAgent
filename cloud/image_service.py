@@ -162,6 +162,8 @@ def generate(database, key, prompt, campaign=False):
                 return None, "filter_unavailable"
             except content_filter.Rejected:
                 return None, "unsafe"
+        quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome='http_429' LIMIT 1",
+                                (key,)).fetchone()
         slot = index + attempt*3
         db.execute("INSERT INTO image_attempts VALUES(?,?,?,?)", (key,slot,time.time(),"started"))
 
@@ -201,6 +203,9 @@ def generate(database, key, prompt, campaign=False):
         outcome = "http_" + str(error.code)
         delay = retry_seconds(error.headers.get("Retry-After") if error.headers else None)
         retry = error.code in (502,503,504) and attempt<2 and delay is not None and delay<=120
+        if error.code == 429:
+            # Only one provider-directed pause per approved job, even after a restart.
+            retry = not quota_seen and attempt < 2 and delay is not None and 0 < delay <= 120
         error.close()
     except TimeoutError:
         outcome = "timeout"

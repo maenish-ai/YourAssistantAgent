@@ -334,6 +334,10 @@ class Handler(BaseHTTPRequestHandler):
                     if media[0]=="running":
                         payload["progress_text"] += " • جارٍ التنفيذ"
                     elif stats["retry_after"]:
+                        last = db.execute("SELECT outcome FROM image_attempts WHERE id=? ORDER BY started DESC LIMIT 1",
+                                          (row[2],)).fetchone()
+                        if last and last[0] == "http_429":
+                            payload["progress_text"] += " • مهلة حدّ الطلبات"
                         payload["progress_text"] += f" • الانتظار {stats['retry_after']} ثانية على الأقل"
                 if media[1]:
                     payload["delivery"] = json.loads(media[1])

@@ -209,12 +209,17 @@ class ImageDelivery(unittest.TestCase):
             key=db.execute("SELECT id FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()[0]
             history=agent.recent_history(db,key)
         self.assertEqual(len(history),2)
-        for turn,field,name in zip(history,["archive_sha256","video_sha256"],["images.zip","ad.mp4"]):
+        self.assertEqual(set(history[0]["delivery"]),{"archive_sha256"})
+        self.assertEqual(set(history[1]["delivery"]),{"video_sha256","source_sha256"})
+        self.assertNotEqual(history[0]["delivery"]["archive_sha256"],history[1]["delivery"]["source_sha256"])
+        for turn,field,name in [(history[0],"archive_sha256","images.zip"),
+                                (history[1],"video_sha256","ad.mp4"),
+                                (history[1],"source_sha256","images.zip")]:
             path="/artifacts/"+turn["id"]+"/"+name
             self.assertEqual(self.call(path,owner=False)[0],401)
             status,data=self.call(path)
             self.assertEqual(status,200)
-            self.assertEqual(turn["delivery"],{field:hashlib.sha256(data).hexdigest()})
+            self.assertEqual(turn["delivery"][field],hashlib.sha256(data).hexdigest())
         self.assertEqual(self.call("/artifacts/"+history[0]["id"]+"/ad.mp4")[0],404)
 
     def test_quota_limits_survive_restart(self):

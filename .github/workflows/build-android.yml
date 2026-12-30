@@ -6,6 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -v
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/calc"
+          "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r cloud/requirements-calculator.txt imageio-ffmpeg==0.6.0
+          cd cloud
+          "$RUNNER_TEMP/calc/bin/python" -m unittest -v
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: cd cloud && npm ci --ignore-scripts --no-fund && npm audit --audit-level=high && node --check infer.mjs
   windows_source:
     runs-on: windows-latest
     timeout-minutes: 6
@@ -21,7 +38,7 @@ jobs:
           RELAY: send
         run: ./verify.ps1
   android:
-    needs: windows_source
+    needs: [windows_source, server]
     outputs:
       fixture: ${{ steps.exchange.outputs.fixture }}
     name: Build Android companion
@@ -34,12 +51,10 @@ jobs:
       - run: |
           python3 -m venv "$RUNNER_TEMP/calc"
           "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r cloud/requirements-calculator.txt imageio-ffmpeg==0.6.0
-          cd cloud
-          "$RUNNER_TEMP/calc/bin/python" -m unittest -v
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: cd cloud && npm ci --ignore-scripts --no-fund && npm audit --audit-level=high && node --check infer.mjs
+      - run: cd cloud && npm ci --ignore-scripts --no-fund
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

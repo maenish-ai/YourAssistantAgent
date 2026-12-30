@@ -13,6 +13,8 @@ run inside the Windows workflow. Active runs are never deleted; all runs on othe
 """
 from __future__ import annotations
 
+import base64
+import re
 import json
 import os
 import time
@@ -243,6 +245,21 @@ def _main_candidate(run, path, current_id):
     )
 
 
+def published_runs(token):
+    """Read live main, since the checkout of a queued job can predate a link update."""
+    doc = _request(f"{API_ROOT}/repos/{EXPECTED_REPOSITORY}/contents/README.md?ref=main", token)
+    if doc.get("encoding") != "base64":
+        raise ValueError("Cannot verify published installers")
+    raw = base64.b64decode("".join(doc["content"].split()), validate=True)
+    if len(raw) != doc["size"]:
+        raise ValueError("Incomplete README")
+    prefix = re.escape(f"https://github.com/{EXPECTED_REPOSITORY}/actions/runs/")
+    pins = {int(run) for run in re.findall(prefix + r"([1-9][0-9]*)/artifacts/[1-9][0-9]*[)]", raw.decode())}
+    if len(pins) < 2:
+        raise ValueError("Cannot verify both installer links")
+    return pins
+
+
 def cleanup_main(token, workflow, current_id):
     """Each platform cleans only its own older main pushes, after its jobs finish."""
     path = next((p for p, name in EXPECTED_WORKFLOW_NAMES.items() if name == workflow), None)
@@ -262,7 +279,7 @@ def cleanup_main(token, workflow, current_id):
             break
         page += 1
 
-    keep = set()
+    keep = published_runs(token).intersection(runs)
     seen = set()
     have_artifact = False
     for identifier in sorted(runs, reverse=True):
@@ -285,6 +302,9 @@ def cleanup_main(token, workflow, current_id):
             if (not _main_candidate(fresh, path, current_id) or fresh["id"] != identifier
                     or fresh["run_attempt"] != runs[identifier]["run_attempt"]
                     or fresh["conclusion"] != runs[identifier]["conclusion"]):
+                continue
+            if identifier in published_runs(token):
+                keep.add(identifier)
                 continue
             _request(url, token, method="DELETE")
             deleted.append(identifier)

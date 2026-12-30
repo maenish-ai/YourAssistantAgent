@@ -272,7 +272,7 @@ class ImageDelivery(unittest.TestCase):
         visual,lines=proposal["result"].split("\n")
         with patch.object(image_service,"generate",return_value=({"archive_sha256":"a"*64},"ready")) as gen, patch.object(agent.ad_service,"render",return_value={"video_sha256":"b"*64}) as render:
             self.assertTrue(agent.process())
-            gen.assert_called_once_with(agent.DB,self.job,visual)
+            gen.assert_called_once_with(agent.DB,self.job,visual,campaign=True)
             self.assertEqual(render.call_args.args[-1],lines)
             self.assertFalse(agent.process())
         self.assertEqual(json.loads(self.call(route)[1])["delivery"]["video_sha256"],"b"*64)
@@ -288,7 +288,7 @@ class ImageDelivery(unittest.TestCase):
         self.assertEqual(self.call("/jobs/"+self.job,"بدي حاسبة خصم".encode())[0],202)
 
     def test_campaign_video_failure_preserves_images(self):
-        self.call("/campaigns/"+self.job,"بحر\nرحلة | مغامرة | احجز الآن".encode(),consent=True)
+        self.call("/campaigns/"+self.job,agent.planner.propose("فيديو إعلاني لرحلات بحرية")[1].encode(),consent=True)
         with patch.object(image_service,"generate",return_value=({"archive_sha256":"a"*64},"ready")), patch.object(agent.ad_service,"render",side_effect=OSError):
             agent.process()
         result=json.loads(self.call("/jobs/latest")[1])
@@ -307,7 +307,10 @@ class ImageDelivery(unittest.TestCase):
         self.assertNotIn("delivery",reply)
 
     def test_rejection_prevents_storage_and_rendering(self):
-        self.call("/campaigns/"+self.job,"بحر\nرحلة | مغامرة | احجز الآن".encode(),consent=True)
+        self.call("/campaigns/"+self.job,agent.planner.propose("فيديو إعلاني لرحلات بحرية")[1].encode(),consent=True)
+        session=patch.object(agent.scene_check,"session")
+        session.start()
+        self.addCleanup(session.stop)
         agent.content_filter.check.side_effect=agent.content_filter.Rejected()
         with patch.object(image_service,"fetch",return_value=b"x"), patch.object(image_service,"decode",return_value=png(1)), patch.object(agent.ad_service,"render") as render:
             self.assertTrue(agent.process())
@@ -322,3 +325,41 @@ class ImageDelivery(unittest.TestCase):
         with sqlite3.connect(agent.DB) as db:
             db.execute("INSERT INTO images VALUES(?, 'ready', ?)",(self.job,json.dumps(dict(video_sha256=item["sha256"],artifacts=[item]))))
         self.assertEqual(self.call("/artifacts/"+self.job+"/ad.mp4")[0],403)
+
+    def test_unrecognized_subject_needs_clarification(self):
+        self.assertEqual(agent.planner.propose("فيديو إعلاني لمكتبة")[0],"clarify")
+        spec=agent.planner.propose("فيديو إعلاني لرحلات بحرية")[1]
+        invalid=spec.replace("رحلات بحرية","مقهى")
+        self.assertEqual(self.call("/campaigns/"+self.job,invalid.encode(),consent=True)[0],400)
+        self.assertFalse(agent.process())
+
+    def test_scene_failure_stops_campaign(self):
+        spec=agent.planner.propose("فيديو إعلاني لرحلة إلى المنارة")[1]
+        self.assertEqual(self.call("/campaigns/"+self.job,spec.encode(),consent=True)[0],202)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check",side_effect=agent.scene_check.Mismatch()) as check, patch.object(image_service,"fetch",return_value=b"x"), patch.object(image_service,"decode",return_value=png(1)), patch.object(agent.ad_service,"render") as render:
+            self.assertTrue(agent.process())
+            check.assert_called_once_with(png(1),"lighthouse")
+            render.assert_not_called()
+        self.assertFalse(list(Path(agent.DB+".files").rglob("*.png")))
+        reply=json.loads(self.call("/jobs/latest")[1])
+        self.assertIn("لم تطابق",reply["result"])
+        self.assertNotIn("delivery",reply)
+
+    def test_absent_scene_model_no_request(self):
+        spec=agent.planner.propose("فيديو إعلاني لمقهى")[1]
+        self.call("/campaigns/"+self.job,spec.encode(),consent=True)
+        with patch.object(agent.scene_check,"session",side_effect=agent.scene_check.Unavailable()), patch.object(image_service,"fetch") as fetch:
+            self.assertTrue(agent.process())
+            fetch.assert_not_called()
+        self.assertIn("SCENE_MODEL",json.loads(self.call("/jobs/latest")[1])["result"])
+
+    def test_scene_margin_and_invalid_scores(self):
+        scores=[0.0]*len(agent.scene_check.TOKENS)
+        scores[0]=29
+        self.assertTrue(agent.scene_check.matches("boat",scores))
+        self.assertFalse(agent.scene_check.matches("coffee",scores))
+        scores[1]=27
+        self.assertFalse(agent.scene_check.matches("boat",scores))
+        scores[1]=float("nan")
+        self.assertFalse(agent.scene_check.matches("boat",scores))
+        self.assertFalse(agent.scene_check.matches("boat",[30]))

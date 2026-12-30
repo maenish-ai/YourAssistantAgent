@@ -6,6 +6,7 @@ import ad_service
 import calculator
 import content_filter
 import planner
+import scene_check
 from artifact_store import ArtifactError, ArtifactStore
 import json
 import os
@@ -111,7 +112,7 @@ def process():
                     else:
                         reason = "storage"
                         visual, separator, lines = row[1].partition("\n")
-                        delivery, reason = image_service.generate(DB,row[0],visual)
+                        delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator))
                         if reason == "waiting":
                             db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
                             return True
@@ -120,6 +121,7 @@ def process():
                             if separator:
                                 reason = "images_only"
                                 video = ad_service.render(DB,row[0],row[0],delivery,lines)
+                                video["scene_subject"] = scene_check.subject(visual)
                                 manifest = json.dumps(video)
                                 reason = "campaign_ready"
                 except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
@@ -269,7 +271,9 @@ class Handler(BaseHTTPRequestHandler):
                     if not visual.strip() or not visual.isprintable() or len(raw)>1200 or visual in {".",".."}:
                         return self.send_error(400)
                     try:
-                        ad_service.captions(lines)
+                        title = ad_service.captions(lines)[0]
+                        if title not in scene_check.TEMPLATES or scene_check.TEMPLATES[title][1] != visual:
+                            return self.send_error(400)
                     except ValueError:
                         return self.send_error(400)
                 elif images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):

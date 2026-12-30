@@ -1,6 +1,7 @@
 """Only public, explicitly approved descriptions. Single worker per egress IP."""
 import hashlib
 import content_filter
+import scene_check
 import http.client
 import io
 import zipfile
@@ -96,6 +97,9 @@ def retry_seconds(header):
 
 
 FAILURES = {
+    "scene_unavailable": "تعذّر تشغيل فحص المشهد. تحقق من SCENE_MODEL على الخادم.",
+    "scene_unknown": "لا يمكن التحقق من موضوع الإعلان. راجع الخطة مجدداً أو اختر صوراً من السجل.",
+    "scene_mismatch": "لم تطابق إحدى الصور موضوع الإعلان بثقة كافية. توقف التنفيذ قبل تركيب الفيديو.",
     "filter_unavailable": "تعذّر فحص المحتوى. تحقق من نموذج CONTENT_MODEL واعتماداته على الخادم.",
     "unsafe": "حُجبت النتيجة لأن فحص المحتوى لم يؤكد سلامتها. لم يُسلّم أي ملف.",
     "interrupted": "توقف الخادم أثناء التنفيذ. لم نكرر طلباً قد يكون وصل إلى الخدمة.",
@@ -121,7 +125,7 @@ def failure_message(code):
     return "تعذّر إكمال الصور. لم تُسلّم مجموعة ناقصة."
 
 
-def generate(database, key, prompt):
+def generate(database, key, prompt, campaign=False):
     """One provider request per turn. Only committed waiting states are resumable."""
     if not ProviderRouter([CLASSIC]).candidates("image"):
         return None, "unavailable"
@@ -129,6 +133,14 @@ def generate(database, key, prompt):
         content_filter.session()
     except content_filter.Unavailable:
         return None, "filter_unavailable"
+    topic = scene_check.subject(prompt) if campaign else None
+    if campaign:
+        if not topic:
+            return None, "scene_unknown"
+        try:
+            scene_check.session()
+        except scene_check.Unavailable:
+            return None, "scene_unavailable"
     store = ArtifactStore(database+".files")
     with sqlite3.connect(database) as db:
         names = [r[0] for r in db.execute("SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
@@ -138,7 +150,14 @@ def generate(database, key, prompt):
             return None, "interrupted"
         for name in names:
             try:
-                content_filter.check(store.read(key,name))
+                prior = store.read(key,name)
+                content_filter.check(prior)
+                if topic:
+                    scene_check.check(prior,topic)
+            except scene_check.Mismatch:
+                return None, "scene_mismatch"
+            except scene_check.Unavailable:
+                return None, "scene_unavailable"
             except content_filter.Unavailable:
                 return None, "filter_unavailable"
             except content_filter.Rejected:
@@ -159,9 +178,15 @@ def generate(database, key, prompt):
                 outcome = "duplicate"
             else:
                 content_filter.check(data)
+                if topic:
+                    scene_check.check(data,topic)
                 outcome = "storage"
                 record = store.save(key, "image.png", data, "image")
                 outcome = "decoded"
+        except scene_check.Mismatch:
+            outcome = "scene_mismatch"
+        except scene_check.Unavailable:
+            outcome = "scene_unavailable"
         except content_filter.Rejected:
             outcome = "unsafe"
         except content_filter.Unavailable:

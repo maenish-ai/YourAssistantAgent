@@ -1,6 +1,7 @@
 """Local, deterministic proposals. No network access or tool execution."""
 import re
 from ad_service import captions
+from scene_check import TEMPLATES
 
 CALCULATORS = {
     "الخصم": "حاسبة الخصم | السعر | نسبة الخصم | x*(1-y/100)",
@@ -37,12 +38,9 @@ def propose(text):
         subject = match[1].strip()
         if not re.fullmatch(r"[ء-غف-ي ]{2,24}", subject) or "ثانية" in subject:
             return "clarify", "اكتب موضوعاً عربياً قصيراً، مثلاً اعملي فيديو إعلاني لمقهى على البحر. المدة المتاحة ٣٠ ثانية."
+        if subject not in TEMPLATES:
+            return "clarify", "أستطيع التحقق تلقائياً من مشاهد هذه الإعلانات فقط. اختر " + "، ".join(TEMPLATES) + " أو اختر صورك يدوياً من السجل."
         lines = subject+" | اكتشف التفاصيل | تواصل معنا اليوم"
         captions(lines)
-        visual = {
-            "رحلات بحرية": "A white sailing yacht on turquoise sea at sunset, scenic travel photography, wide shot, no people, no text",
-            "مقهى": "A ceramic cup of coffee on a wooden cafe table in warm morning light, no people, no text",
-            "مقهى على البحر": "A cup of coffee on a cafe terrace overlooking the sea, morning sunlight, no people, no text",
-        }.get(subject, subject+"، تصوير إعلاني، ضوء طبيعي، بدون كتابة")
-        return "campaign", visual+"\n"+lines
+        return "campaign", TEMPLATES[subject][1]+"\n"+lines
     return None

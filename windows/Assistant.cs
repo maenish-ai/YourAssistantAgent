@@ -287,7 +287,7 @@ class Assistant : Form {
                 if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
                     throw new IOException();
 #if CI_TEST
-                if(Environment.GetCommandLineArgs().Contains("--verify-restart")) {
+                if(Environment.GetCommandLineArgs().Contains("--verify-restart") || Environment.GetCommandLineArgs().Contains("--relay-receive")) {
                     status.Text=bytes.Length>4 && bytes[0]==80 && bytes[1]==75 ? "ZIP verified" : "ZIP invalid";
                     return;
                 }
@@ -412,7 +412,7 @@ class Assistant : Form {
                 }
                 return 0;
             }
-            if(args.Contains("--verify-sync") || args.Contains("--verify-restart")) {
+            if(args.Contains("--verify-sync") || args.Contains("--verify-restart") || args.Contains("--relay-send") || args.Contains("--relay-receive")) {
                 // Trust only this run's exact leaf, inside the separate test executable.
                 System.Net.ServicePointManager.ServerCertificateValidationCallback =
                     (sender, cert, chain, errors) => {
@@ -444,7 +444,22 @@ class Assistant : Form {
                     }
                     app.host.Text="https://localhost:8787";
                     app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
+                    if(args.Contains("--relay-send")) {
+                        app.prompt.Text="حاسبة المساحة | الطول | العرض | x*y";
+                        await app.Run(false,false,false,false,null,true);
+                        if(app.ready!=null && app.ready.delivery.project_sha256!=null) exit=0;
+                        app.Close();
+                        return;
+                    }
                     await app.Run(false,true);
+                    if(args.Contains("--relay-receive")) {
+                        if(app.chat.Text.Contains("CI android") && app.ready!=null && app.ready.delivery.project_sha256!=null) {
+                            await app.DownloadImages(app.ready);
+                            if(app.status.Text=="ZIP verified") exit=0;
+                        }
+                        app.Close();
+                        return;
+                    }
                     if(app.chat.Text.Contains("☐ خبز") && app.chat.Text.Contains("☐ حليب") && app.Read().id=="12345678-1234-1234-1234-123456789abc") {
                         app.choices.SelectedIndex=1;
                         app.prompt.Text="ماذا في القائمة؟";

@@ -2,10 +2,12 @@ $ErrorActionPreference = 'Stop'
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /define:CI_TEST /codepage:65001 /target:winexe /out:Verify.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll Assistant.cs
 if ($LASTEXITCODE) { throw "Test compilation failed" }
+if (!$env:RELAY) {
 $probe = Start-Process .\Verify.exe -ArgumentList '--public-probe' -PassThru
 if (!$probe.WaitForExit(45000)) { $probe.Kill(); throw "Public probe timed out" }
 if ($probe.ExitCode) { throw "Public probe parsing failed" }
 Get-Content probe.log
+}
 $env:AGENT_TOKEN = [Guid]::NewGuid().ToString('N')
 $env:AGENT_CERT = "$env:RUNNER_TEMP\loop.crt"
 $env:AGENT_KEY = "$env:RUNNER_TEMP\loop.key"
@@ -21,6 +23,20 @@ try {
     $server = Start-Process python -ArgumentList '../cloud/agent.py' -PassThru
     Start-Sleep 3
     if ($server.HasExited) { throw "Worker exited" }
+    if ($env:RELAY) {
+        if ($env:RELAY -eq 'receive') {
+            python ../cloud/ci_relay.py import android
+            if ($LASTEXITCODE) { throw "Android fixture rejected" }
+        }
+        $relay = Start-Process .\Verify.exe -ArgumentList "--relay-$env:RELAY" -PassThru
+        if (!$relay.WaitForExit(45000)) { $relay.Kill(); throw "Relay timeout" }
+        if ($relay.ExitCode) { throw "Client relay failed" }
+        if ($env:RELAY -eq 'send') {
+            python ../cloud/ci_relay.py export windows
+            if ($LASTEXITCODE) { throw "Windows fixture unavailable" }
+        }
+        return
+    }
     Write-Host "Submitting checklist from another client"
     python -c "import os,ssl,urllib.request as u; r=u.Request('https://localhost:8787/jobs/12345678-1234-1234-1234-123456789abb','قائمة خبز'.encode(),{'Authorization':'Bearer '+os.environ['AGENT_TOKEN']},method='PUT'); print(u.urlopen(r,context=ssl.create_default_context(cafile=os.environ['AGENT_CERT']),timeout=10).status)"
     if ($LASTEXITCODE) { throw "First submit failed" }

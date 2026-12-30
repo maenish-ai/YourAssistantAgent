@@ -153,4 +153,50 @@ public class RecoveryTest {
             });
         }
     }
+
+    @Test public void receiveWindows() throws Exception {
+        try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
+            boolean[] ready = {false};
+            for (int i=0; i<60 && !ready[0]; i++) {
+                Thread.sleep(500);
+                app.onActivity(a -> ready[0]=a.follow.isEnabled());
+            }
+            assertTrue(ready[0]);
+            app.onActivity(a -> a.sync.performClick());
+            ready[0]=false;
+            for (int i=0; i<60 && !ready[0]; i++) {
+                Thread.sleep(500);
+                app.onActivity(a -> ready[0]=a.download.isShown() && a.result.getText().toString().contains("CI windows"));
+            }
+            assertTrue(ready[0]);
+            android.app.Instrumentation inst=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+            java.util.concurrent.ArrayBlockingQueue<byte[]> saved=new java.util.concurrent.ArrayBlockingQueue<>(1);
+            MainActivity[] current=new MainActivity[1];
+            android.app.Instrumentation.ActivityMonitor picker=new android.app.Instrumentation.ActivityMonitor() {
+                @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
+                    if (!android.content.Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                    byte[] bytes=current[0].pendingArchive;
+                    if (bytes!=null && "project.zip".equals(intent.getStringExtra(android.content.Intent.EXTRA_TITLE)))
+                        saved.offer(bytes);
+                    return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null);
+                }
+            };
+            inst.addMonitor(picker);
+            try {
+                app.onActivity(a -> { current[0]=a; a.download.performClick(); });
+                byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
+                assertNotNull("Expected a verified project at the save dialog",bytes);
+                try(java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+                    java.util.zip.ZipEntry entry;
+                    while((entry=zip.getNextEntry())!=null) {
+                        if(!"index.html".equals(entry.getName())) continue;
+                        String page=new String(zip.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                        assertTrue(page.contains("حاسبة المساحة"));
+                        return;
+                    }
+                    fail("Missing calculator page");
+                }
+            } finally { inst.removeMonitor(picker); }
+        }
+    }
 }

@@ -6,7 +6,24 @@ on:
 permissions:
   contents: read
 jobs:
+  windows_source:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    outputs:
+      fixture: ${{ steps.sender.outputs.fixture }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: sender
+        working-directory: windows
+        env:
+          RELAY: send
+        run: ./verify.ps1
   android:
+    needs: windows_source
+    outputs:
+      fixture: ${{ steps.exchange.outputs.fixture }}
     name: Build Android companion
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -34,6 +51,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build and test recovery on Android 35
+        id: exchange
+        env:
+          FIXTURE: ${{ needs.windows_source.outputs.fixture }}
         working-directory: cloud
         run: |
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -75,6 +95,11 @@ jobs:
           adb logcat -d -s PublicProbe:I
           python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (4,)'
           python3 -c 'import sqlite3; rows=sqlite3.connect("jobs.sqlite").execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall(); assert rows[2][1]==rows[0][0]'
+          python3 ci_relay.py export android
+          python3 ci_relay.py import windows
+          adb shell am force-stop ai.maenish.cloud
+          adb shell am instrument -w -e class 'ai.maenish.cloud.RecoveryTest#receiveWindows' ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/relay.log"
+          grep -F 'OK (1 test)' "$RUNNER_TEMP/relay.log"
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
@@ -84,8 +109,21 @@ jobs:
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS
-  cleanup_runs:
+  windows_receiver:
     needs: android
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - working-directory: windows
+        env:
+          RELAY: receive
+          FIXTURE: ${{ needs.android.outputs.fixture }}
+        run: ./verify.ps1
+  cleanup_runs:
+    needs: windows_receiver
     if: ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' }}
     runs-on: ubuntu-latest
     permissions:

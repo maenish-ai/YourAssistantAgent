@@ -166,36 +166,57 @@ public class RecoveryTest {
             ready[0]=false;
             for (int i=0; i<60 && !ready[0]; i++) {
                 Thread.sleep(500);
-                app.onActivity(a -> ready[0]=a.download.isShown() && a.result.getText().toString().contains("CI windows"));
+                app.onActivity(a -> ready[0]=a.follow.isEnabled() && !a.download.isShown() && a.result.getText().toString().contains("CI windows"));
             }
             assertTrue(ready[0]);
             android.app.Instrumentation inst=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
             java.util.concurrent.ArrayBlockingQueue<byte[]> saved=new java.util.concurrent.ArrayBlockingQueue<>(1);
             MainActivity[] current=new MainActivity[1];
+            String[] names={"","ad.mp4","images.zip","project.zip"};
             android.app.Instrumentation.ActivityMonitor picker=new android.app.Instrumentation.ActivityMonitor() {
                 @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
                     if (!android.content.Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
                     byte[] bytes=current[0].pendingArchive;
-                    if (bytes!=null && "project.zip".equals(intent.getStringExtra(android.content.Intent.EXTRA_TITLE)))
+                    if (bytes!=null && names[current[0].choices.getSelectedItemPosition()].equals(intent.getStringExtra(android.content.Intent.EXTRA_TITLE)))
                         saved.offer(bytes);
                     return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null);
                 }
             };
             inst.addMonitor(picker);
             try {
-                app.onActivity(a -> { current[0]=a; a.download.performClick(); });
-                byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
-                assertNotNull("Expected a verified project at the save dialog",bytes);
-                try(java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
-                    java.util.zip.ZipEntry entry;
-                    while((entry=zip.getNextEntry())!=null) {
-                        if(!"index.html".equals(entry.getName())) continue;
-                        String page=new String(zip.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
-                        assertTrue(page.contains("حاسبة المساحة"));
-                        return;
+                for(int n=3;n>=1;n--) {
+                    final int position=n;
+                    app.onActivity(a -> { current[0]=a; a.choices.setSelection(position); });
+                    inst.waitForIdleSync();
+                    Thread.sleep(400);
+                    app.onActivity(a -> {
+                        assertTrue(a.download.isShown());
+                        assertEquals(position==2,a.makeAd.isShown());
+                        a.download.performClick();
+                    });
+                    byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
+                    assertNotNull("Expected "+names[n]+" at the save dialog",bytes);
+                    if(n==1) {
+                        assertEquals("ftyp",new String(bytes,4,4,java.nio.charset.StandardCharsets.US_ASCII));
+                    } else {
+                        try(java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+                            java.util.zip.ZipEntry entry;
+                            int matched=0;
+                            while((entry=zip.getNextEntry())!=null) {
+                                if(n==3 && "index.html".equals(entry.getName())) {
+                                    String page=new String(zip.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                                    assertTrue(page.contains("حاسبة المساحة"));
+                                    matched++;
+                                } else if(n==2 && entry.getName().endsWith(".png")) matched++;
+                            }
+                            assertEquals(n==3?1:3,matched);
+                        }
                     }
-                    fail("Missing calculator page");
                 }
+                app.onActivity(a -> a.choices.setSelection(0));
+                inst.waitForIdleSync();
+                Thread.sleep(400);
+                app.onActivity(a -> assertFalse(a.download.isShown()));
             } finally { inst.removeMonitor(picker); }
         }
     }

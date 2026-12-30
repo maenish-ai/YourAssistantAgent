@@ -133,13 +133,22 @@ def worker():
 
 def recent_history(db, key):
     """Return up to nine preceding jobs in chronological order within the client budget."""
-    rows = db.execute("""SELECT prompt,result,id FROM jobs
-                         WHERE rowid < (SELECT rowid FROM jobs WHERE id=?)
-                         ORDER BY rowid DESC LIMIT 9""", (key,))
+    rows = db.execute("""SELECT j.prompt,j.result,j.id,COALESCE(i.manifest,p.manifest)
+                         FROM jobs j
+                         LEFT JOIN images i ON i.id=j.id AND i.state='ready'
+                         LEFT JOIN projects p ON p.id=j.id AND p.state='ready'
+                         WHERE j.rowid < (SELECT rowid FROM jobs WHERE id=?)
+                         ORDER BY j.rowid DESC LIMIT 9""", (key,))
     history = []
     remaining = 48000
-    for prompt, result, identifier in rows:
+    for prompt, result, identifier, manifest in rows:
         entry = dict(prompt=prompt, result=result, id=identifier)
+        if manifest and result is not None:
+            delivery = json.loads(manifest)
+            for field in ("archive_sha256", "video_sha256", "project_sha256"):
+                if re.fullmatch("[a-f0-9]{64}", delivery.get(field, "")):
+                    entry["delivery"] = {field: delivery[field]}
+                    break
         size = len(json.dumps(entry, ensure_ascii=False).encode()) + 2
         if size > remaining:
             break

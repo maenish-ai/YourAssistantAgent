@@ -16,6 +16,32 @@ SPECS = {
 }
 
 
+def add_media(db, store):
+    """CI-only generated transport fixtures. No external media provider."""
+    import imageio_ffmpeg
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    from image_service import bundle
+    from test_image_artifacts import png
+
+    images, video, newest = (str(uuid.uuid4()) for _ in range(3))
+    records = [store.save(images, "sample.png", png(i), "image") for i in (1, 110, 240)]
+    archive = hashlib.sha256(bundle(store, images, records)).hexdigest()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder)/"sample.mp4"
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi",
+                        "-i", "color=c=blue:s=160x120:r=24:d=30", "-c:v", "libx264",
+                        "-pix_fmt", "yuv420p", str(path)], timeout=45, check=True)
+        item = store.save(video, "sample.mp4", path.read_bytes(), "video")
+    for key, parent, title, delivery in [
+        (images, None, "CI images", dict(artifacts=records, archive_sha256=archive)),
+        (video, images, "CI video", dict(artifacts=[item], video_sha256=item["sha256"]))]:
+        db.execute("INSERT INTO jobs(id,parent,prompt,result) VALUES(?,?,?,?)",(key,parent,title,"ready"))
+        db.execute("INSERT INTO images VALUES(?,'ready',?)",(key,json.dumps(delivery)))
+    db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,'newer','CI text')",(newest,))
+
+
 def relay(mode, origin):
     if os.getenv("GITHUB_ACTIONS") != "true":
         raise RuntimeError("CI fixtures only")
@@ -43,6 +69,7 @@ def relay(mode, origin):
         with sqlite3.connect(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,?,?)",(key,spec,"CI "+origin))
             db.execute("INSERT INTO projects VALUES(?,'ready',?)",(key,manifest))
+            add_media(db,store)
     else:
         raise ValueError(mode)
     print(mode,origin,digest)

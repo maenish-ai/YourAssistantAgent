@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - run: |
           python3 -m venv "$RUNNER_TEMP/calc"
-          "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r cloud/requirements-calculator.txt
+          "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r cloud/requirements-calculator.txt imageio-ffmpeg==0.6.0
           cd cloud
           "$RUNNER_TEMP/calc/bin/python" -m unittest -v
       - uses: actions/setup-node@v6
@@ -96,7 +96,7 @@ jobs:
           python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (4,)'
           python3 -c 'import sqlite3; rows=sqlite3.connect("jobs.sqlite").execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall(); assert rows[2][1]==rows[0][0]'
           python3 ci_relay.py export android
-          python3 ci_relay.py import windows
+          "$RUNNER_TEMP/calc/bin/python" ci_relay.py import windows
           adb shell am force-stop ai.maenish.cloud
           adb shell am instrument -w -e class 'ai.maenish.cloud.RecoveryTest#receiveWindows' ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/relay.log"
           grep -F 'OK (1 test)' "$RUNNER_TEMP/relay.log"
@@ -105,7 +105,7 @@ jobs:
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.2.0-preview.3-debug
+          name: Cloud-0.2.0-preview.4-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

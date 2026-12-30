@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.3")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.4")]
 
 class Delivery { public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -40,7 +40,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.3";
+    const string VersionLabel = "0.2.0-preview.4";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -48,6 +48,19 @@ class Assistant : Form {
     readonly Button projects = new Button(), search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Button calculate = new Button(), makeAd = new Button(), images = new Button(), download = new Button();
     Job ready;
+    Job[] attachments=new Job[0];
+    void SelectAttachment() {
+        int index=choices.SelectedIndex;
+        ready=follow.Enabled && index>=0 && index<attachments.Length ? attachments[index] : null;
+        bool video=ready!=null && ready.delivery.video_sha256!=null;
+        bool calc=ready!=null && ready.delivery.project_sha256!=null;
+        download.Enabled=ready!=null;
+        download.Text=calc?"حفظ المشروع":video?"حفظ MP4":ready!=null?"حفظ الصور ZIP":"حفظ المرفق";
+        demo.Visible=ready==null || video || calc;
+        makeAd.Visible=ready!=null && !video && !calc;
+        if(follow.Enabled && index>=0)
+            status.Text=ready==null?"الرد المختار بلا مرفق":calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل";
+    }
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -164,7 +177,8 @@ class Assistant : Form {
         };
         send.Text="إرسال مستقل";
         follow.Text="متابعة الرد المختار";
-        follow.EnabledChanged += delegate { choices.Enabled=follow.Enabled; };
+        choices.SelectedIndexChanged += delegate { SelectAttachment(); };
+        follow.EnabledChanged += delegate { choices.Enabled=follow.Enabled; SelectAttachment(); };
         follow.Enabled=false;
         token.TextChanged += delegate { follow.Enabled=false; };
         follow.Click += async delegate { await Run(false,false,true); };
@@ -288,7 +302,8 @@ class Assistant : Form {
                     throw new IOException();
 #if CI_TEST
                 if(Environment.GetCommandLineArgs().Contains("--verify-restart") || Environment.GetCommandLineArgs().Contains("--relay-receive")) {
-                    status.Text=bytes.Length>4 && bytes[0]==80 && bytes[1]==75 ? "ZIP verified" : "ZIP invalid";
+                    if(video) status.Text=bytes.Length>8 && Encoding.ASCII.GetString(bytes,4,4)=="ftyp" ? "MP4 verified" : "MP4 invalid";
+                    else status.Text=bytes.Length>4 && bytes[0]==80 && bytes[1]==75 ? "ZIP verified" : "ZIP invalid";
                     return;
                 }
 #endif
@@ -364,24 +379,19 @@ class Assistant : Form {
                             var eligible=turns.Reverse().Where(t=>t.result!=null && !String.IsNullOrEmpty(t.id)).ToArray();
                             targets=eligible.Select(t=>Guid.ParseExact(t.id,"D").ToString()).ToArray();
                             choices.Items.Clear();
+                            attachments=new Job[eligible.Length];
                             for(int n=0;n<eligible.Length;n++) {
                                 var label=eligible[n].prompt.Replace("\n"," ").Replace("\r"," ");
+                                var d=eligible[n].delivery;
+                                if(d!=null && Regex.IsMatch(d.project_sha256??d.video_sha256??d.archive_sha256??"",@"^[a-f0-9]{64}\z")) {
+                                    attachments[n]=new Job {id=targets[n],host=job.host,token=job.token,delivery=d};
+                                    label=(d.project_sha256!=null?"[مشروع] ":d.video_sha256!=null?"[فيديو] ":"[صور] ")+label;
+                                }
                                 choices.Items.Add((n==0?"الحالي": "سابق "+n)+" • "+label.Substring(0,Math.Min(60,label.Length)));
                             }
                             choices.SelectedIndex=0;
                             follow.Enabled=true;
-                            status.Text="وصل الرد";
-                            if((reply.image_state=="ready" || reply.project_state=="ready") && reply.delivery!=null && Regex.IsMatch(reply.delivery.project_sha256??reply.delivery.video_sha256??reply.delivery.archive_sha256??"","^[a-f0-9]{64}$")) {
-                                job.delivery=reply.delivery;
-                                ready=job;
-                                download.Enabled=true;
-                                bool video=reply.delivery.video_sha256!=null;
-                                bool calc=reply.delivery.project_sha256!=null;
-                                download.Text=calc?"حفظ المشروع":video?"حفظ MP4":"حفظ الصور ZIP";
-                                demo.Visible=video || calc;
-                                makeAd.Visible=!video && !calc;
-                                status.Text=calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل";
-                            }
+                            SelectAttachment();
                             return;
                         }
                         status.Text="استلم الخادم طلبك…";
@@ -453,9 +463,20 @@ class Assistant : Form {
                     }
                     await app.Run(false,true);
                     if(args.Contains("--relay-receive")) {
-                        if(app.chat.Text.Contains("CI android") && app.ready!=null && app.ready.delivery.project_sha256!=null) {
-                            await app.DownloadImages(app.ready);
-                            if(app.status.Text=="ZIP verified") exit=0;
+                        if(app.chat.Text.Contains("CI android") && app.choices.Items.Count==4 && !app.download.Enabled) {
+                            for(int n=3;n>=1;n--) {
+                                app.choices.SelectedIndex=n;
+                                if(app.ready==null || !app.download.Enabled || app.makeAd.Visible!=(n==2)) break;
+                                var delivery=app.ready.delivery;
+                                if((n==3 && delivery.project_sha256==null) || (n==2 && delivery.archive_sha256==null)
+                                   || (n==1 && delivery.video_sha256==null)) break;
+                                await app.DownloadImages(app.ready);
+                                if(app.status.Text!=(n==1?"MP4 verified":"ZIP verified")) break;
+                                if(n==1) {
+                                    app.choices.SelectedIndex=0;
+                                    if(!app.download.Enabled && app.ready==null) exit=0;
+                                }
+                            }
                         }
                         app.Close();
                         return;

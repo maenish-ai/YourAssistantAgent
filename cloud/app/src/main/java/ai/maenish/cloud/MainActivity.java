@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
     private int epoch;
+    private JSONObject selectedAttachment;
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private <T extends TextView> T add(T view, String text, int size, int color, int bg) {
         view.setText(text);
@@ -209,20 +210,61 @@ public class MainActivity extends Activity {
         });
     }
     private void setFollow(boolean enabled) {
+        if (!enabled) {
+            selectedAttachment=null;
+            choices.setOnItemSelectedListener(null);
+            download.setVisibility(View.GONE);
+            makeAd.setVisibility(View.GONE);
+        }
         follow.setEnabled(enabled);
         choices.setEnabled(enabled);
     }
-    private void fillChoices(String current, JSONObject reply, org.json.JSONArray history) throws Exception {
+    private String attachmentLabel(JSONObject turn) {
+        JSONObject delivery=turn.optJSONObject("delivery");
+        if (delivery==null) return "";
+        return delivery.has("project_sha256")?"[مشروع] ":delivery.has("video_sha256")?"[فيديو] ":"[صور] ";
+    }
+    private void selectAttachment(JSONObject account, JSONObject turn, String id, int generation) {
+        if (generation!=epoch || !follow.isEnabled()) return;
+        selectedAttachment=null;
+        download.setVisibility(View.GONE);
+        makeAd.setVisibility(View.GONE);
+        JSONObject delivery=turn.optJSONObject("delivery");
+        if (delivery==null) { status.setText("الرد المختار بلا مرفق"); return; }
+        try {
+            boolean video=delivery.has("video_sha256");
+            boolean calc=delivery.has("project_sha256");
+            String digest=delivery.getString(calc?"project_sha256":video?"video_sha256":"archive_sha256");
+            if (!digest.matches("[a-f0-9]{64}")) throw new IOException();
+            JSONObject target=new JSONObject().put("host",account.getString("host"))
+                    .put("token",account.getString("token")).put("id",id);
+            selectedAttachment=target;
+            download.setText(calc?"حفظ المشروع ZIP":video?"حفظ الإعلان MP4":"حفظ الصور الثلاث ZIP");
+            if (!video && !calc) {
+                makeAd.setOnClickListener(v -> submit(false,false,false,id));
+                makeAd.setVisibility(View.VISIBLE);
+            }
+            download.setOnClickListener(v -> saveImages(target,digest,generation,video,calc));
+            download.setEnabled(true);
+            download.setVisibility(View.VISIBLE);
+            status.setText(calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل");
+        } catch(Exception e) { status.setText("بيانات المرفق غير صالحة"); }
+    }
+    private void fillChoices(JSONObject account, JSONObject reply, org.json.JSONArray history, int generation) throws Exception {
+        String current=account.getString("id");
+        java.util.ArrayList<JSONObject> turns=new java.util.ArrayList<>();
+        turns.add(reply);
         java.util.ArrayList<String> labels = new java.util.ArrayList<>();
         targets.clear();
         targets.add(current);
-        labels.add("الحالي • " + reply.getString("prompt"));
+        labels.add("الحالي • " + attachmentLabel(reply) + reply.getString("prompt"));
         for (int i = history == null ? -1 : history.length()-1; i>=0; i--) {
             JSONObject turn = history.getJSONObject(i);
             if (turn.isNull("result") || turn.isNull("id")) continue;
             String id = turn.getString("id");
             if (!UUID.fromString(id).toString().equals(id)) throw new IOException();
-            labels.add("سابق " + targets.size() + " • " + turn.getString("prompt"));
+            turns.add(turn);
+            labels.add("سابق " + targets.size() + " • " + attachmentLabel(turn) + turn.getString("prompt"));
             targets.add(id);
         }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
@@ -230,6 +272,16 @@ public class MainActivity extends Activity {
         choices.setAdapter(adapter);
         choices.setSelection(0);
         setFollow(true);
+        selectAttachment(account,reply,current,generation);
+        choices.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            int last=0;
+            public void onNothingSelected(AdapterView<?> parent) {}
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long row) {
+                if (last==position || generation!=epoch || position<0 || position>=turns.size()) return;
+                last=position;
+                selectAttachment(account,turns.get(position),targets.get(position),generation);
+            }
+        });
     }
     private void restore() {
         try {
@@ -271,7 +323,7 @@ public class MainActivity extends Activity {
                 byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
                 if (!new java.math.BigInteger(1,hash).equals(new java.math.BigInteger(digest,16))) throw new IOException();
                 runOnUiThread(() -> {
-                    if (generation!=epoch || download.getVisibility()!=View.VISIBLE) return;
+                    if (generation!=epoch || selectedAttachment!=job || download.getVisibility()!=View.VISIBLE) return;
                     download.setEnabled(true);
                     pendingArchive=bytes;
                     status.setText("اختر مكان الحفظ");
@@ -283,7 +335,7 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    if (generation!=epoch) return;
+                    if (generation!=epoch || selectedAttachment!=job) return;
                     download.setEnabled(true);
                     status.setText("تعذّر تنزيل الملف أو التحقق منها");
                 });
@@ -413,26 +465,8 @@ public class MainActivity extends Activity {
                         result.setText(transcript.append("أنت • ").append(response.getString("prompt")));
                         if (!response.isNull("result")) {
                             result.append("\nالمساعد • " + response.getString("result"));
-                            fillChoices(job.getString("id"), response, history);
-                            status.setText("وصل الرد");
                             busy(false);
-                            if ("ready".equals(response.optString("image_state")) || "ready".equals(response.optString("project_state"))) {
-                                JSONObject delivery=response.getJSONObject("delivery");
-                                boolean video=delivery.has("video_sha256");
-                                boolean calc=delivery.has("project_sha256");
-                                String digest=delivery.getString(calc?"project_sha256":video?"video_sha256":"archive_sha256");
-                                download.setText(calc?"حفظ المشروع ZIP":video?"حفظ الإعلان MP4":"حفظ الصور الثلاث ZIP");
-                                if(!video && !calc) {
-                                    String source=job.getString("id");
-                                    makeAd.setOnClickListener(v -> submit(false,false,false,source));
-                                    makeAd.setVisibility(View.VISIBLE);
-                                }
-                                if (!digest.matches("[a-f0-9]{64}")) throw new IOException();
-                                download.setOnClickListener(v -> saveImages(job,digest,generation,video,calc));
-                                download.setEnabled(true);
-                                download.setVisibility(View.VISIBLE);
-                                status.setText(calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل");
-                            }
+                            fillChoices(job,response,history,generation);
                         } else if (count < (response.has("image_state") ? 400 : 100)) {
                             status.setText("استلم الخادم طلبك…");
                             timer.postDelayed(() -> fetch(job, generation, count + 1), 2000);

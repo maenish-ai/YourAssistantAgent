@@ -25,6 +25,8 @@ try {
     if ($server.HasExited) { throw "Worker exited" }
     if ($env:RELAY) {
         if ($env:RELAY -eq 'receive') {
+            python -m pip install --only-binary=:all: imageio-ffmpeg==0.6.0
+            if ($LASTEXITCODE) { throw "Test media generator installation failed" }
             python ../cloud/ci_relay.py import android
             if ($LASTEXITCODE) { throw "Android fixture rejected" }
         }

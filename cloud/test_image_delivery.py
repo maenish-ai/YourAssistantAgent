@@ -176,3 +176,22 @@ class ImageDelivery(unittest.TestCase):
         result = json.loads(self.call("/jobs/latest")[1])
         self.assertEqual(result["project_state"],"failed")
         self.assertNotIn("delivery",result)
+
+    def test_recent_attachments(self):
+        import importlib.util
+        if not importlib.util.find_spec("imageio_ffmpeg"):
+            self.skipTest("CI media generator unavailable")
+        import ci_relay
+        store=ArtifactStore(agent.DB+".files")
+        with sqlite3.connect(agent.DB) as db:
+            ci_relay.add_media(db,store)
+            key=db.execute("SELECT id FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+            history=agent.recent_history(db,key)
+        self.assertEqual(len(history),2)
+        for turn,field,name in zip(history,["archive_sha256","video_sha256"],["images.zip","ad.mp4"]):
+            path="/artifacts/"+turn["id"]+"/"+name
+            self.assertEqual(self.call(path,owner=False)[0],401)
+            status,data=self.call(path)
+            self.assertEqual(status,200)
+            self.assertEqual(turn["delivery"],{field:hashlib.sha256(data).hexdigest()})
+        self.assertEqual(self.call("/artifacts/"+history[0]["id"]+"/ad.mp4")[0],404)

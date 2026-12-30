@@ -1,4 +1,4 @@
-"""Offline subject check for the supported automatic ad templates only."""
+"""Offline subject check for reviewed image descriptions and automatic ads."""
 from functools import lru_cache
 import hashlib
 import io
@@ -29,7 +29,7 @@ TOKENS = {
     "a beach with waves": [49406, 320, 2117, 593, 7882, 49407],
 }
 TARGETS = {"boat": "a sailing boat on the sea", "lighthouse": "a lighthouse on the coast",
-           "coffee": "a cup of coffee"}
+           "coffee": "a cup of coffee", "beach": "a beach with waves"}
 
 
 class Unavailable(ValueError):
@@ -40,8 +40,20 @@ class Mismatch(ValueError):
     pass
 
 
+IMAGE_PLANS = {
+    "البحر": ("beach", "Ocean waves breaking on a sandy beach, blue sea and clear sky, no people, no text"),
+    "البحر عند الغروب": ("beach", "Ocean waves breaking on a sandy beach at sunset, no people, no text"),
+    "قارب شراعي": TEMPLATES["رحلات بحرية"],
+    "منارة": TEMPLATES["رحلة إلى المنارة"],
+    "فنجان قهوة": TEMPLATES["مقهى"],
+}
+
+
 def subject(visual):
-    return next((topic for topic, description in TEMPLATES.values() if visual == description), None)
+    for topic, description in (*TEMPLATES.values(), *IMAGE_PLANS.values()):
+        if visual == description:
+            return topic
+    return None
 
 
 @lru_cache(maxsize=1)

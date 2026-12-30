@@ -1,7 +1,7 @@
 """Local, deterministic proposals. No network access or tool execution."""
 import re
 from ad_service import captions
-from scene_check import TEMPLATES
+from scene_check import TEMPLATES, IMAGE_PLANS
 
 CALCULATORS = {
     "الخصم": "حاسبة الخصم | السعر | نسبة الخصم | x*(1-y/100)",
@@ -32,7 +32,10 @@ def propose(text):
     if match:
         if match[1] in (".",".."):
             return "clarify", "ما موضوع الصور؟"
-        return "images", match[1]
+        description = match[1]
+        if description in IMAGE_PLANS:
+            return "images", IMAGE_PLANS[description][1]
+        return "images", description
     match = re.fullmatch(r"(?:فيديو (?:إعلاني|اعلاني)|إعلان فيديو|اعلان فيديو) (?:عربي )?(?:(?:مدته )?(?:30|٣٠) ثانية )?(?:عن |لـ? ?)(.+)",request)
     if match:
         subject = match[1].strip()

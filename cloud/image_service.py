@@ -99,7 +99,7 @@ def retry_seconds(header):
 FAILURES = {
     "scene_unavailable": "تعذّر تشغيل فحص المشهد. تحقق من SCENE_MODEL على الخادم.",
     "scene_unknown": "لا يمكن التحقق من موضوع الإعلان. راجع الخطة مجدداً أو اختر صوراً من السجل.",
-    "scene_mismatch": "لم تطابق إحدى الصور موضوع الإعلان بثقة كافية. توقف التنفيذ قبل تركيب الفيديو.",
+    "scene_mismatch": "لم تطابق إحدى الصور الموضوع بثقة كافية. توقف التنفيذ قبل التسليم.",
     "filter_unavailable": "تعذّر فحص المحتوى. تحقق من نموذج CONTENT_MODEL واعتماداته على الخادم.",
     "unsafe": "حُجبت النتيجة لأن فحص المحتوى لم يؤكد سلامتها. لم يُسلّم أي ملف.",
     "interrupted": "توقف الخادم أثناء التنفيذ. لم نكرر طلباً قد يكون وصل إلى الخدمة.",
@@ -133,8 +133,8 @@ def generate(database, key, prompt, campaign=False):
         content_filter.session()
     except content_filter.Unavailable:
         return None, "filter_unavailable"
-    topic = scene_check.subject(prompt) if campaign else None
-    if campaign:
+    topic = scene_check.subject(prompt)
+    if campaign or topic:
         if not topic:
             return None, "scene_unknown"
         try:
@@ -228,4 +228,7 @@ def generate(database, key, prompt, campaign=False):
     records = [dict(job_id=key, name=name, sha256=name[:-4], kind="image",
                     bytes=len(store.read(key,name))) for name in names]
     digest = hashlib.sha256(bundle(store,key,records)).hexdigest()
-    return dict(screened=content_filter.POLICY, provider=CLASSIC.name, cost=0, artifacts=records, archive_sha256=digest), "ready"
+    delivery = dict(screened=content_filter.POLICY, provider=CLASSIC.name, cost=0, artifacts=records, archive_sha256=digest)
+    if topic:
+        delivery["scene_subject"] = topic
+    return delivery, "ready"

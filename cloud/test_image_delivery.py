@@ -441,3 +441,44 @@ class ImageDelivery(unittest.TestCase):
                 self.assertTrue(agent.process())
                 self.assertEqual(json.loads(self.call("/jobs/"+key)[1])["image_state"],"failed")
                 fetch.assert_called_once()
+
+    def test_image_subject_review_preserves_unrecognized_details(self):
+        original="البحر عند الغروب مع قارب أخضر"
+        self.assertEqual(agent.planner.propose("اعمل ٣ صور عن "+original),("images",original))
+        for name,(topic,description) in agent.scene_check.IMAGE_PLANS.items():
+            self.assertEqual(agent.planner.propose("اعملي ٣ صور مختلفة عن "+name),("images",description))
+            self.assertEqual(agent.scene_check.subject(description),topic)
+        self.assertIsNone(agent.scene_check.subject(original))
+
+    def test_image_subject_fails_before_network_or_storage(self):
+        visual=agent.planner.propose("صور عن البحر")[1]
+        for index,missing in enumerate((True,False)):
+            key=str(index)*36
+            self.call("/images/"+key,visual.encode(),consent=True)
+            with patch.object(agent.scene_check,"session",side_effect=agent.scene_check.Unavailable() if missing else None), \
+                    patch.object(agent.scene_check,"check",side_effect=agent.scene_check.Mismatch()) as check, \
+                    patch.object(image_service,"fetch",return_value=b"x") as fetch, \
+                    patch.object(image_service,"decode",return_value=png(1)):
+                self.assertTrue(agent.process())
+                if missing:
+                    fetch.assert_not_called()
+                else:
+                    check.assert_called_once_with(png(1),"beach")
+                self.assertEqual(self.call("/artifacts/"+key+"/images.zip")[0],404)
+                self.assertFalse(list(Path(agent.DB+".files").rglob("*.png")))
+
+    def test_image_subject_rechecked_after_reopen(self):
+        visual=agent.planner.propose("صور عن البحر عند الغروب")[1]
+        self.call("/images/"+self.job,visual.encode(),consent=True)
+        with patch.object(agent.scene_check,"session"),patch.object(agent.scene_check,"check") as check, \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",return_value=b"x") as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]):
+            self.assertTrue(agent.process())
+            agent.init()
+            for second in (1046,1092):
+                clock.return_value=second
+                self.assertTrue(agent.process())
+            self.assertEqual(fetch.call_count,3)
+            self.assertEqual(check.call_count,6)
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["delivery"]["scene_subject"],"beach")

@@ -10,9 +10,13 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.1.0.13")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.1")]
 
+class Delivery { public string archive_sha256 { get; set; } }
 class Job {
+    public bool images;
+    public Delivery delivery;
+    public string image_state { get; set; }
     public string host, token, id, prompt, result, parent;
     public Job[] history;
     public string Display() {
@@ -35,12 +39,14 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.1.0-alpha.13";
+    const string VersionLabel = "0.2.0-preview.1";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
     string[] targets = new string[0];
     readonly Button projects = new Button(), search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
+    readonly Button images = new Button(), download = new Button();
+    Job ready;
     readonly Label status = new Label();
     readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -67,9 +73,27 @@ class Assistant : Form {
         projects.Dock=send.Dock=search.Dock=DockStyle.Fill;
         actions.Controls.Add(send,0,0);
         actions.Controls.Add(search,1,0);
+        var media=new TableLayoutPanel { RowCount=1, ColumnCount=3, Margin=System.Windows.Forms.Padding.Empty };
+        foreach (Button b in new[] {images,download,demo}) {
+            media.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,33));
+            b.Dock=DockStyle.Fill;
+            media.Controls.Add(b);
+        }
+        images.Text="إنشاء ٣ صور";
+        images.Click += async delegate {
+            if (Encoding.UTF8.GetByteCount(prompt.Text.Trim())>1200 || Regex.IsMatch(prompt.Text.Trim(),@"[\r\n]")) {
+                status.Text="اكتب وصفاً بسطر واحد حتى ١٢٠٠ بايت"; return;
+            }
+            if(MessageBox.Show(this,"سيُرسل الوصف إلى Pollinations Classic المجاني وقد يُحفظ مع الصور علناً. لا تضع معلومات خاصة. المتابعة؟","إنشاء ثلاث صور",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+                await Run(false,false,false,true);
+        };
+        download.Text="حفظ الصور ZIP";
+        download.Enabled=false;
+        download.Click += async delegate { await DownloadImages(ready); };
+        token.TextChanged += delegate { download.Enabled=false; };
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,actions,choices,follow,restore,sync,demo,export,status };
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,actions,choices,follow,restore,sync,media,export,status };
         int[] heights = {48,30,36,30,36,0,60,42,36,42,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
@@ -117,7 +141,7 @@ class Assistant : Form {
         sync.Text="تحديث سجل الجهازين";
         sync.Click += async delegate { await Run(false,true); };
         restore.Text="استعادة آخر مهمة";
-        demo.Text="تجربة محلية • حوّل نصاً مفصولاً بفواصل إلى قائمة";
+        demo.Text="قائمة محلية";
         demo.Click += delegate { follow.Enabled=false; csv=null; chat.Text=Checklist(prompt.Text); status.Text="تجربة محلية بدون نموذج أو اتصال"; };
         send.Click += async delegate { await Run(false); };
         restore.Click += async delegate { await Run(true); };
@@ -191,13 +215,13 @@ class Assistant : Form {
         if(MessageBox.Show(this,"سيُرسل هذا النص فقط للبحث العام. تجنّب المعلومات الخاصة.\n\n"+query,
             github?"إرسال إلى GitHub؟":"إرسال إلى ويكيبيديا العربية؟",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
             MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
-        follow.Enabled=projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=false;
+        follow.Enabled=projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=images.Enabled=demo.Enabled=false;
         status.Text="جارٍ البحث…";
         try {
             chat.Text=RenderWiki(await FetchPublic(query, github),github);
             status.Text=github ? "نتائج GitHub" : "نتائج ويكيبيديا العربية";
         } catch(Exception) { status.Text="تعذّر البحث. حاول لاحقاً"; }
-        finally { projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=demo.Enabled=true; }
+        finally { projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=images.Enabled=demo.Enabled=true; }
     }
     void SaveTranscript(string path) {
         File.WriteAllText(path,chat.Text,new UTF8Encoding(true));
@@ -216,11 +240,32 @@ class Assistant : Form {
     Job Read() {
         return json.Deserialize<Job>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser)));
     }
-    async Task Run(bool resume, bool latest=false, bool replyToLast=false) {
+    async Task DownloadImages(Job job) {
+        if(job==null || job.host!=host.Text.Trim().TrimEnd('/') || job.token!=token.Text.Trim()) return;
+        download.Enabled=false;
+        try {
+            using(var http=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false}))
+            using(var sha=SHA256.Create())
+            using(var picker=new SaveFileDialog {FileName="images.zip",Filter="ZIP (*.zip)|*.zip"}) {
+                http.MaxResponseContentBufferSize=4194304;
+                http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
+                var bytes=await http.GetByteArrayAsync(job.host+"/artifacts/"+Guid.ParseExact(job.id,"D").ToString()+"/images.zip");
+                if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=job.delivery.archive_sha256)
+                    throw new IOException();
+                if(ready!=job || IsDisposed || picker.ShowDialog(this)!=DialogResult.OK) return;
+                File.WriteAllBytes(picker.FileName,bytes);
+                status.Text="تم حفظ الصور الثلاث";
+            }
+        } catch(Exception) { status.Text="تعذّر تنزيل الصور أو التحقق منها أو حفظها"; }
+        finally { if(ready==job) download.Enabled=true; }
+    }
+    async Task Run(bool resume, bool latest=false, bool replyToLast=false, bool createImages=false) {
+        ready=null;
+        download.Enabled=false;
         csv=null;
         bool canFollow=follow.Enabled;
         follow.Enabled=false;
-        projects.Enabled=search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
+        projects.Enabled=search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=images.Enabled=demo.Enabled=host.Enabled=token.Enabled=false;
         try {
             Job job;
             if (resume) {
@@ -229,7 +274,7 @@ class Assistant : Form {
                 host.Text=job.host;
                 token.Text=job.token;
             } else {
-                job=new Job {host=host.Text.Trim().TrimEnd('/'),token=token.Text.Trim(),id=Guid.NewGuid().ToString(),prompt=prompt.Text.Trim()};
+                job=new Job {images=createImages,host=host.Text.Trim().TrimEnd('/'),token=token.Text.Trim(),id=Guid.NewGuid().ToString(),prompt=prompt.Text.Trim()};
                 if (!Regex.IsMatch(job.host,@"^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$") ||
                     !Regex.IsMatch(job.token,@"^[a-zA-Z0-9_-]{32,128}$") || (!latest && (job.prompt.Length==0 || Encoding.UTF8.GetByteCount(job.prompt)>8192))) {
                     follow.Enabled=canFollow; status.Text="تحقق من عنوان HTTPS والمفتاح ونص الرسالة"; return;
@@ -245,9 +290,11 @@ class Assistant : Form {
                 else { Save(job); prompt.Clear(); }
             }
             status.Text="جارٍ الاتصال…";
-            for(int i=0;i<100 && !IsDisposed;i++) {
+            for(int i=0;i<(job.images?400:100) && !IsDisposed;i++) {
                 var path=job.prompt!=null && job.parent!=null ? "/follow/"+job.id+"/"+job.parent : "/jobs/"+job.id;
+                if(job.images && job.prompt!=null) path="/images/"+job.id;
                 using(var req=new HttpRequestMessage(job.prompt==null?HttpMethod.Get:HttpMethod.Put,job.host+path)) {
+                    if(job.images && job.prompt!=null) req.Headers.Add("X-Public-Consent","pollinations-public-v1");
                     req.Headers.Add("X-Recent-Jobs","1");
                     req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
                     if(job.prompt!=null) req.Content=new StringContent(job.prompt,Encoding.UTF8,"text/plain");
@@ -256,6 +303,7 @@ class Assistant : Form {
                         if(code!=200 && code!=202) throw new IOException();
                         var reply=json.Deserialize<Job>(await response.Content.ReadAsStringAsync());
                         if(reply.prompt==null || (code==200)!=(reply.result!=null)) throw new IOException();
+                        if(reply.image_state!=null) job.images=true;
                         if(job.id=="latest") {
                             Guid parsed;
                             if(!Guid.TryParseExact(reply.id,"D",out parsed)) throw new IOException();
@@ -279,6 +327,12 @@ class Assistant : Form {
                             choices.SelectedIndex=0;
                             follow.Enabled=true;
                             status.Text="وصل الرد";
+                            if(reply.image_state=="ready" && reply.delivery!=null && Regex.IsMatch(reply.delivery.archive_sha256??"","^[a-f0-9]{64}$")) {
+                                job.delivery=reply.delivery;
+                                ready=job;
+                                download.Enabled=true;
+                                status.Text="الصور جاهزة للحفظ";
+                            }
                             return;
                         }
                         status.Text="استلم الخادم طلبك…";
@@ -288,7 +342,7 @@ class Assistant : Form {
             }
             status.Text="استعد المهمة لاحقاً";
         } catch(Exception) { status.Text="تعذّر الاتصال أو فتح التخزين الآمن. جرّب الاستعادة"; }
-        finally { projects.Enabled=search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
+        finally { projects.Enabled=search.Enabled=sync.Enabled=send.Enabled=restore.Enabled=images.Enabled=demo.Enabled=host.Enabled=token.Enabled=true; }
     }
     [STAThread] static int Main(string[] args) {
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;

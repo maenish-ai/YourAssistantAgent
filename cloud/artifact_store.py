@@ -35,7 +35,10 @@ class ArtifactStore:
 
     def _directory(self, job_id):
         _safe_id(job_id)
-        return self.root / job_id
+        directory = self.root / job_id
+        if directory.is_symlink():
+            raise ArtifactError("Unsafe job directory")
+        return directory
 
     def save(self, job_id, filename, payload, kind):
         """Store bytes under a generated digest name; reject unsupported kinds."""
@@ -75,7 +78,7 @@ class ArtifactStore:
         if not isinstance(name, str) or not re.fullmatch(r"[a-f0-9]{64}\.(?:png|jpg|jpeg|webp|mp4|zip)", name):
             raise ArtifactError("Invalid stored name")
         path = directory / name
-        if path.is_symlink() or not path.is_file():
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 20 * 1024 * 1024:
             raise ArtifactError("Missing or unsafe artifact")
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != name.split(".")[0]:
@@ -88,7 +91,7 @@ class ArtifactStore:
             return []
         result = []
         for path in sorted(directory.iterdir()):
-            if path.is_symlink() or not path.is_file():
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 20 * 1024 * 1024:
                 continue
             try:
                 data = self.read(job_id, path.name)

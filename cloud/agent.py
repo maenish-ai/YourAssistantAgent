@@ -1,5 +1,9 @@
 """Single-owner worker. Bind only to loopback behind an authenticated TLS gateway."""
 import hmac
+import hashlib
+import image_service
+from artifact_store import ArtifactError, ArtifactStore
+from provider_router import NoFreeProviderAvailable
 import json
 import os
 import re
@@ -17,6 +21,7 @@ wake = threading.Event()
 
 def init():
     with sqlite3.connect(DB) as db:
+        image_service.init_images(db)
         db.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, prompt TEXT, result TEXT)")
 
 
@@ -61,6 +66,24 @@ def process():
         row = db.execute("SELECT id,prompt,parent FROM jobs WHERE result IS NULL ORDER BY rowid LIMIT 1").fetchone()
         if not row:
             return False
+        image = db.execute("SELECT state FROM images WHERE id=?", (row[0],)).fetchone()
+        if image:
+            manifest = None
+            if image[0] == "queued":
+                with sqlite3.connect(DB) as claim:
+                    if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state='queued'", (row[0],)).rowcount:
+                        return False
+                try:
+                    manifest = json.dumps(image_service.generate(DB,row[0],row[1]))
+                except (NoFreeProviderAvailable, ValueError, OSError):
+                    pass
+            elif image[0] == "running":
+                return False
+            state = "ready" if manifest else "failed"
+            result = "تم تجهيز ثلاث صور من Pollinations Classic" if manifest else "لم تكتمل الصور. لا توجد رسوم أو إعادة تلقائية."
+            db.execute("UPDATE images SET state=?,manifest=? WHERE id=?", (state,manifest,row[0]))
+            db.execute("UPDATE jobs SET result=? WHERE id=?", (result,row[0]))
+            return True
         try:
             result = answer(row[1], context_for(db, row[2]))
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
@@ -106,12 +129,44 @@ class Handler(BaseHTTPRequestHandler):
         if not TOKEN or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                                 ("Bearer " + TOKEN).encode()):
             return self.send_error(401)
+        download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip)", self.path)
+        if download and self.command == "GET":
+            with sqlite3.connect(DB) as db:
+                record = db.execute("SELECT manifest FROM images WHERE id=? AND state='ready'", (download[1],)).fetchone()
+            if not record:
+                return self.send_error(404)
+            try:
+                store = ArtifactStore(DB+".files")
+                manifest = json.loads(record[0])
+                archive = download[2] == "images.zip"
+                if archive:
+                    data = image_service.bundle(store,download[1],manifest["artifacts"])
+                    if hashlib.sha256(data).hexdigest() != manifest.get("archive_sha256"):
+                        return self.send_error(404)
+                elif any(a["name"] == download[2] for a in manifest["artifacts"]):
+                    data = store.read(download[1],download[2])
+                else:
+                    return self.send_error(404)
+            except (ArtifactError,OSError):
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type","application/zip" if archive else "image/png")
+            self.send_header("Content-Disposition","attachment; filename="+download[2])
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Content-Length",str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        images = self.command == "PUT" and re.fullmatch("/images/([a-f0-9-]{36})", self.path)
+        if images and self.headers.get("X-Public-Consent") != image_service.CONSENT:
+            return self.send_error(403)
         latest = self.command == "GET" and self.path == "/jobs/latest"
         follow = self.command == "PUT" and re.fullmatch("/follow/([a-f0-9-]{36})/([a-f0-9-]{36})", self.path)
         parent = follow[2] if follow else None
-        if not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
+        if not images and not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
             return self.send_error(404)
-        key = follow[1] if follow else self.path[6:]
+        key = images[1] if images else follow[1] if follow else self.path[6:]
         with sqlite3.connect(DB) as db:
             if self.command == "PUT":
                 size = self.headers.get("Content-Length", "")
@@ -127,7 +182,11 @@ class Handler(BaseHTTPRequestHandler):
                 if parent and (parent == key or not db.execute(
                         "SELECT 1 FROM jobs WHERE id=? AND result IS NOT NULL", (parent,)).fetchone()):
                     return self.send_error(409)
-                db.execute("INSERT OR IGNORE INTO jobs(id,prompt,parent) VALUES(?,?,?)", (key, prompt, parent))
+                if images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):
+                    return self.send_error(400)
+                inserted = db.execute("INSERT OR IGNORE INTO jobs(id,prompt,parent) VALUES(?,?,?)", (key, prompt, parent))
+                if images and inserted.rowcount:
+                    db.execute("INSERT INTO images VALUES(?, 'queued', NULL)", (key,))
             if latest:
                 row = db.execute("SELECT prompt,result,id,parent FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
             else:
@@ -136,7 +195,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
             if self.command == "PUT" and (row[0] != prompt or row[3] != parent):
                 return self.send_error(409)
+            media = db.execute("SELECT state,manifest FROM images WHERE id=?", (row[2],)).fetchone()
+            if self.command == "PUT" and bool(media) != bool(images):
+                return self.send_error(409)
             payload = dict(prompt=row[0], result=row[1])
+            if media:
+                payload["image_state"] = media[0]
+                if media[1]:
+                    payload["delivery"] = json.loads(media[1])
             if latest:
                 payload["id"] = row[2]
             if self.headers.get("X-Recent-Jobs") == "1":

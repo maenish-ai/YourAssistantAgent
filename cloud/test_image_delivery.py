@@ -19,6 +19,9 @@ class ImageDelivery(unittest.TestCase):
 
     def setUp(self):
         probe = patch.object(image_service, "preflight", return_value=None)
+        review = patch.object(image_service, "review_classic", return_value=None)
+        self.review = review.start()
+        self.addCleanup(review.stop)
         self.probe = probe.start()
         self.addCleanup(probe.stop)
         temporary = tempfile.TemporaryDirectory()
@@ -710,6 +713,19 @@ class ImageDelivery(unittest.TestCase):
                 self.assertTrue(agent.process())
                 self.assertIn("الدفع",json.loads(self.call("/jobs/latest")[1])["result"])
                 fetch.assert_called_once()
+
+    def test_service_review_blocks_before_image_slot(self):
+        with patch.object(image_service,"fetch") as fetch:
+            for key,reason in (("a"*36,"docs_changed"), ("b"*36,"docs_unavailable")):
+                self.review.return_value = reason
+                self.call("/images/"+key,b"boat",consent=True)
+                self.assertTrue(agent.process())
+                reply=json.loads(self.call("/jobs/"+key)[1])
+                self.assertEqual(reply["image_state"],"failed")
+                self.assertEqual(reply["result"],image_service.failure_message(reason))
+            with transaction(agent.DB) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM image_attempts").fetchone()[0],0)
+            fetch.assert_not_called()
 
     def test_restart_immediately_after_quota_response(self):
         self.call("/images/"+self.job,b"boat",consent=True)

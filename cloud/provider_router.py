@@ -65,6 +65,22 @@ class ProviderRouter:
         )
 
 
-# Intentionally empty: no provider may be enabled without real terms,
-# quota, authorization, and integration verification.
-VERIFIED_PROVIDERS: tuple[Provider, ...] = ()
+CLASSIC = Provider("Pollinations Classic", "image",
+    "https://github.com/pollinations/pollinations/blob/master/APIDOCS.md",
+    "https://pollinations.ai/terms", "2026-12-31", True, True, enabled=True)
+VERIFIED_PROVIDERS = (CLASSIC,)
+CLASSIC_DOCS = "https://raw.githubusercontent.com/pollinations/pollinations/master/APIDOCS.md"
+CLASSIC_INTERVAL = 45
+
+
+def classic_matches(document):
+    """Check reviewed image and quota clauses. Never derive URLs or permissions from remote text."""
+    lines = [line.strip() for line in document.splitlines()]
+    limits = [line for line in lines if line.startswith("| Images ")]
+    return (limits == [f"| Images | One at a time, at least {CLASSIC_INTERVAL} seconds apart |"]
+            and "> **Free · no signup · rate-limited.** The Classic API is kept stable for existing apps." in lines
+            and "Free requests are anonymous and limited per IP address:" in lines
+            and "https://image.pollinations.ai/prompt/{your prompt}" in lines
+            and any(line.startswith("Beyond the limit you get **402 Payment Required**, with a `Retry-After` header")
+                    for line in lines)
+            and any(f"[Terms of Service]({CLASSIC.terms_url})" in line for line in lines))

@@ -21,11 +21,9 @@ import urllib.parse
 import urllib.request
 
 from artifact_store import ArtifactStore
-from provider_router import Provider, ProviderRouter
+from provider_router import (CLASSIC, CLASSIC_DOCS, CLASSIC_INTERVAL, VERIFIED_PROVIDERS,
+                             ProviderRouter, classic_matches)
 
-CLASSIC = Provider("Pollinations Classic", "image",
-    "https://github.com/pollinations/pollinations/blob/master/APIDOCS.md",
-    "https://pollinations.ai/terms", "2026-12-30", True, True, enabled=True)
 CONSENT = "pollinations-public-v1"
 MAX_SIZE = 4 * 1024 * 1024
 
@@ -33,6 +31,27 @@ MAX_SIZE = 4 * 1024 * 1024
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+
+_review = None
+
+
+def review_classic():
+    """Single worker. Only fetch public documentation, never the task or pairing key."""
+    global _review
+    now = time.monotonic()
+    if _review and now < _review[0]:
+        return _review[1]
+    problem = "docs_unavailable"
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(CLASSIC_DOCS, timeout=10) as response:
+            data = response.read(65537)
+            if response.status == 200 and len(data) <= 65536:
+                problem = None if classic_matches(data.decode("utf-8")) else "docs_changed"
+    except (OSError, http.client.HTTPException, UnicodeError):
+        pass
+    _review = (now + (60 if problem else 600), problem)
+    return problem
 
 
 def fetch(prompt, seed):
@@ -108,7 +127,7 @@ def bundle(store, key, records):
 def blocked_until(db):
     last = db.execute("SELECT MAX(started) FROM image_attempts").fetchone()[0]
     limit = db.execute("SELECT until FROM image_limits WHERE provider=?", (CLASSIC.name,)).fetchone()
-    return max(last + 46 if last else 0, limit[0] if limit else 0)
+    return max(last + CLASSIC_INTERVAL + 1 if last else 0, limit[0] if limit else 0)
 
 
 def long_quota_pause(db, now):
@@ -140,6 +159,8 @@ def retry_seconds(header):
 
 
 FAILURES = {
+    "docs_unavailable": "تعذّر التحقق من وثائق الخدمة المجانية. لم نرسل الوصف. جرّب لاحقاً.",
+    "docs_changed": "لم تتطابق وثائق الخدمة مع شروط التوليد المجاني المعتمدة. توقفنا قبل إرسال الوصف.",
     "decoder_unavailable": "فشل اختبار قراءة الصور قبل الإرسال. تحقق من JDK وDecodeImage.java وPillow على المحرك.",
     "encoder_unavailable": "فشل اختبار تركيب الإعلان قبل الإرسال. تحقق من FFmpeg وFFprobe والخط العربي أو اطلب الصور وحدها.",
     "quota_pause": "لم نتمكّن من التحقق من الصور السابقة أثناء انتظار الحصة. لم نرسل طلباً خارجياً.",
@@ -185,7 +206,7 @@ def distinct_preview(preview, previous):
 
 def generate(database, key, prompt, campaign=False, *, packaging=False):
     """One provider request per turn. Only committed waiting states are resumable."""
-    if not packaging and not ProviderRouter([CLASSIC]).candidates("image"):
+    if not packaging and CLASSIC not in ProviderRouter(VERIFIED_PROVIDERS).candidates("image"):
         return None, "unavailable"
     try:
         content_filter.session()
@@ -228,7 +249,7 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
                 return None, "unsafe"
         if packaging:
             return finish_delivery(store, key, names, topic)
-        problem = preflight(campaign)
+        problem = preflight(campaign) or review_classic()
         if problem:
             return None, problem
         quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome IN ('http_429','classic_quota_402') LIMIT 1",
@@ -319,7 +340,7 @@ def finish_delivery(store, key, names, topic):
 
 def recover_campaign(database, key, visual, reason):
     """Use only a complete matching original set from this owner's local history."""
-    if reason not in {"offline", "decoder_unavailable", "quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
+    if reason not in {"offline", "docs_changed", "docs_unavailable", "decoder_unavailable", "quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
         return None
     topic = scene_check.subject(visual)
     if not topic:

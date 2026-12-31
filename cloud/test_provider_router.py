@@ -56,3 +56,43 @@ class ProviderRouterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClassicReview(unittest.TestCase):
+    def test_registry_and_review(self):
+        from provider_router import CLASSIC, VERIFIED_PROVIDERS, classic_matches
+        self.assertEqual(ProviderRouter(VERIFIED_PROVIDERS).candidates("image"), [CLASSIC])
+        sample = """> **Free · no signup · rate-limited.** The Classic API is kept stable for existing apps.
+Free requests are anonymous and limited per IP address:
+https://image.pollinations.ai/prompt/{your prompt}
+| Images | One at a time, at least 45 seconds apart |
+Beyond the limit you get **402 Payment Required**, with a `Retry-After` header
+[Terms of Service](https://pollinations.ai/terms)"""
+        self.assertTrue(classic_matches(sample))
+        for change in ("45", "anonymous", "no signup", "Retry-After", "pollinations.ai/terms"):
+            self.assertFalse(classic_matches(sample.replace(change,"changed")))
+        self.assertFalse(classic_matches(sample + "\n| Images | 1 per day |"))
+
+    def test_review_timeout_expiry_and_size(self):
+        import image_service
+        from unittest.mock import patch
+        with patch.object(image_service, "_review", None), \
+                patch("urllib.request.build_opener") as opener, \
+                patch("time.monotonic", return_value=100) as clock:
+            request = opener.return_value.open
+            request.side_effect = TimeoutError
+            self.assertEqual(image_service.review_classic(), "docs_unavailable")
+            request.assert_called_once_with(image_service.CLASSIC_DOCS, timeout=10)
+            clock.return_value = 159
+            self.assertEqual(image_service.review_classic(), "docs_unavailable")
+            request.assert_called_once()
+            request.side_effect = None
+            response = request.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b"paid only"
+            clock.return_value = 160
+            self.assertEqual(image_service.review_classic(), "docs_changed")
+            response.read.assert_called_once_with(65537)
+            clock.return_value = 220
+            response.read.return_value = b"x"*65537
+            self.assertEqual(image_service.review_classic(), "docs_unavailable")

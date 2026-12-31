@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("setup","create","resume","receive","local","test-ad")]
+    [ValidateSet("setup","create","resume","receive","local","offline-ad","test-ad")]
     [string]$Mode = "create",
     [string]$Address = "127.0.0.1",
     [string]$Job
@@ -50,6 +50,8 @@ if ($Mode -eq "setup") {
     & $python -c "import content_filter,scene_check; content_filter.session(); scene_check.session()"
     if ($LASTEXITCODE) { throw "Model self-test failed." }
     & $python -m unittest test_owner_runtime
+} elseif ($Mode -eq "offline-ad") {
+    & $python on_demand.py --offline-ad
 } elseif ($Mode -eq "local") {
     & $python on_demand.py
 } elseif ($Mode -eq "resume") {

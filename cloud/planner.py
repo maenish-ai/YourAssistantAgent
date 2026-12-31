@@ -69,12 +69,18 @@ def propose(text):
         return "images", description
     match = re.fullmatch(r"(?:فيديو (?:إعلاني|اعلاني)|إعلان فيديو|اعلان فيديو) (?:عربي )?(?:(?:مدته )?(?:30|٣٠) ثانية )?(?:عن |لـ? ?)(.+)",request)
     if match:
-        subject = match[1].strip()
+        subject, delimiter, custom = match[1].partition("|")
+        subject = subject.strip()
         if not re.fullmatch(r"[ء-غف-ي ]{2,24}", subject) or "ثانية" in subject:
             return "clarify", "اكتب موضوعاً عربياً قصيراً، مثلاً اعملي فيديو إعلاني لمقهى على البحر. المدة المتاحة ٣٠ ثانية."
         if subject not in TEMPLATES:
             return "clarify", "أستطيع التحقق تلقائياً من مشاهد هذه الإعلانات فقط. اختر " + "، ".join(TEMPLATES) + " أو اختر صورك يدوياً من السجل."
         lines = subject+" | اكتشف التفاصيل | تواصل معنا اليوم"
+        if delimiter:
+            try:
+                lines = " | ".join(captions(subject + "|" + custom))
+            except ValueError:
+                return "clarify", "أضف عبارتين عربيتين تفصل بينهما | بطول 24 حرفاً لكل عبارة كحد أقصى."
         captions(lines)
         return "campaign", TEMPLATES[subject][1]+"\n"+lines
     return None

@@ -74,7 +74,7 @@ def process(only_id=None, *, reuse_history=True):
         local_only = blocked and image_service.long_quota_pause(db,now)
         row = db.execute("""SELECT j.id,j.prompt,j.parent FROM jobs j LEFT JOIN images i ON i.id=j.id
                             WHERE j.result IS NULL AND (? IS NULL OR j.id=?) AND (i.state IS NULL OR j.parent IS NOT NULL
-                            OR i.state IN ('interrupted','packaging') OR ? OR
+                            OR i.state IN ('interrupted','packaging','offline') OR ? OR
                             (? AND i.state='queued' AND instr(j.prompt,char(10))>0))
                             ORDER BY j.rowid LIMIT 1""", (only_id,only_id,not blocked,local_only)).fetchone()
         if not row:
@@ -106,7 +106,7 @@ def process(only_id=None, *, reuse_history=True):
             manifest = None
             recovery = None
             reason = "interrupted"
-            if image[0] in ("queued","waiting","packaging"):
+            if image[0] in ("queued","waiting","packaging","offline"):
                 with sqlite3.connect(DB) as claim:
                     if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state=?", (row[0],image[0])).rowcount:
                         return False
@@ -117,7 +117,10 @@ def process(only_id=None, *, reuse_history=True):
                     else:
                         reason = "storage"
                         visual, separator, lines = row[1].partition("\n")
-                        if image[0] == "packaging":
+                        if image[0] == "offline":
+                            local_only = False
+                            delivery, reason = None, "offline"
+                        elif image[0] == "packaging":
                             local_only = False
                             delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator),packaging=True)
                         elif local_only:
@@ -149,12 +152,16 @@ def process(only_id=None, *, reuse_history=True):
                 return False
             state = "ready" if manifest else "failed"
             result = "تم تجهيز ثلاث صور من Pollinations Classic" if manifest else image_service.failure_message(reason)
+            if reason == "offline" and not manifest:
+                result = "لم نجد ثلاث صور محلية مطابقة اجتازت الفحص. لم نرسل طلباً خارجياً."
             if reason == "images_only":
                 result = "اكتملت الصور وتعذّر تركيب الإعلان. احفظ الصور أو أعد تركيب الإعلان من السجل."
             if reason == "campaign_ready":
                 result = "إعلانك جاهز • ٣٠ ثانية من ثلاث صور مع نص عربي ومؤثر صوتي."
             if recovery and manifest:
-                if recovery["reason"] == "quota_pause":
+                if recovery["reason"] == "offline":
+                    result += " استخدمنا صوراً سابقة من سجلّك دون اتصال بالمزوّد."
+                elif recovery["reason"] == "quota_pause":
                     result += " استخدمنا ثلاث صور سابقة من سجلّك أثناء انتظار الحصة، دون إرسال طلب خارجي."
                 else:
                     result += " تعذّر التوليد، فاستخدمنا ثلاث صور سابقة مطابقة من سجلّك."

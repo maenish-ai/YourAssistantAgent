@@ -689,3 +689,32 @@ class ImageDelivery(unittest.TestCase):
             self.assertTrue(agent.process())
             fetch.assert_called_once()
             self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
+
+    def test_campaign_reuses_only_original_matching_shots(self):
+        spec = agent.planner.propose("فيديو إعلاني لمقهى")[1]
+        self.call("/campaigns/"+self.job,spec.encode(),consent=True)
+        video = dict(provider="FFmpeg",screened=agent.content_filter.POLICY,video_sha256="c"*64)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check"), \
+                patch.object(image_service,"fetch",return_value=b"test") as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]), \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(agent.ad_service,"render",side_effect=lambda *args: video.copy()) as render:
+            for second in (1000,1046,1092):
+                clock.return_value=second
+                self.assertTrue(agent.process())
+            clock.return_value=1200
+            fetch.side_effect = TimeoutError
+            custom = agent.planner.propose("فيديو إعلاني لمقهى | قهوة الصباح | اطلب الآن")[1]
+            for letter in "ab":
+                self.call("/campaigns/"+letter*36,custom.encode(),consent=True)
+                self.assertTrue(agent.process())
+                reply=json.loads(self.call("/jobs/latest")[1])
+                self.assertEqual(reply["delivery"]["recovery"]["source_job"],self.job)
+                self.assertEqual(render.call_args.args[-1],"مقهى | قهوة الصباح | اطلب الآن")
+                clock.return_value+=50
+            with sqlite3.connect(agent.DB) as db:
+                db.execute("DELETE FROM image_parts WHERE id=? AND idx=1",(self.job,))
+            self.call("/campaigns/"+"d"*36,custom.encode(),consent=True)
+            self.assertTrue(agent.process())
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
+            self.assertEqual(render.call_count,3)

@@ -1,4 +1,5 @@
 """Single-owner local command. No listener, account, or background service."""
+import argparse
 import hashlib
 import json
 import os
@@ -42,14 +43,19 @@ def export(key, manifest):
     return folder / name
 
 
-def run(text, confirm=input):
+def run(text, confirm=input, *, offline=False):
     proposal = planner.propose(text)
     if not proposal or proposal[0] == "clarify":
         print(proposal[1] if proposal else "اختر ثلاث صور أو فيديو إعلانياً أو حاسبة")
         return 1
     action, spec = proposal
     project = action == "calculator"
-    if not project:
+    if offline:
+        if action != "campaign":
+            print("اختر وصف إعلان مدعوماً لإعادة تركيبه من صور محفوظة")
+            return 1
+        print(spec.splitlines()[1])
+    elif not project:
         visual = spec.splitlines()[0]
         if visual in (".", "..") or len(visual.encode()) > 1200:
             return 1
@@ -60,12 +66,12 @@ def run(text, confirm=input):
     agent.init()
     table = "projects" if project else "images"
     with sqlite3.connect(agent.DB) as db:
-        pending = db.execute(f"""SELECT id FROM jobs JOIN {table} USING(id)
-            WHERE prompt=? AND result IS NULL AND parent IS NULL""", (spec,)).fetchone()
+        pending = None if offline else db.execute(f"""SELECT id FROM jobs JOIN {table} USING(id)
+            WHERE prompt=? AND result IS NULL AND parent IS NULL AND state!='offline'""", (spec,)).fetchone()
         key = pending[0] if pending else str(uuid.uuid4())
         if not pending:
             db.execute("INSERT INTO jobs(id,prompt) VALUES(?,?)", (key,spec))
-            db.execute(f"INSERT INTO {table} VALUES(?,'queued',NULL)", (key,))
+            db.execute(f"INSERT INTO {table} VALUES(?,?,NULL)", (key,"offline" if offline else "queued"))
     while True:
         worked = agent.process(only_id=key)
         with sqlite3.connect(agent.DB) as db:
@@ -88,11 +94,14 @@ def run(text, confirm=input):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--offline-ad", action="store_true")
+    args = parser.parse_args()
     root = owner_runtime.directory()
     text = input("طلبك: ").strip()
     with owner_runtime.exclusive(root):
         agent.DB = str(root / "jobs.sqlite")
-        return run(text)
+        return run(text, offline=args.offline_ad)
 
 
 if __name__ == "__main__":

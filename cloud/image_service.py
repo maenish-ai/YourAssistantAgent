@@ -289,29 +289,40 @@ def finish_delivery(store, key, names, topic):
 
 
 def recover_campaign(database, key, visual, reason):
-    """Use only a complete matching standalone set from this owner's local history."""
-    if reason not in {"quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
+    """Use only a complete matching original set from this owner's local history."""
+    if reason not in {"offline", "quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
         return None
     topic = scene_check.subject(visual)
     if not topic:
         return None
     with sqlite3.connect(database) as db:
-        row = db.execute('''SELECT j.id, i.manifest FROM jobs j JOIN images i ON i.id=j.id
-                            WHERE j.prompt=? AND j.parent IS NULL AND i.state='ready'
+        row = db.execute("""SELECT j.id, i.manifest FROM jobs j JOIN images i ON i.id=j.id
+                            WHERE (j.prompt=? OR substr(j.prompt,1,length(?)+1)=?||char(10))
+                            AND j.parent IS NULL AND i.state='ready'
+                            AND json_extract(i.manifest,'$.recovery') IS NULL
                             AND j.rowid < (SELECT rowid FROM jobs WHERE id=?)
-                            ORDER BY j.rowid DESC LIMIT 1''', (visual,key)).fetchone()
-    if not row:
-        return None
-    parent, manifest = row
-    source = json.loads(manifest)
-    if (source.get("screened") != content_filter.POLICY or source.get("scene_subject") != topic
-            or source.get("provider") != CLASSIC.name or source.get("video_sha256")):
-        return None
-    names = [record["name"] for record in source["artifacts"]]
+                            ORDER BY j.rowid DESC LIMIT 1""", (visual,visual,visual,key)).fetchone()
+        if not row:
+            return None
+        parent, manifest = row
+        source = json.loads(manifest)
+        if source.get("screened") != content_filter.POLICY or source.get("scene_subject") != topic:
+            return None
+        if source.get("video_sha256") and source.get("provider") == "FFmpeg":
+            parts = db.execute("SELECT idx,name FROM image_parts WHERE id=? ORDER BY idx", (parent,)).fetchall()
+            if [idx for idx,_ in parts] != [0,1,2]:
+                return None
+            names = [name for _,name in parts]
+            expected = source.get("source_sha256")
+        elif source.get("provider") == CLASSIC.name and not source.get("video_sha256"):
+            names = [record["name"] for record in source["artifacts"]]
+            expected = source.get("archive_sha256")
+        else:
+            return None
     if len(names) != 3 or len(set(names)) != 3 or not all(n.endswith(".png") for n in names):
         return None
     store = ArtifactStore(database+".files")
-    if hashlib.sha256(bundle(store,parent,source["artifacts"])).hexdigest()!=source["archive_sha256"]:
+    if hashlib.sha256(bundle(store,parent,[{"name":n} for n in names])).hexdigest()!=expected:
         return None
     images = [store.read(parent,name) for name in names]
     previews = []
@@ -323,7 +334,7 @@ def recover_campaign(database, key, visual, reason):
         scene_check.check(data,topic)
     records = [store.save(key,"image.png",data,"image") for data in images]
     digest = hashlib.sha256(bundle(store,key,records)).hexdigest()
-    if digest != source["archive_sha256"]:
+    if digest != expected:
         return None
     with sqlite3.connect(database) as db:
         db.execute("DELETE FROM image_parts WHERE id=?", (key,))

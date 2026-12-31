@@ -93,3 +93,21 @@ class OnDemandTests(unittest.TestCase):
         with patch.object(image_service, "fetch") as fetch:
             self.assertEqual(on_demand.run("صور عن أشجار", lambda _: "نعم"), 1)
             fetch.assert_not_called()
+
+    def test_offline_ad_never_submits_or_takes_over_pending_request(self):
+        text = "فيديو إعلاني لمقهى | قهوة الصباح | اطلب الآن"
+        action, spec = agent.planner.propose(text)
+        self.assertEqual(action, "campaign")
+        self.assertNotIn("قهوة الصباح",spec.splitlines()[0])
+        self.assertEqual(spec.splitlines()[1],"مقهى | قهوة الصباح | اطلب الآن")
+        self.assertEqual(agent.planner.propose(text+" | إضافي")[0],"clarify")
+        agent.init()
+        with sqlite3.connect(agent.DB) as db:
+            db.execute("INSERT INTO jobs(id,prompt) VALUES('other',?)",(spec,))
+            db.execute("INSERT INTO images VALUES('other','queued',NULL)")
+        with patch.object(image_service,"generate") as generate:
+            self.assertEqual(on_demand.run(text,offline=True),1)
+            self.assertEqual(on_demand.run("صور عن البحر",offline=True),1)
+            generate.assert_not_called()
+        with sqlite3.connect(agent.DB) as db:
+            self.assertEqual(db.execute("SELECT state FROM images WHERE id='other'").fetchone(),("queued",))

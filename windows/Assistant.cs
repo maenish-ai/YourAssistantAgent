@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.9")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.10")]
 
 class Delivery { public string source_sha256 { get; set; } public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -42,7 +42,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.9";
+    const string VersionLabel = "0.2.0-preview.10";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -65,6 +65,45 @@ class Assistant : Form {
     }
     readonly Label status = new Label();
     static string Secret(string code) { return code.Substring(code.LastIndexOf('.')+1); }
+
+    static async Task<byte[]> ReadLimited(Stream input, long length, int limit, System.Threading.CancellationToken cancel) {
+        if(length < -1 || length==0 || length>limit) throw new IOException();
+        if(length>0) {
+            var data=new byte[(int)length];
+            for(int offset=0;offset<data.Length;) {
+                int n=await input.ReadAsync(data,offset,data.Length-offset,cancel).ConfigureAwait(false);
+                if(n<=0) throw new IOException();
+                offset+=n;
+            }
+            if(await input.ReadAsync(new byte[1],0,1,cancel).ConfigureAwait(false)!=0) throw new IOException();
+            return data;
+        }
+        using(var body=new MemoryStream()) {
+            var buffer=new byte[8192];
+            int count;
+            while((count=await input.ReadAsync(buffer,0,buffer.Length,cancel).ConfigureAwait(false))>0) {
+                if(body.Length+count>limit) throw new IOException();
+                body.Write(buffer,0,count);
+            }
+            if(body.Length==0) throw new IOException();
+            return body.ToArray();
+        }
+    }
+    sealed class PairedBody : ByteArrayContent {
+        public readonly byte[] Data;
+        public PairedBody(byte[] data) : base(data) { Data=data; }
+    }
+    static async Task<byte[]> GetAttachment(HttpClient http, string url) {
+        using(var timer=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30)))
+        using(var response=await http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,timer.Token).ConfigureAwait(false)) {
+            response.EnsureSuccessStatusCode();
+            var paired=response.Content as PairedBody;
+            if(paired!=null) return paired.Data;
+            using(var input=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+            using(timer.Token.Register(input.Dispose))
+                return await ReadLimited(input,response.Content.Headers.ContentLength??-1,4194304,timer.Token).ConfigureAwait(false);
+        }
+    }
 
     // Framework HttpClientHandler lacks per-request TLS callbacks on some versions.
     sealed class PairedHandler : HttpMessageHandler {
@@ -97,16 +136,10 @@ class Assistant : Form {
                         await output.WriteAsync(data,0,data.Length,cancel).ConfigureAwait(false);
                 }
                 using(var response=(System.Net.HttpWebResponse)await web.GetResponseAsync().ConfigureAwait(false))
-                using(var input=response.GetResponseStream())
-                using(var body=new MemoryStream()) {
+                using(var input=response.GetResponseStream()) {
                     int limit=req.RequestUri.AbsolutePath.StartsWith("/artifacts/")?4194304:131072;
-                    var buffer=new byte[8192];
-                    int count;
-                    while((count=await input.ReadAsync(buffer,0,buffer.Length,cancel).ConfigureAwait(false))>0) {
-                        if(body.Length+count>limit) throw new IOException();
-                        body.Write(buffer,0,count);
-                    }
-                    return new HttpResponseMessage(response.StatusCode) {Content=new ByteArrayContent(body.ToArray())};
+                    byte[] bytes=await ReadLimited(input,response.ContentLength,limit,cancel).ConfigureAwait(false);
+                    return new HttpResponseMessage(response.StatusCode) {Content=new PairedBody(bytes)};
                 }
             }
         }
@@ -428,7 +461,7 @@ class Assistant : Form {
             using(var picker=new SaveFileDialog {FileName=name,Filter=video?"MP4 (*.mp4)|*.mp4":"ZIP (*.zip)|*.zip"}) {
                 http.MaxResponseContentBufferSize=4194304;
                 http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",Secret(job.token));
-                var bytes=await http.GetByteArrayAsync(job.host+"/artifacts/"+Guid.ParseExact(job.id,"D").ToString()+"/"+name);
+                var bytes=await GetAttachment(http,job.host+"/artifacts/"+Guid.ParseExact(job.id,"D").ToString()+"/"+name);
                 if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(originals?job.delivery.source_sha256:job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
                     throw new IOException();
 #if CI_TEST
@@ -697,6 +730,15 @@ class Assistant : Form {
             }
 #endif
             if(args.Contains("--smoke")) {
+                foreach(int length in new[]{-2,-1,0,1,2,3,4}) {
+                    bool valid=length==-1 || length==2;
+                    try {
+                        using(var stream=new MemoryStream(new byte[]{7,8})) {
+                            var bytes=ReadLimited(stream,length,3,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+                            if(!valid || bytes.Length!=2 || bytes[1]!=8) return 12;
+                        }
+                    } catch(IOException) { if(valid) return 12; }
+                }
                 if(PublicBody("a\"b")!=@"{""messages"":[{""role"":""user"",""content"":""a\""b""}]}") return 9;
                 var repos=app.RenderWiki(@"{""items"": [{""id"": 1, ""full_name"": ""demo/tool"", ""language"": ""C++"", ""pushed_at"": ""2025-01-02T05:30:00Z"", ""license"": {""spdx_id"": ""MIT""}, ""html_url"": ""https://invalid.example/"", ""description"": ""=1+1""}, {""id"": 2, ""full_name"": ""bad/..""}, {""id"": 3, ""full_name"": ""demo/other"", ""license"": null}, {""id"": 4, ""full_name"": ""demo/hidden"", ""private"": true}, {""id"": 5, ""full_name"": ""demo/old"", ""archived"": true}]}",true);
                 if(!repos.Contains("https://github.com/demo/tool") || !app.csv.Contains("MIT") || !app.csv.Contains("C++") || !app.csv.Contains("2025-01-02") || !app.csv.Contains("'=1+1")

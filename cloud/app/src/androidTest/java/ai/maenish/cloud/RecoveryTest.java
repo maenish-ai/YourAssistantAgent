@@ -187,6 +187,14 @@ public class RecoveryTest {
     }
 
     @Test public void receiveWindows() throws Exception {
+        for(long size:new long[]{-2,-1,0,1,2,3,Long.MAX_VALUE}) {
+            boolean valid=size==-1 || size==2;
+            try {
+                byte[] body=Attachment.read(new java.io.ByteArrayInputStream(new byte[]{7,8}),size);
+                assertTrue(valid);
+                assertArrayEquals(new byte[]{7,8},body);
+            } catch(java.io.IOException rejected) { assertFalse(valid); }
+        }
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             boolean[] ready = {false};
             for (int i=0; i<60 && !ready[0]; i++) {

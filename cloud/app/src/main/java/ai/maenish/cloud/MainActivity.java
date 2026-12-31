@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
                 String id = UUID.fromString(job.getString("id")).toString();
                 URL url = new URL(job.getString("host")+"/artifacts/"+id+(calc?"/project.zip":video?"/ad.mp4":"/images.zip"));
                 HttpURLConnection c = (HttpURLConnection)url.openConnection();
-                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] bytes;
                 try {
                     c.setInstanceFollowRedirects(false);
                     c.setConnectTimeout(8000);
@@ -343,15 +343,9 @@ public class MainActivity extends Activity {
                     Pairing.authorize(c,job.getString("token"));
                     if (c.getResponseCode()!=200) throw new IOException();
                     try (InputStream in=c.getInputStream()) {
-                        byte[] block=new byte[8192];
-                        int n;
-                        while ((n=in.read(block))!=-1) {
-                            if (buf.size()+n>4194304) throw new IOException();
-                            buf.write(block,0,n);
-                        }
+                        bytes=Attachment.read(in,c.getContentLengthLong());
                     }
                 } finally { c.disconnect(); }
-                byte[] bytes=buf.toByteArray();
                 byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
                 if (!new java.math.BigInteger(1,hash).equals(new java.math.BigInteger(digest,16))) throw new IOException();
                 runOnUiThread(() -> {

@@ -133,3 +133,29 @@ class CreationSession(unittest.TestCase):
         self.assertIn(data["delivery"]["project_sha256"], notices[1])
         for private in [self.server.token, self.key, "127.0.", plan["result"]]:
             self.assertNotIn(private, notices[1])
+
+    def test_invoice_delivery(self):
+        import base64
+        import io
+        import zipfile
+        try:
+            import wasmtime
+        except ImportError:
+            self.skipTest("Wasmtime not installed")
+        path = "/jobs/" + self.key
+        bad = json.loads(self.call(path, "فواتير باسم <script>")[1])
+        self.assertEqual(bad["action"], "clarify")
+        plan = json.loads(self.call(path, "اعملي برنامج فواتير باسم متجر الورد")[1])
+        self.assertEqual(plan["action"], "calculator")
+        self.assertEqual(self.call("/projects/" + self.key, plan["result"])[0], 202)
+        create_once.execute(self.server)
+        result = json.loads(self.call("/jobs/latest")[1])
+        status, blob = self.call("/artifacts/" + self.key + "/project.zip")
+        self.assertEqual(status, 200)
+        self.assertEqual(hashlib.sha256(blob).hexdigest(), result["delivery"]["project_sha256"])
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            page = z.read("index.html")
+            self.assertIn("متجر الورد".encode(), page)
+            self.assertIn(base64.b64encode(z.read("calculator.wasm")), page)
+            self.assertEqual(len(z.read("tests.csv").splitlines()), 5)
+            self.assertIn(b"99999,999999999,99998999900001", z.read("tests.csv"))

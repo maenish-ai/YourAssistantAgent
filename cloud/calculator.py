@@ -2,6 +2,7 @@
 import ast
 import base64
 import html
+import invoice
 import math
 import operator
 import re
@@ -28,8 +29,9 @@ def compile_expression(node):
 
 def build(spec, destination):
     import wasmtime
+    bill = invoice.SPEC.fullmatch(spec)
     labels = [part.strip() for part in spec.split("|")]
-    if len(labels)!=4 or not all(re.fullmatch("[ء-غف-ي 0-9]{1,28}", t) for t in labels[:3]):
+    if not bill and (len(labels)!=4 or not all(re.fullmatch("[ء-غف-ي 0-9]{1,28}", t) for t in labels[:3])):
         raise ValueError("Expected title, x label, y label and formula")
     title, first, second, expression = labels
     if not re.fullmatch(r"[0-9xy.+*/() -]{1,96}", expression):
@@ -50,9 +52,10 @@ def build(spec, destination):
         raise ValueError("Unexpected import")
     calculate = wasmtime.Instance(store, module, []).exports(store)["calculate"]
     results = []
-    for x,y in ((100.,10.),(200.,15.),(49.95,8.),(20.,1.)):
+    cases = ((1,0),(3,10),(2,1999),(99999,999999999)) if bill else ((100.,10.),(200.,15.),(49.95,8.),(20.,1.))
+    for x,y in cases:
         expected = reference(x,y)
-        actual = calculate(store,x,y)
+        actual = calculate(store,float(x),float(y))
         if not math.isfinite(actual) or not math.isclose(actual, expected):
             raise ValueError("Failed verification")
         results.append(f"{x},{y},{actual}")
@@ -77,6 +80,8 @@ WebAssembly.instantiate(Uint8Array.from(atob('{base64.b64encode(wasm).decode()}'
  a.oninput=b.oninput=update;update();
 }}).catch(()=>result.textContent='المتصفح لا يدعم التشغيل');
 </script></html>'''
+    if bill:
+        page = invoice.page(bill[1], wasm)
     return build_project_zip({"index.html":page,"calculator.wat":wat,"calculator.wasm":wasm,
                               "tests.csv":"x,y,result\n"+"\n".join(results),
                               "README.md":f"# {title}\nافتح index.html محلياً في متصفح حديث.\n\nx = {first}\ny = {second}\n\n{expression}\n"},destination)

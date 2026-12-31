@@ -1,5 +1,6 @@
 """Local, deterministic proposals. No network access or tool execution."""
 import re
+import invoice
 from ad_service import captions
 from scene_check import TEMPLATES, IMAGE_PLANS
 
@@ -44,6 +45,9 @@ def propose(text):
     if len(text)>400 or not text.isprintable():
         return None
     request = PREFIX.sub("", " ".join(text.split())).rstrip(".")
+    proposal = invoice.propose(request)
+    if proposal:
+        return proposal
     if request in ("حاسبة","صور","صورة","فيديو إعلاني","فيديو اعلاني"):
         return "clarify", "أضف موضوع الطلب، مثل حاسبة الخصم أو ثلاث صور عن البحر أو فيديو إعلاني لمقهى."
     match = re.fullmatch(r"حاسبة (.+)", request)

@@ -56,6 +56,8 @@ def render(database, key, parent, source, prompt):
         root = Path(tmp)
 
         def run(*args):
+            if args[0] == "ffmpeg":
+                args = ("ffmpeg", "-filter_threads", "2", "-threads", "2", *args[1:])
             return subprocess.run(args, cwd=tmp, check=True, timeout=90,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL,

@@ -1,5 +1,5 @@
 """Offline check of decoded RGB images. Missing or invalid model fails closed."""
-import hashlib
+import model_runtime
 import io
 import os
 from functools import lru_cache
@@ -17,22 +17,17 @@ class Rejected(ValueError):
     pass
 
 
-@lru_cache(maxsize=1)
 def session():
+    with model_runtime.load_lock:
+        return _session()
+
+
+@lru_cache(maxsize=1)
+def _session():
     try:
-        import onnxruntime as ort
         import numpy
         from PIL import Image
-        path = Path(os.environ["CONTENT_MODEL"])
-        if not path.is_absolute() or path.stat().st_size != 88500985:
-            raise ValueError()
-        model = path.read_bytes()
-        if hashlib.sha256(model).hexdigest() != MODEL_SHA256:
-            raise ValueError()
-        ort.disable_telemetry_events()
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = 2
-        return ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+        return model_runtime.load(Path(os.environ["CONTENT_MODEL"]), 88500985, MODEL_SHA256)
     except Exception as exc:
         raise Unavailable("Content filter unavailable") from exc
 

@@ -171,6 +171,12 @@ jobs:
           RELAY: receive
           FIXTURE: ${{ needs.android.outputs.fixture }}
         run: ./verify.ps1
+      - name: Verify local Windows models and encoder without generation requests
+        if: github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[windows-local]')
+        working-directory: cloud
+        run: |
+          ./windows-engine.ps1 -Mode setup
+          & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" ci_model_memory.py
       - name: Verify Windows engine and a public Arabic campaign
         if: github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[windows-ad]')
         working-directory: cloud

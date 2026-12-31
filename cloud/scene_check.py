@@ -1,6 +1,6 @@
 """Offline subject check for reviewed image descriptions and automatic ads."""
 from functools import lru_cache
-import hashlib
+import model_runtime
 import io
 import os
 from pathlib import Path
@@ -58,20 +58,15 @@ def subject(visual):
     return None
 
 
-@lru_cache(maxsize=1)
 def session():
+    with model_runtime.load_lock:
+        return _session()
+
+
+@lru_cache(maxsize=1)
+def _session():
     try:
-        import onnxruntime as ort
-        path = Path(os.environ["SCENE_MODEL"])
-        if not path.is_absolute() or path.stat().st_size != 153695702:
-            raise ValueError()
-        model = path.read_bytes()
-        if hashlib.sha256(model).hexdigest() != MODEL_SHA256:
-            raise ValueError()
-        ort.disable_telemetry_events()
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = 2
-        return ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+        return model_runtime.load(Path(os.environ["SCENE_MODEL"]), 153695702, MODEL_SHA256)
     except Exception as exc:
         raise Unavailable("Scene model unavailable") from exc
 

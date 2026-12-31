@@ -175,6 +175,8 @@ jobs:
         working-directory: cloud
         run: |
           ./windows-engine.ps1 -Mode setup
+          & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_image_delivery.ImageDelivery.test_arabic_poster_approval_and_private_copy
+          if ($LASTEXITCODE) { throw "Poster verification failed" }
           $env:MAENISH_QR_SMOKE = '1'
           & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_pairing_window.PairingDisplay.test_desktop
           if ($LASTEXITCODE) { throw "QR window failed" }

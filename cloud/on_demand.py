@@ -13,6 +13,7 @@ import uuid
 import agent
 import image_service
 import planner
+import posters
 from artifact_store import ArtifactStore
 
 
@@ -50,13 +51,15 @@ def run(text, confirm=input, *, offline=False):
         return 1
     action, spec = proposal
     project = action == "calculator"
+    visual, poster_lines = posters.split(spec.splitlines()[0]) if not project else ("",None)
     if offline:
-        if action != "campaign":
+        if action != "campaign" and not poster_lines:
             print("اختر وصف إعلان مدعوماً لإعادة تركيبه من صور محفوظة")
             return 1
-        print(spec.splitlines()[1])
+        print(" | ".join(poster_lines) if poster_lines else spec.splitlines()[1])
     elif not project:
-        visual = spec.splitlines()[0]
+        if poster_lines:
+            print("نص محلي", " | ".join(poster_lines))
         if visual in (".", "..") or len(visual.encode()) > 1200:
             return 1
         print("سيُرسل الوصف العام التالي إلى Pollinations Classic لتوليد ثلاث صور ضمن الحصة المجانية")
@@ -83,6 +86,8 @@ def run(text, confirm=input, *, offline=False):
                     return 1
                 manifest = json.loads(raw)
                 export(key, manifest)
+                if poster_lines and not manifest.get("poster"):
+                    return 2
                 return 2 if action == "campaign" and "video_sha256" not in manifest else 0
             stats = image_service.progress(db, key)
         delay = stats["retry_after"]

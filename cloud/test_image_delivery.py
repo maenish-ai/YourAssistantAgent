@@ -739,3 +739,62 @@ class ImageDelivery(unittest.TestCase):
         with transaction(agent.DB) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM image_attempts").fetchone()[0],0)
             self.assertEqual(image_service.blocked_until(db),0)
+
+    def test_arabic_poster_approval_and_private_copy(self):
+        import shutil
+        from unittest.mock import ANY
+        request = "اعملي ٣ صور إعلانية لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
+        action,spec = agent.planner.propose(request)
+        self.assertEqual(action,"images")
+        self.assertIn("نص محلي",spec)
+        visual = agent.scene_check.TEMPLATES["مقهى"][1]
+        path = "/images/"+self.job
+        self.assertEqual(self.call(path,spec.encode())[0],403)
+        self.assertEqual(self.call(path,(spec+" | زائد").encode(),consent=True)[0],400)
+        if not agent.ad_service.FONT.is_file() or not shutil.which("ffmpeg"):
+            self.skipTest("Requires FFmpeg and Noto Arabic")
+        from PIL import Image
+        frames = []
+        for color in ("green","blue","red"):
+            buffer = io.BytesIO()
+            Image.new("RGBA",(512,512),color).save(buffer,format="PNG")
+            frames.append(buffer.getvalue())
+        self.assertEqual(self.call(path,spec.encode(),consent=True)[0],202)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check"), \
+                patch.object(image_service,"fetch",return_value=b"jpeg") as fetch, \
+                patch.object(image_service,"decode",side_effect=frames), \
+                patch.object(image_service.time,"time",return_value=1000) as clock:
+            for second in (1000,1046,1092):
+                clock.return_value=second
+                self.assertTrue(agent.process())
+            self.assertEqual(fetch.call_count,3)
+            for call in fetch.call_args_list:
+                self.assertEqual(call.args,(visual,ANY))
+        info=json.loads(self.call("/jobs/latest")[1])["delivery"]
+        self.assertTrue(info["poster"])
+        route="/artifacts/"+self.job+"/images.zip"
+        self.assertEqual(self.call(route,owner=False)[0],401)
+        status,body=self.call(route)
+        self.assertEqual(status,200)
+        self.assertEqual(hashlib.sha256(body).hexdigest(),info["archive_sha256"])
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            self.assertEqual(len(z.namelist()),3)
+            for name,frame in zip(z.namelist(),frames):
+                with Image.open(io.BytesIO(z.read(name))) as result, Image.open(io.BytesIO(frame)) as source:
+                    self.assertEqual(result.size,(512,704))
+                    self.assertEqual(result.crop((0,0,512,512)).tobytes(),source.tobytes())
+
+        import on_demand
+        with patch.object(image_service, "fetch") as retry, patch.object(agent.scene_check,"check"):
+            self.assertEqual(on_demand.run(request.replace("زرنا اليوم","اطلب الآن"),offline=True),0)
+            retry.assert_not_called()
+        revised=json.loads(self.call("/jobs/latest")[1])["delivery"]
+        self.assertEqual(revised["original_sha256"],info["original_sha256"])
+        self.assertNotEqual(revised["archive_sha256"],info["archive_sha256"])
+
+    def test_poster_clarification_without_public_copy(self):
+        for request in ("صورة إعلان لمقهى","صورتين للبحر","٥ صور للبحر",
+                        "صور إعلانية لمقهى | عنوان","صور إعلانية لمقهى | اسم | وصف | نص: غير صالح",
+                        "صور إعلان لمنتج غير معروف | عنوان | وصف | اطلب الآن",
+                        "صور عن البحر | اسم | وصف | طلب"):
+            self.assertEqual(agent.planner.propose(request)[0],"clarify")

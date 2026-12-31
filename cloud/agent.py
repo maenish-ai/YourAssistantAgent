@@ -6,6 +6,7 @@ import ad_service
 import calculator
 import content_filter
 import planner
+import posters
 import scene_check
 from artifact_store import ArtifactError, ArtifactStore
 import json
@@ -117,17 +118,18 @@ def process(only_id=None, *, reuse_history=True):
                     else:
                         reason = "storage"
                         visual, separator, lines = row[1].partition("\n")
+                        visual, poster_lines = posters.split(visual)
                         if image[0] == "offline":
                             local_only = False
                             delivery, reason = None, "offline"
                         elif image[0] == "packaging":
                             local_only = False
-                            delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator),packaging=True)
+                            delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator or poster_lines),packaging=True)
                         elif local_only:
                             delivery, reason = None, "quota_pause"
                         else:
-                            delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator))
-                        if reuse_history and separator and not delivery and reason != "waiting":
+                            delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator or poster_lines))
+                        if reuse_history and (separator or (poster_lines and reason=="offline")) and not delivery and reason != "waiting":
                             delivery = image_service.recover_campaign(DB,row[0],visual,reason)
                             if delivery:
                                 recovery = delivery["recovery"]
@@ -137,7 +139,12 @@ def process(only_id=None, *, reuse_history=True):
                             return True
                         if delivery:
                             manifest = json.dumps(delivery)
-                            if separator:
+                            if poster_lines:
+                                reason = "posters_failed"
+                                output = posters.render(ArtifactStore(DB+".files"),row[0],delivery,poster_lines,image_service.bundle)
+                                manifest = json.dumps(output)
+                                reason = "posters_ready"
+                            elif separator:
                                 reason = "images_only"
                                 video = ad_service.render(DB,row[0],row[0],delivery,lines)
                                 video["scene_subject"] = scene_check.subject(visual)
@@ -156,6 +163,10 @@ def process(only_id=None, *, reuse_history=True):
                 result = "لم نجد ثلاث صور محلية مطابقة اجتازت الفحص. لم نرسل طلباً خارجياً."
             if reason == "images_only":
                 result = "اكتملت الصور وتعذّر تركيب الإعلان. احفظ الصور أو أعد تركيب الإعلان من السجل."
+            if reason == "posters_failed":
+                result = "اكتملت الصور وتعذّر وضع النص العربي. المرفق يحوي الصور الأصلية فقط."
+            if reason == "posters_ready":
+                result = "جهزنا ثلاثة تصاميم إعلانية بالنص العربي داخل ملف ZIP."
             if reason == "campaign_ready":
                 result = "إعلانك جاهز • ٣٠ ثانية من ثلاث صور مع نص عربي ومؤثر صوتي."
             if recovery and manifest:
@@ -334,6 +345,12 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_error(400)
                 elif images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):
                     return self.send_error(400)
+                elif images and not ad and posters.MARKER in prompt:
+                    try:
+                        if not posters.split(prompt)[1]:
+                            return self.send_error(400)
+                    except ValueError:
+                        return self.send_error(400)
                 if ad:
                     try:
                         ad_service.captions(prompt)

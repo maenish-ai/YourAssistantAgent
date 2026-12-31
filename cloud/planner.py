@@ -1,6 +1,7 @@
 """Local, deterministic proposals. No network access or tool execution."""
 import re
 import invoice
+import posters
 from ad_service import captions
 from scene_check import TEMPLATES, IMAGE_PLANS
 
@@ -57,13 +58,26 @@ def propose(text):
         if spec:
             return "calculator", spec
         return "clarify", "ما اسم الحاسبة وكيف أحسب النتيجة؟ مثال «حاسبة الربح تساوي سعر البيع ناقص سعر الشراء». استخدم مدخلين وعملية واحدة من زائد وناقص وضرب وتقسيم."
-    if request.startswith("صورة "):
-        return "images", request[5:]
+    if re.match(r"^(?:صورة|صورتين|صورتان|(?:[0-9٠-٩]+|أربع|خمس|ست|سبع|ثمان|تسع|عشر) صور)(?: |$)", request) and not re.match(r"^[3٣] صور(?: |$)", request):
+        return "clarify", "المتاح ثلاث صور معاً. إذا ناسبك العدد اكتب ثلاث صور عن البحر أو ثلاث صور إعلانية لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
+    poster = re.fullmatch(r"(?:(?:3|٣|ثلاث|ثلاثة) )?صور (?:إعلانية|اعلانية|إعلان|اعلان)(?: (?:عن |لـ? ?)?(.*))?",request)
+    if poster:
+        parts = [part.strip() for part in (poster[1] or "").split("|")]
+        scene = TEMPLATES.get(parts[0]) or IMAGE_PLANS.get(parts[0])
+        if not scene:
+            return "clarify", "اختر موضوعاً مدعوماً ثم ثلاث عبارات عربية. مثال صور إعلانية لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
+        try:
+            copy = " | ".join(captions("|".join(parts[1:])))
+        except ValueError:
+            return "clarify", "أضف اسم العلامة والوصف والدعوة مفصولة بعلامة | حتى 24 حرفاً عربياً لكل عبارة."
+        return "images", scene[1] + posters.MARKER + copy
     match = re.fullmatch(r"(?:(?:3|٣|ثلاث|ثلاثة) )?صور (?:مختلفة )?(?:عن |لـ |ل )?(.+)",request)
     if match:
         if match[1] in (".",".."):
             return "clarify", "ما موضوع الصور؟"
         description = match[1]
+        if "|" in description:
+            return "clarify", "لإضافة نص محلي استخدم صور إعلانية لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
         if description in IMAGE_PLANS:
             return "images", IMAGE_PLANS[description][1]
         return "images", description

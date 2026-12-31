@@ -2,6 +2,7 @@
 import hashlib
 import json
 import ad_service
+import posters
 import content_filter
 import scene_check
 import http.client
@@ -321,24 +322,27 @@ def recover_campaign(database, key, visual, reason):
     if not topic:
         return None
     with transaction(database) as db:
+        poster_prefix = visual + posters.MARKER
         row = db.execute("""SELECT j.id, i.manifest FROM jobs j JOIN images i ON i.id=j.id
-                            WHERE (j.prompt=? OR substr(j.prompt,1,length(?)+1)=?||char(10))
+                            WHERE (j.prompt=? OR substr(j.prompt,1,length(?)+1)=?||char(10)
+                                   OR substr(j.prompt,1,length(?))=?)
                             AND j.parent IS NULL AND i.state='ready'
                             AND json_extract(i.manifest,'$.recovery') IS NULL
                             AND j.rowid < (SELECT rowid FROM jobs WHERE id=?)
-                            ORDER BY j.rowid DESC LIMIT 1""", (visual,visual,visual,key)).fetchone()
+                            ORDER BY j.rowid DESC LIMIT 1""", (visual,visual,visual,poster_prefix,poster_prefix,key)).fetchone()
         if not row:
             return None
         parent, manifest = row
         source = json.loads(manifest)
         if source.get("screened") != content_filter.POLICY or source.get("scene_subject") != topic:
             return None
-        if source.get("video_sha256") and source.get("provider") == "FFmpeg":
+        poster = source.get("poster") and source.get("provider") == CLASSIC.name
+        if poster or (source.get("video_sha256") and source.get("provider") == "FFmpeg"):
             parts = db.execute("SELECT idx,name FROM image_parts WHERE id=? ORDER BY idx", (parent,)).fetchall()
             if [idx for idx,_ in parts] != [0,1,2]:
                 return None
             names = [name for _,name in parts]
-            expected = source.get("source_sha256")
+            expected = source.get("original_sha256" if poster else "source_sha256")
         elif source.get("provider") == CLASSIC.name and not source.get("video_sha256"):
             names = [record["name"] for record in source["artifacts"]]
             expected = source.get("archive_sha256")

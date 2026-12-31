@@ -22,7 +22,7 @@ public class MainActivity extends Activity {
     Button table, images, download, makeAd, calculate;
     byte[] pendingArchive;
     private String csv;
-    Button projects, search, follow, send, retry, demo, sync;
+    Button direct, projects, search, follow, send, retry, demo, sync;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: لغة المشروع وآخر دفع", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اسأل بدون خادم", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال");
@@ -76,6 +76,18 @@ public class MainActivity extends Activity {
         prompt = field("مثلاً  قائمة خبز، حليب، تفاح");
         prompt.setSingleLine(false);
         prompt.setMinLines(2);
+        direct = add(new Button(this), "اسأل بدون خادم", 17, -1, 0xff174943);
+        direct.setOnClickListener(v -> {
+            String q=prompt.getText().toString().trim();
+            String key=token.getText().toString().trim(), address=host.getText().toString().trim();
+            if(q.isEmpty() || q.length()>2000 || (!key.isEmpty() && q.contains(key)) || (!address.isEmpty() && q.contains(address))) {
+                status.setText("اكتب سؤالاً عاماً حتى ٢٠٠٠ حرف دون العنوان أو المفتاح");
+                return;
+            }
+            confirmation=new android.app.AlertDialog.Builder(this).setTitle("إرسال إلى Pollinations Classic؟")
+                .setMessage("سؤال عام فقط. تجنّب البيانات الخاصة. الحصة المشتركة ٣٠ رداً يومياً.\n\n"+q)
+                .setNegativeButton("إلغاء",null).setPositiveButton("إرسال",(d,i)->askPublic(q)).show();
+        });
         send = add(new Button(this), "إرسال ذكي", 17, -1, 0xff00685c);
         calculate = add(new Button(this), "إنشاء مشروع حاسبة", 16, -1, 0xff00685c);
         calculate.setOnClickListener(v -> {
@@ -414,6 +426,70 @@ public class MainActivity extends Activity {
             fetch(job, ++epoch, 0);
         } catch (Exception e) { status.setText("لم يُحفظ الطلب ولم يُرسل"); }
     }
+    static String publicBody(String q) throws Exception {
+        JSONObject turn=new JSONObject().put("role","user").put("content",q);
+        return new JSONObject().put("messages",new org.json.JSONArray().put(turn)).toString();
+    }
+    private void askPublic(String q) {
+        busy(true);
+        int ticket=++epoch;
+        status.setText("بانتظار Pollinations…");
+        work.execute(() -> {
+            String message="تعذّر الحصول على رد نصي. حاول لاحقاً";
+            String answer=null;
+            HttpURLConnection c=null;
+            try {
+                android.content.SharedPreferences prefs=getSharedPreferences("direct",MODE_PRIVATE);
+                long now=System.currentTimeMillis();
+                if(prefs.getLong("until",0)>now) {
+                    message="انتظر انتهاء مهلة الخدمة قبل السؤال التالي";
+                } else {
+                    if(!prefs.edit().putLong("until",now+46000).commit()) throw new IOException();
+                    c=(HttpURLConnection)new URL("https://text.pollinations.ai/").openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setUseCaches(false);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(60000);
+                    c.setRequestMethod("POST");
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type","application/json");
+                    byte[] body=publicBody(q).getBytes(UTF_8);
+                    c.setFixedLengthStreamingMode(body.length);
+                    try(OutputStream out=c.getOutputStream()) { out.write(body); }
+                    int code=c.getResponseCode();
+                    long seconds=c.getHeaderFieldInt("Retry-After",-1);
+                    long until=seconds>=0 ? System.currentTimeMillis()+seconds*1000L : c.getHeaderFieldDate("Retry-After",0);
+                    if(until>now+46000) prefs.edit().putLong("until",until).commit();
+                    if(code==402 || code==429) message="الخدمة المجانية مشغولة أو انتهت الحصة. حاول لاحقاً";
+                    else if(code==200 && "text/plain".equalsIgnoreCase(c.getContentType().split(";")[0].trim())) {
+                        try(InputStream in=c.getInputStream()) {
+                            ByteArrayOutputStream data=new ByteArrayOutputStream();
+                            byte[] buf=new byte[4096];
+                            int n;
+                            while((n=in.read(buf))!=-1) {
+                                if(data.size()+n>65536) throw new IOException();
+                                data.write(buf,0,n);
+                            }
+                            String reply=new String(data.toByteArray(),UTF_8).trim();
+                            if(!reply.isEmpty()) {
+                                answer=reply;
+                                message="رد Pollinations • راجع المعلومات قبل استخدامها";
+                            }
+                        }
+                    }
+                }
+            } catch(Exception ignored) {
+                // Keep the generic error. Never display request details.
+            } finally { if(c!=null) c.disconnect(); }
+            String info=message, text=answer;
+            runOnUiThread(() -> {
+                if(ticket!=epoch) return;
+                busy(false);
+                if(text!=null) result.setText(text);
+                status.setText(info);
+            });
+        });
+    }
     private void searchPublic(String query, boolean github) {
         busy(true);
         int ticket=++epoch;
@@ -442,6 +518,7 @@ public class MainActivity extends Activity {
         });
     }
     private void busy(boolean active) {
+        direct.setEnabled(!active);
         calculate.setEnabled(!active);
         images.setEnabled(!active);
         if (active) { download.setVisibility(View.GONE); makeAd.setVisibility(View.GONE); }

@@ -43,6 +43,10 @@ public class RecoveryTest {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             app.onActivity(a -> {
                 a.prompt.setText("عمان");
+                a.direct.performClick();
+                assertTrue(a.confirmation.isShowing());
+                a.confirmation.cancel();
+                assertTrue(a.direct.isEnabled());
                 a.search.performClick();
                 assertTrue(a.confirmation.isShowing());
                 a.confirmation.cancel();

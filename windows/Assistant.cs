@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.7")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.8")]
 
 class Delivery { public string source_sha256 { get; set; } public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -42,12 +42,12 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.7";
+    const string VersionLabel = "0.2.0-preview.8";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
     string[] targets = new string[0];
-    readonly Button projects = new Button(), search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
+    readonly Button direct=new Button(), projects = new Button(), search = new Button(), export = new Button(), follow = new Button(), sync = new Button(), send = new Button(), restore = new Button(), demo = new Button();
     readonly Button calculate = new Button(), makeAd = new Button(), images = new Button(), download = new Button();
     Job ready;
     Job[] attachments=new Job[0];
@@ -138,9 +138,18 @@ class Assistant : Form {
             }
             await Run(false,false,false,false,null,true);
         };
+        var pair=new TableLayoutPanel { ColumnCount=2, RowCount=1, Margin=System.Windows.Forms.Padding.Empty };
+        pair.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        pair.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        direct.Text="اسأل بدون خادم";
+        direct.Dock=sync.Dock=DockStyle.Fill;
+        pair.Controls.Add(direct);
+        pair.Controls.Add(sync);
+        send.EnabledChanged += delegate { direct.Enabled=send.Enabled; };
+        direct.Click += async delegate { await AskPublic(); };
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,actions,choices,follow,restore,sync,media,files,status };
+            new Label {Text="مفتاح الاتصال"},token,chat,prompt,actions,choices,follow,restore,pair,media,files,status };
         int[] heights = {48,30,36,30,36,0,60,42,36,42,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
@@ -254,6 +263,51 @@ class Assistant : Form {
                 web.DefaultRequestHeaders.UserAgent.ParseAdd("MaenishAssistant/0.1 (https://github.com/maenish-ai/YourAssistantAgent)");
                 return await web.GetStringAsync(github ? GithubUrl(query) : WikiUrl(query)).ConfigureAwait(false);
             }
+    }
+    static string PublicBody(string question) {
+        return new JavaScriptSerializer().Serialize(new { messages=new[] { new { role="user", content=question } } });
+    }
+    async Task AskPublic() {
+        string q=prompt.Text.Trim();
+        if(q.Length==0 || q.Length>2000 || new[]{host.Text.Trim(),token.Text.Trim()}.Any(x=>x.Length>0 && q.Contains(x))) {
+            status.Text="اكتب سؤالاً عاماً حتى ٢٠٠٠ حرف دون العنوان أو المفتاح"; return;
+        }
+        if(MessageBox.Show(this,"سؤال عام فقط. تجنّب البيانات الخاصة. الحصة المشتركة ٣٠ رداً يومياً.\n\n"+q,
+            "إرسال إلى Pollinations Classic؟",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+        follow.Enabled=projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=calculate.Enabled=makeAd.Enabled=images.Enabled=demo.Enabled=false;
+        status.Text="بانتظار Pollinations…";
+        try {
+            string dir=Path.GetDirectoryName(file);
+            Directory.CreateDirectory(dir);
+            string stamp=Path.Combine(dir,"direct.wait");
+            if(File.Exists(stamp) && long.Parse(File.ReadAllText(stamp))>DateTime.UtcNow.Ticks) {
+                status.Text="انتظر انتهاء مهلة الخدمة قبل السؤال التالي"; return;
+            }
+            File.WriteAllText(stamp,DateTime.UtcNow.AddSeconds(46).Ticks.ToString());
+            using(var http=new HttpClient(new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false })) {
+                http.Timeout=TimeSpan.FromSeconds(60);
+                http.MaxResponseContentBufferSize=65536;
+                using(var response=await http.PostAsync("https://text.pollinations.ai/",new StringContent(PublicBody(q),Encoding.UTF8,"application/json"))) {
+                    var retry=response.Headers.RetryAfter;
+                    if(retry!=null) {
+                        var until=retry.Date ?? DateTimeOffset.UtcNow.Add(retry.Delta ?? TimeSpan.Zero);
+                        if(until.UtcDateTime.Ticks>long.Parse(File.ReadAllText(stamp)))
+                            File.WriteAllText(stamp,until.UtcDateTime.Ticks.ToString());
+                    }
+                    if((int)response.StatusCode==402 || (int)response.StatusCode==429) {
+                        status.Text="الخدمة المجانية مشغولة أو انتهت الحصة. حاول لاحقاً"; return;
+                    }
+                    if((int)response.StatusCode!=200 || response.Content.Headers.ContentType.MediaType!="text/plain") throw new IOException();
+                    string reply=(await response.Content.ReadAsStringAsync()).Trim();
+                    if(reply.Length==0) throw new IOException();
+                    csv=null;
+                    chat.Text=reply;
+                    status.Text="رد Pollinations • راجع المعلومات قبل استخدامها";
+                }
+            }
+        } catch(Exception) { status.Text="تعذّر الحصول على رد نصي. حاول لاحقاً"; }
+        finally { projects.Enabled=search.Enabled=send.Enabled=sync.Enabled=restore.Enabled=calculate.Enabled=makeAd.Enabled=images.Enabled=demo.Enabled=true; }
     }
     async Task SearchPublic(bool github) {
         string query=prompt.Text.Trim();
@@ -548,6 +602,7 @@ class Assistant : Form {
             }
 #endif
             if(args.Contains("--smoke")) {
+                if(PublicBody("a\"b")!=@"{""messages"":[{""role"":""user"",""content"":""a\""b""}]}") return 9;
                 var repos=app.RenderWiki(@"{""items"": [{""id"": 1, ""full_name"": ""demo/tool"", ""language"": ""C++"", ""pushed_at"": ""2025-01-02T05:30:00Z"", ""license"": {""spdx_id"": ""MIT""}, ""html_url"": ""https://invalid.example/"", ""description"": ""=1+1""}, {""id"": 2, ""full_name"": ""bad/..""}, {""id"": 3, ""full_name"": ""demo/other"", ""license"": null}, {""id"": 4, ""full_name"": ""demo/hidden"", ""private"": true}, {""id"": 5, ""full_name"": ""demo/old"", ""archived"": true}]}",true);
                 if(!repos.Contains("https://github.com/demo/tool") || !app.csv.Contains("MIT") || !app.csv.Contains("C++") || !app.csv.Contains("2025-01-02") || !app.csv.Contains("'=1+1")
                     || !repos.Contains("غير محدد") || repos.Contains("invalid.example") || repos.Contains("bad/")

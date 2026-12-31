@@ -67,16 +67,16 @@ def answer(prompt, history=None):
     return result[:12000]
 
 
-def process():
+def process(only_id=None):
     with sqlite3.connect(DB) as db:
         now = image_service.time.time()
         blocked = now < image_service.blocked_until(db)
         local_only = blocked and image_service.long_quota_pause(db,now)
         row = db.execute("""SELECT j.id,j.prompt,j.parent FROM jobs j LEFT JOIN images i ON i.id=j.id
-                            WHERE j.result IS NULL AND (i.state IS NULL OR j.parent IS NOT NULL
+                            WHERE j.result IS NULL AND (? IS NULL OR j.id=?) AND (i.state IS NULL OR j.parent IS NOT NULL
                             OR i.state='interrupted' OR ? OR
                             (? AND i.state='queued' AND instr(j.prompt,char(10))>0))
-                            ORDER BY j.rowid LIMIT 1""", (not blocked,local_only)).fetchone()
+                            ORDER BY j.rowid LIMIT 1""", (only_id,only_id,not blocked,local_only)).fetchone()
         if not row:
             return False
         project = db.execute("SELECT state FROM projects WHERE id=?", (row[0],)).fetchone()

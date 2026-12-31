@@ -33,7 +33,7 @@ def models(root):
     scene_check.session()
 
 
-def verify(root, topic, received):
+def verify(root, topic, received, video_digest=None):
     with sqlite3.connect(agent.DB) as db:
         rows = db.execute("SELECT id,manifest FROM images WHERE state='ready'").fetchall()
         attempts = db.execute("SELECT started,outcome FROM image_attempts ORDER BY started").fetchall()
@@ -42,12 +42,13 @@ def verify(root, topic, received):
         raise RuntimeError("No verified delivery or invalid spacing")
     key, raw = rows[0]
     manifest = json.loads(raw)
-    if (manifest["provider"]!=image_service.CLASSIC.name or manifest["cost"]!=0
+    campaign = video_digest is not None
+    if (manifest["provider"]!=("FFmpeg" if campaign else image_service.CLASSIC.name) or manifest["cost"]!=0
             or manifest.get("scene_subject")!=topic or manifest.get("screened")!=content_filter.POLICY):
         raise ValueError("Unexpected provenance")
     archive = root / key / "images.zip"
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if digest!=manifest["archive_sha256"] or digest!=received:
+    if digest!=manifest["source_sha256" if campaign else "archive_sha256"] or digest!=received:
         raise ValueError("Client and server ZIP mismatch")
     with zipfile.ZipFile(archive) as z:
         if z.namelist()!=["image-1.png","image-2.png","image-3.png"]:
@@ -60,6 +61,17 @@ def verify(root, topic, received):
             if not image_service.distinct_preview(preview, previews):
                 raise ValueError("Duplicate")
             previews.append(preview)
+    if campaign:
+        video = root / key / "ad.mp4"
+        actual = hashlib.sha256(video.read_bytes()).hexdigest()
+        if actual!=video_digest or actual!=manifest["video_sha256"] or manifest.get("recovery"):
+            raise ValueError("Campaign mismatch")
+        streams = json.loads(subprocess.check_output(
+            ["ffprobe","-v","error","-show_streams","-of","json",str(video)],timeout=30))["streams"]
+        if ([s["codec_name"] for s in streams]!=["h264","aac"] or streams[0]["nb_frames"]!="720"
+                or not all(abs(float(s["duration"])-30)<0.05 for s in streams)):
+            raise ValueError("Unexpected streams")
+        print("Verified saved Android MP4",actual,[s["duration"] for s in streams],flush=True)
     print("Verified live client ZIP",topic,digest,flush=True)
 
 
@@ -67,7 +79,9 @@ def probe(root, platform):
     models(root)
     agent.DB = str(root/"jobs.sqlite")
     agent.init()
-    topic = "boat" if platform=="android" else "lighthouse"
+    campaign = platform=="campaign"
+    video_digest = None
+    topic = "boat" if platform!="windows" else "lighthouse"
     with create_once.create("127.0.0.1",8790,None,None) as server:
         # The probe can only send the fixed plan for this platform.
         fetch = image_service.fetch
@@ -80,19 +94,22 @@ def probe(root, platform):
         threading.Thread(target=server.serve_forever,daemon=True).start()
         worker.start()
         try:
-            if platform=="android":
+            if platform!="windows":
                 subprocess.run(["adb","reverse","tcp:8790","tcp:8790"],check=True)
                 subprocess.run(["adb","shell","am","force-stop","ai.maenish.cloud"],check=True)
                 # Pass only a public fingerprint to instrumentation. The test token
                 # is valid exclusively on this throwaway loopback process.
                 server.token = "b"*32
                 runner = subprocess.run(["adb","shell","am","instrument","-w","-e","pin",
-                    server.pairing.split(".")[1],"-e","class","ai.maenish.cloud.RecoveryTest#liveImages",
+                    server.pairing.split(".")[1],"-e","campaign","yes" if campaign else "no","-e","class","ai.maenish.cloud.RecoveryTest#liveImages",
                     "ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner"],
                     capture_output=True,text=True,timeout=580)
                 print(runner.stdout[-1200:])
                 log = subprocess.check_output(["adb","logcat","-d","-s","LiveImages:I"],text=True)
                 hashes = [line.split("ZIP_SHA256=")[1].strip() for line in log.splitlines() if "ZIP_SHA256=" in line]
+                if campaign:
+                    videos = [line.split("MP4_SHA256=")[1].strip() for line in log.splitlines() if "MP4_SHA256=" in line]
+                    video_digest = videos[-1] if videos else ""
                 received = hashes[-1] if hashes and "OK (1 test)" in runner.stdout else ""
             else:
                 proof = root/"proof.txt"
@@ -100,13 +117,13 @@ def probe(root, platform):
                     env=dict(os.environ, CI_PAIR=server.pairing, CI_PROOF=str(proof)),timeout=580)
                 received = proof.read_text().strip() if proof.exists() and runner.returncode==0 else ""
             worker.join(5)
-            verify(root,topic,received)
+            verify(root,topic,received,video_digest)
         finally:
             server.shutdown()
 
 
 if __name__=="__main__":
-    if os.getenv("GITHUB_ACTIONS")!="true" or sys.argv[1:] not in (["android"],["windows"]):
+    if os.getenv("GITHUB_ACTIONS")!="true" or sys.argv[1:] not in (["android"],["windows"],["campaign"]):
         raise SystemExit("Opt-in CI only")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         probe(Path(folder).resolve(),sys.argv[1])

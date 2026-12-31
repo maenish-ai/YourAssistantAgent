@@ -70,6 +70,7 @@ jobs:
         id: exchange
         env:
           FIXTURE: ${{ needs.windows_source.outputs.fixture }}
+          PROBE_AD: ${{ github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[live-ad]') }}
           PROBE_IMAGES: ${{ github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[live-images]') }}
         working-directory: cloud
         run: |
@@ -127,7 +128,13 @@ jobs:
           adb shell cat /proc/meminfo | grep MemTotal
           adb logcat -d -s ClientMemory:I | tee "$RUNNER_TEMP/client-memory.log"
           grep -F 'Android phase=create.zip' "$RUNNER_TEMP/client-memory.log"
-          if [[ "$PROBE_IMAGES" == true ]]; then
+          if [[ "$PROBE_AD" == true ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
+            test -s /usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf
+            "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r requirements-images.txt
+            "$RUNNER_TEMP/calc/bin/python" ci_live_images.py campaign
+          elif [[ "$PROBE_IMAGES" == true ]]; then
             if "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r requirements-images.txt &&
                "$RUNNER_TEMP/calc/bin/python" ci_live_images.py android; then
               echo "live_verified=true" >> "$GITHUB_OUTPUT"

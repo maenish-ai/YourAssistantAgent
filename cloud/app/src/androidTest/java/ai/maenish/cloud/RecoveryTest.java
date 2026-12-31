@@ -332,6 +332,7 @@ public class RecoveryTest {
     }
 
     @Test public void liveImages() throws Exception {
+        boolean campaign="yes".equals(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("campaign"));
         String pin=androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("pin");
         org.junit.Assume.assumeTrue(pin!=null && pin.matches("[a-f0-9]{64}"));
         try (ActivityScenario<MainActivity> app=ActivityScenario.launch(MainActivity.class)) {
@@ -347,7 +348,7 @@ public class RecoveryTest {
             });
             for(boolean approve:new boolean[]{false,true}) {
                 app.onActivity(a->{
-                    a.prompt.setText("اعملي 3 صور مختلفة عن قارب شراعي");
+                    a.prompt.setText(campaign?"اعملي فيديو إعلاني عربي 30 ثانية لرحلات بحرية":"اعملي 3 صور مختلفة عن قارب شراعي");
                     a.send.performClick();
                 });
                 ready[0]=false;
@@ -359,6 +360,7 @@ public class RecoveryTest {
                 app.onActivity(a->{
                     android.widget.TextView review=a.confirmation.findViewById(android.R.id.message);
                     assertTrue(review.getText().toString().contains("Watercolor painting of a red sailing boat on turquoise sea at sunrise with golden clouds"));
+                    if(campaign) assertTrue(review.getText().toString().contains("رحلات بحرية | اكتشف التفاصيل | تواصل معنا اليوم"));
                     a.confirmation.getButton(approve?android.content.DialogInterface.BUTTON_POSITIVE:
                         android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
                 });
@@ -375,28 +377,57 @@ public class RecoveryTest {
             }
             assertTrue(ready[0]);
             android.app.Instrumentation inst=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
-            java.util.concurrent.ArrayBlockingQueue<byte[]> saved=new java.util.concurrent.ArrayBlockingQueue<>(1);
-            MainActivity[] current=new MainActivity[1];
-            android.app.Instrumentation.ActivityMonitor picker=new android.app.Instrumentation.ActivityMonitor() {
-                @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
-                    if(!android.content.Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
-                    if("images.zip".equals(intent.getStringExtra(android.content.Intent.EXTRA_TITLE)))
-                        saved.offer(current[0].pendingArchive);
-                    return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null);
+            // Substitute only the file picker. The app must write through its normal
+            // ContentResolver path and the proof is read back from private pending rows.
+            android.content.ContentResolver resolver=inst.getTargetContext().getContentResolver();
+            for(int index=campaign?0:1;index<2;index++) {
+                final int option=index;
+                String file=index==0?"ad.mp4":"images.zip";
+                android.content.ContentValues values=new android.content.ContentValues();
+                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,java.util.UUID.randomUUID()+"-"+file);
+                values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,index==0?"video/mp4":"application/zip");
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING,1);
+                android.net.Uri uri=resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+                assertNotNull(uri);
+                android.app.Instrumentation.ActivityMonitor picker=new android.app.Instrumentation.ActivityMonitor() {
+                    @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
+                        if(!android.content.Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                        assertEquals(file,intent.getStringExtra(android.content.Intent.EXTRA_TITLE));
+                        return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                            new android.content.Intent().setData(uri));
+                    }
+                };
+                inst.addMonitor(picker);
+                try {
+                    app.onActivity(a->{
+                        assertTrue(a.status.getText().toString(),a.download.isShown());
+                        a.download.performClick();
+                        if(campaign) {
+                            assertTrue(a.confirmation.isShowing());
+                            android.widget.ListView list=a.confirmation.getListView();
+                            assertEquals(2,list.getCount());
+                            assertTrue(list.performItemClick(null,option,list.getItemIdAtPosition(option)));
+                        }
+                    });
+                    ready[0]=false;
+                    for(int i=0;i<120 && !ready[0];i++) {
+                        Thread.sleep(250);
+                        app.onActivity(a->ready[0]="تم حفظ الملف".equals(a.status.getText().toString()));
+                    }
+                    assertTrue("Save failed for "+file,ready[0]);
+                    java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+                    try(java.io.InputStream input=resolver.openInputStream(uri)) {
+                        byte[] buffer=new byte[8192];
+                        int count;
+                        while((count=input.read(buffer))!=-1) hash.update(buffer,0,count);
+                    }
+                    android.util.Log.i("LiveImages",(index==0?"MP4":"ZIP")+"_SHA256="+
+                        String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash.digest())));
+                } finally {
+                    inst.removeMonitor(picker);
+                    resolver.delete(uri,null,null);
                 }
-            };
-            inst.addMonitor(picker);
-            try {
-                app.onActivity(a->{
-                    current[0]=a;
-                    assertTrue(a.status.getText().toString(),a.download.isShown());
-                    a.download.performClick();
-                });
-                byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
-                assertNotNull(bytes);
-                byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
-                android.util.Log.i("LiveImages","ZIP_SHA256="+String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash)));
-            } finally { inst.removeMonitor(picker); }
+            }
         }
     }
 }

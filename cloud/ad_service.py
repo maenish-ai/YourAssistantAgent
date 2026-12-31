@@ -20,6 +20,32 @@ def captions(prompt):
     return lines
 
 
+def verify_samples(references, frames, audio):
+    """Compare the middle of each scene with its input, after downsampling."""
+    frame_size = 90 * 135
+    if len(references)!=3 or len(frames)!=3*frame_size or len(audio)<29*8000:
+        raise ValueError("Incomplete ad samples")
+    for i, reference in enumerate(references):
+        frame = frames[i*frame_size:(i+1)*frame_size]
+        if len(reference)!=8100 or sum(abs(a-b) for a,b in zip(reference,frame)) > 8*8100:
+            raise ValueError("Unexpected ad scene")
+        # Bright ink in all three text bands. This checks visibility, not wording.
+        for row in (98,109,120):
+            if max(frame[row*90:(row+10)*90])<52:
+                raise ValueError("Missing caption band")
+        segment = audio[(i*10+2)*8000:(i*10+8)*8000]
+        if max(segment)-min(segment)<4:
+            raise ValueError("Silent ad scene")
+
+
+def check_render(run, references):
+    frames = run("ffmpeg","-v","error","-xerror","-i","ad.mp4","-an","-vf",
+                 r"select=eq(n\,120)+eq(n\,360)+eq(n\,600),scale=90:135:flags=area,format=gray",
+                 "-vsync","0","-f","rawvideo","-")
+    audio = run("ffmpeg","-v","error","-xerror","-i","ad.mp4","-vn","-ar","8000","-ac","1","-f","u8","-")
+    verify_samples(references, frames, audio)
+
+
 def render(database, key, parent, source, prompt):
     lines = captions(prompt)
     store = ArtifactStore(database+".files")
@@ -35,8 +61,11 @@ def render(database, key, parent, source, prompt):
                                   stderr=subprocess.DEVNULL,
                                   env={"PATH": os.environ["PATH"], "XDG_CACHE_HOME": tmp}).stdout
 
+        references = []
         for i, item in enumerate(source["artifacts"]):
             (root/"scene.png").write_bytes(store.read(parent, item["name"]))
+            references.append(run("ffmpeg","-v","error","-i","scene.png","-vf",
+                                  "scale=90:90:flags=area,format=gray","-frames:v","1","-f","rawvideo","-"))
             graph = ["scale=720:720", "pad=720:1080:0:0:color=0x092634",
                      "drawbox=x=54:y=757:w=612:h=2:color=0xe8b56a:t=fill"]
             for j, line in enumerate(lines):
@@ -60,6 +89,6 @@ def render(database, key, parent, source, prompt):
                 or not all(abs(float(s["duration"])-30) < 0.05 for s in streams)
                 or (root/"ad.mp4").stat().st_size > 4194304):
             raise ValueError("Invalid ad")
-        run("ffmpeg", "-v", "error", "-xerror", "-i", "ad.mp4", "-f", "null", "-")
+        check_render(run, references)
         record = store.save(key, "ad.mp4", (root/"ad.mp4").read_bytes(), "video")
         return dict(screened=content_filter.POLICY, provider="FFmpeg", cost=0, artifacts=[record], video_sha256=record["sha256"])

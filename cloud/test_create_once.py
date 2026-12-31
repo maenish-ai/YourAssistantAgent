@@ -3,6 +3,7 @@ import hashlib
 import http.client
 import json
 from pathlib import Path
+import socket
 import sqlite3
 import ssl
 import subprocess
@@ -41,12 +42,12 @@ class CreationSession(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.context = ssl.create_default_context(cafile=str(cert))
 
-    def call(self, path, data=None, consent=False, token=None):
+    def call(self, path, data=None, consent=False, token=None, source=None):
         headers = {"Authorization":"Bearer " + (token or self.server.token),
                    "X-Recent-Jobs":"1", "X-Plan":"arabic-v1"}
         if consent:
             headers["X-Public-Consent"] = image_service.CONSENT
-        client = http.client.HTTPSConnection(*self.server.server_address, context=self.context, timeout=10)
+        client = http.client.HTTPSConnection(*self.server.server_address, context=self.context, timeout=10, source_address=source)
         try:
             client.request("PUT" if data else "GET", path, data.encode() if data else None, headers)
             reply = client.getresponse()
@@ -98,7 +99,37 @@ class CreationSession(unittest.TestCase):
         data = json.loads(self.call("/jobs/latest")[1])
         self.assertEqual(data["id"], self.key)
         self.assertNotIn("history", data)
-        status, body = self.call("/artifacts/" + self.key + "/project.zip")
+        notices = []
+        delivered = threading.Event()
+        def report(message):
+            notices.append(message)
+            delivered.set()
+        self.server.notify = report
+        route = "/artifacts/" + self.key + "/project.zip"
+        self.assertEqual(self.call(route, token="old-token")[0], 401)
+        self.assertEqual(self.call(route.replace("project.zip","ad.mp4"))[0], 404)
+        self.assertEqual(notices, [])
+        status, body = self.call(route)
+        self.assertTrue(delivered.wait(2))
+        self.assertIn("نفس عنوان الطلب", notices[0])
         self.assertEqual(status, 200)
         self.assertEqual(hashlib.sha256(body).hexdigest(), data["delivery"]["project_sha256"])
         self.assertEqual(body, (self.root / self.key / "project.zip").read_bytes())
+
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.2", 0))
+            except OSError:
+                self.skipTest("Second loopback address unavailable")
+        other = ("127.0.0.2", 0)
+        # A retry from the receiver must not overwrite the original sender.
+        self.call("/projects/" + self.key, plan["result"], source=other)
+        self.assertEqual(json.loads(self.call("/jobs/latest", source=other)[1])["id"], self.key)
+        delivered.clear()
+        self.assertEqual(self.call(route, source=other), (200, body))
+        self.assertTrue(delivered.wait(2))
+        self.assertEqual(len(notices), 2)
+        self.assertIn("عنوان شبكة مختلف", notices[1])
+        self.assertIn(data["delivery"]["project_sha256"], notices[1])
+        for private in [self.server.token, self.key, "127.0.", plan["result"]]:
+            self.assertNotIn(private, notices[1])

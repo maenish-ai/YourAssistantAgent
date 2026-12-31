@@ -1,5 +1,6 @@
 """One approved job per owner-run HTTPS session, sharing the local quota ledger."""
 import argparse
+import hashlib
 import json
 import os
 import owner_runtime
@@ -39,6 +40,20 @@ class SessionHandler(agent.Handler):
         if self.path != "/jobs/" + key and not self.path.startswith("/artifacts/" + key + "/"):
             return self.send_error(404)
         self.handle_job()
+
+    def artifact_sent(self, name, data):
+        if name not in ("images.zip", "project.zip", "ad.mp4"):
+            return
+        with self.server.admission:
+            origin = self.server.origin
+        if origin is None:
+            return
+        recipient = ("نفس عنوان الطلب" if self.client_address[0] == origin
+                     else "عنوان شبكة مختلف عن عنوان الطلب")
+        try:
+            self.server.notify(f"أرسل المحرك {name} إلى {recipient} • SHA-256 {hashlib.sha256(data).hexdigest()}")
+        except (OSError, ValueError):
+            pass  # A closed console cannot invalidate an already written download.
 
     def send_payload(self, payload, status):
         if self.command == "GET":
@@ -89,6 +104,7 @@ class SessionHandler(agent.Handler):
             finally:
                 if self.server.job is None and db.execute("SELECT 1 FROM jobs WHERE id=?", (key,)).fetchone():
                     self.server.kind = kind
+                    self.server.origin = self.client_address[0]
                     self.server.job = key
                     self.server.accepted.set()
 
@@ -96,6 +112,8 @@ class SessionHandler(agent.Handler):
 def create(address, port, cert, private_key):
     server = tls_server(address, port, cert, private_key, SessionHandler)
     server.job = None
+    server.origin = None
+    server.notify = print
     server.admission = threading.Lock()
     server.accepted = threading.Event()
     return server

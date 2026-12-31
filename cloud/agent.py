@@ -213,6 +213,9 @@ class Handler(BaseHTTPRequestHandler):
         return bool(token) and hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                                    ("Bearer " + token).encode())
 
+    def artifact_sent(self, name, data):
+        """Optional local session notification after a complete write."""
+
     def handle_job(self, *, buffered_body=None):
         self.connection.settimeout(10)
         if not self.authorized():
@@ -272,6 +275,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length",str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+            self.artifact_sent(download[2], data)
             return
         project = self.command == "PUT" and re.fullmatch("/projects/([a-f0-9-]{36})", self.path)
         images = self.command == "PUT" and re.fullmatch("/images/([a-f0-9-]{36})", self.path)

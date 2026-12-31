@@ -711,6 +711,52 @@ class ImageDelivery(unittest.TestCase):
                 self.assertIn("الدفع",json.loads(self.call("/jobs/latest")[1])["result"])
                 fetch.assert_called_once()
 
+    def test_restart_immediately_after_quota_response(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        def throttle():
+            return urllib.error.HTTPError("",429,"",{"Retry-After":"75"},None)
+        with patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",side_effect=[throttle(),throttle()]) as fetch:
+            # Exit after the HTTP response commits, before process() can run again.
+            with transaction(agent.DB) as db:
+                db.execute("UPDATE images SET state='running'")
+            self.assertEqual(image_service.generate(agent.DB,self.job,"boat"), (None,"waiting"))
+            agent.init()
+            reply=json.loads(self.call("/jobs/latest")[1])
+            self.assertEqual(reply["image_state"],"waiting")
+            self.assertEqual(reply["image_progress"]["retry_after"],75)
+            clock.return_value=1074
+            self.assertFalse(agent.process())
+            clock.return_value=1075
+            self.assertTrue(agent.process())
+            agent.init()
+            clock.return_value=1300
+            self.assertFalse(agent.process())
+            self.assertEqual(fetch.call_count,2)
+            self.assertEqual(fetch.call_args_list[0],fetch.call_args_list[1])
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
+
+    def test_restart_mid_batch_after_service_outage(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        outage=urllib.error.HTTPError("",503,"",{"Retry-After":"60"},None)
+        with patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",side_effect=[b"a",outage,b"b",b"c"]) as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]):
+            self.assertTrue(agent.process())
+            clock.return_value=1046
+            with transaction(agent.DB) as db:
+                db.execute("UPDATE images SET state='running'")
+            self.assertEqual(image_service.generate(agent.DB,self.job,"boat"), (None,"waiting"))
+            agent.init()
+            clock.return_value=1105
+            self.assertFalse(agent.process())
+            for clock.return_value in (1106,1152):
+                self.assertTrue(agent.process())
+            self.assertEqual(fetch.call_count,4)
+            self.assertEqual(fetch.call_args_list[1],fetch.call_args_list[2])
+            self.assertNotEqual(fetch.call_args_list[0],fetch.call_args_list[2])
+            self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],200)
+
     def test_restart_after_part_commit_and_before_packaging(self):
         self.call("/images/"+self.job,b"boat",consent=True)
         with patch.object(image_service,"fetch",return_value=b"test") as fetch, \

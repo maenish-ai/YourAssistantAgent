@@ -133,7 +133,9 @@ def process(only_id=None, *, reuse_history=True):
                             delivery = image_service.recover_campaign(DB,row[0],visual,reason)
                             if delivery:
                                 recovery = delivery["recovery"]
-                        if reason == "waiting" or (local_only and not delivery):
+                        if reason == "waiting":
+                            return True  # Already committed by generate with the attempt.
+                        if local_only and not delivery:
                             # No matching history. Resume normal generation only after the limit expires.
                             db.execute("UPDATE images SET state='waiting' WHERE id=?", (row[0],))
                             return True

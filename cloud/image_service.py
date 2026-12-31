@@ -297,10 +297,13 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
         if record:
             db.execute("INSERT INTO image_parts VALUES(?,?,?)", (key,index,record["name"]))
             names.append(record["name"])
-    if not record and not retry:
+        # Commit permission to continue with the response and its deadline.
+        # A restart must never infer retry permission from an HTTP status alone.
+        if retry or (record and len(names) < 3):
+            db.execute("UPDATE images SET state='waiting' WHERE id=? AND state='running'", (key,))
+            return None, "waiting"
+    if not record:
         return None, outcome
-    if len(names)<3:
-        return None, "waiting"
     return finish_delivery(store, key, names, topic)
 
 

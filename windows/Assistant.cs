@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.10")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.11")]
 
 class Delivery { public string source_sha256 { get; set; } public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -42,7 +42,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.10";
+    const string VersionLabel = "0.2.0-preview.11";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -441,6 +441,15 @@ class Assistant : Form {
         }
     }
 #endif
+    static string SaveVerified(string path,byte[] bytes,string digest) {
+        File.WriteAllBytes(path,bytes);
+        using(var file=File.OpenRead(path))
+        using(var sha=SHA256.Create()) {
+            if(file.Length!=bytes.Length || BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant()!=digest)
+                throw new IOException();
+        }
+        return "تم التحقق من الحفظ • "+digest.Substring(0,12);
+    }
     async Task DownloadImages(Job job) {
         if(job==null || job.host!=host.Text.Trim().TrimEnd('/') || job.token!=token.Text.Trim()) return;
         bool video=job.delivery.video_sha256!=null;
@@ -464,7 +473,8 @@ class Assistant : Form {
                 http.MaxResponseContentBufferSize=4194304;
                 http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",Secret(job.token));
                 var bytes=await GetAttachment(http,job.host+"/artifacts/"+Guid.ParseExact(job.id,"D").ToString()+"/"+name);
-                if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(originals?job.delivery.source_sha256:job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
+                string digest=originals?job.delivery.source_sha256:job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256;
+                if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=digest)
                     throw new IOException();
 #if CI_TEST
                 if(liveApproval==true) {
@@ -477,6 +487,11 @@ class Assistant : Form {
                             throw new IOException();
                         MeasureClient(name,bytes.Length);
                     }
+                    string temporary=Path.GetTempFileName();
+                    try {
+                        if(!SaveVerified(temporary,bytes,digest).EndsWith(digest.Substring(0,12))) throw new IOException();
+                        Console.WriteLine("Verified saved "+name+" "+digest.Substring(0,12));
+                    } finally { File.Delete(temporary); }
                     if(video) status.Text=bytes.Length>8 && Encoding.ASCII.GetString(bytes,4,4)=="ftyp" ? "MP4 verified" : "MP4 invalid";
                     else status.Text=bytes.Length>4 && bytes[0]==80 && bytes[1]==75 ? "ZIP verified" : "ZIP invalid";
                     return;
@@ -487,8 +502,10 @@ class Assistant : Form {
                 if(liveApproval!=true)
 #endif
                     if(picker.ShowDialog(this)!=DialogResult.OK) return;
-                File.WriteAllBytes(picker.FileName,bytes);
-                status.Text="تم حفظ الملف";
+                string destination=picker.FileName;
+                status.Text="جارٍ الحفظ والتحقق…";
+                string receipt=await Task.Run(()=>SaveVerified(destination,bytes,digest));
+                if(ready==job && !IsDisposed) status.Text=receipt;
             }
         } catch(Exception) { status.Text="تعذّر تنزيل الملف أو التحقق منها أو حفظها"; }
         finally { if(ready==job) download.Enabled=true; }
@@ -642,14 +659,14 @@ class Assistant : Form {
                            app.ready.delivery.source_sha256!=null) {
                             app.simulatedChoice=DialogResult.Yes;
                             await app.DownloadImages(app.ready);
-                            if(app.status.Text=="تم حفظ الملف") {
+                            if(app.status.Text.StartsWith("تم التحقق من الحفظ • ")) {
                                 app.simulatedChoice=DialogResult.No;
                                 await app.DownloadImages(app.ready);
-                                if(app.status.Text=="تم حفظ الملف") result=0;
+                                if(app.status.Text.StartsWith("تم التحقق من الحفظ • ")) result=0;
                             }
                         } else if(app.ready!=null && !app.liveCampaign && app.ready.delivery.archive_sha256!=null) {
                             await app.DownloadImages(app.ready);
-                            if(app.status.Text=="تم حفظ الملف") result=0;
+                            if(app.status.Text.StartsWith("تم التحقق من الحفظ • ")) result=0;
                         }
                     }
                     app.Close();

@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     android.app.AlertDialog confirmation;
     Button table, images, download, makeAd, calculate;
     byte[] pendingArchive;
+    private String pendingDigest;
     private String csv;
     Button direct, projects, search, follow, send, retry, demo, sync;
     private LinearLayout panel;
@@ -191,9 +192,11 @@ public class MainActivity extends Activity {
         super.onActivityResult(request, code, data);
         if (request == 19) {
             final byte[] archive = pendingArchive;
+            final String digest = pendingDigest;
+            pendingDigest = null;
             pendingArchive = null;
             if (code != RESULT_OK || data == null || data.getData() == null) return;
-            if (archive == null || !"content".equals(data.getData().getScheme())) {
+            if (archive == null || digest == null || !"content".equals(data.getData().getScheme())) {
                 status.setText("أعد تنزيل الملف للحفظ"); return;
             }
             work.execute(() -> {
@@ -202,7 +205,13 @@ public class MainActivity extends Activity {
                         if (out == null) throw new IOException();
                         out.write(archive);
                     }
-                    runOnUiThread(() -> status.setText("تم حفظ الملف"));
+                    try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                        boolean match=Attachment.matches(in,archive);
+                        runOnUiThread(() -> status.setText(match ? "تم التحقق من الحفظ • "+digest.substring(0,12)
+                            : "تعذّر مطابقة الملف المحفوظ. اختر وجهة محلية وأعد الحفظ"));
+                    } catch (Exception e) {
+                        runOnUiThread(() -> status.setText("اكتملت الكتابة وتعذّرت إعادة القراءة للتحقق"));
+                    }
                 } catch (Exception e) { runOnUiThread(() -> status.setText("تعذّر حفظ الملف")); }
             });
             return;
@@ -351,13 +360,14 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (generation!=epoch || selectedAttachment!=job || download.getVisibility()!=View.VISIBLE) return;
                     download.setEnabled(true);
+                    pendingDigest=digest;
                     pendingArchive=bytes;
                     status.setText("اختر مكان الحفظ");
                     try {
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                             .addCategory(Intent.CATEGORY_OPENABLE).setType(video?"video/mp4":"application/zip")
                             .putExtra(Intent.EXTRA_TITLE,calc?"project.zip":video?"ad.mp4":"images.zip"),19);
-                    } catch (RuntimeException e) { pendingArchive=null; status.setText("تعذّر فتح منتقي الملفات"); }
+                    } catch (RuntimeException e) { pendingArchive=null; pendingDigest=null; status.setText("تعذّر فتح منتقي الملفات"); }
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {

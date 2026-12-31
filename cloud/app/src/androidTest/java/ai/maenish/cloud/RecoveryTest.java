@@ -187,6 +187,10 @@ public class RecoveryTest {
     }
 
     @Test public void receiveWindows() throws Exception {
+        byte[] expectedFile=new byte[]{7,8};
+        for(byte[] candidate:new byte[][]{{7},{7,8},{7,9},{7,8,9}})
+            assertEquals(java.util.Arrays.equals(candidate,expectedFile),
+                Attachment.matches(new java.io.ByteArrayInputStream(candidate),expectedFile));
         for(long size:new long[]{-2,-1,0,1,2,3,Long.MAX_VALUE}) {
             boolean valid=size==-1 || size==2;
             try {
@@ -212,6 +216,13 @@ public class RecoveryTest {
             assertTrue(ready[0]);
             android.app.Instrumentation inst=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
             java.util.concurrent.ArrayBlockingQueue<byte[]> saved=new java.util.concurrent.ArrayBlockingQueue<>(1);
+            android.content.ContentResolver target=inst.getTargetContext().getContentResolver();
+            android.content.ContentValues fields=new android.content.ContentValues();
+            fields.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,java.util.UUID.randomUUID()+".zip");
+            fields.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/zip");
+            fields.put(android.provider.MediaStore.MediaColumns.IS_PENDING,1);
+            android.net.Uri projectUri=target.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,fields);
+            assertNotNull(projectUri);
             MainActivity[] current=new MainActivity[1];
             String[] names={"","ad.mp4","images.zip","project.zip"};
             android.app.Instrumentation.ActivityMonitor picker=new android.app.Instrumentation.ActivityMonitor() {
@@ -220,6 +231,9 @@ public class RecoveryTest {
                     byte[] bytes=current[0].pendingArchive;
                     if (bytes!=null && names[current[0].choices.getSelectedItemPosition()].equals(intent.getStringExtra(android.content.Intent.EXTRA_TITLE)))
                         saved.offer(bytes);
+                    if(current[0].choices.getSelectedItemPosition()==3)
+                        return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                                new android.content.Intent().setData(projectUri));
                     return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null);
                 }
             };
@@ -245,6 +259,20 @@ public class RecoveryTest {
                     });
                     byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
                     assertNotNull("Expected "+names[position]+" at the save dialog",bytes);
+                    if(n==3) {
+                        String prefix=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,
+                            java.security.MessageDigest.getInstance("SHA-256").digest(bytes))).substring(0,12);
+                        ready[0]=false;
+                        for(int wait=0;wait<80 && !ready[0];wait++) {
+                            Thread.sleep(100);
+                            app.onActivity(a->ready[0]=("تم التحقق من الحفظ • "+prefix).equals(a.status.getText().toString()));
+                        }
+                        assertTrue("Windows project save not verified",ready[0]);
+                        try(java.io.InputStream input=target.openInputStream(projectUri)) {
+                            assertArrayEquals(bytes,input.readAllBytes());
+                        }
+                        android.util.Log.i("ClientMemory","Verified Windows project "+prefix);
+                    }
                     measureClient(names[position],bytes.length);
                     if(n==2 || n==0) assertTrue(bytes.length>=3145728);
                     if(n==1) {
@@ -327,7 +355,7 @@ public class RecoveryTest {
                 assertEquals(80,created[0]);
                 assertEquals(75,created[1]);
                 measureClient("create.zip",created.length);
-            } finally { inst.removeMonitor(picker); }
+            } finally { inst.removeMonitor(picker); target.delete(projectUri,null,null); }
         }
     }
 
@@ -412,7 +440,7 @@ public class RecoveryTest {
                     ready[0]=false;
                     for(int i=0;i<120 && !ready[0];i++) {
                         Thread.sleep(250);
-                        app.onActivity(a->ready[0]="تم حفظ الملف".equals(a.status.getText().toString()));
+                        app.onActivity(a->ready[0]=a.status.getText().toString().startsWith("تم التحقق من الحفظ • "));
                     }
                     assertTrue("Save failed for "+file,ready[0]);
                     java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");

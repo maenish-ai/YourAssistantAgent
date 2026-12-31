@@ -7,6 +7,18 @@ import java.io.InputStream;
 final class Attachment {
     static final int LIMIT=4*1024*1024;
 
+    static boolean matches(InputStream input, byte[] expected) throws IOException {
+        if (input==null || expected.length==0 || expected.length>LIMIT) return false;
+        byte[] block=new byte[8192];
+        for(int offset=0; offset<expected.length;) {
+            int count=input.read(block,0,Math.min(block.length,expected.length-offset));
+            if(count<=0) return false;
+            for(int i=0;i<count;i++) if(block[i]!=expected[offset+i]) return false;
+            offset+=count;
+        }
+        return input.read()==-1;
+    }
+
     static byte[] read(InputStream input, long length) throws IOException {
         if (length < -1 || length == 0 || length > LIMIT) throw new IOException();
         if (length > 0) {

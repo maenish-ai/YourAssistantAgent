@@ -286,6 +286,25 @@ class ImageDelivery(unittest.TestCase):
             self.assertFalse(agent.process())
         self.assertEqual(json.loads(self.call(route)[1])["delivery"]["video_sha256"],"b"*64)
 
+    def test_campaign_brand_stays_local(self):
+        copy = "رحلات الساحل | غروب على البحر | احجز اليوم"
+        request = "اعملي فيديو إعلاني عربي ٣٠ ثانية لرحلة إلى المنارة | "
+        action, spec = agent.planner.propose(request + copy)
+        self.assertEqual(action, "campaign")
+        visual = agent.scene_check.TEMPLATES["رحلة إلى المنارة"][1]
+        self.assertEqual(spec, visual + "\n" + copy)
+        for bad in (copy + " | زائد", "مقهى | قهوة | زرنا", " | وصف | زرنا"):
+            self.assertEqual(agent.planner.propose(request + bad)[0], "clarify")
+        path = "/campaigns/" + self.job
+        self.assertEqual(self.call(path, ("private\n" + copy).encode(), consent=True)[0], 400)
+        self.assertEqual(self.call(path, spec.encode())[0], 403)
+        self.assertEqual(self.call(path, spec.encode(), consent=True)[0], 202)
+        with patch.object(image_service, "generate", return_value=({"archive_sha256":"a"*64}, "ready")) as gen, \
+                patch.object(agent.ad_service, "render", return_value={"video_sha256":"b"*64}) as render:
+            self.assertTrue(agent.process())
+            gen.assert_called_once_with(agent.DB, self.job, visual, campaign=True)
+            self.assertEqual(render.call_args.args[-1], copy)
+
     def test_arabic_review_no_execution(self):
         for text,action in [("بدي حاسبة خصم","calculator"),("حاسبة الرواتب","clarify"),
                             ("اعملي ٣ صور مختلفة عن البحر","images"),("صور ليل","images"),

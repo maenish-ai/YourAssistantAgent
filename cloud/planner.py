@@ -5,6 +5,15 @@ import posters
 from ad_service import captions
 from scene_check import TEMPLATES, IMAGE_PLANS
 
+def campaign_lines(visual, text):
+    lines = captions(text)
+    # Only reviewed public prompts may be sent. Preserve the topic check for named templates.
+    allowed = {description for _, description in TEMPLATES.values()}
+    if visual not in allowed or (lines[0] in TEMPLATES and TEMPLATES[lines[0]][1] != visual):
+        raise ValueError("Unreviewed or conflicting campaign scene")
+    return lines
+
+
 CALCULATORS = {
     "الخصم": "حاسبة الخصم | السعر | نسبة الخصم | x*(1-y/100)",
     "مساحة المستطيل": "مساحة المستطيل | الطول | العرض | x*y",
@@ -92,7 +101,8 @@ def propose(text):
         lines = subject+" | اكتشف التفاصيل | تواصل معنا اليوم"
         if delimiter:
             try:
-                lines = " | ".join(captions(subject + "|" + custom))
+                copy = custom if custom.count("|") == 2 else subject + "|" + custom
+                lines = " | ".join(campaign_lines(TEMPLATES[subject][1], copy))
             except ValueError:
                 return "clarify", "أضف عبارتين عربيتين تفصل بينهما | بطول 24 حرفاً لكل عبارة كحد أقصى."
         captions(lines)

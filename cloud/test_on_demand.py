@@ -103,7 +103,8 @@ class OnDemandTests(unittest.TestCase):
         self.assertEqual(action, "campaign")
         self.assertNotIn("قهوة الصباح",spec.splitlines()[0])
         self.assertEqual(spec.splitlines()[1],"مقهى | قهوة الصباح | اطلب الآن")
-        self.assertEqual(agent.planner.propose(text+" | إضافي")[0],"clarify")
+        self.assertEqual(agent.planner.propose(text+" | إضافي")[0],"campaign")
+        self.assertEqual(agent.planner.propose(text+" | إضافي | زائد")[0],"clarify")
         agent.init()
         with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt) VALUES('other',?)",(spec,))

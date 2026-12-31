@@ -338,9 +338,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not visual.strip() or not visual.isprintable() or len(raw)>1200 or visual in {".",".."}:
                         return self.send_error(400)
                     try:
-                        title = ad_service.captions(lines)[0]
-                        if title not in scene_check.TEMPLATES or scene_check.TEMPLATES[title][1] != visual:
-                            return self.send_error(400)
+                        planner.campaign_lines(visual, lines)
                     except ValueError:
                         return self.send_error(400)
                 elif images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):

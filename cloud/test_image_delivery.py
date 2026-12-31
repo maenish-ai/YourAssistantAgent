@@ -517,10 +517,44 @@ class ImageDelivery(unittest.TestCase):
         self.assertFalse(agent.process())
         self.assertEqual(self.call("/jobs/"+self.job)[0],404)
 
+    def test_variable_project_delivery(self):
+        import importlib.util
+        if not importlib.util.find_spec("wasmtime"):
+            self.skipTest("Install requirements-calculator.txt")
+        import wasmtime
+        for phrase, formula in (("الطول ضرب العرض ضرب الارتفاع", "x*y*z"),
+                                ("السعر ناقص الخصم زائد الشحن", "x-y+z")):
+            self.assertEqual(agent.planner.propose("حاسبة تجريبية تساوي "+phrase)[1].split("|")[-1].strip(),formula)
+        text = "اعملي مشروع حاسبة ربح الرحلة تساوي الإيرادات ناقص الكمية ضرب التكلفة ناقص النقل ناقص الرسوم زائد المكافأة"
+        code, raw = self.call("/jobs/"+self.job, text.encode(), plan=True)
+        plan = json.loads(raw)
+        self.assertEqual((code, plan["action"]), (200, "calculator"))
+        spec = plan["result"]
+        self.assertTrue(spec.endswith(" | x-y*z-a-b+c"))
+        self.assertFalse(agent.process())
+        self.assertEqual(self.call("/projects/"+self.job, spec.encode())[0], 202)
+        self.assertTrue(agent.process())
+        path = "/artifacts/"+self.job+"/project.zip"
+        self.assertEqual(self.call(path, owner=False)[0], 401)
+        code, data = self.call(path)
+        self.assertEqual(code, 200)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertEqual(archive.read("index.html").count(b"<input "), 6)
+            self.assertEqual(archive.read("tests.csv").splitlines()[0], b"x,y,z,a,b,c,result")
+            store = wasmtime.Store()
+            module = wasmtime.Module(store.engine, archive.read("calculator.wasm"))
+            self.assertFalse(module.imports)
+            calc = wasmtime.Instance(store,module,[]).exports(store)["calculate"]
+            self.assertEqual(calc(store, 900., 20., 15., 100., 50., 10.), 460.)
+        for invalid in ("x+y", "x+y+z+a+b+c+d", "x+y+z+a+b+c()", "x+y+z+a+b+c/0"):
+            with self.assertRaises((ValueError, ArithmeticError)):
+                agent.calculator.build(spec.rsplit("|",1)[0]+"|"+invalid, agent.DB+".zip")
+
     def test_custom_project_ambiguous_or_unsafe(self):
-        for expr in ("السعر ناقص الخصم زائد الشحن","السعر ناقص السعر","السعر ضرب نسبة الخصم",
+        for expr in ("السعر ناقص الخصم زائد السعر","السعر ناقص السعر","السعر ضرب نسبة الخصم",
                      "السعر ناقص ١٠","الطول ضرب العرض | x+y","الطول زائد <script>","السعر ناقص الخصم ثم الشحن",
-                     "الطول ضرب "+("س"*29),"الطول ضرب العرض ضرب الارتفاع","الطول تقسيم"):
+                     "الطول ضرب "+("س"*29),"أ زائد ب زائد ج زائد د زائد ه زائد واد زائد ز","الطول تقسيم"):
             self.assertEqual(agent.planner.propose("حاسبة تجريبية تساوي "+expr)[0],"clarify",expr)
 
     def prepare_beach(self):

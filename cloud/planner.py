@@ -1,6 +1,7 @@
 """Local, deterministic proposals. No network access or tool execution."""
 import re
 import invoice
+from calculator import VARIABLES
 import posters
 from ad_service import captions
 from scene_check import TEMPLATES, IMAGE_PLANS
@@ -39,16 +40,18 @@ def custom_calculator(name):
         return None
     title, _, formula = parts
     terms = OPERATOR.split(formula)
-    if len(terms) != 3:
+    fields = terms[::2]
+    if not 2 <= len(fields) <= len(VARIABLES) or len(set(fields)) != len(fields):
         return None
-    first, operation, second = terms
-    labels = ("حاسبة " + title, first, second)
-    if first == second or any(not re.fullmatch(r"[ء-غف-ي ]{1,28}", label) for label in labels):
+    labels = ("حاسبة " + title, *fields)
+    if any(not re.fullmatch(r"[ء-غف-ي ]{1,28}", label) for label in labels):
         return None
-    if any(set(label.split()) & {"ثم","بعد","قبل","و","أو","او","بالمئة","بالمائة","نسبة","ناقص","زائد","ضرب","تقسيم","مقسوم","مقسومة"}
-           for label in (first, second)):
+    reserved = {"ثم","بعد","قبل","و","أو","او","بالمئة","بالمائة","نسبة","ناقص","زائد","ضرب","تقسيم","مقسوم","مقسومة","في"}
+    if any(set(label.split()) & reserved for label in fields):
         return None
-    return " | ".join((*labels, OPERATIONS[operation]))
+    expression = VARIABLES[0] + "".join(OPERATIONS[op][1] + name
+                                         for op, name in zip(terms[1::2], VARIABLES[1:]))
+    return " | ".join((*labels, expression))
 
 
 def propose(text):
@@ -66,7 +69,7 @@ def propose(text):
         spec = CALCULATORS.get(name) or CALCULATORS.get("ال"+name) or custom_calculator(name)
         if spec:
             return "calculator", spec
-        return "clarify", "ما اسم الحاسبة وكيف أحسب النتيجة؟ مثال «حاسبة الربح تساوي سعر البيع ناقص سعر الشراء». استخدم مدخلين وعملية واحدة من زائد وناقص وضرب وتقسيم."
+        return "clarify", "ما اسم الحاسبة وكيف أحسب النتيجة؟ مثال «حاسبة الربح تساوي سعر البيع ناقص سعر الشراء». استخدم من مدخلين إلى ستة بأسماء مختلفة وعمليات من زائد وناقص وضرب وتقسيم."
     if re.match(r"^(?:صورة|صورتين|صورتان|(?:[0-9٠-٩]+|أربع|خمس|ست|سبع|ثمان|تسع|عشر) صور)(?: |$)", request) and not re.match(r"^[3٣] صور(?: |$)", request):
         return "clarify", "المتاح ثلاث صور معاً. إذا ناسبك العدد اكتب ثلاث صور عن البحر أو ثلاث صور إعلانية لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
     poster = re.fullmatch(r"(?:(?:3|٣|ثلاث|ثلاثة) )?صور (?:إعلانية|اعلانية|إعلان|اعلان)(?: (?:عن |لـ? ?)?(.*))?",request)

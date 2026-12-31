@@ -11,6 +11,8 @@ import secrets
 import sqlite3
 import ssl
 import sys
+import subprocess
+import tempfile
 import time
 import uuid
 
@@ -99,12 +101,30 @@ def tls_server(address, port, cert, private_key, handler):
         raise ValueError("Only a local or LAN address is supported")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
-    context.load_cert_chain(cert, private_key)
+    pin = None
+    if cert is None and private_key is None:
+        with tempfile.TemporaryDirectory() as temp:
+            leaf = Path(temp) / "session.crt"
+            keyfile = Path(temp) / "session.key"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-days", "1", "-sha256", "-subj", "/CN=" + str(ip),
+                            "-addext", "subjectAltName=IP:" + str(ip),
+                            "-addext", "basicConstraints=critical,CA:FALSE",
+                            "-addext", "extendedKeyUsage=serverAuth",
+                            "-keyout", str(keyfile), "-out", str(leaf)],
+                           check=True, timeout=30, stderr=subprocess.DEVNULL)
+            context.load_cert_chain(leaf, keyfile)
+            pin = hashlib.sha256(ssl.PEM_cert_to_DER_cert(leaf.read_text())).hexdigest()
+    elif not cert or not private_key:
+        raise ValueError("Both AGENT_CERT and AGENT_KEY are required")
+    else:
+        context.load_cert_chain(cert, private_key)
     server = ThreadingHTTPServer((address, port), handler)
     try:
         server.socket = context.wrap_socket(server.socket, server_side=True,
                                             do_handshake_on_connect=False)
         server.token = secrets.token_urlsafe(32)
+        server.pairing = "m1." + pin + "." + server.token if pin else server.token
         server.deadline = time.monotonic() + 600
         server.timeout = 1
         return server
@@ -128,10 +148,10 @@ def main():
     if not sys.stdout.isatty() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise SystemExit("استخدم طرفية تفاعلية ومجلد نتائج خاصاً بالمالك")
     delivery = snapshot(root, args.job)
-    with create(args.bind, 8787, os.environ["AGENT_CERT"], os.environ["AGENT_KEY"], delivery) as server:
+    with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY"), delivery) as server:
         print("https://" + args.bind + ":8787", *[p.split("/")[-1] for p in server.files])
         print("مفتاح خاص لعشر دقائق فقط، لا تشاركه في المحادثة")
-        print(server.token)
+        print(server.pairing)
         print("اضغط تحديث سجل الجهازين ثم احفظ المرفق. للإغلاق المبكر اضغط Ctrl+C")
         try:
             while time.monotonic() < server.deadline:

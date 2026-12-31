@@ -63,10 +63,10 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اسأل بدون خادم", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اقتران مؤقت بالشبكة الخاصة", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
-        token = field("مفتاح الاتصال");
+        token = field("مفتاح الاتصال أو رمز الاقتران");
         token.setInputType(129);
         host.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         direct.setOnClickListener(v -> {
             String q=prompt.getText().toString().trim();
             String key=token.getText().toString().trim(), address=host.getText().toString().trim();
-            if(q.isEmpty() || q.length()>2000 || (!key.isEmpty() && q.contains(key)) || (!address.isEmpty() && q.contains(address))) {
+            if(q.isEmpty() || q.length()>2000 || (!key.isEmpty() && q.contains(Pairing.secret(key))) || (!address.isEmpty() && q.contains(address))) {
                 status.setText("اكتب سؤالاً عاماً حتى ٢٠٠٠ حرف دون العنوان أو المفتاح");
                 return;
             }
@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
                     c.setInstanceFollowRedirects(false);
                     c.setConnectTimeout(8000);
                     c.setReadTimeout(30000);
-                    c.setRequestProperty("Authorization","Bearer "+job.getString("token"));
+                    Pairing.authorize(c,job.getString("token"));
                     if (c.getResponseCode()!=200) throw new IOException();
                     try (InputStream in=c.getInputStream()) {
                         byte[] block=new byte[8192];
@@ -389,7 +389,7 @@ public class MainActivity extends Activity {
             status.setText("اكتب وصفاً بسطر واحد حتى ١٢٠٠ بايت"); return;
         }
         if (!base.matches("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?") ||
-                !secret.matches("[A-Za-z0-9_-]{32,128}") || (!latest && (text.isEmpty() || text.getBytes(UTF_8).length > 8192))) {
+                !Pairing.valid(secret) || (!latest && (text.isEmpty() || text.getBytes(UTF_8).length > 8192))) {
             status.setText("تحقق من عنوان HTTPS والمفتاح والطلب حتى ٨١٩٢ بايت");
             return;
         }
@@ -632,7 +632,7 @@ public class MainActivity extends Activity {
             c.setConnectTimeout(8000);
             c.setReadTimeout(10000);
             c.setRequestProperty("X-Recent-Jobs", "1");
-            c.setRequestProperty("Authorization","Bearer " + job.getString("token"));
+            Pairing.authorize(c,job.getString("token"));
             if (job.has("prompt")) {
                 if (path.startsWith("/jobs/")) c.setRequestProperty("X-Plan","arabic-v1");
                 if (publish) c.setRequestProperty("X-Public-Consent","pollinations-public-v1");

@@ -135,10 +135,10 @@ def main():
             raise SystemExit("هناك مهمة قيد التنفيذ")
         agent.DB = str(root / "jobs.sqlite")
         agent.init()
-        with create(args.bind, 8787, os.environ["AGENT_CERT"], os.environ["AGENT_KEY"]) as server:
+        with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY")) as server:
             print("https://" + args.bind + ":8787")
             print("مفتاح إنشاء مهمة واحدة واستلامها لعشر دقائق. احتفظ به على جهازيك فقط")
-            print(server.token)
+            print(server.pairing)
             threading.Thread(target=execute, args=(server,), daemon=True).start()
             try:
                 while time.monotonic() < server.deadline:

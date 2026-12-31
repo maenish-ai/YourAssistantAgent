@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.8")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.9")]
 
 class Delivery { public string source_sha256 { get; set; } public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -42,7 +42,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.8";
+    const string VersionLabel = "0.2.0-preview.9";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -64,7 +64,63 @@ class Assistant : Form {
             status.Text=ready==null?"الرد المختار بلا مرفق":calc?"مشروع الحاسبة جاهز للحفظ":video?"الفيديو جاهز للحفظ":"للإعلان اكتب اسمك التجاري | وصف قصير | دعوة للتواصل";
     }
     readonly Label status = new Label();
-    readonly HttpClient client = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false });
+    static string Secret(string code) { return code.Substring(code.LastIndexOf('.')+1); }
+
+    // Framework HttpClientHandler lacks per-request TLS callbacks on some versions.
+    sealed class PairedHandler : HttpMessageHandler {
+        readonly string fingerprint;
+        public PairedHandler(string code) { fingerprint=code.Split('.')[1]; }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, System.Threading.CancellationToken cancel) {
+            if(req.RequestUri.Scheme!="https") throw new IOException();
+            var web=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(req.RequestUri);
+            web.AllowAutoRedirect=false;
+            web.Proxy=null;
+            web.KeepAlive=false;
+            web.ConnectionGroupName=fingerprint;
+            web.Method=req.Method.Method;
+            web.ServerCertificateValidationCallback=(sender,cert,chain,errors)=>{
+                if(cert==null || (errors & ~System.Net.Security.SslPolicyErrors.RemoteCertificateChainErrors)!=0) return false;
+                using(var leaf=new System.Security.Cryptography.X509Certificates.X509Certificate2(cert))
+                using(var hash=SHA256.Create()) {
+                    var now=DateTime.UtcNow;
+                    return now>=leaf.NotBefore.ToUniversalTime() && now<=leaf.NotAfter.ToUniversalTime()
+                        && BitConverter.ToString(hash.ComputeHash(leaf.RawData)).Replace("-","").ToLowerInvariant()==fingerprint;
+                }
+            };
+            foreach(var pair in req.Headers) web.Headers[pair.Key]=String.Join(",",pair.Value);
+            using(cancel.Register(web.Abort)) {
+                if(req.Content!=null) {
+                    byte[] data=await req.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    web.ContentType=req.Content.Headers.ContentType.ToString();
+                    web.ContentLength=data.Length;
+                    using(var output=await web.GetRequestStreamAsync().ConfigureAwait(false))
+                        await output.WriteAsync(data,0,data.Length,cancel).ConfigureAwait(false);
+                }
+                using(var response=(System.Net.HttpWebResponse)await web.GetResponseAsync().ConfigureAwait(false))
+                using(var input=response.GetResponseStream())
+                using(var body=new MemoryStream()) {
+                    int limit=req.RequestUri.AbsolutePath.StartsWith("/artifacts/")?4194304:131072;
+                    var buffer=new byte[8192];
+                    int count;
+                    while((count=await input.ReadAsync(buffer,0,buffer.Length,cancel).ConfigureAwait(false))>0) {
+                        if(body.Length+count>limit) throw new IOException();
+                        body.Write(buffer,0,count);
+                    }
+                    return new HttpResponseMessage(response.StatusCode) {Content=new ByteArrayContent(body.ToArray())};
+                }
+            }
+        }
+    }
+    static HttpClient PrivateClient(string code, int limit) {
+        if(!Regex.IsMatch(code,@"\A(?:m1[.][a-f0-9]{64}[.])?[A-Za-z0-9_-]{32,128}\z")) throw new IOException();
+        var http=code.StartsWith("m1.",StringComparison.Ordinal)
+            ? new HttpClient(new PairedHandler(code))
+            : new HttpClient(new HttpClientHandler {AllowAutoRedirect=false,UseCookies=false});
+        http.MaxResponseContentBufferSize=limit;
+        http.Timeout=TimeSpan.FromSeconds(limit==131072?15:30);
+        return http;
+    }
+
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MaenishCloud","job.dat");
 
@@ -149,7 +205,7 @@ class Assistant : Form {
         direct.Click += async delegate { await AskPublic(); };
         Control[] controls = { new Label {Text=Text, Font=new Font("Segoe UI",16,FontStyle.Bold)},
             new Label {Text="عنوان الخادم الموثوق  •  HTTPS"},host,
-            new Label {Text="مفتاح الاتصال"},token,chat,prompt,actions,choices,follow,restore,pair,media,files,status };
+            new Label {Text="مفتاح الاتصال أو رمز الاقتران"},token,chat,prompt,actions,choices,follow,restore,pair,media,files,status };
         int[] heights = {48,30,36,30,36,0,60,42,36,42,42,42,42,42,46};
         for (int i=0;i<controls.Length;i++) {
             grid.RowStyles.Add(i==5 ? new RowStyle(SizeType.Percent,100) : new RowStyle(SizeType.Absolute,heights[i]));
@@ -203,8 +259,6 @@ class Assistant : Form {
         send.Click += async delegate { await Run(false); };
         restore.Click += async delegate { await Run(true); };
         Shown += async delegate { if (!Environment.GetCommandLineArgs().Contains("--smoke") && File.Exists(file)) await Run(true); };
-        client.Timeout=TimeSpan.FromSeconds(15);
-        client.MaxResponseContentBufferSize=131072;
     }
 
     static string WikiUrl(string query) {
@@ -269,7 +323,7 @@ class Assistant : Form {
     }
     async Task AskPublic() {
         string q=prompt.Text.Trim();
-        if(q.Length==0 || q.Length>2000 || new[]{host.Text.Trim(),token.Text.Trim()}.Any(x=>x.Length>0 && q.Contains(x))) {
+        if(q.Length==0 || q.Length>2000 || new[]{host.Text.Trim(),Secret(token.Text.Trim())}.Any(x=>x.Length>0 && q.Contains(x))) {
             status.Text="اكتب سؤالاً عاماً حتى ٢٠٠٠ حرف دون العنوان أو المفتاح"; return;
         }
         if(MessageBox.Show(this,"سؤال عام فقط. تجنّب البيانات الخاصة. الحصة المشتركة ٣٠ رداً يومياً.\n\n"+q,
@@ -362,11 +416,11 @@ class Assistant : Form {
         download.Enabled=false;
         string name=job.delivery.project_sha256!=null?"project.zip":video?"ad.mp4":"images.zip";
         try {
-            using(var http=new HttpClient(new HttpClientHandler {AllowAutoRedirect=false}))
+            using(var http=PrivateClient(job.token,4194304))
             using(var sha=SHA256.Create())
             using(var picker=new SaveFileDialog {FileName=name,Filter=video?"MP4 (*.mp4)|*.mp4":"ZIP (*.zip)|*.zip"}) {
                 http.MaxResponseContentBufferSize=4194304;
-                http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
+                http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",Secret(job.token));
                 var bytes=await http.GetByteArrayAsync(job.host+"/artifacts/"+Guid.ParseExact(job.id,"D").ToString()+"/"+name);
                 if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(originals?job.delivery.source_sha256:job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
                     throw new IOException();
@@ -404,7 +458,7 @@ class Assistant : Form {
             } else {
                 job=new Job {calculator=project,images=createImages,ad=source!=null,parent=source,host=host.Text.Trim().TrimEnd('/'),token=token.Text.Trim(),id=Guid.NewGuid().ToString(),prompt=prompt.Text.Trim()};
                 if (!Regex.IsMatch(job.host,@"^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$") ||
-                    !Regex.IsMatch(job.token,@"^[a-zA-Z0-9_-]{32,128}$") || (!latest && (job.prompt.Length==0 || Encoding.UTF8.GetByteCount(job.prompt)>8192))) {
+                    !Regex.IsMatch(job.token,@"^(?:m1[.][a-f0-9]{64}[.])?[a-zA-Z0-9_-]{32,128}$") || (!latest && (job.prompt.Length==0 || Encoding.UTF8.GetByteCount(job.prompt)>8192))) {
                     follow.Enabled=canFollow; status.Text="تحقق من عنوان HTTPS والمفتاح ونص الرسالة"; return;
                 }
                 if(replyToLast) {
@@ -418,6 +472,7 @@ class Assistant : Form {
                 else { Save(job); prompt.Clear(); }
             }
             status.Text="جارٍ الاتصال…";
+            using(var client=PrivateClient(job.token,131072))
             for(int i=0;i<(job.images?400:100) && !IsDisposed;i++) {
                 var path=job.prompt!=null && job.parent!=null ? "/follow/"+job.id+"/"+job.parent : "/jobs/"+job.id;
                 if(job.calculator && job.prompt!=null) path="/projects/"+job.id;
@@ -427,7 +482,7 @@ class Assistant : Form {
                     if(job.images && job.prompt!=null) req.Headers.Add("X-Public-Consent","pollinations-public-v1");
                     if(job.prompt!=null && path.StartsWith("/jobs/")) req.Headers.Add("X-Plan","arabic-v1");
                     req.Headers.Add("X-Recent-Jobs","1");
-                    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",job.token);
+                    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",Secret(job.token));
                     if(job.prompt!=null) req.Content=new StringContent(job.prompt,Encoding.UTF8,"text/plain");
                     using(var response=await client.SendAsync(req)) {
                         int code=(int)response.StatusCode;
@@ -589,8 +644,19 @@ class Assistant : Form {
                                            app.ready.delivery.project_sha256==null || !app.chat.Text.Contains("استلام خاص")) break;
                                         await app.DownloadImages(app.ready);
                                         if(app.status.Text!="ZIP verified") break;
-                                        app.host.Text="https://localhost:8789";
-                                        app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
+                                        app.host.Text="https://127.0.0.1:8789";
+                                        string pin=File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP"),"session-pin.txt")).Trim();
+                                        string secret=Environment.GetEnvironmentVariable("AGENT_TOKEN");
+                                        // A wrong pin must fail TLS, even for an otherwise reachable server.
+                                        using(var bad=PrivateClient("m1."+new String('0',64)+"."+secret,131072)) {
+                                            try {
+                                                await bad.GetAsync("https://127.0.0.1:8789/jobs/latest");
+                                                break;
+                                            } catch(System.Net.WebException error) {
+                                                if(error.Response!=null) break;
+                                            } catch(HttpRequestException) { }
+                                        }
+                                        app.token.Text="m1."+pin+"."+secret;
                                         app.prompt.Text="حاسبة المساحة | الطول | العرض | x*y";
                                         await app.Run(false,false,false,false,null,true);
                                         if(app.choices.Items.Count!=1 || app.ready==null ||

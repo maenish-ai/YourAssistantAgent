@@ -95,3 +95,28 @@ class PrivateDelivery(unittest.TestCase):
         server.deadline = 0
         request(job, 410)
         request(base+"ad.mp4", 410)
+
+    def test_automatic_certificate_is_unique_and_bound_to_ip(self):
+        pins = set()
+        for _ in range(2):
+            with receive_once.create("127.0.0.1", 0, None, None, receive_once.snapshot(self.root, self.key)) as server:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                try:
+                    version, pin, token = server.pairing.split(".")
+                    self.assertEqual(version, "m1")
+                    self.assertEqual(token, server.token)
+                    pem = ssl.get_server_certificate(server.server_address, timeout=5)
+                    self.assertEqual(hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest(), pin)
+                    context = ssl.create_default_context(cadata=pem)
+                    client = http.client.HTTPSConnection(*server.server_address, context=context, timeout=5)
+                    client.request("GET", "/jobs/latest", headers={"Authorization":"Bearer "+token})
+                    response = client.getresponse()
+                    self.assertEqual(response.status, 200)
+                    response.read()
+                    client.close()
+                    pins.add(pin)
+                finally:
+                    server.shutdown()
+        self.assertEqual(len(pins), 2)
+        with self.assertRaises(ValueError):
+            receive_once.create("127.0.0.1", 0, "incomplete", None, ({}, {}))

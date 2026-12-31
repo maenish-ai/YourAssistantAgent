@@ -116,14 +116,18 @@ jobs:
           "$RUNNER_TEMP/calc/bin/python" ci_relay.py import windows
           AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "$RUNNER_TEMP/calc/bin/python" ci_relay.py receive windows &
           adb shell am force-stop ai.maenish.cloud
-          adb shell am instrument -w -e class 'ai.maenish.cloud.RecoveryTest#receiveWindows' ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/relay.log"
+          for i in {1..20}; do
+            if test -s "$RUNNER_TEMP/session-pin.txt"; then break; fi
+            sleep 1
+          done
+          adb shell am instrument -w -e pin "$(cat "$RUNNER_TEMP/session-pin.txt")" -e class 'ai.maenish.cloud.RecoveryTest#receiveWindows' ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/relay.log"
           grep -F 'OK (1 test)' "$RUNNER_TEMP/relay.log"
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.2.0-preview.8-debug
+          name: Cloud-0.2.0-preview.9-debug
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS

@@ -87,8 +87,9 @@ def relay(mode, origin):
         agent.init()
         cert, private_key = os.environ["AGENT_CERT"], os.environ["AGENT_KEY"]
         with receive_once.create("127.0.0.1", 8788, cert, private_key, delivery) as server, \
-                create_once.create("127.0.0.1", 8789, cert, private_key) as creation:
+                create_once.create("127.0.0.1", 8789, None, None) as creation:
             server.token = creation.token = os.environ["AGENT_TOKEN"]
+            (Path(os.environ["RUNNER_TEMP"]) / "session-pin.txt").write_text(creation.pairing.split(".")[1])
             threading.Thread(target=create_once.execute, args=(creation,), daemon=True).start()
             threading.Thread(target=creation.serve_forever, daemon=True).start()
             server.serve_forever()

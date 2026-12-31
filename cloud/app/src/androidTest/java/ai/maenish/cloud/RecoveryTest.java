@@ -264,9 +264,23 @@ public class RecoveryTest {
                 assertEquals(80,project[0]);
                 assertEquals(75,project[1]);
                 inst.waitForIdleSync();
+                final String pin=androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("pin");
+                assertNotNull(pin);
+                String secret="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+                java.net.HttpURLConnection wrong=(java.net.HttpURLConnection)
+                    new java.net.URL("https://127.0.0.1:8789/jobs/latest").openConnection();
+                try {
+                    wrong.setConnectTimeout(5000);
+                    wrong.setReadTimeout(5000);
+                    Pairing.authorize(wrong,"m1."+new String(new char[64]).replace((char)0,'0')+"."+secret);
+                    wrong.getResponseCode();
+                    fail("Wrong certificate accepted");
+                } catch(javax.net.ssl.SSLHandshakeException expected) {
+                    // Rejected before HTTP.
+                } finally { wrong.disconnect(); }
                 app.onActivity(a -> {
                     a.host.setText("https://127.0.0.1:8789");
-                    a.token.setText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+                    a.token.setText("m1."+pin+"."+secret);
                     a.prompt.setText("حاسبة الخصم | السعر | النسبة | x*(1-y/100)");
                     a.calculate.performClick();
                 });

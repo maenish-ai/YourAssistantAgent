@@ -78,7 +78,7 @@ jobs:
           echo no | avdmanager create avd -f -n cloudtest -k "system-images;android-35;google_apis;x86_64" -d pixel_2 -p "$ANDROID_AVD_HOME/cloudtest.avd"
           adb start-server
           nohup emulator -avd cloudtest -memory 2048 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          gradle --no-daemon :app:assembleDebug
+          gradle --no-daemon :app:assembleDebug :app:assembleRelease
           mkdir delivery
           cp app/build/outputs/apk/debug/app-debug.apk delivery/
           export LOCAL_GGUF="$RUNNER_TEMP/qwen.gguf"
@@ -125,6 +125,8 @@ jobs:
           adb shell cat /proc/meminfo | grep MemTotal
           adb logcat -d -s ClientMemory:I | tee "$RUNNER_TEMP/client-memory.log"
           grep -F 'Android phase=create.zip' "$RUNNER_TEMP/client-memory.log"
+          bash owner/verify.sh
+          adb shell pm list packages | grep -Fx 'package:ai.maenish.cloud'
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS
@@ -134,6 +136,11 @@ jobs:
           path: |
             cloud/delivery/app-debug.apk
             cloud/delivery/SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Maenish-Personal-signing-kit
+          path: cloud/owner-delivery/
+          if-no-files-found: error
   windows_receiver:
     needs: android
     runs-on: windows-latest

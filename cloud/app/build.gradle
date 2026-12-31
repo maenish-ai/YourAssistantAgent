@@ -3,11 +3,21 @@ android {
     namespace 'ai.maenish.cloud'
     compileSdk 35
     buildFeatures { buildConfig true }
+    buildTypes {
+        release {
+            applicationIdSuffix '.owner'
+            resValue 'string', 'app_name', 'مساعدي الشخصي'
+        }
+        debug {
+            if (project.hasProperty('ownerUpgradeTest')) applicationIdSuffix '.owner'
+            resValue 'string', 'app_name', 'مساعدي السحابي'
+        }
+    }
     defaultConfig {
         minSdk 26
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 35
-        versionCode 23
+        versionCode (project.hasProperty('ownerUpgradeTest') ? 22 : 23)
         versionName '0.2.0-preview.10'
     }
 }

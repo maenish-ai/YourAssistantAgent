@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("setup","create","resume","receive","local","offline-ad","test-ad")]
+    [ValidateSet("setup","create","resume","receive","recover","local","offline-ad","test-ad")]
     [string]$Mode = "create",
     [string]$Address = "127.0.0.1",
     [string]$Job,
@@ -62,7 +62,8 @@ if ($Mode -eq "setup") {
 } elseif ($Mode -eq "resume") {
     if (!$Job) { throw "Supply -Job with the pending UUID." }
     & $python create_once.py --resume $Job --bind $Address @pairOptions
-} elseif ($Mode -eq "receive") {
+} elseif ($Mode -in @("receive","recover")) {
+    if ($Mode -eq "recover") { $pairOptions += "--recover" }
     if (!$Job) { throw "Supply -Job with the UUID of a completed result." }
     & $python receive_once.py $Job --bind $Address @pairOptions
 } elseif ($Mode -eq "test-ad") {

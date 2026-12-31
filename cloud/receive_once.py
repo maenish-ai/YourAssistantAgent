@@ -21,7 +21,33 @@ import uuid
 import content_filter
 
 
-def snapshot(root, key):
+def recover_output(database, key, manifest, field):
+    """Recreate only a missing export in memory from this job's verified store."""
+    from artifact_store import ArtifactStore
+    from image_service import bundle
+
+    directory = database.with_name(database.name + ".files")
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError("Missing private store")
+    store = ArtifactStore(directory)
+    if field in ("project_sha256", "video_sha256"):
+        extension = ".zip" if field == "project_sha256" else ".mp4"
+        return store.read(key, manifest[field] + extension)
+    if field == "source_sha256":
+        with transaction(database.as_uri() + "?mode=ro", uri=True) as db:
+            parts = db.execute("SELECT idx,name FROM image_parts WHERE id=? ORDER BY idx", (key,)).fetchall()
+        if [idx for idx, _ in parts] != [0, 1, 2]:
+            raise ValueError("Incomplete video sources")
+        records = [{"name": name} for _, name in parts]
+    else:
+        records = manifest.get("artifacts", [])
+    if (len(records) != 3 or len({item["name"] for item in records}) != 3
+            or not all(item["name"].endswith(".png") for item in records)):
+        raise ValueError("Incomplete image set")
+    return bundle(store, key, records)
+
+
+def snapshot(root, key, *, recover=False):
     if str(uuid.UUID(key)) != key:
         raise ValueError("Use the job UUID from the result directory")
     database = root / "jobs.sqlite"
@@ -46,10 +72,15 @@ def snapshot(root, key):
     files, digests = {}, {}
     for name, field in items.items():
         path = folder / name
-        if path.is_symlink() or not path.is_file():
-            raise ValueError("Missing output")
-        with path.open("rb") as source:
-            data = source.read(4194305)
+        if path.is_symlink():
+            raise ValueError("Unsafe output")
+        if recover and not path.exists():
+            data = recover_output(database, key, manifest, field)
+        else:
+            if not path.is_file():
+                raise ValueError("Missing output")
+            with path.open("rb") as source:
+                data = source.read(4194305)
         digest = hashlib.sha256(data).hexdigest()
         if not 0 < len(data) <= 4194304 or digest != manifest.get(field):
             raise ValueError("Invalid output size or digest")
@@ -146,11 +177,17 @@ def main():
     parser.add_argument("job")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--qr", action="store_true", help="Show the key privately on the desktop for 90 seconds")
+    parser.add_argument("--recover", action="store_true", help="Serve missing exports from verified private copies")
     args = parser.parse_args()
     root = owner_runtime.directory()
     if not sys.stdout.isatty():
         raise SystemExit("استخدم طرفية تفاعلية خاصة بالمالك")
-    delivery = snapshot(root, args.job)
+    try:
+        delivery = snapshot(root, args.job, recover=args.recover)
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        if str(error) == "Missing output":
+            raise SystemExit("ملف التسليم مفقود. جرّب وضع recover على Windows أو --recover على Linux.") from None
+        raise SystemExit("تعذر التحقق من ملفات المهمة. لم تُفتح جلسة مشاركة.") from None
     with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY"), delivery) as server:
         print("https://" + args.bind + ":8787", *[p.split("/")[-1] for p in server.files])
         print("مفتاح خاص لعشر دقائق فقط، لا تشاركه في المحادثة")

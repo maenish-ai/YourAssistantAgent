@@ -13,6 +13,8 @@ from unittest.mock import patch
 import agent
 import content_filter
 import receive_once
+import image_service
+from artifact_store import ArtifactStore
 
 
 class PrivateDelivery(unittest.TestCase):
@@ -46,6 +48,51 @@ class PrivateDelivery(unittest.TestCase):
         path.symlink_to(path.with_suffix(".old"))
         with self.assertRaises(ValueError):
             receive_once.snapshot(self.root, self.key)
+
+    def test_recover_video_and_sources_only_when_missing(self):
+        store = ArtifactStore(self.root / "jobs.sqlite.files")
+        records = [store.save(self.key, "test.png", bytes([i]), "image") for i in range(3)]
+        archive = image_service.bundle(store, self.key, records)
+        video = store.save(self.key, "test.mp4", b"verified video", "video")
+        manifest = dict(screened=content_filter.POLICY, video_sha256=video["sha256"],
+                        source_sha256=hashlib.sha256(archive).hexdigest())
+        with transaction(self.root / "jobs.sqlite") as db:
+            db.execute("UPDATE images SET manifest=?", (json.dumps(manifest),))
+            db.executemany("INSERT INTO image_parts VALUES(?,?,?)",
+                           [(self.key,i,r["name"]) for i,r in enumerate(records)])
+        folder = self.root / self.key
+        with self.assertRaises(ValueError):
+            receive_once.snapshot(self.root, self.key, recover=True)
+        folder.rename(self.root / "interrupted")
+        with self.assertRaises(ValueError):
+            receive_once.snapshot(self.root, self.key)
+        with patch.object(image_service, "fetch", side_effect=AssertionError):
+            payload, files = receive_once.snapshot(self.root, self.key, recover=True)
+        self.assertEqual(set(files.values()), {archive, b"verified video"})
+        self.assertNotIn("private", json.dumps(payload))
+        self.assertFalse(folder.exists())
+        with transaction(self.root / "jobs.sqlite") as db:
+            db.execute("DELETE FROM image_parts WHERE idx=1")
+        with self.assertRaises(ValueError):
+            receive_once.snapshot(self.root, self.key, recover=True)
+        manifest = dict(screened=content_filter.POLICY, artifacts=records,
+                        archive_sha256=hashlib.sha256(archive).hexdigest())
+        with transaction(self.root / "jobs.sqlite") as db:
+            db.execute("UPDATE images SET manifest=?", (json.dumps(manifest),))
+        self.assertEqual(list(receive_once.snapshot(self.root, self.key, recover=True)[1].values()), [archive])
+
+    def test_recover_project_rechecks_private_digest(self):
+        store = ArtifactStore(self.root / "jobs.sqlite.files")
+        record = store.save(self.key, "project.zip", b"project bytes", "project")
+        with transaction(self.root / "jobs.sqlite") as db:
+            db.execute("DELETE FROM images")
+            db.execute("INSERT INTO projects VALUES(?, 'ready', ?)",
+                       (self.key, json.dumps(dict(project_sha256=record["sha256"]))))
+        _, files = receive_once.snapshot(self.root, self.key, recover=True)
+        self.assertEqual(list(files.values()), [b"project bytes"])
+        (store.root / self.key / record["name"]).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            receive_once.snapshot(self.root, self.key, recover=True)
 
     def test_no_wildcard_or_public_address(self):
         for address in ("0.0.0.0", "203.0.113.1", "224.0.0.1"):

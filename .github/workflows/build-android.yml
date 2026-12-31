@@ -41,9 +41,10 @@ jobs:
     needs: [windows_source, server]
     outputs:
       fixture: ${{ steps.exchange.outputs.fixture }}
+      live_verified: ${{ steps.exchange.outputs.live_verified }}
     name: Build Android companion
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,6 +70,7 @@ jobs:
         id: exchange
         env:
           FIXTURE: ${{ needs.windows_source.outputs.fixture }}
+          PROBE_IMAGES: ${{ github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[live-images]') }}
         working-directory: cloud
         run: |
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -125,6 +127,14 @@ jobs:
           adb shell cat /proc/meminfo | grep MemTotal
           adb logcat -d -s ClientMemory:I | tee "$RUNNER_TEMP/client-memory.log"
           grep -F 'Android phase=create.zip' "$RUNNER_TEMP/client-memory.log"
+          if [[ "$PROBE_IMAGES" == true ]]; then
+            if "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r requirements-images.txt &&
+               "$RUNNER_TEMP/calc/bin/python" ci_live_images.py android; then
+              echo "live_verified=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Android live image delivery unverified. No automatic second probe."
+            fi
+          fi
           bash owner/verify.sh
           adb shell pm list packages | grep -Fx 'package:ai.maenish.cloud'
           cd delivery
@@ -144,7 +154,7 @@ jobs:
   windows_receiver:
     needs: android
     runs-on: windows-latest
-    timeout-minutes: 6
+    timeout-minutes: 23
     steps:
       - uses: actions/checkout@v7
         with:
@@ -154,6 +164,14 @@ jobs:
           RELAY: receive
           FIXTURE: ${{ needs.android.outputs.fixture }}
         run: ./verify.ps1
+      - name: Verify public lighthouse delivery in the Windows test client
+        if: needs.android.outputs.live_verified == 'true' && github.run_attempt == 1
+        working-directory: cloud
+        run: |
+          py -3.12 -m pip install --only-binary=:all: -r requirements-images.txt
+          if ($LASTEXITCODE) { throw "Image dependencies unavailable" }
+          py -3.12 ci_live_images.py windows
+          if ($LASTEXITCODE) { throw "Windows live image delivery unverified" }
   cleanup_runs:
     needs: windows_receiver
     if: ${{ !cancelled() && github.repository == 'maenish-ai/YourAssistantAgent' }}

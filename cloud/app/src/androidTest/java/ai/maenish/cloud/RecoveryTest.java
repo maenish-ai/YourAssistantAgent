@@ -330,4 +330,73 @@ public class RecoveryTest {
             } finally { inst.removeMonitor(picker); }
         }
     }
+
+    @Test public void liveImages() throws Exception {
+        String pin=androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("pin");
+        org.junit.Assume.assumeTrue(pin!=null && pin.matches("[a-f0-9]{64}"));
+        try (ActivityScenario<MainActivity> app=ActivityScenario.launch(MainActivity.class)) {
+            boolean[] ready={false};
+            for(int i=0;i<40 && !ready[0];i++) {
+                Thread.sleep(500);
+                app.onActivity(a->ready[0]=a.send.isEnabled());
+            }
+            assertTrue(ready[0]);
+            app.onActivity(a->{
+                a.host.setText("https://127.0.0.1:8790");
+                a.token.setText("m1."+pin+".bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+            });
+            for(boolean approve:new boolean[]{false,true}) {
+                app.onActivity(a->{
+                    a.prompt.setText("اعملي 3 صور مختلفة عن قارب شراعي");
+                    a.send.performClick();
+                });
+                ready[0]=false;
+                for(int i=0;i<40 && !ready[0];i++) {
+                    Thread.sleep(250);
+                    app.onActivity(a->ready[0]=a.confirmation!=null && a.confirmation.isShowing());
+                }
+                assertTrue(ready[0]);
+                app.onActivity(a->{
+                    android.widget.TextView review=a.confirmation.findViewById(android.R.id.message);
+                    assertTrue(review.getText().toString().contains("Watercolor painting of a red sailing boat on turquoise sea at sunrise with golden clouds"));
+                    a.confirmation.getButton(approve?android.content.DialogInterface.BUTTON_POSITIVE:
+                        android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+                });
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                if(!approve) app.onActivity(a->{
+                    assertTrue(a.send.isEnabled());
+                    assertFalse(a.download.isShown());
+                });
+            }
+            ready[0]=false;
+            for(int i=0;i<520 && !ready[0];i++) {
+                Thread.sleep(1000);
+                app.onActivity(a->ready[0]=a.send.isEnabled());
+            }
+            assertTrue(ready[0]);
+            android.app.Instrumentation inst=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation();
+            java.util.concurrent.ArrayBlockingQueue<byte[]> saved=new java.util.concurrent.ArrayBlockingQueue<>(1);
+            MainActivity[] current=new MainActivity[1];
+            android.app.Instrumentation.ActivityMonitor picker=new android.app.Instrumentation.ActivityMonitor() {
+                @Override public android.app.Instrumentation.ActivityResult onStartActivity(android.content.Intent intent) {
+                    if(!android.content.Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                    if("images.zip".equals(intent.getStringExtra(android.content.Intent.EXTRA_TITLE)))
+                        saved.offer(current[0].pendingArchive);
+                    return new android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED,null);
+                }
+            };
+            inst.addMonitor(picker);
+            try {
+                app.onActivity(a->{
+                    current[0]=a;
+                    assertTrue(a.status.getText().toString(),a.download.isShown());
+                    a.download.performClick();
+                });
+                byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
+                assertNotNull(bytes);
+                byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+                android.util.Log.i("LiveImages","ZIP_SHA256="+String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash)));
+            } finally { inst.removeMonitor(picker); }
+        }
+    }
 }

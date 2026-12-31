@@ -431,6 +431,7 @@ class Assistant : Form {
     }
 #if CI_TEST
     DialogResult? simulatedChoice;
+    bool? liveApproval;
     static void MeasureClient(string phase, int bytes) {
         using(var process=System.Diagnostics.Process.GetCurrentProcess()) {
             string line=String.Format("ClientMemory Windows phase={0} bytes={1} rssKiB={2} peakWorkingSetKiB={3}",
@@ -465,6 +466,11 @@ class Assistant : Form {
                 if(BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(originals?job.delivery.source_sha256:job.delivery.project_sha256??job.delivery.video_sha256??job.delivery.archive_sha256))
                     throw new IOException();
 #if CI_TEST
+                if(liveApproval==true) {
+                    if(name!="images.zip") throw new IOException();
+                    File.WriteAllText(Environment.GetEnvironmentVariable("CI_PROOF"),job.delivery.archive_sha256);
+                    return;
+                }
                 if(Environment.GetCommandLineArgs().Contains("--verify-restart") || Environment.GetCommandLineArgs().Contains("--relay-receive")) {
                     if(Environment.GetCommandLineArgs().Contains("--relay-receive")) {
                         if((video && bytes.Length!=4194304) || (name=="images.zip" && bytes.Length<3145728))
@@ -548,7 +554,16 @@ class Assistant : Form {
                             string review=calcPlan?"إنشاء واختبار حاسبة على خادمك وحفظها بصيغة ZIP.\n\n"+reply.result:
                                 "توليد ٣ صور. سيُرسل الوصف التالي إلى Pollinations Classic وقد يُخزّن علناً. تجنّب المعلومات الخاصة.\n\n"+parts[0]+
                                 (campaignPlan?"\n\nتركيب إعلان ٣٠ ثانية على خادمك بهذه العبارات\n"+parts[1]:"");
-                            if(MessageBox.Show(this,review,"مراجعة الخطة قبل التنفيذ",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+                            bool accepted;
+#if CI_TEST
+                            if(liveApproval.HasValue) {
+                                if(job.host!="https://127.0.0.1:8790" || reply.action!="images" ||
+                                   reply.result!="Watercolor painting of a white lighthouse with a red roof on a rocky island at sunset, turquoise sea") throw new IOException();
+                                accepted=liveApproval.Value;
+                            } else
+#endif
+                            accepted=MessageBox.Show(this,review,"مراجعة الخطة قبل التنفيذ",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+                            if(!accepted) {
                                 prompt.Text=job.prompt; status.Text="لم تُنفذ الخطة"; return;
                             }
                             job.draft=false;
@@ -605,6 +620,27 @@ class Assistant : Form {
         Application.EnableVisualStyles();
         using(var app=new Assistant()) {
 #if CI_TEST
+            if(args.Contains("--live-images") && args.Contains("--smoke") && Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true") {
+                int result=1;
+                app.Shown += async delegate {
+                    app.host.Text="https://127.0.0.1:8790";
+                    app.token.Text=Environment.GetEnvironmentVariable("CI_PAIR");
+                    app.prompt.Text="اعملي 3 صور مختلفة عن منارة";
+                    app.liveApproval=false;
+                    await app.Run(false);
+                    if(app.status.Text=="لم تُنفذ الخطة" && !app.download.Enabled) {
+                        app.liveApproval=true;
+                        await app.Run(false);
+                        if(app.ready!=null && app.ready.delivery.archive_sha256!=null) {
+                            await app.DownloadImages(app.ready);
+                            result=0;
+                        }
+                    }
+                    app.Close();
+                };
+                Application.Run(app);
+                return result;
+            }
             if(args.Contains("--public-probe")) {
                 foreach(bool github in new[] {false,true}) {
                     string source=github?"GitHub":"Wikipedia";

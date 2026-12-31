@@ -588,6 +588,14 @@ class Assistant : Form {
                                         if(app.choices.Items.Count!=1 || app.ready==null ||
                                            app.ready.delivery.project_sha256==null || !app.chat.Text.Contains("استلام خاص")) break;
                                         await app.DownloadImages(app.ready);
+                                        if(app.status.Text!="ZIP verified") break;
+                                        app.host.Text="https://localhost:8789";
+                                        app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
+                                        app.prompt.Text="حاسبة المساحة | الطول | العرض | x*y";
+                                        await app.Run(false,false,false,false,null,true);
+                                        if(app.choices.Items.Count!=1 || app.ready==null ||
+                                           app.ready.delivery.project_sha256==null || !app.chat.Text.Contains("حاسبة المساحة")) break;
+                                        await app.DownloadImages(app.ready);
                                         if(app.status.Text=="ZIP verified") exit=0;
                                     }
                                 }

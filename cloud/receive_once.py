@@ -92,7 +92,7 @@ class Receiver(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def create(address, port, cert, private_key, delivery):
+def tls_server(address, port, cert, private_key, handler):
     ip = ipaddress.IPv4Address(address)
     if not (ip.is_loopback or any(ip in ipaddress.ip_network(net) for net in
                                   ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))):
@@ -100,11 +100,10 @@ def create(address, port, cert, private_key, delivery):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert, private_key)
-    server = ThreadingHTTPServer((address, port), Receiver)
+    server = ThreadingHTTPServer((address, port), handler)
     try:
         server.socket = context.wrap_socket(server.socket, server_side=True,
                                             do_handshake_on_connect=False)
-        server.payload, server.files = delivery
         server.token = secrets.token_urlsafe(32)
         server.deadline = time.monotonic() + 600
         server.timeout = 1
@@ -112,6 +111,12 @@ def create(address, port, cert, private_key, delivery):
     except Exception:
         server.server_close()
         raise
+
+
+def create(address, port, cert, private_key, delivery):
+    server = tls_server(address, port, cert, private_key, Receiver)
+    server.payload, server.files = delivery
+    return server
 
 
 def main():

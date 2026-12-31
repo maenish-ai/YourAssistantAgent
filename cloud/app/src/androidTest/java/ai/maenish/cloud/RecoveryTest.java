@@ -263,6 +263,28 @@ public class RecoveryTest {
                 assertNotNull(project);
                 assertEquals(80,project[0]);
                 assertEquals(75,project[1]);
+                inst.waitForIdleSync();
+                app.onActivity(a -> {
+                    a.host.setText("https://127.0.0.1:8789");
+                    a.token.setText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+                    a.prompt.setText("حاسبة الخصم | السعر | النسبة | x*(1-y/100)");
+                    a.calculate.performClick();
+                });
+                ready[0]=false;
+                for (int i=0; i<40 && !ready[0]; i++) {
+                    Thread.sleep(500);
+                    app.onActivity(a -> ready[0]=a.download.isShown() && a.result.getText().toString().contains("حاسبة الخصم"));
+                }
+                assertTrue(ready[0]);
+                app.onActivity(a -> {
+                    assertEquals(1,a.choices.getCount());
+                    a.download.performClick();
+                });
+                byte[] created=saved.poll(20,java.util.concurrent.TimeUnit.SECONDS);
+                assertNotNull(created);
+                assertFalse(java.util.Arrays.equals(created,project));
+                assertEquals(80,created[0]);
+                assertEquals(75,created[1]);
             } finally { inst.removeMonitor(picker); }
         }
     }

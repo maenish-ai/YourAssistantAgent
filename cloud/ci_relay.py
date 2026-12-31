@@ -58,6 +58,9 @@ def relay(mode, origin):
         import tempfile
         from pathlib import Path
         import receive_once
+        import create_once
+        import threading
+        creation_db = agent.DB + ".creation"
         key, digest, _ = os.environ["FIXTURE"].split(":")
         if str(uuid.UUID(key)) != key:
             raise ValueError("Invalid fixture ID")
@@ -80,9 +83,14 @@ def relay(mode, origin):
             # Release SQLite statement cycles before Windows removes the temporary DB.
             import gc
             gc.collect()
-        with receive_once.create("127.0.0.1", 8788, os.environ["AGENT_CERT"],
-                                 os.environ["AGENT_KEY"], delivery) as server:
-            server.token = os.environ["AGENT_TOKEN"]
+        agent.DB = creation_db
+        agent.init()
+        cert, private_key = os.environ["AGENT_CERT"], os.environ["AGENT_KEY"]
+        with receive_once.create("127.0.0.1", 8788, cert, private_key, delivery) as server, \
+                create_once.create("127.0.0.1", 8789, cert, private_key) as creation:
+            server.token = creation.token = os.environ["AGENT_TOKEN"]
+            threading.Thread(target=create_once.execute, args=(creation,), daemon=True).start()
+            threading.Thread(target=creation.serve_forever, daemon=True).start()
             server.serve_forever()
         return
     if mode == "export":

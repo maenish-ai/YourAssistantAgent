@@ -99,6 +99,7 @@ jobs:
           done
           adb reverse tcp:8787 tcp:8787
           adb reverse tcp:8788 tcp:8788
+          adb reverse tcp:8789 tcp:8789
           adb shell input keyevent 82
           gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
           adb install -r app/build/outputs/apk/debug/app-debug.apk

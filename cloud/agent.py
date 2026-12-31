@@ -67,7 +67,7 @@ def answer(prompt, history=None):
     return result[:12000]
 
 
-def process(only_id=None):
+def process(only_id=None, *, reuse_history=True):
     with sqlite3.connect(DB) as db:
         now = image_service.time.time()
         blocked = now < image_service.blocked_until(db)
@@ -121,7 +121,7 @@ def process(only_id=None):
                             delivery, reason = None, "quota_pause"
                         else:
                             delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator))
-                        if separator and not delivery and reason != "waiting":
+                        if reuse_history and separator and not delivery and reason != "waiting":
                             delivery = image_service.recover_campaign(DB,row[0],visual,reason)
                             if delivery:
                                 recovery = delivery["recovery"]
@@ -208,10 +208,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def handle_job(self):
+    def authorized(self):
+        token = getattr(self.server, "token", TOKEN)
+        return bool(token) and hmac.compare_digest(self.headers.get("Authorization", "").encode(),
+                                                   ("Bearer " + token).encode())
+
+    def handle_job(self, *, buffered_body=None):
         self.connection.settimeout(10)
-        if not TOKEN or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
-                                                ("Bearer " + TOKEN).encode()):
+        if not self.authorized():
             return self.send_error(401)
         download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip|project[.]zip|ad[.]mp4)", self.path)
         if download and self.command == "GET":
@@ -289,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                 size = self.headers.get("Content-Length", "")
                 if not re.fullmatch("[0-9]{1,5}", size) or not 0 < int(size) <= 8192:
                     return self.send_error(413)
-                raw = self.rfile.read(int(size))
+                raw = self.rfile.read(int(size)) if buffered_body is None else buffered_body
                 try:
                     prompt = raw.decode().strip()
                 except UnicodeError:

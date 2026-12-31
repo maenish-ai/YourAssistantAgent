@@ -364,12 +364,63 @@ class ImageDelivery(unittest.TestCase):
         self.assertEqual(self.call("/campaigns/"+self.job,invalid.encode(),consent=True)[0],400)
         self.assertFalse(agent.process())
 
+    def test_reviewed_duplicate_replaced_once_across_restart_and_quota(self):
+        visual=agent.planner.propose("صور عن البحر")[1]
+        self.call("/images/"+self.job,visual.encode(),consent=True)
+        throttle=urllib.error.HTTPError("",429,"",{"Retry-After":"70"},None)
+        with patch.object(agent.scene_check,"session"),patch.object(agent.scene_check,"check"), \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",side_effect=[b"a",b"a",throttle,b"b",b"c"]) as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(1),png(2),png(3)]):
+            for clock.return_value in (1000,1046):
+                self.assertTrue(agent.process())
+            self.assertIn("صورة بديلة",json.loads(self.call("/jobs/latest")[1])["progress_text"])
+            self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],404)
+            agent.init()
+            clock.return_value=1091
+            self.assertFalse(agent.process())
+            clock.return_value=1092
+            self.assertTrue(agent.process())
+            agent.init()
+            clock.return_value=1161
+            self.assertFalse(agent.process())
+            for clock.return_value in (1162,1208):
+                self.assertTrue(agent.process())
+            self.assertEqual([call.args[0] for call in fetch.call_args_list],[visual]*5)
+            seeds=[call.args[1] for call in fetch.call_args_list]
+            self.assertNotEqual(seeds[1],seeds[2])
+            self.assertEqual(seeds[2],seeds[3])
+            code,data=self.call("/artifacts/"+self.job+"/images.zip")
+            self.assertEqual(code,200)
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                self.assertEqual([archive.read(n) for n in archive.namelist()],[png(1),png(2),png(3)])
+
+    def test_reviewed_unsafe_never_replaced(self):
+        visual=agent.planner.propose("صور عن البحر")[1]
+        self.call("/images/"+self.job,visual.encode(),consent=True)
+        agent.content_filter.check.side_effect=agent.content_filter.Rejected()
+        with patch.object(agent.scene_check,"session"), \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(image_service,"fetch",return_value=b"x") as fetch, \
+                patch.object(image_service,"decode",return_value=png(1)):
+            self.assertTrue(agent.process())
+            clock.return_value=1100
+            self.assertFalse(agent.process())
+            fetch.assert_called_once()
+            self.assertFalse(list(Path(agent.DB+".files").rglob("*.png")))
+
     def test_scene_failure_stops_campaign(self):
         spec=agent.planner.propose("فيديو إعلاني لرحلة إلى المنارة")[1]
         self.assertEqual(self.call("/campaigns/"+self.job,spec.encode(),consent=True)[0],202)
         with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check",side_effect=agent.scene_check.Mismatch()) as check, patch.object(image_service,"fetch",return_value=b"x"), patch.object(image_service,"decode",return_value=png(1)), patch.object(agent.ad_service,"render") as render:
-            self.assertTrue(agent.process())
-            check.assert_called_once_with(png(1),"lighthouse")
+            with patch.object(image_service.time,"time",return_value=1000) as clock:
+                self.assertTrue(agent.process())
+                check.assert_called_once_with(png(1),"lighthouse")
+                clock.return_value=1046
+                self.assertTrue(agent.process())
+                clock.return_value=1092
+                self.assertFalse(agent.process())
+                self.assertEqual(check.call_count,2)
             render.assert_not_called()
         self.assertFalse(list(Path(agent.DB+".files").rglob("*.png")))
         reply=json.loads(self.call("/jobs/latest")[1])

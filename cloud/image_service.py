@@ -254,10 +254,15 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
             return None, problem
         quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome IN ('http_429','classic_quota_402') LIMIT 1",
                                 (key,)).fetchone()
+        replacement = db.execute("""SELECT slot FROM image_attempts WHERE id=?
+            AND outcome IN ('duplicate','scene_mismatch') ORDER BY rowid LIMIT 1""", (key,)).fetchone()
         slot = index + attempt*3
         db.execute("INSERT INTO image_attempts VALUES(?,?,?,?)", (key,slot,time.time(),"started"))
 
     seed = int(hashlib.sha256(f"{key}/{index}".encode()).hexdigest()[:7],16)
+    # Keep the replacement seed stable across service pauses and restarts.
+    if replacement and replacement[0] % 3 == index:
+        seed ^= 1
     outcome, delay, retry = "invalid", 0, False
     record = None
     try:
@@ -311,6 +316,10 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
     except ValueError:
         outcome = "invalid"
 
+    # One quality replacement for reviewed public scenes only. Safety failures
+    # and provider refusals never enter this branch.
+    if topic and not replacement and attempt < 2 and outcome in ("duplicate", "scene_mismatch"):
+        retry = True
     with transaction(database) as db:
         db.execute("UPDATE image_attempts SET outcome=? WHERE id=? AND slot=?", (outcome,key,slot))
         if delay:

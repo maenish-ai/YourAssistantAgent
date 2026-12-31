@@ -393,6 +393,8 @@ class Handler(BaseHTTPRequestHandler):
                                           (row[2],)).fetchone()
                         if last and last[0] in ("http_429", "classic_quota_402"):
                             payload["progress_text"] += " • مهلة حدّ الطلبات"
+                        elif last and last[0] in ("duplicate", "scene_mismatch"):
+                            payload["progress_text"] += " • ننتظر صورة بديلة لأن السابقة مكررة أو غير مطابقة"
                         payload["progress_text"] += f" • الانتظار {stats['retry_after']} ثانية على الأقل"
                 if media[1]:
                     payload["delivery"] = json.loads(media[1])

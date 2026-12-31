@@ -398,6 +398,13 @@ class Assistant : Form {
     }
 #if CI_TEST
     DialogResult? simulatedChoice;
+    static void MeasureClient(string phase, int bytes) {
+        using(var process=System.Diagnostics.Process.GetCurrentProcess()) {
+            string line=String.Format("ClientMemory Windows phase={0} bytes={1} rssKiB={2} peakWorkingSetKiB={3}",
+                phase,bytes,process.WorkingSet64/1024,process.PeakWorkingSet64/1024);
+            File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP"),"client-memory.log"),line+Environment.NewLine);
+        }
+    }
 #endif
     async Task DownloadImages(Job job) {
         if(job==null || job.host!=host.Text.Trim().TrimEnd('/') || job.token!=token.Text.Trim()) return;
@@ -426,6 +433,11 @@ class Assistant : Form {
                     throw new IOException();
 #if CI_TEST
                 if(Environment.GetCommandLineArgs().Contains("--verify-restart") || Environment.GetCommandLineArgs().Contains("--relay-receive")) {
+                    if(Environment.GetCommandLineArgs().Contains("--relay-receive")) {
+                        if((video && bytes.Length!=4194304) || (name=="images.zip" && bytes.Length<3145728))
+                            throw new IOException();
+                        MeasureClient(name,bytes.Length);
+                    }
                     if(video) status.Text=bytes.Length>8 && Encoding.ASCII.GetString(bytes,4,4)=="ftyp" ? "MP4 verified" : "MP4 invalid";
                     else status.Text=bytes.Length>4 && bytes[0]==80 && bytes[1]==75 ? "ZIP verified" : "ZIP invalid";
                     return;
@@ -616,6 +628,7 @@ class Assistant : Form {
                         app.Close();
                         return;
                     }
+                    if(args.Contains("--relay-receive")) MeasureClient("start",0);
                     await app.Run(false,true);
                     if(args.Contains("--relay-receive")) {
                         if(app.chat.Text.Contains("CI android") && app.choices.Items.Count==4 && !app.download.Enabled) {

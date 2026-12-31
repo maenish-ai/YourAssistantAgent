@@ -36,6 +36,12 @@ try {
         $relay = Start-Process .\Verify.exe -ArgumentList "--relay-$env:RELAY" -PassThru
         if (!$relay.WaitForExit(45000)) { $relay.Kill(); throw "Relay timeout" }
         if ($relay.ExitCode) { throw "Client relay failed" }
+        if ($env:RELAY -eq 'receive') {
+            $memory = Get-Content "$env:RUNNER_TEMP/client-memory.log"
+            $memory
+            if ($memory.Count -lt 7) { throw "Incomplete memory observations" }
+            Write-Host "Runner RAM KiB" (Get-CimInstance Win32_OperatingSystem).TotalVisibleMemorySize
+        }
         if ($env:RELAY -eq 'send') {
             python ../cloud/ci_relay.py export windows
             if ($LASTEXITCODE) { throw "Windows fixture unavailable" }

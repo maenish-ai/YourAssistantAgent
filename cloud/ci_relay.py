@@ -17,6 +17,27 @@ SPECS = {
 }
 
 
+def transport_png(seed):
+    """Uncompressed RGBA8 fixture, close to the largest 512px source file."""
+    import random
+    import struct
+    import zlib
+    from test_image_artifacts import chunk
+    rng = random.Random(seed)
+    header = struct.pack(">IIBBBBB", 512, 512, 8, 6, 0, 0, 0)
+    pixels = b"".join(b"\0" + rng.randbytes(512 * 4) for _ in range(512))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(pixels, level=0)) + chunk(b"IEND", b""))
+
+
+def transport_mp4(data):
+    """Exercise the exact download limit with an ISO BMFF free-space box."""
+    gap = 4194304 - len(data)
+    if gap < 8 or data[4:8] != b"ftyp":
+        raise ValueError("Unexpected MP4 fixture")
+    return data + gap.to_bytes(4, "big") + b"free" + bytes(gap - 8)
+
+
 def add_media(db, store):
     """CI-only generated transport fixtures. No external media provider."""
     import imageio_ffmpeg
@@ -24,19 +45,18 @@ def add_media(db, store):
     import tempfile
     from pathlib import Path
     from image_service import bundle
-    from test_image_artifacts import png
 
     images, video, newest = (str(uuid.uuid4()) for _ in range(3))
-    records = [store.save(images, "sample.png", png(i), "image") for i in (1, 110, 240)]
+    records = [store.save(images, "sample.png", transport_png(i), "image") for i in (1, 110, 240)]
     archive = hashlib.sha256(bundle(store, images, records)).hexdigest()
-    sources = [store.save(video, "source.png", png(i), "image") for i in (11, 80, 175)]
+    sources = [store.save(video, "source.png", transport_png(i), "image") for i in (11, 80, 175)]
     source_digest = hashlib.sha256(bundle(store, video, sources)).hexdigest()
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/"sample.mp4"
         subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi",
                         "-i", "color=c=blue:s=160x120:r=24:d=30", "-c:v", "libx264",
                         "-pix_fmt", "yuv420p", str(path)], timeout=45, check=True)
-        item = store.save(video, "sample.mp4", path.read_bytes(), "video")
+        item = store.save(video, "sample.mp4", transport_mp4(path.read_bytes()), "video")
     for key, parent, title, delivery in [
         (images, None, "CI images", dict(artifacts=records, archive_sha256=archive)),
         (video, None, "CI video", dict(artifacts=[item], video_sha256=item["sha256"],

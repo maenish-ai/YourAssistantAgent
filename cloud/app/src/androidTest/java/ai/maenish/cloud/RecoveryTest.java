@@ -172,6 +172,20 @@ public class RecoveryTest {
         }
     }
 
+    private static void measureClient(String phase, int bytes) throws java.io.IOException {
+        long rss=0, peak=0;
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.FileReader("/proc/self/status"))) {
+            String line;
+            while ((line=reader.readLine())!=null) {
+                if (line.startsWith("VmRSS:")) rss=Long.parseLong(line.split("\\s+")[1]);
+                if (line.startsWith("VmHWM:")) peak=Long.parseLong(line.split("\\s+")[1]);
+            }
+        }
+        assertTrue(rss>0 && peak>0);
+        android.util.Log.i("ClientMemory","Android phase="+phase+" bytes="+bytes+" rssKiB="+rss+
+            " peakRssKiB="+peak+" heapLimitKiB="+Runtime.getRuntime().maxMemory()/1024);
+    }
+
     @Test public void receiveWindows() throws Exception {
         try (ActivityScenario<MainActivity> app = ActivityScenario.launch(MainActivity.class)) {
             boolean[] ready = {false};
@@ -180,6 +194,7 @@ public class RecoveryTest {
                 app.onActivity(a -> ready[0]=a.follow.isEnabled());
             }
             assertTrue(ready[0]);
+            measureClient("start",0);
             app.onActivity(a -> a.sync.performClick());
             ready[0]=false;
             for (int i=0; i<60 && !ready[0]; i++) {
@@ -222,7 +237,10 @@ public class RecoveryTest {
                     });
                     byte[] bytes=saved.poll(30,java.util.concurrent.TimeUnit.SECONDS);
                     assertNotNull("Expected "+names[position]+" at the save dialog",bytes);
+                    measureClient(names[position],bytes.length);
+                    if(n==2 || n==0) assertTrue(bytes.length>=3145728);
                     if(n==1) {
+                        assertEquals(4194304,bytes.length);
                         assertEquals("ftyp",new String(bytes,4,4,java.nio.charset.StandardCharsets.US_ASCII));
                     } else {
                         try(java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
@@ -263,6 +281,7 @@ public class RecoveryTest {
                 assertNotNull(project);
                 assertEquals(80,project[0]);
                 assertEquals(75,project[1]);
+                measureClient("receive.zip",project.length);
                 inst.waitForIdleSync();
                 final String pin=androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("pin");
                 assertNotNull(pin);
@@ -299,6 +318,7 @@ public class RecoveryTest {
                 assertFalse(java.util.Arrays.equals(created,project));
                 assertEquals(80,created[0]);
                 assertEquals(75,created[1]);
+                measureClient("create.zip",created.length);
             } finally { inst.removeMonitor(picker); }
         }
     }

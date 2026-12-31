@@ -77,7 +77,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -f -n cloudtest -k "system-images;android-35;google_apis;x86_64" -d pixel_2 -p "$ANDROID_AVD_HOME/cloudtest.avd"
           adb start-server
-          nohup emulator -avd cloudtest -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          nohup emulator -avd cloudtest -memory 2048 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
           gradle --no-daemon :app:assembleDebug
           mkdir delivery
           cp app/build/outputs/apk/debug/app-debug.apk delivery/
@@ -122,6 +122,9 @@ jobs:
           done
           adb shell am instrument -w -e pin "$(cat "$RUNNER_TEMP/session-pin.txt")" -e class 'ai.maenish.cloud.RecoveryTest#receiveWindows' ai.maenish.cloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/relay.log"
           grep -F 'OK (1 test)' "$RUNNER_TEMP/relay.log"
+          adb shell cat /proc/meminfo | grep MemTotal
+          adb logcat -d -s ClientMemory:I | tee "$RUNNER_TEMP/client-memory.log"
+          grep -F 'Android phase=create.zip' "$RUNNER_TEMP/client-memory.log"
           cd delivery
           if unzip -Z1 app-debug.apk | grep loopback; then exit 1; fi
           sha256sum app-debug.apk | tee SHA256SUMS

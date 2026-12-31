@@ -11,7 +11,7 @@ from artifact_store import ArtifactError, ArtifactStore
 import json
 import os
 import re
-import sqlite3
+from job_store import transaction
 import ssl
 import threading
 import subprocess
@@ -24,7 +24,7 @@ wake = threading.Event()
 
 
 def init():
-    with sqlite3.connect(DB) as db:
+    with transaction(DB) as db:
         image_service.init_images(db)
         db.execute("CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, state TEXT, manifest TEXT)")
         db.execute("UPDATE projects SET state='interrupted' WHERE state='running'")
@@ -68,7 +68,7 @@ def answer(prompt, history=None):
 
 
 def process(only_id=None, *, reuse_history=True):
-    with sqlite3.connect(DB) as db:
+    with transaction(DB) as db:
         now = image_service.time.time()
         blocked = now < image_service.blocked_until(db)
         local_only = blocked and image_service.long_quota_pause(db,now)
@@ -107,7 +107,7 @@ def process(only_id=None, *, reuse_history=True):
             recovery = None
             reason = "interrupted"
             if image[0] in ("queued","waiting","packaging","offline"):
-                with sqlite3.connect(DB) as claim:
+                with transaction(DB) as claim:
                     if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state=?", (row[0],image[0])).rowcount:
                         return False
                 try:
@@ -232,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(401)
         download = re.fullmatch(r"/artifacts/([a-f0-9-]{36})/([a-f0-9]{64}[.]png|images[.]zip|project[.]zip|ad[.]mp4)", self.path)
         if download and self.command == "GET":
-            with sqlite3.connect(DB) as db:
+            with transaction(DB) as db:
                 table = "projects" if download[2] == "project.zip" else "images"
                 record = db.execute(f"SELECT manifest FROM {table} WHERE id=? AND state='ready'", (download[1],)).fetchone()
             if not record:
@@ -254,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
                         # Only automatic campaigns retain screened originals under this job.
                         if not manifest.get("scene_subject") or manifest.get("screened") != content_filter.POLICY:
                             return self.send_error(404)
-                        with sqlite3.connect(DB) as db:
+                        with transaction(DB) as db:
                             records = [{"name": row[0]} for row in db.execute(
                                 "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (download[1],))]
                         if len(records) != 3 or len({r["name"] for r in records}) != 3 or any(
@@ -302,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
         if not project and not images and not latest and not follow and not re.fullmatch("/jobs/[a-f0-9-]{36}", self.path):
             return self.send_error(404)
         key = project[1] if project else images[1] if images else follow[1] if follow else self.path[6:]
-        with sqlite3.connect(DB) as db:
+        with transaction(DB) as db:
             if self.command == "PUT":
                 size = self.headers.get("Content-Length", "")
                 if not re.fullmatch("[0-9]{1,5}", size) or not 0 < int(size) <= 8192:

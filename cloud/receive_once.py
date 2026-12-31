@@ -10,7 +10,7 @@ import owner_runtime
 import pairing_window
 from pathlib import Path
 import secrets
-import sqlite3
+from job_store import transaction
 import ssl
 import sys
 import subprocess
@@ -28,7 +28,7 @@ def snapshot(root, key):
     folder = root / key
     if root.is_symlink() or folder.is_symlink() or database.is_symlink():
         raise ValueError("Unexpected symbolic link")
-    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+    with transaction(database.as_uri() + "?mode=ro", uri=True) as db:
         row = db.execute("""SELECT i.manifest,p.manifest FROM jobs j
             LEFT JOIN images i ON i.id=j.id AND i.state='ready'
             LEFT JOIN projects p ON p.id=j.id AND p.state='ready'

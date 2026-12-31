@@ -5,7 +5,7 @@ import json
 import os
 import owner_runtime
 from pathlib import Path
-import sqlite3
+from job_store import transaction
 import tempfile
 import time
 import uuid
@@ -18,7 +18,7 @@ from artifact_store import ArtifactStore
 
 def export(key, manifest):
     if "source_sha256" in manifest:
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             parts = [{"name": row[0]} for row in db.execute(
                 "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
         if len(parts) != 3:
@@ -65,7 +65,7 @@ def run(text, confirm=input, *, offline=False):
             return 1
     agent.init()
     table = "projects" if project else "images"
-    with sqlite3.connect(agent.DB) as db:
+    with transaction(agent.DB) as db:
         pending = None if offline else db.execute(f"""SELECT id FROM jobs JOIN {table} USING(id)
             WHERE prompt=? AND result IS NULL AND parent IS NULL AND state!='offline'""", (spec,)).fetchone()
         key = pending[0] if pending else str(uuid.uuid4())
@@ -74,7 +74,7 @@ def run(text, confirm=input, *, offline=False):
             db.execute(f"INSERT INTO {table} VALUES(?,?,NULL)", (key,"offline" if offline else "queued"))
     while True:
         worked = agent.process(only_id=key)
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             result, raw = db.execute(f"""SELECT result,manifest FROM jobs JOIN {table}
                 USING(id) WHERE id=?""", (key,)).fetchone()
             if result is not None:

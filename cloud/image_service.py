@@ -9,7 +9,7 @@ import io
 import zipfile
 import os
 from pathlib import Path
-import sqlite3
+from job_store import transaction
 import subprocess
 from email.utils import parsedate_to_datetime
 import math
@@ -199,7 +199,7 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
         except scene_check.Unavailable:
             return None, "scene_unavailable"
     store = ArtifactStore(database+".files")
-    with sqlite3.connect(database) as db:
+    with transaction(database) as db:
         names = [r[0] for r in db.execute("SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
         index = len(names)
         attempt = db.execute("SELECT COUNT(*) FROM image_attempts WHERE id=? AND slot%3=?", (key,index)).fetchone()[0]
@@ -289,7 +289,7 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
     except ValueError:
         outcome = "invalid"
 
-    with sqlite3.connect(database) as db:
+    with transaction(database) as db:
         db.execute("UPDATE image_attempts SET outcome=? WHERE id=? AND slot=?", (outcome,key,slot))
         if delay:
             db.execute("INSERT OR REPLACE INTO image_limits VALUES(?,?)", (CLASSIC.name,time.time()+delay))
@@ -320,7 +320,7 @@ def recover_campaign(database, key, visual, reason):
     topic = scene_check.subject(visual)
     if not topic:
         return None
-    with sqlite3.connect(database) as db:
+    with transaction(database) as db:
         row = db.execute("""SELECT j.id, i.manifest FROM jobs j JOIN images i ON i.id=j.id
                             WHERE (j.prompt=? OR substr(j.prompt,1,length(?)+1)=?||char(10))
                             AND j.parent IS NULL AND i.state='ready'
@@ -361,7 +361,7 @@ def recover_campaign(database, key, visual, reason):
     digest = hashlib.sha256(bundle(store,key,records)).hexdigest()
     if digest != expected:
         return None
-    with sqlite3.connect(database) as db:
+    with transaction(database) as db:
         db.execute("DELETE FROM image_parts WHERE id=?", (key,))
         db.executemany("INSERT INTO image_parts VALUES(?,?,?)",
                        [(key,index,name) for index,name in enumerate(names)])

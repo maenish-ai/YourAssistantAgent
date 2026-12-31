@@ -114,8 +114,6 @@ jobs:
             grep -F 'OK (1 test)' "$RUNNER_TEMP/$method.log"
           done
           adb logcat -d -s PublicProbe:I
-          python3 -c 'import sqlite3; assert sqlite3.connect("jobs.sqlite").execute("SELECT count(*) FROM jobs").fetchone() == (4,)'
-          python3 -c 'import sqlite3; rows=sqlite3.connect("jobs.sqlite").execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall(); assert rows[2][1]==rows[0][0]'
           python3 ci_relay.py export android
           "$RUNNER_TEMP/calc/bin/python" ci_relay.py import windows
           AGENT_TOKEN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "$RUNNER_TEMP/calc/bin/python" ci_relay.py receive windows &

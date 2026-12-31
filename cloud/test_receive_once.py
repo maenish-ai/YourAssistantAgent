@@ -2,7 +2,7 @@ import hashlib
 import http.client
 import json
 from pathlib import Path
-import sqlite3
+from job_store import transaction
 import ssl
 import subprocess
 import tempfile
@@ -31,7 +31,7 @@ class PrivateDelivery(unittest.TestCase):
             data = name.encode()
             (folder / name).write_bytes(data)
             manifest[field] = hashlib.sha256(data).hexdigest()
-        with sqlite3.connect(self.root / "jobs.sqlite") as db:
+        with transaction(self.root / "jobs.sqlite") as db:
             db.execute("INSERT INTO jobs VALUES(?, 'private','private',NULL)", (self.key,))
             db.execute("INSERT INTO images VALUES(?, 'ready',?)", (self.key, json.dumps(manifest)))
             db.execute("INSERT INTO jobs VALUES('other','private','private',NULL)")
@@ -105,7 +105,19 @@ class PrivateDelivery(unittest.TestCase):
                     version, pin, token = server.pairing.split(".")
                     self.assertEqual(version, "m1")
                     self.assertEqual(token, server.token)
-                    pem = ssl.get_server_certificate(server.server_address, timeout=5)
+                    # Finish an anonymous HTTP exchange instead of disconnecting
+                    # immediately after the certificate handshake.
+                    probe = http.client.HTTPSConnection(*server.server_address,
+                        context=ssl._create_unverified_context(), timeout=5)
+                    try:
+                        probe.connect()
+                        pem = ssl.DER_cert_to_PEM_cert(probe.sock.getpeercert(True))
+                        probe.request("GET", "/jobs/latest")
+                        denied = probe.getresponse()
+                        self.assertEqual(denied.status, 401)
+                        denied.read()
+                    finally:
+                        probe.close()
                     self.assertEqual(hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest(), pin)
                     context = ssl.create_default_context(cadata=pem)
                     client = http.client.HTTPSConnection(*server.server_address, context=context, timeout=5)

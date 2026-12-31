@@ -1,6 +1,6 @@
 import hashlib
 from pathlib import Path
-import sqlite3
+from job_store import transaction
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -32,7 +32,7 @@ class OnDemandTests(unittest.TestCase):
 
     def test_wait_restart_never_runs_other_prompt(self):
         agent.init()
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt) VALUES('old','private')")
             db.execute("INSERT INTO images VALUES('old','queued',NULL)")
         with patch.object(image_service.content_filter, "session"), patch.object(
@@ -63,7 +63,7 @@ class OnDemandTests(unittest.TestCase):
         key = "b"*36
         store = agent.ArtifactStore(agent.DB + ".files")
         parts = [store.save(key, "image.png", png(i), "image") for i in range(3)]
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.executemany("INSERT INTO image_parts VALUES(?,?,?)",
                            [(key, i, part["name"]) for i, part in enumerate(parts)])
         source = image_service.bundle(store, key, parts)
@@ -90,7 +90,7 @@ class OnDemandTests(unittest.TestCase):
 
     def test_interrupted_request_not_resent(self):
         agent.init()
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt) VALUES('old','أشجار')")
             db.execute("INSERT INTO images VALUES('old','running',NULL)")
         with patch.object(image_service, "fetch") as fetch:
@@ -105,12 +105,12 @@ class OnDemandTests(unittest.TestCase):
         self.assertEqual(spec.splitlines()[1],"مقهى | قهوة الصباح | اطلب الآن")
         self.assertEqual(agent.planner.propose(text+" | إضافي")[0],"clarify")
         agent.init()
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt) VALUES('other',?)",(spec,))
             db.execute("INSERT INTO images VALUES('other','queued',NULL)")
         with patch.object(image_service,"generate") as generate:
             self.assertEqual(on_demand.run(text,offline=True),1)
             self.assertEqual(on_demand.run("صور عن البحر",offline=True),1)
             generate.assert_not_called()
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             self.assertEqual(db.execute("SELECT state FROM images WHERE id='other'").fetchone(),("queued",))

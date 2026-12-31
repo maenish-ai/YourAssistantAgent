@@ -3,7 +3,7 @@ import base64
 import hashlib
 import json
 import os
-import sqlite3
+from job_store import transaction
 import sys
 import uuid
 
@@ -84,25 +84,20 @@ def relay(mode, origin):
         key, digest, _ = os.environ["FIXTURE"].split(":")
         if str(uuid.UUID(key)) != key:
             raise ValueError("Invalid fixture ID")
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             manifest = db.execute("SELECT manifest FROM projects WHERE id=? AND state='ready'", (key,)).fetchone()[0]
         if json.loads(manifest)["project_sha256"] != digest:
             raise ValueError("Project mismatch")
-        db.close()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             agent.DB = str(root / "jobs.sqlite")
             agent.init()
-            with sqlite3.connect(agent.DB) as db:
+            with transaction(agent.DB) as db:
                 db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,?,?)", (key,spec,"private"))
                 db.execute("INSERT INTO projects VALUES(?,'ready',?)", (key,manifest))
-            db.close()
             (root / key).mkdir()
             (root / key / "project.zip").write_bytes(store.read(key, digest+".zip"))
             delivery = receive_once.snapshot(root, key)
-            # Release SQLite statement cycles before Windows removes the temporary DB.
-            import gc
-            gc.collect()
         agent.DB = creation_db
         agent.init()
         cert, private_key = os.environ["AGENT_CERT"], os.environ["AGENT_KEY"]
@@ -115,7 +110,11 @@ def relay(mode, origin):
             server.serve_forever()
         return
     if mode == "export":
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
+            if origin == "android":
+                jobs = db.execute("SELECT id,parent FROM jobs ORDER BY rowid").fetchall()
+                if len(jobs) != 4 or jobs[2][1] != jobs[0][0]:
+                    raise ValueError("Incorrect Android job count or parent")
             rows = db.execute("SELECT id,manifest FROM projects JOIN jobs USING(id) "
                               "WHERE state='ready' AND prompt=?", (spec,)).fetchall()
         [(key, manifest)] = rows
@@ -133,7 +132,7 @@ def relay(mode, origin):
             raise ValueError("Invalid fixture")
         record = store.save(key,"project.zip",data,"project")
         manifest = json.dumps(dict(project_sha256=digest,artifacts=[record]))
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,?,?)",(key,spec,"CI "+origin))
             db.execute("INSERT INTO projects VALUES(?,'ready',?)",(key,manifest))
             add_media(db,store)

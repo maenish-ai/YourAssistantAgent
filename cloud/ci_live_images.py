@@ -3,7 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import sqlite3
+from job_store import transaction
 import subprocess
 import sys
 import tempfile
@@ -34,7 +34,7 @@ def models(root):
 
 
 def verify(root, topic, received, video_digest=None):
-    with sqlite3.connect(agent.DB) as db:
+    with transaction(agent.DB) as db:
         rows = db.execute("SELECT id,manifest FROM images WHERE state='ready'").fetchall()
         attempts = db.execute("SELECT started,outcome FROM image_attempts ORDER BY started").fetchall()
     print("Image outcomes", [row[1] for row in attempts], flush=True)

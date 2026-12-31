@@ -8,7 +8,7 @@ import owner_runtime
 import pairing_window
 from pathlib import Path
 import re
-import sqlite3
+from job_store import transaction
 import sys
 import threading
 import time
@@ -91,7 +91,7 @@ class SessionHandler(agent.Handler):
                 return self.send_error(400)
             action, spec = plan or ("clarify", "اختر ثلاث صور أو إعلان فيديو أو حاسبة.")
             if action in ("images", "campaign") and self.server.job is None:
-                with sqlite3.connect(agent.DB) as db:
+                with transaction(agent.DB) as db:
                     delay = image_service.blocked_until(db) - time.time()
                 if delay > 0 and delay >= self.server.deadline - time.monotonic():
                     action = "clarify"
@@ -101,7 +101,7 @@ class SessionHandler(agent.Handler):
 
         # Authenticate and buffer before taking the admission lock. A duplicate
         # PUT can recover the current job but must never select an older job.
-        with self.server.admission, sqlite3.connect(agent.DB) as db:
+        with self.server.admission, transaction(agent.DB) as db:
             if not self.check_access():
                 return
             if self.server.job is not None:
@@ -134,7 +134,7 @@ def resume(server, key, confirm=input):
     """Only the local owner can bind a fresh pairing key to a pending job."""
     if str(uuid.UUID(key)) != key:
         raise ValueError("Invalid UUID")
-    with sqlite3.connect(agent.DB) as db:
+    with transaction(agent.DB) as db:
         row = db.execute("""SELECT prompt,state FROM jobs JOIN images USING(id)
             WHERE id=? AND result IS NULL AND parent IS NULL
             AND state IN ('waiting','packaging')""", (key,)).fetchone()
@@ -160,7 +160,7 @@ def execute(server):
         if not agent.process(only_id=key, reuse_history=False):
             time.sleep(1)
             continue
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             row = db.execute("""SELECT j.result,COALESCE(i.manifest,p.manifest)
                 FROM jobs j LEFT JOIN images i USING(id) LEFT JOIN projects p USING(id)
                 WHERE j.id=?""", (key,)).fetchone()

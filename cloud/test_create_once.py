@@ -4,7 +4,7 @@ import http.client
 import json
 from pathlib import Path
 import socket
-import sqlite3
+from job_store import transaction
 import ssl
 import subprocess
 import tempfile
@@ -29,7 +29,7 @@ class CreationSession(unittest.TestCase):
         agent.init()
         self.old = str(uuid.uuid4())
         self.key = str(uuid.uuid4())
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs VALUES(?, 'private','private',NULL)", (self.old,))
         cert, key = self.root / "test.crt", self.root / "test.key"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
@@ -161,7 +161,7 @@ class CreationSession(unittest.TestCase):
             self.assertIn(b"99999,999999999,99998999900001", z.read("tests.csv"))
 
     def test_owner_resume_is_opt_in_and_scoped(self):
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt) VALUES(?,?)",(self.key,"boat"))
             db.execute("INSERT INTO images VALUES(?,'waiting',NULL)",(self.key,))
         with self.assertRaises(ValueError):
@@ -177,7 +177,7 @@ class CreationSession(unittest.TestCase):
     def test_no_free_slot_before_expiry_keeps_session_available(self):
         import time
         path = "/jobs/" + self.key
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO image_limits VALUES(?,?)",(image_service.CLASSIC.name,time.time()+900))
         for request in ("صور عن البحر","فيديو إعلاني لمقهى"):
             plan = json.loads(self.call(path,request)[1])
@@ -185,7 +185,7 @@ class CreationSession(unittest.TestCase):
             self.assertIn("جلسة جديدة",plan["result"])
             self.assertIsNone(self.server.job)
         self.assertEqual(json.loads(self.call(path,"حاسبة الخصم")[1])["action"],"calculator")
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM image_attempts").fetchone()[0],0)
             db.execute("UPDATE image_limits SET until=?",(time.time()+60,))
         self.assertEqual(json.loads(self.call(path,"صور عن البحر")[1])["action"],"images")

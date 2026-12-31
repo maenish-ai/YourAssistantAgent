@@ -1,7 +1,7 @@
 import hashlib, io, zipfile, urllib.error
 import http.client
 import json
-import sqlite3
+from job_store import transaction
 import tempfile
 import threading
 import unittest
@@ -111,7 +111,7 @@ class ImageDelivery(unittest.TestCase):
 
     def test_interrupted_no_resubmit(self):
         self.call("/images/"+self.job,b"boat",consent=True)
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("UPDATE images SET state='running'")
         agent.init()
         with patch.object(image_service,"generate") as generate:
@@ -131,7 +131,7 @@ class ImageDelivery(unittest.TestCase):
         title = "شراع | رحلة بحرية | احجز الآن".encode()
         self.assertEqual(self.call(route,title,False)[0],401)
         self.assertEqual(self.call(route,title)[0],409)
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,?,?)",(self.job,"boat","ready"))
             db.execute("INSERT INTO images VALUES(?, 'ready', '{}')",(self.job,))
         self.assertEqual(self.call(route,b"invalid")[0],400)
@@ -208,7 +208,7 @@ class ImageDelivery(unittest.TestCase):
             self.skipTest("CI media generator unavailable")
         import ci_relay
         store=ArtifactStore(agent.DB+".files")
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             ci_relay.add_media(db,store)
             key=db.execute("SELECT id FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()[0]
             history=agent.recent_history(db,key)
@@ -331,7 +331,7 @@ class ImageDelivery(unittest.TestCase):
     def test_legacy_video_cannot_skip_screening(self):
         store=ArtifactStore(agent.DB+".files")
         item=store.save(self.job,"ad.mp4",b"old","video")
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("INSERT INTO images VALUES(?, 'ready', ?)",(self.job,json.dumps(dict(video_sha256=item["sha256"],artifacts=[item]))))
         self.assertEqual(self.call("/artifacts/"+self.job+"/ad.mp4")[0],403)
 
@@ -392,7 +392,7 @@ class ImageDelivery(unittest.TestCase):
         self.assertEqual(hashlib.sha256(data).hexdigest(),digest)
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             self.assertEqual([archive.read(n) for n in archive.namelist()],[png(1),png(2),png(3)])
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             db.execute("DELETE FROM image_parts WHERE id=? AND idx=1",(self.job,))
         self.assertEqual(self.call(path)[0],404)
 
@@ -665,14 +665,14 @@ class ImageDelivery(unittest.TestCase):
                 patch.object(image_service.time,"time",return_value=1000) as clock:
             for index in range(3):
                 clock.return_value = 1000 + 46*index
-                with sqlite3.connect(agent.DB) as db:
+                with transaction(agent.DB) as db:
                     db.execute("UPDATE images SET state='running'")
                 # Simulate process exit before the worker writes the final job state.
                 image_service.generate(agent.DB,self.job,"boat")
                 agent.init()
                 if index < 2:
                     self.assertFalse(agent.process())
-            with sqlite3.connect(agent.DB) as db:
+            with transaction(agent.DB) as db:
                 db.execute("INSERT INTO image_limits VALUES(?,?)",(image_service.CLASSIC.name,9000))
             agent.content_filter.check.reset_mock()
             self.assertTrue(agent.process())
@@ -685,7 +685,7 @@ class ImageDelivery(unittest.TestCase):
         with patch.object(image_service,"fetch",return_value=b"test") as fetch, \
                 patch.object(image_service,"decode",return_value=png(1)):
             agent.process()
-            with sqlite3.connect(agent.DB) as db:
+            with transaction(agent.DB) as db:
                 db.execute("UPDATE images SET state='running'")
                 db.execute("INSERT INTO image_attempts VALUES(?,1,0,'started')",(self.job,))
             agent.init()
@@ -715,7 +715,7 @@ class ImageDelivery(unittest.TestCase):
                 self.assertEqual(reply["delivery"]["recovery"]["source_job"],self.job)
                 self.assertEqual(render.call_args.args[-1],"مقهى | قهوة الصباح | اطلب الآن")
                 clock.return_value+=50
-            with sqlite3.connect(agent.DB) as db:
+            with transaction(agent.DB) as db:
                 db.execute("DELETE FROM image_parts WHERE id=? AND idx=1",(self.job,))
             self.call("/campaigns/"+"d"*36,custom.encode(),consent=True)
             self.assertTrue(agent.process())
@@ -736,6 +736,6 @@ class ImageDelivery(unittest.TestCase):
             self.probe.assert_called_with(False)
             self.assertIn("JDK",json.loads(self.call("/jobs/latest")[1])["result"])
             fetch.assert_not_called()
-        with sqlite3.connect(agent.DB) as db:
+        with transaction(agent.DB) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM image_attempts").fetchone()[0],0)
             self.assertEqual(image_service.blocked_until(db),0)

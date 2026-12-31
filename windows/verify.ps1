@@ -29,6 +29,9 @@ try {
             if ($LASTEXITCODE) { throw "Test media generator installation failed" }
             python ../cloud/ci_relay.py import android
             if ($LASTEXITCODE) { throw "Android fixture rejected" }
+            $receiver = Start-Process python -ArgumentList '../cloud/ci_relay.py receive android' -PassThru
+            Start-Sleep 2
+            if ($receiver.HasExited) { throw "Private delivery exited" }
         }
         $relay = Start-Process .\Verify.exe -ArgumentList "--relay-$env:RELAY" -PassThru
         if (!$relay.WaitForExit(45000)) { $relay.Kill(); throw "Relay timeout" }
@@ -55,5 +58,6 @@ try {
     python -c "import os,sqlite3; assert sqlite3.connect(os.environ['AGENT_DB']).execute('select count(*) from jobs').fetchone() == (4,)"
     if ($LASTEXITCODE) { throw "Unexpected job count" }
 } finally {
+    if ($receiver -and !$receiver.HasExited) { Stop-Process -Id $receiver.Id }
     if ($server -and !$server.HasExited) { Stop-Process -Id $server.Id }
 }

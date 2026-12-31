@@ -581,7 +581,15 @@ class Assistant : Form {
                                     await app.DownloadImages(app.ready);
                                     if(app.status.Text!="ZIP verified" || !app.download.Enabled) break;
                                     app.choices.SelectedIndex=0;
-                                    if(!app.download.Enabled && app.ready==null) exit=0;
+                                    if(!app.download.Enabled && app.ready==null) {
+                                        app.host.Text="https://localhost:8788";
+                                        app.token.Text=Environment.GetEnvironmentVariable("AGENT_TOKEN");
+                                        await app.Run(false,true);
+                                        if(app.choices.Items.Count!=1 || app.ready==null ||
+                                           app.ready.delivery.project_sha256==null || !app.chat.Text.Contains("استلام خاص")) break;
+                                        await app.DownloadImages(app.ready);
+                                        if(app.status.Text=="ZIP verified") exit=0;
+                                    }
                                 }
                             }
                         }

@@ -54,6 +54,37 @@ def relay(mode, origin):
         raise RuntimeError("CI fixtures only")
     spec = SPECS[origin]
     store = ArtifactStore(agent.DB+".files")
+    if mode == "receive":
+        import tempfile
+        from pathlib import Path
+        import receive_once
+        key, digest, _ = os.environ["FIXTURE"].split(":")
+        if str(uuid.UUID(key)) != key:
+            raise ValueError("Invalid fixture ID")
+        with sqlite3.connect(agent.DB) as db:
+            manifest = db.execute("SELECT manifest FROM projects WHERE id=? AND state='ready'", (key,)).fetchone()[0]
+        if json.loads(manifest)["project_sha256"] != digest:
+            raise ValueError("Project mismatch")
+        db.close()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            agent.DB = str(root / "jobs.sqlite")
+            agent.init()
+            with sqlite3.connect(agent.DB) as db:
+                db.execute("INSERT INTO jobs(id,prompt,result) VALUES(?,?,?)", (key,spec,"private"))
+                db.execute("INSERT INTO projects VALUES(?,'ready',?)", (key,manifest))
+            db.close()
+            (root / key).mkdir()
+            (root / key / "project.zip").write_bytes(store.read(key, digest+".zip"))
+            delivery = receive_once.snapshot(root, key)
+            # Release SQLite statement cycles before Windows removes the temporary DB.
+            import gc
+            gc.collect()
+        with receive_once.create("127.0.0.1", 8788, os.environ["AGENT_CERT"],
+                                 os.environ["AGENT_KEY"], delivery) as server:
+            server.token = os.environ["AGENT_TOKEN"]
+            server.serve_forever()
+        return
     if mode == "export":
         with sqlite3.connect(agent.DB) as db:
             rows = db.execute("SELECT id,manifest FROM projects JOIN jobs USING(id) "

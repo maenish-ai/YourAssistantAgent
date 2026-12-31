@@ -242,7 +242,27 @@ public class RecoveryTest {
                 app.onActivity(a -> a.choices.setSelection(0));
                 inst.waitForIdleSync();
                 Thread.sleep(400);
-                app.onActivity(a -> assertFalse(a.download.isShown()));
+                app.onActivity(a -> {
+                    assertFalse(a.download.isShown());
+                    a.host.setText("https://127.0.0.1:8788");
+                    a.token.setText("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+                    a.sync.performClick();
+                });
+                ready[0]=false;
+                for (int i=0; i<40 && !ready[0]; i++) {
+                    Thread.sleep(500);
+                    app.onActivity(a -> ready[0]=a.download.isShown() && a.result.getText().toString().contains("استلام خاص"));
+                }
+                assertTrue(ready[0]);
+                names[0]="project.zip";
+                app.onActivity(a -> {
+                    assertEquals(1,a.choices.getCount());
+                    a.download.performClick();
+                });
+                byte[] project=saved.poll(20,java.util.concurrent.TimeUnit.SECONDS);
+                assertNotNull(project);
+                assertEquals(80,project[0]);
+                assertEquals(75,project[1]);
             } finally { inst.removeMonitor(picker); }
         }
     }

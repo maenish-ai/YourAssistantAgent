@@ -49,6 +49,8 @@ if ($Mode -eq "setup") {
     foreach ($app in @("openssl.exe","java.exe","ffmpeg.exe","ffprobe.exe")) { Get-Command $app | Select-Object Source }
     & $python -c "import content_filter,scene_check; content_filter.session(); scene_check.session()"
     if ($LASTEXITCODE) { throw "Model self-test failed." }
+    & $python -c "import image_service as media; error = media.preflight(True); raise SystemExit(media.failure_message(error) if error else 0)"
+    if ($LASTEXITCODE) { throw "Media preflight failed." }
     & $python -m unittest test_owner_runtime
 } elseif ($Mode -eq "offline-ad") {
     & $python on_demand.py --offline-ad

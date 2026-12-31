@@ -14,6 +14,9 @@ from test_image_artifacts import png
 
 class OnDemandTests(unittest.TestCase):
     def setUp(self):
+        probe = patch.object(image_service, "preflight", return_value=None)
+        self.probe = probe.start()
+        self.addCleanup(probe.stop)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)

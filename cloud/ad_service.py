@@ -46,6 +46,17 @@ def check_render(run, references):
     verify_samples(references, frames, audio)
 
 
+def runner(tmp):
+    def run(*args):
+        if args[0] == "ffmpeg":
+            args = ("ffmpeg", "-filter_threads", "2", "-threads", "2", *args[1:])
+        return subprocess.run(args, cwd=tmp, check=True, timeout=90,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL,
+                              env={"PATH": os.environ["PATH"], "XDG_CACHE_HOME": tmp}).stdout
+    return run
+
+
 def render(database, key, parent, source, prompt):
     lines = captions(prompt)
     store = ArtifactStore(database+".files")
@@ -55,14 +66,7 @@ def render(database, key, parent, source, prompt):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
 
-        def run(*args):
-            if args[0] == "ffmpeg":
-                args = ("ffmpeg", "-filter_threads", "2", "-threads", "2", *args[1:])
-            return subprocess.run(args, cwd=tmp, check=True, timeout=90,
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL,
-                                  env={"PATH": os.environ["PATH"], "XDG_CACHE_HOME": tmp}).stdout
-
+        run = runner(tmp)
         (root/"arabic.ttf").write_bytes(FONT.read_bytes())
         references = []
         for i, item in enumerate(source["artifacts"]):
@@ -95,3 +99,23 @@ def render(database, key, parent, source, prompt):
         check_render(run, references)
         record = store.save(key, "ad.mp4", (root/"ad.mp4").read_bytes(), "video")
         return dict(screened=content_filter.POLICY, provider="FFmpeg", cost=0, artifacts=[record], video_sha256=record["sha256"])
+
+
+def probe(scene):
+    """Exercise the installed video pipeline with a local frame and no owner text."""
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "arabic.ttf").write_bytes(FONT.read_bytes())
+        (root / "scene.png").write_bytes(scene)
+        (root / "line").write_text("اختبار", encoding="utf-8")
+
+        run = runner(folder)
+        run("ffmpeg", "-v", "error", "-i", "scene.png",
+            "-f", "lavfi", "-i", "anoisesrc=color=pink:d=0.1:r=48000",
+            "-vf", "format=yuv420p,drawtext=fontfile=arabic.ttf:textfile=line:"
+                   "text_shaping=1:expansion=none:fontsize=40:fontcolor=white",
+            "-c:v", "libx264", "-threads", "2", "-c:a", "aac", "probe.mp4")
+        streams = json.loads(run("ffprobe", "-v", "error", "-show_streams",
+                                 "-of", "json", "probe.mp4")).get("streams", [])
+        if [s.get("codec_name") for s in streams] != ["h264", "aac"]:
+            raise ValueError("Missing video or audio")

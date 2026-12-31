@@ -35,3 +35,24 @@ class ExclusiveWorker(unittest.TestCase):
             source = dict(artifacts=records, screened=content_filter.POLICY)
             result = ad_service.render(database,key,key,source,"منارة | شاهد البحر | احجز الآن")
             self.assertEqual(store.read(key,result["artifacts"][0]["name"])[4:8],b"ftyp")
+
+    def test_preflight_uses_real_tools_if_installed(self):
+        import shutil
+        import ad_service
+        import image_service
+        from unittest.mock import patch
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        if not shutil.which("java"):
+            self.skipTest("Java not installed")
+        with patch.object(image_service, "fetch") as fetch:
+            with patch.object(image_service, "decode", side_effect=FileNotFoundError):
+                self.assertEqual(image_service.preflight(False),"decoder_unavailable")
+            with patch.object(ad_service, "FONT", Path("absent-font.ttf")):
+                self.assertIsNone(image_service.preflight(False))
+                self.assertEqual(image_service.preflight(True),"encoder_unavailable")
+            if ad_service.FONT.is_file() and shutil.which("ffprobe") and shutil.which("ffmpeg"):
+                self.assertIsNone(image_service.preflight(True))
+            fetch.assert_not_called()

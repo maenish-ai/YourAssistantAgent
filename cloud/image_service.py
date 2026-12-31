@@ -1,6 +1,7 @@
 """Only public, explicitly approved descriptions. Single worker per egress IP."""
 import hashlib
 import json
+import ad_service
 import content_filter
 import scene_check
 import http.client
@@ -53,6 +54,25 @@ def decode(data):
                            str(Path(__file__).with_name("DecodeImage.java").resolve())],
                           input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           env={"PATH":os.environ["PATH"]}, check=True, timeout=25).stdout
+
+
+def preflight(campaign):
+    """Never spend a free slot to find out that local decoding is broken."""
+    try:
+        from PIL import Image
+        sample = io.BytesIO()
+        Image.new("RGB", (512,512), "teal").save(sample, format="JPEG")
+        frame = decode(sample.getvalue())
+        if not valid_png(frame):
+            return "decoder_unavailable"
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+        return "decoder_unavailable"
+    if campaign:
+        try:
+            ad_service.probe(frame)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return "encoder_unavailable"
+    return None
 
 
 def init_images(db):
@@ -119,6 +139,8 @@ def retry_seconds(header):
 
 
 FAILURES = {
+    "decoder_unavailable": "فشل اختبار قراءة الصور قبل الإرسال. تحقق من JDK وDecodeImage.java وPillow على المحرك.",
+    "encoder_unavailable": "فشل اختبار تركيب الإعلان قبل الإرسال. تحقق من FFmpeg وFFprobe والخط العربي أو اطلب الصور وحدها.",
     "quota_pause": "لم نتمكّن من التحقق من الصور السابقة أثناء انتظار الحصة. لم نرسل طلباً خارجياً.",
     "scene_unavailable": "تعذّر تشغيل فحص المشهد. تحقق من SCENE_MODEL على الخادم.",
     "scene_unknown": "لا يمكن التحقق من موضوع الإعلان. راجع الخطة مجدداً أو اختر صوراً من السجل.",
@@ -205,6 +227,9 @@ def generate(database, key, prompt, campaign=False, *, packaging=False):
                 return None, "unsafe"
         if packaging:
             return finish_delivery(store, key, names, topic)
+        problem = preflight(campaign)
+        if problem:
+            return None, problem
         quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome IN ('http_429','classic_quota_402') LIMIT 1",
                                 (key,)).fetchone()
         slot = index + attempt*3
@@ -290,7 +315,7 @@ def finish_delivery(store, key, names, topic):
 
 def recover_campaign(database, key, visual, reason):
     """Use only a complete matching original set from this owner's local history."""
-    if reason not in {"offline", "quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
+    if reason not in {"offline", "decoder_unavailable", "quota_pause", "http_429", "classic_quota_402", "http_502", "http_503", "http_504", "timeout", "network", "unavailable"}:
         return None
     topic = scene_check.subject(visual)
     if not topic:

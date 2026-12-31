@@ -18,6 +18,9 @@ class ImageDelivery(unittest.TestCase):
     job = "abcdefab-1234-1234-1234-123456789abc"
 
     def setUp(self):
+        probe = patch.object(image_service, "preflight", return_value=None)
+        self.probe = probe.start()
+        self.addCleanup(probe.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         config = patch.multiple(agent, DB=temporary.name+"/jobs.sqlite", TOKEN="owner")
@@ -718,3 +721,21 @@ class ImageDelivery(unittest.TestCase):
             self.assertTrue(agent.process())
             self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")
             self.assertEqual(render.call_count,3)
+
+    def test_local_tool_failure_consumes_no_slot(self):
+        self.probe.return_value = "encoder_unavailable"
+        spec = agent.planner.propose("فيديو إعلاني لمقهى")[1]
+        self.assertEqual(self.call("/campaigns/"+self.job,spec.encode(),consent=True)[0],202)
+        with patch.object(agent.scene_check,"session"), patch.object(image_service,"fetch") as fetch:
+            self.assertTrue(agent.process())
+            self.probe.assert_called_once_with(True)
+            self.assertIn("FFprobe",json.loads(self.call("/jobs/latest")[1])["result"])
+            self.probe.return_value = "decoder_unavailable"
+            self.call("/images/"+"a"*36,b"sea",consent=True)
+            self.assertTrue(agent.process())
+            self.probe.assert_called_with(False)
+            self.assertIn("JDK",json.loads(self.call("/jobs/latest")[1])["result"])
+            fetch.assert_not_called()
+        with sqlite3.connect(agent.DB) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM image_attempts").fetchone()[0],0)
+            self.assertEqual(image_service.blocked_until(db),0)

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import owner_runtime
 from pathlib import Path
@@ -13,6 +14,7 @@ import time
 import uuid
 
 import agent
+import image_service
 import on_demand
 import planner
 from receive_once import tls_server
@@ -87,6 +89,13 @@ class SessionHandler(agent.Handler):
             except ValueError:
                 return self.send_error(400)
             action, spec = plan or ("clarify", "اختر ثلاث صور أو إعلان فيديو أو حاسبة.")
+            if action in ("images", "campaign") and self.server.job is None:
+                with sqlite3.connect(agent.DB) as db:
+                    delay = image_service.blocked_until(db) - time.time()
+                if delay > 0 and delay >= self.server.deadline - time.monotonic():
+                    action = "clarify"
+                    spec = (f"لن يحين دور الصور قبل انتهاء الجلسة. انتظر {math.ceil(delay)} ثانية على الأقل "
+                            "ثم افتح جلسة جديدة. لم نرسل الوصف ويمكنك طلب مشروع محلي الآن.")
             return self.send_payload(dict(prompt=text, result=spec, action=action), 200)
 
         # Authenticate and buffer before taking the admission lock. A duplicate

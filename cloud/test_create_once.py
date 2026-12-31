@@ -173,3 +173,19 @@ class CreationSession(unittest.TestCase):
         self.assertEqual(json.loads(self.call("/jobs/latest")[1])["id"],self.key)
         self.assertEqual(self.call("/jobs/"+self.old)[0],404)
         self.assertEqual(self.call("/images/"+str(uuid.uuid4()),"boat",True)[0],409)
+
+    def test_no_free_slot_before_expiry_keeps_session_available(self):
+        import time
+        path = "/jobs/" + self.key
+        with sqlite3.connect(agent.DB) as db:
+            db.execute("INSERT INTO image_limits VALUES(?,?)",(image_service.CLASSIC.name,time.time()+900))
+        for request in ("صور عن البحر","فيديو إعلاني لمقهى"):
+            plan = json.loads(self.call(path,request)[1])
+            self.assertEqual(plan["action"],"clarify")
+            self.assertIn("جلسة جديدة",plan["result"])
+            self.assertIsNone(self.server.job)
+        self.assertEqual(json.loads(self.call(path,"حاسبة الخصم")[1])["action"],"calculator")
+        with sqlite3.connect(agent.DB) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM image_attempts").fetchone()[0],0)
+            db.execute("UPDATE image_limits SET until=?",(time.time()+60,))
+        self.assertEqual(json.loads(self.call(path,"صور عن البحر")[1])["action"],"images")

@@ -71,17 +71,21 @@ def verify(root, topic, received, video_digest=None):
         if ([s["codec_name"] for s in streams]!=["h264","aac"] or streams[0]["nb_frames"]!="720"
                 or not all(abs(float(s["duration"])-30)<0.05 for s in streams)):
             raise ValueError("Unexpected streams")
-        print("Verified saved Android MP4",actual,[s["duration"] for s in streams],flush=True)
+        print("Verified saved client MP4",actual,[s["duration"] for s in streams],flush=True)
     print("Verified live client ZIP",topic,digest,flush=True)
 
 
 def probe(root, platform):
-    models(root)
+    if platform=="windows-campaign":
+        content_filter.session()
+        scene_check.session()
+    else:
+        models(root)
     agent.DB = str(root/"jobs.sqlite")
     agent.init()
-    campaign = platform=="campaign"
+    campaign = platform in ("campaign","windows-campaign")
     video_digest = None
-    topic = "boat" if platform!="windows" else "lighthouse"
+    topic = "boat" if not platform.startswith("windows") else "lighthouse"
     with create_once.create("127.0.0.1",8790,None,None) as server:
         # The probe can only send the fixed plan for this platform.
         fetch = image_service.fetch
@@ -94,7 +98,7 @@ def probe(root, platform):
         threading.Thread(target=server.serve_forever,daemon=True).start()
         worker.start()
         try:
-            if platform!="windows":
+            if not platform.startswith("windows"):
                 subprocess.run(["adb","reverse","tcp:8790","tcp:8790"],check=True)
                 subprocess.run(["adb","shell","am","force-stop","ai.maenish.cloud"],check=True)
                 # Pass only a public fingerprint to instrumentation. The test token
@@ -112,10 +116,17 @@ def probe(root, platform):
                     video_digest = videos[-1] if videos else ""
                 received = hashes[-1] if hashes and "OK (1 test)" in runner.stdout else ""
             else:
-                proof = root/"proof.txt"
+                proof = root/"saved"
+                proof.mkdir()
                 runner = subprocess.run([str(Path("../windows/Verify.exe").resolve()),"--smoke","--live-images"],
-                    env=dict(os.environ, CI_PAIR=server.pairing, CI_PROOF=str(proof)),timeout=580)
-                received = proof.read_text().strip() if proof.exists() and runner.returncode==0 else ""
+                    env=dict(os.environ, CI_PAIR=server.pairing, CI_PROOF=str(proof),
+                             CI_CAMPAIGN="yes" if campaign else "no"),timeout=580)
+                def saved(name):
+                    path = proof / name
+                    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() and runner.returncode==0 else ""
+                received = saved("images.zip")
+                if campaign:
+                    video_digest = saved("ad.mp4")
             worker.join(5)
             verify(root,topic,received,video_digest)
         finally:
@@ -123,7 +134,7 @@ def probe(root, platform):
 
 
 if __name__=="__main__":
-    if os.getenv("GITHUB_ACTIONS")!="true" or sys.argv[1:] not in (["android"],["windows"],["campaign"]):
+    if os.getenv("GITHUB_ACTIONS")!="true" or sys.argv[1:] not in (["android"],["windows"],["campaign"],["windows-campaign"]):
         raise SystemExit("Opt-in CI only")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         probe(Path(folder).resolve(),sys.argv[1])

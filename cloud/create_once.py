@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import owner_runtime
 from pathlib import Path
 import re
 import sqlite3
@@ -119,20 +120,13 @@ def execute(server):
 
 
 def main():
-    import fcntl
     parser = argparse.ArgumentParser()
     parser.add_argument("--bind", default="127.0.0.1")
     args = parser.parse_args()
-    os.umask(0o077)
-    root = Path.home() / ".local/share/maenish-demand"
-    root.mkdir(parents=True, exist_ok=True)
-    if not sys.stdout.isatty() or root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
-        raise SystemExit("استخدم طرفية تفاعلية ومجلد نتائج خاصاً بالمالك")
-    with (root / "worker.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SystemExit("هناك مهمة قيد التنفيذ")
+    root = owner_runtime.directory()
+    if not sys.stdout.isatty():
+        raise SystemExit("استخدم طرفية تفاعلية خاصة بالمالك")
+    with owner_runtime.exclusive(root):
         agent.DB = str(root / "jobs.sqlite")
         agent.init()
         with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY")) as server:

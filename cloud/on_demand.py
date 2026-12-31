@@ -1,7 +1,8 @@
-"""Single-owner Linux command. No listener, account, or background service."""
+"""Single-owner local command. No listener, account, or background service."""
 import hashlib
 import json
 import os
+import owner_runtime
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -87,18 +88,9 @@ def run(text, confirm=input):
 
 
 def main():
-    import fcntl
-    root = Path.home() / ".local/share/maenish-demand"
-    os.umask(0o077)
-    root.mkdir(parents=True, exist_ok=True)
-    if root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
-        raise SystemExit("يلزم مجلد خاص بالمالك")
+    root = owner_runtime.directory()
     text = input("طلبك: ").strip()
-    with (root / "worker.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SystemExit("هناك مهمة قيد التنفيذ")
+    with owner_runtime.exclusive(root):
         agent.DB = str(root / "jobs.sqlite")
         return run(text)
 

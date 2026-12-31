@@ -432,6 +432,7 @@ class Assistant : Form {
 #if CI_TEST
     DialogResult? simulatedChoice;
     bool? liveApproval;
+    bool liveCampaign;
     static void MeasureClient(string phase, int bytes) {
         using(var process=System.Diagnostics.Process.GetCurrentProcess()) {
             string line=String.Format("ClientMemory Windows phase={0} bytes={1} rssKiB={2} peakWorkingSetKiB={3}",
@@ -467,9 +468,8 @@ class Assistant : Form {
                     throw new IOException();
 #if CI_TEST
                 if(liveApproval==true) {
-                    if(name!="images.zip") throw new IOException();
-                    File.WriteAllText(Environment.GetEnvironmentVariable("CI_PROOF"),job.delivery.archive_sha256);
-                    return;
+                    if(name!="images.zip" && name!="ad.mp4") throw new IOException();
+                    picker.FileName=Path.Combine(Environment.GetEnvironmentVariable("CI_PROOF"),name);
                 }
                 if(Environment.GetCommandLineArgs().Contains("--verify-restart") || Environment.GetCommandLineArgs().Contains("--relay-receive")) {
                     if(Environment.GetCommandLineArgs().Contains("--relay-receive")) {
@@ -482,7 +482,11 @@ class Assistant : Form {
                     return;
                 }
 #endif
-                if(ready!=job || IsDisposed || picker.ShowDialog(this)!=DialogResult.OK) return;
+                if(ready!=job || IsDisposed) return;
+#if CI_TEST
+                if(liveApproval!=true)
+#endif
+                    if(picker.ShowDialog(this)!=DialogResult.OK) return;
                 File.WriteAllBytes(picker.FileName,bytes);
                 status.Text="تم حفظ الملف";
             }
@@ -557,8 +561,10 @@ class Assistant : Form {
                             bool accepted;
 #if CI_TEST
                             if(liveApproval.HasValue) {
-                                if(job.host!="https://127.0.0.1:8790" || reply.action!="images" ||
-                                   reply.result!="Watercolor painting of a white lighthouse with a red roof on a rocky island at sunset, turquoise sea") throw new IOException();
+                                string expected="Watercolor painting of a white lighthouse with a red roof on a rocky island at sunset, turquoise sea";
+                                if(liveCampaign) expected+="\nرحلة إلى المنارة | اكتشف التفاصيل | تواصل معنا اليوم";
+                                if(job.host!="https://127.0.0.1:8790" || reply.action!=(liveCampaign?"campaign":"images") ||
+                                   reply.result!=expected) throw new IOException();
                                 accepted=liveApproval.Value;
                             } else
 #endif
@@ -625,15 +631,25 @@ class Assistant : Form {
                 app.Shown += async delegate {
                     app.host.Text="https://127.0.0.1:8790";
                     app.token.Text=Environment.GetEnvironmentVariable("CI_PAIR");
-                    app.prompt.Text="اعملي 3 صور مختلفة عن منارة";
+                    app.liveCampaign=Environment.GetEnvironmentVariable("CI_CAMPAIGN")=="yes";
+                    app.prompt.Text=app.liveCampaign?"اعملي فيديو إعلاني عربي 30 ثانية لرحلة إلى المنارة":"اعملي 3 صور مختلفة عن منارة";
                     app.liveApproval=false;
                     await app.Run(false);
                     if(app.status.Text=="لم تُنفذ الخطة" && !app.download.Enabled) {
                         app.liveApproval=true;
                         await app.Run(false);
-                        if(app.ready!=null && app.ready.delivery.archive_sha256!=null) {
+                        if(app.ready!=null && app.liveCampaign && app.ready.delivery.video_sha256!=null &&
+                           app.ready.delivery.source_sha256!=null) {
+                            app.simulatedChoice=DialogResult.Yes;
                             await app.DownloadImages(app.ready);
-                            result=0;
+                            if(app.status.Text=="تم حفظ الملف") {
+                                app.simulatedChoice=DialogResult.No;
+                                await app.DownloadImages(app.ready);
+                                if(app.status.Text=="تم حفظ الملف") result=0;
+                            }
+                        } else if(app.ready!=null && !app.liveCampaign && app.ready.delivery.archive_sha256!=null) {
+                            await app.DownloadImages(app.ready);
+                            if(app.status.Text=="تم حفظ الملف") result=0;
                         }
                     }
                     app.Close();

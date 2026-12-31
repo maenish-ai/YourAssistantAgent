@@ -9,7 +9,7 @@ import tempfile
 
 from artifact_store import ArtifactStore
 
-FONT = Path("/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf")
+FONT = Path(os.getenv("MAENISH_FONT", "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf"))
 
 
 def captions(prompt):
@@ -41,7 +41,7 @@ def verify_samples(references, frames, audio):
 def check_render(run, references):
     frames = run("ffmpeg","-v","error","-xerror","-i","ad.mp4","-an","-vf",
                  r"select=eq(n\,120)+eq(n\,360)+eq(n\,600),scale=90:135:flags=area,format=gray",
-                 "-vsync","0","-f","rawvideo","-")
+                 "-fps_mode","passthrough","-f","rawvideo","-")
     audio = run("ffmpeg","-v","error","-xerror","-i","ad.mp4","-vn","-ar","8000","-ac","1","-f","u8","-")
     verify_samples(references, frames, audio)
 
@@ -61,6 +61,7 @@ def render(database, key, parent, source, prompt):
                                   stderr=subprocess.DEVNULL,
                                   env={"PATH": os.environ["PATH"], "XDG_CACHE_HOME": tmp}).stdout
 
+        (root/"arabic.ttf").write_bytes(FONT.read_bytes())
         references = []
         for i, item in enumerate(source["artifacts"]):
             (root/"scene.png").write_bytes(store.read(parent, item["name"]))
@@ -72,7 +73,7 @@ def render(database, key, parent, source, prompt):
                 (root/f"line{j}").write_text(line, encoding="utf-8")
                 color = "efbd7a" if i == j else "ffffff"
                 size = min(48 if i == j else 40, 600 // len(line))
-                graph.append(f"drawtext=fontfile={FONT}:textfile=line{j}:expansion=none:"
+                graph.append(f"drawtext=fontfile=arabic.ttf:textfile=line{j}:expansion=none:"
                              f"text_shaping=1:fontsize={size}:fontcolor=0x{color}:x=(w-text_w)/2:y={792+j*88}")
             graph.extend(["fade=t=in:d=0.5", "fade=t=out:st=9.4:d=0.6", "format=yuv420p"])
             run("ffmpeg", "-loop", "1", "-framerate", "24", "-i", "scene.png", "-vf", ",".join(graph),

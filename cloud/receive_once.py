@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
 import os
+import owner_runtime
 from pathlib import Path
 import secrets
 import sqlite3
@@ -144,9 +145,9 @@ def main():
     parser.add_argument("job")
     parser.add_argument("--bind", default="127.0.0.1")
     args = parser.parse_args()
-    root = Path.home() / ".local/share/maenish-demand"
-    if not sys.stdout.isatty() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
-        raise SystemExit("استخدم طرفية تفاعلية ومجلد نتائج خاصاً بالمالك")
+    root = owner_runtime.directory()
+    if not sys.stdout.isatty():
+        raise SystemExit("استخدم طرفية تفاعلية خاصة بالمالك")
     delivery = snapshot(root, args.job)
     with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY"), delivery) as server:
         print("https://" + args.bind + ":8787", *[p.split("/")[-1] for p in server.files])

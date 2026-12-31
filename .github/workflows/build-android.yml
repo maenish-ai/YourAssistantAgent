@@ -171,6 +171,12 @@ jobs:
           RELAY: receive
           FIXTURE: ${{ needs.android.outputs.fixture }}
         run: ./verify.ps1
+      - name: Verify Windows engine and a public Arabic campaign
+        if: github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[windows-ad]')
+        working-directory: cloud
+        run: |
+          ./windows-engine.ps1 -Mode setup
+          ./windows-engine.ps1 -Mode test-ad
       - name: Verify public lighthouse delivery in the Windows test client
         if: needs.android.outputs.live_verified == 'true' && github.run_attempt == 1
         working-directory: cloud

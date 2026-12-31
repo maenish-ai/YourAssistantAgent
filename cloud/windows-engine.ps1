@@ -2,9 +2,12 @@ param(
     [ValidateSet("setup","create","resume","receive","local","offline-ad","test-ad")]
     [string]$Mode = "create",
     [string]$Address = "127.0.0.1",
-    [string]$Job
+    [string]$Job,
+    [switch]$ShowQR
 )
 $ErrorActionPreference = "Stop"
+$pairOptions = @()
+if ($ShowQR) { $pairOptions += "--qr" }
 Set-Location -LiteralPath $PSScriptRoot
 $root = Join-Path $env:LOCALAPPDATA "MaenishDemand"
 $python = Join-Path $root "runtime\Scripts\python.exe"
@@ -58,14 +61,14 @@ if ($Mode -eq "setup") {
     & $python on_demand.py
 } elseif ($Mode -eq "resume") {
     if (!$Job) { throw "Supply -Job with the pending UUID." }
-    & $python create_once.py --resume $Job --bind $Address
+    & $python create_once.py --resume $Job --bind $Address @pairOptions
 } elseif ($Mode -eq "receive") {
     if (!$Job) { throw "Supply -Job with the UUID of a completed result." }
-    & $python receive_once.py $Job --bind $Address
+    & $python receive_once.py $Job --bind $Address @pairOptions
 } elseif ($Mode -eq "test-ad") {
     if ($env:GITHUB_ACTIONS -ne "true") { throw "CI only" }
     & $python ci_live_images.py windows-campaign
 } else {
-    & $python create_once.py --bind $Address
+    & $python create_once.py --bind $Address @pairOptions
 }
 if ($LASTEXITCODE) { throw "Engine exited with code $LASTEXITCODE" }

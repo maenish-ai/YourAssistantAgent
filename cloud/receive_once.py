@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import owner_runtime
+import pairing_window
 from pathlib import Path
 import secrets
 import sqlite3
@@ -144,6 +145,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("job")
     parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--qr", action="store_true", help="Show the key privately on the desktop for 90 seconds")
     args = parser.parse_args()
     root = owner_runtime.directory()
     if not sys.stdout.isatty():
@@ -152,13 +154,8 @@ def main():
     with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY"), delivery) as server:
         print("https://" + args.bind + ":8787", *[p.split("/")[-1] for p in server.files])
         print("مفتاح خاص لعشر دقائق فقط، لا تشاركه في المحادثة")
-        print(server.pairing)
         print("اضغط تحديث سجل الجهازين ثم احفظ المرفق. للإغلاق المبكر اضغط Ctrl+C")
-        try:
-            while time.monotonic() < server.deadline:
-                server.handle_request()
-        except KeyboardInterrupt:
-            pass
+        pairing_window.serve(server, args.qr)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ jobs:
       - run: |
           python3 -m venv "$RUNNER_TEMP/calc"
           "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: -r cloud/requirements-calculator.txt imageio-ffmpeg==0.6.0
+          "$RUNNER_TEMP/calc/bin/python" -m pip install --only-binary=:all: segno==1.6.6 zxing-cpp==3.2.3 Pillow==13.0.0
           cd cloud
           "$RUNNER_TEMP/calc/bin/python" -m unittest -v
       - uses: actions/setup-node@v6
@@ -176,6 +177,9 @@ jobs:
         working-directory: cloud
         run: |
           ./windows-engine.ps1 -Mode setup
+          $env:MAENISH_QR_SMOKE = '1'
+          & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_pairing_window.PairingDisplay.test_desktop
+          if ($LASTEXITCODE) { throw "QR window failed" }
           & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" ci_model_memory.py
       - name: Verify Windows engine and a public Arabic campaign
         if: github.repository == 'maenish-ai/YourAssistantAgent' && github.run_attempt == 1 && contains(github.event.head_commit.message, '[windows-ad]')

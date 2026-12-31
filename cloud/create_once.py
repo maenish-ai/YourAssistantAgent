@@ -5,6 +5,7 @@ import json
 import math
 import os
 import owner_runtime
+import pairing_window
 from pathlib import Path
 import re
 import sqlite3
@@ -173,6 +174,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--resume", metavar="UUID")
+    parser.add_argument("--qr", action="store_true", help="Show the key privately on the desktop for 90 seconds")
     args = parser.parse_args()
     root = owner_runtime.directory()
     if not sys.stdout.isatty():
@@ -189,13 +191,8 @@ def main():
                     raise SystemExit(str(exc))
             print("https://" + args.bind + ":8787")
             print("مفتاح إنشاء مهمة واحدة واستلامها لعشر دقائق. احتفظ به على جهازيك فقط")
-            print(server.pairing)
-            threading.Thread(target=execute, args=(server,), daemon=True).start()
-            try:
-                while time.monotonic() < server.deadline:
-                    server.handle_request()
-            except KeyboardInterrupt:
-                pass
+            worker = threading.Thread(target=execute, args=(server,), daemon=True)
+            pairing_window.serve(server, args.qr, worker.start)
 
 
 if __name__ == "__main__":

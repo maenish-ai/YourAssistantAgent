@@ -159,3 +159,17 @@ class CreationSession(unittest.TestCase):
             self.assertIn(base64.b64encode(z.read("calculator.wasm")), page)
             self.assertEqual(len(z.read("tests.csv").splitlines()), 5)
             self.assertIn(b"99999,999999999,99998999900001", z.read("tests.csv"))
+
+    def test_owner_resume_is_opt_in_and_scoped(self):
+        with sqlite3.connect(agent.DB) as db:
+            db.execute("INSERT INTO jobs(id,prompt) VALUES(?,?)",(self.key,"boat"))
+            db.execute("INSERT INTO images VALUES(?,'waiting',NULL)",(self.key,))
+        with self.assertRaises(ValueError):
+            create_once.resume(self.server,self.old,lambda _: "نعم")
+        self.assertFalse(create_once.resume(self.server,self.key,lambda _: "لا"))
+        self.assertFalse(self.server.accepted.is_set())
+        self.assertTrue(create_once.resume(self.server,self.key,lambda _: "نعم"))
+        self.assertEqual(self.call("/jobs/latest",token="old-token")[0],401)
+        self.assertEqual(json.loads(self.call("/jobs/latest")[1])["id"],self.key)
+        self.assertEqual(self.call("/jobs/"+self.old)[0],404)
+        self.assertEqual(self.call("/images/"+str(uuid.uuid4()),"boat",True)[0],409)

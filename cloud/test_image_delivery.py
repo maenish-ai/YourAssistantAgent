@@ -654,3 +654,38 @@ class ImageDelivery(unittest.TestCase):
                 self.assertTrue(agent.process())
                 self.assertIn("الدفع",json.loads(self.call("/jobs/latest")[1])["result"])
                 fetch.assert_called_once()
+
+    def test_restart_after_part_commit_and_before_packaging(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        with patch.object(image_service,"fetch",return_value=b"test") as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]), \
+                patch.object(image_service.time,"time",return_value=1000) as clock:
+            for index in range(3):
+                clock.return_value = 1000 + 46*index
+                with sqlite3.connect(agent.DB) as db:
+                    db.execute("UPDATE images SET state='running'")
+                # Simulate process exit before the worker writes the final job state.
+                image_service.generate(agent.DB,self.job,"boat")
+                agent.init()
+                if index < 2:
+                    self.assertFalse(agent.process())
+            with sqlite3.connect(agent.DB) as db:
+                db.execute("INSERT INTO image_limits VALUES(?,?)",(image_service.CLASSIC.name,9000))
+            agent.content_filter.check.reset_mock()
+            self.assertTrue(agent.process())
+            self.assertEqual(agent.content_filter.check.call_count,3)
+            self.assertEqual(fetch.call_count,3)
+            self.assertEqual(self.call("/artifacts/"+self.job+"/images.zip")[0],200)
+
+    def test_uncertain_second_attempt_never_resubmitted(self):
+        self.call("/images/"+self.job,b"boat",consent=True)
+        with patch.object(image_service,"fetch",return_value=b"test") as fetch, \
+                patch.object(image_service,"decode",return_value=png(1)):
+            agent.process()
+            with sqlite3.connect(agent.DB) as db:
+                db.execute("UPDATE images SET state='running'")
+                db.execute("INSERT INTO image_attempts VALUES(?,1,0,'started')",(self.job,))
+            agent.init()
+            self.assertTrue(agent.process())
+            fetch.assert_called_once()
+            self.assertEqual(json.loads(self.call("/jobs/latest")[1])["image_state"],"failed")

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("setup","create","receive","local","test-ad")]
+    [ValidateSet("setup","create","resume","receive","local","test-ad")]
     [string]$Mode = "create",
     [string]$Address = "127.0.0.1",
     [string]$Job
@@ -52,6 +52,9 @@ if ($Mode -eq "setup") {
     & $python -m unittest test_owner_runtime
 } elseif ($Mode -eq "local") {
     & $python on_demand.py
+} elseif ($Mode -eq "resume") {
+    if (!$Job) { throw "Supply -Job with the pending UUID." }
+    & $python create_once.py --resume $Job --bind $Address
 } elseif ($Mode -eq "receive") {
     if (!$Job) { throw "Supply -Job with the UUID of a completed result." }
     & $python receive_once.py $Job --bind $Address

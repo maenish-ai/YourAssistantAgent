@@ -60,7 +60,20 @@ def init_images(db):
     db.execute("CREATE TABLE IF NOT EXISTS image_attempts(id TEXT, slot INTEGER, started REAL, outcome TEXT, PRIMARY KEY(id,slot))")
     db.execute("CREATE TABLE IF NOT EXISTS image_parts(id TEXT, idx INTEGER, name TEXT, PRIMARY KEY(id,idx))")
     db.execute("CREATE TABLE IF NOT EXISTS image_limits(provider TEXT PRIMARY KEY, until REAL)")
-    db.execute("UPDATE images SET state='interrupted' WHERE state='running'")
+    # A decoded attempt and its part commit together, before the worker
+    # commits the job state. Never replay a request with unknown outcome.
+    for key, in db.execute("SELECT id FROM images WHERE state='running'").fetchall():
+        parts = db.execute("SELECT idx,name FROM image_parts WHERE id=? ORDER BY idx", (key,)).fetchall()
+        attempts = db.execute("SELECT slot,outcome FROM image_attempts WHERE id=? ORDER BY rowid", (key,)).fetchall()
+        state = "interrupted"
+        indexes = list(range(len(parts)))
+        if (1 <= len(parts) <= 3 and [idx for idx, _ in parts] == indexes
+                and len({name for _, name in parts}) == len(parts)
+                and attempts and attempts[-1][1] == "decoded"
+                and all(outcome != "started" for _, outcome in attempts)
+                and [slot % 3 for slot, outcome in attempts if outcome == "decoded"] == indexes):
+            state = "packaging" if len(parts) == 3 else "waiting"
+        db.execute("UPDATE images SET state=? WHERE id=? AND state='running'", (state,key))
 
 
 def bundle(store, key, records):
@@ -147,9 +160,9 @@ def distinct_preview(preview, previous):
     return True
 
 
-def generate(database, key, prompt, campaign=False):
+def generate(database, key, prompt, campaign=False, *, packaging=False):
     """One provider request per turn. Only committed waiting states are resumable."""
-    if not ProviderRouter([CLASSIC]).candidates("image"):
+    if not packaging and not ProviderRouter([CLASSIC]).candidates("image"):
         return None, "unavailable"
     try:
         content_filter.session()
@@ -168,12 +181,14 @@ def generate(database, key, prompt, campaign=False):
         names = [r[0] for r in db.execute("SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
         index = len(names)
         attempt = db.execute("SELECT COUNT(*) FROM image_attempts WHERE id=? AND slot%3=?", (key,index)).fetchone()[0]
-        if attempt >= 3 or index >= 3:
+        if (packaging and index != 3) or (not packaging and (attempt >= 3 or index >= 3)):
             return None, "interrupted"
         previews = []
         for name in names:
             try:
                 prior = store.read(key,name)
+                if packaging and not valid_png(prior):
+                    return None, "invalid"
                 preview = content_filter.check(prior)
                 if not distinct_preview(preview, previews):
                     return None, "duplicate"
@@ -188,6 +203,8 @@ def generate(database, key, prompt, campaign=False):
                 return None, "filter_unavailable"
             except content_filter.Rejected:
                 return None, "unsafe"
+        if packaging:
+            return finish_delivery(store, key, names, topic)
         quota_seen = db.execute("SELECT 1 FROM image_attempts WHERE id=? AND outcome IN ('http_429','classic_quota_402') LIMIT 1",
                                 (key,)).fetchone()
         slot = index + attempt*3
@@ -258,6 +275,10 @@ def generate(database, key, prompt, campaign=False):
         return None, outcome
     if len(names)<3:
         return None, "waiting"
+    return finish_delivery(store, key, names, topic)
+
+
+def finish_delivery(store, key, names, topic):
     records = [dict(job_id=key, name=name, sha256=name[:-4], kind="image",
                     bytes=len(store.read(key,name))) for name in names]
     digest = hashlib.sha256(bundle(store,key,records)).hexdigest()

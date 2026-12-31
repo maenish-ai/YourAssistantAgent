@@ -107,6 +107,7 @@ class SessionHandler(agent.Handler):
                     self.server.origin = self.client_address[0]
                     self.server.job = key
                     self.server.accepted.set()
+                    print("معرّف المهمة", key, flush=True)
 
 
 def create(address, port, cert, private_key):
@@ -117,6 +118,28 @@ def create(address, port, cert, private_key):
     server.admission = threading.Lock()
     server.accepted = threading.Event()
     return server
+
+
+def resume(server, key, confirm=input):
+    """Only the local owner can bind a fresh pairing key to a pending job."""
+    if str(uuid.UUID(key)) != key:
+        raise ValueError("Invalid UUID")
+    with sqlite3.connect(agent.DB) as db:
+        row = db.execute("""SELECT prompt,state FROM jobs JOIN images USING(id)
+            WHERE id=? AND result IS NULL AND parent IS NULL
+            AND state IN ('waiting','packaging')""", (key,)).fetchone()
+    if not row:
+        raise ValueError("لا توجد مهمة صور قابلة للاستئناف بهذا المعرّف")
+    prompt, state = row
+    print(json.dumps(prompt, ensure_ascii=False))
+    message = ("إكمال التجهيز محلياً" if state == "packaging" else
+               "إرسال الوصف العام مجدداً إلى Pollinations Classic للصور المتبقية ضمن الحصة المجانية")
+    if confirm(message + " ومشاركة المهمة في جلسة جديدة؟ اكتب نعم للموافقة ").strip() != "نعم":
+        return False
+    server.kind = "campaigns" if "\n" in prompt else "images"
+    server.job = key
+    server.accepted.set()
+    return True
 
 
 def execute(server):
@@ -140,6 +163,7 @@ def execute(server):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--resume", metavar="UUID")
     args = parser.parse_args()
     root = owner_runtime.directory()
     if not sys.stdout.isatty():
@@ -148,6 +172,12 @@ def main():
         agent.DB = str(root / "jobs.sqlite")
         agent.init()
         with create(args.bind, 8787, os.getenv("AGENT_CERT"), os.getenv("AGENT_KEY")) as server:
+            if args.resume:
+                try:
+                    if not resume(server, args.resume):
+                        return
+                except ValueError as exc:
+                    raise SystemExit(str(exc))
             print("https://" + args.bind + ":8787")
             print("مفتاح إنشاء مهمة واحدة واستلامها لعشر دقائق. احتفظ به على جهازيك فقط")
             print(server.pairing)

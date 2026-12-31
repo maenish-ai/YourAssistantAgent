@@ -74,7 +74,7 @@ def process(only_id=None, *, reuse_history=True):
         local_only = blocked and image_service.long_quota_pause(db,now)
         row = db.execute("""SELECT j.id,j.prompt,j.parent FROM jobs j LEFT JOIN images i ON i.id=j.id
                             WHERE j.result IS NULL AND (? IS NULL OR j.id=?) AND (i.state IS NULL OR j.parent IS NOT NULL
-                            OR i.state='interrupted' OR ? OR
+                            OR i.state IN ('interrupted','packaging') OR ? OR
                             (? AND i.state='queued' AND instr(j.prompt,char(10))>0))
                             ORDER BY j.rowid LIMIT 1""", (only_id,only_id,not blocked,local_only)).fetchone()
         if not row:
@@ -106,9 +106,9 @@ def process(only_id=None, *, reuse_history=True):
             manifest = None
             recovery = None
             reason = "interrupted"
-            if image[0] in ("queued","waiting"):
+            if image[0] in ("queued","waiting","packaging"):
                 with sqlite3.connect(DB) as claim:
-                    if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state IN ('queued','waiting')", (row[0],)).rowcount:
+                    if not claim.execute("UPDATE images SET state='running' WHERE id=? AND state=?", (row[0],image[0])).rowcount:
                         return False
                 try:
                     if row[2]:
@@ -117,7 +117,10 @@ def process(only_id=None, *, reuse_history=True):
                     else:
                         reason = "storage"
                         visual, separator, lines = row[1].partition("\n")
-                        if local_only:
+                        if image[0] == "packaging":
+                            local_only = False
+                            delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator),packaging=True)
+                        elif local_only:
                             delivery, reason = None, "quota_pause"
                         else:
                             delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator))

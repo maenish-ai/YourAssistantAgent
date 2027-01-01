@@ -149,13 +149,19 @@ def process(only_id=None, *, reuse_history=True):
                             elif separator:
                                 reason = "images_only"
                                 designs = None
-                                if lines.startswith(planner.COMBINED):
+                                combined = lines.startswith(planner.COMBINED)
+                                if combined:
                                     lines = lines.removeprefix(planner.COMBINED)
                                     reason = "combined_failed"
-                                    designs = posters.render(ArtifactStore(DB+".files"),row[0],delivery,
-                                                             ad_service.captions(lines),image_service.bundle)
-                                    manifest = json.dumps(designs)
-                                    reason = "designs_only"
+                                    # The video uses the verified originals, independent of poster layout.
+                                    try:
+                                        designs = posters.render(ArtifactStore(DB+".files"),row[0],delivery,
+                                                                 ad_service.captions(lines),image_service.bundle)
+                                    except (ValueError, OSError, subprocess.SubprocessError):
+                                        designs = None
+                                    if designs:
+                                        manifest = json.dumps(designs)
+                                        reason = "designs_only"
                                 video = ad_service.render(DB,row[0],row[0],delivery,lines)
                                 video["scene_subject"] = scene_check.subject(visual)
                                 video["source_sha256"] = delivery["archive_sha256"]
@@ -165,7 +171,9 @@ def process(only_id=None, *, reuse_history=True):
                                 if recovery:
                                     video["recovery"] = recovery
                                 manifest = json.dumps(video)
-                                reason = "combined_ready" if designs else "campaign_ready"
+                                reason = "campaign_ready"
+                                if combined:
+                                    reason = "combined_ready" if designs else "video_originals"
                 except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
                     pass
             elif image[0] == "running":
@@ -182,6 +190,8 @@ def process(only_id=None, *, reuse_history=True):
                 result = "جهزنا ثلاثة تصاميم إعلانية بالنص العربي داخل ملف ZIP."
             if reason == "combined_failed":
                 result = "تعذر تجهيز التصاميم والفيديو. المتاح الصور الأصلية فقط."
+            if reason == "video_originals":
+                result = "جهزنا فيديو MP4 مدته ٣٠ ثانية. تعذر تنسيق التصاميم، فملف ZIP يحتوي الصور الأصلية دون نص."
             if reason == "designs_only":
                 result = "جهزنا التصاميم الثلاثة ZIP وتعذر تركيب الفيديو."
             if reason == "combined_ready":

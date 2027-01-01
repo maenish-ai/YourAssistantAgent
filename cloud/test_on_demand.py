@@ -76,6 +76,43 @@ class OnDemandTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"test video")
         self.assertEqual(path.with_name("images.zip").read_bytes(), source)
 
+    def test_partial_combined_delivery(self):
+        text = "صور إعلانية وفيديو لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
+        store = agent.ArtifactStore(agent.DB + ".files")
+        originals = [png(i) for i in range(3)]
+        designs = [png(i) for i in range(3,6)]
+        for index,(posters_ok, video_ok) in enumerate(((False,True),(True,False),(False,False),(True,True))):
+            with self.subTest(posters=posters_ok,video=video_ok):
+                def render(database,key,parent,source,lines):
+                    if not video_ok:
+                        raise OSError("video encoder")
+                    self.assertEqual([store.read(key,r["name"]) for r in source["artifacts"]],originals)
+                    clip = store.save(key,"ad.mp4",b"test video","video")
+                    return dict(artifacts=[clip], video_sha256=clip["sha256"])
+
+                with patch.object(image_service.content_filter,"session"), \
+                        patch.object(image_service.content_filter,"check",side_effect=lambda b: hashlib.sha256(b).digest()*96), \
+                        patch.object(agent.scene_check,"session"),patch.object(agent.scene_check,"check"), \
+                        patch.object(image_service,"fetch",side_effect=originals) as fetch, \
+                        patch.object(image_service,"decode",side_effect=lambda b:b), \
+                        patch.object(image_service.time,"time",return_value=1000+index*200) as clock, \
+                        patch.object(on_demand.time,"sleep",side_effect=lambda n:setattr(clock,"return_value",clock.return_value+n)), \
+                        patch.object(agent.posters,"compose",side_effect=designs if posters_ok else [designs[0],ValueError("clipped")]), \
+                        patch.object(agent.ad_service,"render",side_effect=render) as encoder:
+                    self.assertEqual(on_demand.run(text,lambda _: "نعم"),0 if posters_ok and video_ok else 2)
+                    self.assertEqual(fetch.call_count,3)
+                    encoder.assert_called_once()
+                with transaction(agent.DB) as db:
+                    key,result=db.execute("SELECT id,result FROM jobs ORDER BY rowid DESC LIMIT 1").fetchone()
+                folder=self.root/key
+                with zipfile.ZipFile(folder/"images.zip") as archive:
+                    self.assertEqual([archive.read(n) for n in archive.namelist()], designs if posters_ok else originals)
+                self.assertEqual((folder/"ad.mp4").exists(),video_ok)
+                if not posters_ok:
+                    self.assertIn("الأصلية",result)
+                if not video_ok:
+                    self.assertIn("تعذر",result)
+
     def test_calculator_is_local(self):
         try:
             import wasmtime

@@ -92,7 +92,11 @@ def run(text, confirm=input, *, offline=False):
                 export(key, manifest)
                 if poster_lines and not manifest.get("poster"):
                     return 2
-                return 2 if action == "campaign" and "video_sha256" not in manifest else 0
+                if action == "campaign":
+                    combined = spec.splitlines()[1].startswith(planner.COMBINED)
+                    if "video_sha256" not in manifest or (combined and not manifest.get("designs")):
+                        return 2
+                return 0
             stats = image_service.progress(db, key)
         delay = stats["retry_after"]
         print(f"{stats['completed']}/3 • الانتظار بالثواني {delay}", flush=True)

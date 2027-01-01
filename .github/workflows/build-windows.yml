@@ -17,7 +17,7 @@ jobs:
         working-directory: windows
         run: |
           $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $compiler /codepage:65001 /target:winexe /out:Assistant.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll Assistant.cs
+          & $compiler /codepage:65001 /target:winexe /out:Assistant.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll /reference:System.IO.Compression.dll /resource:../cloud/app/src/main/assets/index.html,index.html /resource:../cloud/app/src/main/assets/tests.csv,tests.csv /resource:../cloud/app/src/main/assets/calculator.wat,calculator.wat Assistant.cs
           if ($LASTEXITCODE) { throw "Compilation failed" }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup.iss
           if ($LASTEXITCODE) { throw "Packaging failed" }
@@ -35,7 +35,7 @@ jobs:
         run: ./verify.ps1
       - uses: actions/upload-artifact@v7
         with:
-          name: Cloud-0.2.0-preview.11-Windows
+          name: Cloud-0.2.0-preview.12-Windows
           path: windows/out/
   cleanup_runs:
     needs: windows

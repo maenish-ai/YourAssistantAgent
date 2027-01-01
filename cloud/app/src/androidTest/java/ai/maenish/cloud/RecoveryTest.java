@@ -5,6 +5,21 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class RecoveryTest {
+    @Test public void localInvoice() throws Exception {
+        android.content.res.AssetManager assets=androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation().getTargetContext().getAssets();
+        byte[] bytes=MainActivity.invoiceZip(assets,"متجر الورد");
+        try(java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+            assertEquals("index.html",zip.getNextEntry().getName());
+            String page=new String(Attachment.read(zip,-1),java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(page.contains("<h1>متجر الورد</h1>") && page.contains("WebAssembly.instantiate"));
+            assertEquals("calculator.wat",zip.getNextEntry().getName());
+            assertEquals("tests.csv",zip.getNextEntry().getName());
+            assertNull(zip.getNextEntry());
+        }
+        try { MainActivity.invoiceZip(assets,"<script>"); fail(); } catch(java.io.IOException expected) {}
+    }
+
     @Test public void publicProbe() throws Exception {
         for (boolean github : new boolean[]{false,true}) {
             String source=github ? "GitHub" : "Wikipedia";

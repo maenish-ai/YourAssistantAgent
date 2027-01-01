@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     byte[] pendingArchive;
     private String pendingDigest;
     private String csv;
-    Button direct, projects, search, follow, send, retry, demo, sync;
+    Button direct, projects, search, follow, send, retry, demo, sync, invoice;
     private LinearLayout panel;
     private Store store;
     private final ExecutorService work = Executors.newSingleThreadExecutor();
@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         setContentView(scroll);
         add(new TextView(this), "مساعدي السحابي", 27, 0xff103f43, 0);
-        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد: اقتران مؤقت بالشبكة الخاصة", 14, 0xff306468, 0);
+        add(new TextView(this), BuildConfig.VERSION_NAME + "  •  جديد • إنشاء مشروع فواتير دون خادم", 14, 0xff306468, 0);
         host = field("عنوان خادمك الخاص  https://");
         host.setTextDirection(View.TEXT_DIRECTION_LTR);
         token = field("مفتاح الاتصال أو رمز الاقتران");
@@ -88,6 +88,27 @@ public class MainActivity extends Activity {
             confirmation=new android.app.AlertDialog.Builder(this).setTitle("إرسال إلى Pollinations Classic؟")
                 .setMessage("سؤال عام فقط. تجنّب البيانات الخاصة. الحصة المشتركة ٣٠ رداً يومياً.\n\n"+q)
                 .setNegativeButton("إلغاء",null).setPositiveButton("إرسال",(d,i)->askPublic(q)).show();
+        });
+        invoice = add(new Button(this), "مشروع فواتير ZIP بدون خادم", 16, -1, 0xff00685c);
+        invoice.setOnClickListener(v -> {
+            String shop=prompt.getText().toString().trim();
+            if (!shop.matches("[ء-غف-ي0-9 ]{1,40}")) {
+                status.setText("اكتب اسم المتجر فقط بالعربية حتى ٤٠ حرفاً، مثل متجر الورد");
+                return;
+            }
+            try {
+                byte[] bytes=invoiceZip(getAssets(),shop);
+                byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+                pendingDigest=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,hash));
+                pendingArchive=bytes;
+                status.setText("اختر مكان الحفظ ثم فك الضغط وافتح index.html");
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                    .putExtra(Intent.EXTRA_TITLE,"invoice.zip"),19);
+            } catch (Exception e) {
+                pendingArchive=null; pendingDigest=null;
+                status.setText("تعذر تجهيز الفواتير أو فتح منتقي الملفات");
+            }
         });
         send = add(new Button(this), "إرسال ذكي", 17, -1, 0xff00685c);
         calculate = add(new Button(this), "إنشاء مشروع حاسبة", 16, -1, 0xff00685c);
@@ -168,6 +189,21 @@ public class MainActivity extends Activity {
         send.setOnClickListener(v -> submit(false, false));
         retry.setOnClickListener(v -> restore());
         restore();
+    }
+    static byte[] invoiceZip(android.content.res.AssetManager assets,String shop) throws IOException {
+        if (shop.trim().isEmpty() || !shop.matches("[ء-غف-ي0-9 ]{1,40}")) throw new IOException();
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(bytes)) {
+            for (String name:new String[]{"index.html","calculator.wat","tests.csv"}) {
+                try (InputStream stream=assets.open(name)) {
+                    String source=new String(Attachment.read(stream,-1),UTF_8);
+                    zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                    zip.write(source.replace("اسم المنشأة",shop).getBytes(UTF_8));
+                    zip.closeEntry();
+                }
+            }
+        }
+        return bytes.toByteArray();
     }
     private String snapshot;
     private void chooseFile(String text, String mime, String name) {
@@ -531,6 +567,7 @@ public class MainActivity extends Activity {
         if (active) { clearTable(); setFollow(false); }
         sync.setEnabled(!active);
         demo.setEnabled(!active);
+        invoice.setEnabled(!active);
         send.setEnabled(!active);
         retry.setVisibility(active ? View.GONE : View.VISIBLE);
         host.setEnabled(!active);

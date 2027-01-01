@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $compiler /define:CI_TEST /codepage:65001 /target:winexe /out:Verify.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll Assistant.cs
+& $compiler /define:CI_TEST /codepage:65001 /target:winexe /out:Verify.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll /reference:System.IO.Compression.dll /resource:../cloud/app/src/main/assets/index.html,index.html /resource:../cloud/app/src/main/assets/tests.csv,tests.csv /resource:../cloud/app/src/main/assets/calculator.wat,calculator.wat Assistant.cs
 if ($LASTEXITCODE) { throw "Test compilation failed" }
 if (!$env:RELAY) {
 $probe = Start-Process .\Verify.exe -ArgumentList '--public-probe' -PassThru

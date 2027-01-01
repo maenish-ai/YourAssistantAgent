@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -10,7 +11,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
-[assembly:System.Reflection.AssemblyVersion("0.2.0.11")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.12")]
 
 class Delivery { public string source_sha256 { get; set; } public string project_sha256 { get; set; } public string video_sha256 { get; set; } public string archive_sha256 { get; set; } }
 class Job {
@@ -42,7 +43,7 @@ class WikiPage {
 }
 class WikiResults { public WikiPage[] items { get; set; } public WikiPage[] pages { get; set; } }
 class Assistant : Form {
-    const string VersionLabel = "0.2.0-preview.11";
+    const string VersionLabel = "0.2.0-preview.12";
     readonly TextBox host = new TextBox(), token = new TextBox(), prompt = new TextBox();
     readonly RichTextBox chat = new RichTextBox();
     readonly ComboBox choices = new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList, Enabled=false};
@@ -157,6 +158,39 @@ class Assistant : Form {
     readonly JavaScriptSerializer json = new JavaScriptSerializer();
     readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MaenishCloud","job.dat");
 
+    static byte[] InvoiceZip(string shop) {
+        if(String.IsNullOrWhiteSpace(shop) || !Regex.IsMatch(shop,@"\A[ء-غف-ي0-9 ]{1,40}\z")) throw new ArgumentException();
+        using(var output=new MemoryStream()) {
+            using(var zip=new ZipArchive(output,ZipArchiveMode.Create,true)) {
+                foreach(string name in new[]{"index.html","calculator.wat","tests.csv"}) {
+                    using(var source=typeof(Assistant).Assembly.GetManifestResourceStream(name))
+                    using(var reader=new StreamReader(source,Encoding.UTF8))
+                    using(var writer=new StreamWriter(zip.CreateEntry(name).Open(),new UTF8Encoding(false)))
+                        writer.Write(reader.ReadToEnd().Replace("اسم المنشأة",shop));
+                }
+            }
+            return output.ToArray();
+        }
+    }
+
+    void SaveInvoice() {
+        string shop=prompt.Text.Trim();
+        if(!Regex.IsMatch(shop,@"\A[ء-غف-ي0-9 ]{1,40}\z")) {
+            status.Text="اكتب اسم المتجر فقط بالعربية حتى ٤٠ حرفاً، مثل متجر الورد";
+            return;
+        }
+        try {
+            using(var picker=new SaveFileDialog {FileName="invoice.zip",Filter="ZIP (*.zip)|*.zip",DefaultExt="zip"}) {
+                if(picker.ShowDialog(this)!=DialogResult.OK) return;
+                byte[] bytes=InvoiceZip(shop);
+                using(var sha=SHA256.Create()) {
+                    string digest=BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
+                    status.Text=SaveVerified(picker.FileName,bytes,digest)+" • فك الضغط وافتح index.html";
+                }
+            }
+        } catch(Exception) { status.Text="تعذر إنشاء الفواتير أو التحقق من الحفظ"; }
+    }
+
     Assistant() {
         Text = "مساعدي السحابي • " + VersionLabel;
         ClientSize = new Size(640,750);
@@ -213,9 +247,14 @@ class Assistant : Form {
         download.Enabled=false;
         download.Click += async delegate { await DownloadImages(ready); };
         token.TextChanged += delegate { makeAd.Visible=false; demo.Visible=true; download.Enabled=false; };
-        var files=new TableLayoutPanel {RowCount=1,ColumnCount=2,Margin=System.Windows.Forms.Padding.Empty};
-        files.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        files.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        var files=new TableLayoutPanel {RowCount=1,ColumnCount=3,Margin=System.Windows.Forms.Padding.Empty};
+        files.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
+        files.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,33));
+        files.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,37));
+        var invoice=new Button { Text="فواتير ZIP دون خادم", Dock=DockStyle.Fill };
+        invoice.Click += delegate { SaveInvoice(); };
+        send.EnabledChanged += delegate { invoice.Enabled=send.Enabled; };
+        files.Controls.Add(invoice,2,0);
         files.Controls.Add(export,0,0);
         files.Controls.Add(calculate,1,0);
         export.Dock=calculate.Dock=DockStyle.Fill;
@@ -260,7 +299,7 @@ class Assistant : Form {
         search.Text="بحث ويكيبيديا";
         search.Click += async delegate { await SearchPublic(false); };
         chat.BackColor=Color.White;
-        chat.Text="أهلاً بك. جرّب قائمة محلية بدون خادم أو اتصل بمساعدك الخاص.";
+        chat.Text="جديد • اكتب اسم المتجر واضغط «فواتير ZIP دون خادم» لإنشاء مشروع محلي.";
         prompt.Multiline=true;
         export.Text="حفظ TXT أو CSV";
         export.Click += delegate {
@@ -799,6 +838,13 @@ class Assistant : Form {
             }
 #endif
             if(args.Contains("--smoke")) {
+                using(var sample=new MemoryStream(InvoiceZip("متجر الورد")))
+                using(var zip=new ZipArchive(sample,ZipArchiveMode.Read))
+                using(var reader=new StreamReader(zip.GetEntry("index.html").Open(),Encoding.UTF8)) {
+                    string page=reader.ReadToEnd();
+                    if(zip.Entries.Count!=3 || !page.Contains("<h1>متجر الورد</h1>") || !page.Contains("WebAssembly.instantiate")) return 32;
+                }
+                try { InvoiceZip("<script>"); return 33; } catch(ArgumentException) {}
                 foreach(int length in new[]{-2,-1,0,1,2,3,4}) {
                     bool valid=length==-1 || length==2;
                     try {

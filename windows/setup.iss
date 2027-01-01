@@ -1,11 +1,11 @@
 [Setup]
 AppId=MaenishCloudAssistant
 AppName=Maenish Cloud Assistant
-AppVersion=0.2.0-preview.11
+AppVersion=0.2.0-preview.12
 DefaultDirName={localappdata}\Programs\MaenishCloud
 PrivilegesRequired=lowest
 OutputDir=out
-OutputBaseFilename=Maenish-0.2.0-preview.11-Setup
+OutputBaseFilename=Maenish-0.2.0-preview.12-Setup
 UninstallDisplayIcon={app}\Assistant.exe
 [Files]
 Source: "Assistant.exe"; DestDir: "{app}"; Flags: ignoreversion

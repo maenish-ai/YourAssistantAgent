@@ -1,0 +1,1 @@
+(module (func (export "calculate") (param $x f64) (param $y f64) (result f64) (f64.mul (local.get $x) (local.get $y))))

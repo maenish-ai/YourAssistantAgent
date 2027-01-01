@@ -35,6 +35,41 @@ class OwnerSession(unittest.TestCase):
             with self.assertRaises(ValueError):
                 owner_session.create(address,0)
 
+    def test_shutdown_drains_active_step_before_unlock(self):
+        create = owner_session.create
+        started = threading.Event()
+        release = threading.Event()
+        finished = threading.Event()
+        def step():
+            started.set()
+            release.wait(5)
+            finished.set()
+            return True
+
+        def serve(server, qr, start):
+            start()
+            started.wait(5)
+
+        with patch.object(agent, "process", side_effect=step) as process, \
+                patch.object(owner_session.pairing_window, "serve", side_effect=serve):
+            runner = threading.Thread(target=owner_session.run,
+                args=(self.root, "127.0.0.1", False, lambda _: "نعم"))
+            with patch.object(owner_session, "create", side_effect=lambda address: create(address, 0)):
+                runner.start()
+                try:
+                    self.assertTrue(started.wait(5))
+                    runner.join(0.2)
+                    self.assertTrue(runner.is_alive())
+                    with self.assertRaises(SystemExit):
+                        with owner_session.owner_runtime.exclusive(self.root):
+                            self.fail("worker lock released during save")
+                finally:
+                    release.set()
+                    runner.join(5)
+            self.assertTrue(finished.is_set())
+            self.assertFalse(runner.is_alive())
+            process.assert_called_once_with()
+
     def open_session(self):
         agent.init()
         server = owner_session.create("127.0.0.1",0)

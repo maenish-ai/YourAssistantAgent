@@ -27,6 +27,7 @@ class OwnerHandler(agent.Handler):
 
 def create(address, port=8787):
     server = tls_server(address, port, None, None, OwnerHandler)
+    server.daemon_threads = False  # Drain accepted handlers under the worker lock.
     server.deadline = time.monotonic() + 3600
     return server
 
@@ -46,15 +47,21 @@ def run(root, address, qr, confirm=input):
     with owner_runtime.exclusive(root):
         agent.DB = str(root / "jobs.sqlite")
         agent.init()
-        with create(address) as server:
-            print("https://" + address + ":8787")
-            print("استخدم نفس مفتاح المالك على الجهازين فقط. للإغلاق المبكر اضغط Ctrl+C")
-            worker = threading.Thread(target=work, args=(server,), daemon=True)
-            try:
-                pairing_window.serve(server, qr, worker.start)
-            finally:
-                server.deadline = 0
-                agent.wake.set()
+        worker = None
+        try:
+            with create(address) as server:
+                try:
+                    worker = threading.Thread(target=work, args=(server,))
+                    print("https://" + address + ":8787")
+                    print("استخدم نفس مفتاح المالك على الجهازين فقط. للإغلاق المبكر اضغط Ctrl+C")
+                    pairing_window.serve(server, qr, worker.start)
+                finally:
+                    server.deadline = 0
+                    agent.wake.set()
+        finally:
+            if worker and worker.is_alive():
+                print("أغلقنا الاتصال. انتظر حتى تنتهي الخطوة الجارية قبل إغلاق الطرفية.")
+                worker.join()
 
 
 if __name__ == "__main__":

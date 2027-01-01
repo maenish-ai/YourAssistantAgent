@@ -33,7 +33,9 @@ def recover_output(database, key, manifest, field):
     if field in ("project_sha256", "video_sha256"):
         extension = ".zip" if field == "project_sha256" else ".mp4"
         return store.read(key, manifest[field] + extension)
-    if field == "source_sha256":
+    if field == "source_sha256" and "designs" in manifest:
+        records = manifest["designs"]
+    elif field == "source_sha256":
         with transaction(database.as_uri() + "?mode=ro", uri=True) as db:
             parts = db.execute("SELECT idx,name FROM image_parts WHERE id=? ORDER BY idx", (key,)).fetchall()
         if [idx for idx, _ in parts] != [0, 1, 2]:

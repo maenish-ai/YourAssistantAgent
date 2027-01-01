@@ -148,13 +148,24 @@ def process(only_id=None, *, reuse_history=True):
                                 reason = "posters_ready"
                             elif separator:
                                 reason = "images_only"
+                                designs = None
+                                if lines.startswith(planner.COMBINED):
+                                    lines = lines.removeprefix(planner.COMBINED)
+                                    reason = "combined_failed"
+                                    designs = posters.render(ArtifactStore(DB+".files"),row[0],delivery,
+                                                             ad_service.captions(lines),image_service.bundle)
+                                    manifest = json.dumps(designs)
+                                    reason = "designs_only"
                                 video = ad_service.render(DB,row[0],row[0],delivery,lines)
                                 video["scene_subject"] = scene_check.subject(visual)
                                 video["source_sha256"] = delivery["archive_sha256"]
+                                if designs:
+                                    video.update(designs=designs["artifacts"], original_sha256=delivery["archive_sha256"],
+                                                 source_sha256=designs["archive_sha256"])
                                 if recovery:
                                     video["recovery"] = recovery
                                 manifest = json.dumps(video)
-                                reason = "campaign_ready"
+                                reason = "combined_ready" if designs else "campaign_ready"
                 except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError):
                     pass
             elif image[0] == "running":
@@ -169,6 +180,12 @@ def process(only_id=None, *, reuse_history=True):
                 result = "اكتملت الصور وتعذّر وضع النص العربي. المرفق يحوي الصور الأصلية فقط."
             if reason == "posters_ready":
                 result = "جهزنا ثلاثة تصاميم إعلانية بالنص العربي داخل ملف ZIP."
+            if reason == "combined_failed":
+                result = "تعذر تجهيز التصاميم والفيديو. المتاح الصور الأصلية فقط."
+            if reason == "designs_only":
+                result = "جهزنا التصاميم الثلاثة ZIP وتعذر تركيب الفيديو."
+            if reason == "combined_ready":
+                result = "جاهز للحفظ • ثلاثة تصاميم عربية ZIP وفيديو إعلاني MP4 مدته ٣٠ ثانية."
             if reason == "campaign_ready":
                 result = "إعلانك جاهز • ٣٠ ثانية من ثلاث صور مع نص عربي ومؤثر صوتي."
             if recovery and manifest:
@@ -267,9 +284,12 @@ class Handler(BaseHTTPRequestHandler):
                         # Only automatic campaigns retain screened originals under this job.
                         if not manifest.get("scene_subject") or manifest.get("screened") != content_filter.POLICY:
                             return self.send_error(404)
-                        with transaction(DB) as db:
-                            records = [{"name": row[0]} for row in db.execute(
-                                "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (download[1],))]
+                        if "designs" in manifest:
+                            records = manifest["designs"]
+                        else:
+                            with transaction(DB) as db:
+                                records = [{"name": row[0]} for row in db.execute(
+                                    "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (download[1],))]
                         if len(records) != 3 or len({r["name"] for r in records}) != 3 or any(
                                 not re.fullmatch(r"[a-f0-9]{64}[.]png", r["name"]) for r in records):
                             return self.send_error(404)
@@ -340,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not visual.strip() or not visual.isprintable() or len(raw)>1200 or visual in {".",".."}:
                         return self.send_error(400)
                     try:
-                        planner.campaign_lines(visual, lines)
+                        planner.campaign_lines(visual, lines.removeprefix(planner.COMBINED))
                     except ValueError:
                         return self.send_error(400)
                 elif images and (len(raw)>1200 or prompt in {".",".."} or not prompt.isprintable()):

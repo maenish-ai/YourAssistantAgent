@@ -446,6 +446,49 @@ class ImageDelivery(unittest.TestCase):
         self.assertFalse(agent.scene_check.matches("boat",scores))
         self.assertFalse(agent.scene_check.matches("boat",[30]))
 
+    def test_combined_campaign_private_copy_and_two_downloads(self):
+        text="اعملي ٣ صور إعلانية وفيديو لرحلة شاطئية | رحلات الموج | أمسية على البحر | احجز مقعدك"
+        plan=json.loads(self.call("/jobs/"+self.job,text.encode(),plan=True)[1])
+        self.assertEqual(plan["action"],"campaign")
+        visual,copy=plan["result"].splitlines()
+        self.assertEqual(visual,agent.scene_check.TEMPLATES["رحلة شاطئية"][1])
+        self.assertTrue(copy.startswith(agent.planner.COMBINED))
+        self.assertEqual(agent.planner.propose(text.split("|")[0])[0],"clarify")
+        route="/campaigns/"+self.job
+        spec=plan["result"].encode()
+        self.assertEqual(self.call(route,spec)[0],403)
+        self.assertEqual(self.call(route,spec+b" | bad",consent=True)[0],400)
+        self.assertEqual(self.call(route,spec,consent=True)[0],202)
+        store=ArtifactStore(agent.DB+".files")
+        clip=store.save(self.job,"ad.mp4",b"test clip","video")
+        video=dict(provider="FFmpeg",screened=agent.content_filter.POLICY,video_sha256=clip["sha256"],artifacts=[clip])
+        with patch.object(agent.scene_check,"session"),patch.object(agent.scene_check,"check"), \
+                patch.object(image_service,"fetch",return_value=b"x") as fetch, \
+                patch.object(image_service,"decode",side_effect=[png(1),png(2),png(3)]), \
+                patch.object(image_service.time,"time",return_value=1000) as clock, \
+                patch.object(agent.posters,"compose",side_effect=[png(4),png(5),png(6)]) as compose, \
+                patch.object(agent.ad_service,"render",return_value=video) as render:
+            for clock.return_value in (1000,1046,1092):
+                self.assertTrue(agent.process())
+            self.assertEqual([c.args[0] for c in fetch.call_args_list],[visual]*3)
+            self.assertEqual(render.call_args.args[-1],copy.removeprefix(agent.planner.COMBINED))
+            self.assertEqual([c.args[0] for c in compose.call_args_list],[png(1),png(2),png(3)])
+        agent.init()
+        base="/artifacts/"+self.job+"/"
+        for name in ("images.zip","ad.mp4"):
+            self.assertEqual(self.call(base+name,owner=False)[0],401)
+        self.assertEqual(self.call(base+"ad.mp4"),(200,b"test clip"))
+        code,data=self.call(base+"images.zip")
+        self.assertEqual(code,200)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),video["source_sha256"])
+        self.assertNotEqual(video["source_sha256"],video["original_sha256"])
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            self.assertEqual([archive.read(n) for n in archive.namelist()],[png(4),png(5),png(6)])
+        import receive_once
+        _,files=receive_once.snapshot(Path(agent.DB).parent,self.job,recover=True)
+        self.assertEqual(files[base+"images.zip"],data)
+        self.assertEqual(files[base+"ad.mp4"],b"test clip")
+
     def test_campaign_zip_after_restart(self):
         self.call("/campaigns/"+self.job,agent.planner.propose("فيديو إعلاني لمقهى")[1].encode(),consent=True)
         with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check"), \

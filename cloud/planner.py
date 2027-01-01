@@ -6,6 +6,9 @@ import posters
 from ad_service import captions
 from scene_check import TEMPLATES, IMAGE_PLANS
 
+COMBINED = "[تصاميم وفيديو] "
+
+
 def campaign_lines(visual, text):
     lines = captions(text)
     # Only reviewed public prompts may be sent. Preserve the topic check for named templates.
@@ -72,6 +75,15 @@ def propose(text):
         return "clarify", "ما اسم الحاسبة وكيف أحسب النتيجة؟ مثال «حاسبة الربح تساوي سعر البيع ناقص سعر الشراء». استخدم من مدخلين إلى ستة بأسماء مختلفة وعمليات من زائد وناقص وضرب وتقسيم."
     if re.match(r"^(?:صورة|صورتين|صورتان|(?:[0-9٠-٩]+|أربع|خمس|ست|سبع|ثمان|تسع|عشر) صور)(?: |$)", request) and not re.match(r"^[3٣] صور(?: |$)", request):
         return "clarify", "المتاح ثلاث صور معاً. إذا ناسبك العدد اكتب ثلاث صور عن البحر أو ثلاث صور إعلانية لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
+    combined = re.fullmatch(r"(?:(?:3|٣|ثلاث|ثلاثة) )?صور (?:إعلانية|اعلانية) و ?فيديو(?: (?:إعلاني|اعلاني))?(?: عربي)?(?: (?:30|٣٠) ثانية)? (?:عن |لـ? ?)(.+)", request)
+    if combined:
+        subject, _, text = combined[1].partition("|")
+        try:
+            visual = TEMPLATES[subject.strip()][1]
+            lines = campaign_lines(visual, text)
+        except (KeyError, ValueError):
+            return "clarify", "اختر مشهد فيديو مدعوماً وثلاث عبارات. مثال صور إعلانية وفيديو لمقهى | بن الصباح | قهوة طازجة | زرنا اليوم"
+        return "campaign", visual + "\n" + COMBINED + " | ".join(lines)
     poster = re.fullmatch(r"(?:(?:3|٣|ثلاث|ثلاثة) )?صور (?:إعلانية|اعلانية|إعلان|اعلان)(?: (?:عن |لـ? ?)?(.*))?",request)
     if poster:
         parts = [part.strip() for part in (poster[1] or "").split("|")]

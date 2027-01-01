@@ -19,9 +19,11 @@ from artifact_store import ArtifactStore
 
 def export(key, manifest):
     if "source_sha256" in manifest:
-        with transaction(agent.DB) as db:
-            parts = [{"name": row[0]} for row in db.execute(
-                "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
+        parts = manifest.get("designs")
+        if parts is None:
+            with transaction(agent.DB) as db:
+                parts = [{"name": row[0]} for row in db.execute(
+                    "SELECT name FROM image_parts WHERE id=? ORDER BY idx", (key,))]
         if len(parts) != 3:
             raise ValueError("Missing campaign images")
         export(key, dict(archive_sha256=manifest["source_sha256"], artifacts=parts))
@@ -58,6 +60,8 @@ def run(text, confirm=input, *, offline=False):
             return 1
         print(" | ".join(poster_lines) if poster_lines else spec.splitlines()[1])
     elif not project:
+        if action == "campaign":
+            print("نص محلي",spec.splitlines()[1])
         if poster_lines:
             print("نص محلي", " | ".join(poster_lines))
         if visual in (".", "..") or len(visual.encode()) > 1200:

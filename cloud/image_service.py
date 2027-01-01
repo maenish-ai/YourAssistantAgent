@@ -375,7 +375,7 @@ def recover_campaign(database, key, visual, reason):
             if [idx for idx,_ in parts] != [0,1,2]:
                 return None
             names = [name for _,name in parts]
-            expected = source.get("original_sha256" if poster else "source_sha256")
+            expected = source.get("original_sha256" if poster or "designs" in source else "source_sha256")
         elif source.get("provider") == CLASSIC.name and not source.get("video_sha256"):
             names = [record["name"] for record in source["artifacts"]]
             expected = source.get("archive_sha256")

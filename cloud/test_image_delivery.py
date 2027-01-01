@@ -735,6 +735,37 @@ class ImageDelivery(unittest.TestCase):
                 self.assertTrue(agent.process())
             fetch.assert_called_once()
 
+    def test_poster_quota_rebuilds_copy_without_provider(self):
+        visual=self.prepare_beach().splitlines()[0]
+        path="/images/"+"e"*36
+        spec=visual+agent.posters.MARKER+"شمس البحر | رحلة الغروب | احجز الآن"
+        self.call("/images/"+"a"*36,b"quota",consent=True)
+        throttle=urllib.error.HTTPError("",429,"",{"Retry-After":"600"},None)
+        with patch.object(image_service.time,"time",return_value=1200), \
+                patch.object(image_service,"fetch",side_effect=throttle) as fetch:
+            self.assertTrue(agent.process())
+            self.assertEqual(self.call(path,spec.encode(),consent=True)[0],202)
+            agent.init()
+            with patch.object(agent.scene_check,"check") as check, \
+                    patch.object(agent.posters,"compose",side_effect=[png(4),png(5),png(6)]) as compose:
+                self.assertFalse(agent.process(reuse_history=False))
+                self.assertTrue(agent.process())
+                self.assertEqual(check.call_count,3)
+                self.assertEqual(compose.call_count,3)
+                self.assertEqual(compose.call_args.args[1],["شمس البحر","رحلة الغروب","احجز الآن"])
+            fetch.assert_called_once()
+            reply=json.loads(self.call("/jobs/latest")[1])
+            self.assertIn("دون إرسال",reply["result"])
+            info=reply["delivery"]
+            self.assertEqual(info["recovery"],dict(source_job=self.job,reason="quota_pause"))
+            self.assertTrue(info["poster"])
+            route="/artifacts/"+"e"*36+"/images.zip"
+            self.assertEqual(self.call(route,owner=False)[0],401)
+            status,data=self.call(route)
+            self.assertEqual(status,200)
+            self.assertEqual(hashlib.sha256(data).hexdigest(),info["archive_sha256"])
+            self.assertNotEqual(info["archive_sha256"],info["original_sha256"])
+
     def test_regular_pause_never_shortcuts_new_campaign(self):
         spec=self.prepare_beach()
         self.call("/campaigns/"+"d"*36,spec.encode(),consent=True)
@@ -1000,6 +1031,18 @@ class ImageDelivery(unittest.TestCase):
         revised=json.loads(self.call("/jobs/latest")[1])["delivery"]
         self.assertEqual(revised["original_sha256"],info["original_sha256"])
         self.assertNotEqual(revised["archive_sha256"],info["archive_sha256"])
+
+        changed=spec.replace("زرنا اليوم","عرض اليوم")
+        self.assertEqual(self.call("/images/"+"e"*36,changed.encode(),consent=True)[0],202)
+        with patch.object(agent.scene_check,"session"), patch.object(agent.scene_check,"check"), \
+                patch.object(image_service,"fetch",side_effect=TimeoutError) as failed:
+            self.assertTrue(agent.process())
+            failed.assert_called_once_with(visual,ANY)
+        recovered=json.loads(self.call("/jobs/latest")[1])["delivery"]
+        self.assertEqual(recovered["recovery"],dict(source_job=self.job,reason="timeout"))
+        self.assertEqual(recovered["original_sha256"],info["original_sha256"])
+        self.assertTrue(recovered["poster"])
+        self.assertNotIn(recovered["archive_sha256"],[info["archive_sha256"],revised["archive_sha256"]])
 
     def test_poster_clarification_without_public_copy(self):
         for request in ("صورة إعلان لمقهى","صورتين للبحر","٥ صور للبحر",

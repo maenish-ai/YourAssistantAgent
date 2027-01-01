@@ -76,8 +76,8 @@ def process(only_id=None, *, reuse_history=True):
         row = db.execute("""SELECT j.id,j.prompt,j.parent FROM jobs j LEFT JOIN images i ON i.id=j.id
                             WHERE j.result IS NULL AND (? IS NULL OR j.id=?) AND (i.state IS NULL OR j.parent IS NOT NULL
                             OR i.state IN ('interrupted','packaging','offline') OR ? OR
-                            (? AND i.state='queued' AND instr(j.prompt,char(10))>0))
-                            ORDER BY j.rowid LIMIT 1""", (only_id,only_id,not blocked,local_only)).fetchone()
+                            (? AND i.state='queued' AND (instr(j.prompt,char(10))>0 OR instr(j.prompt,?)>0)))
+                            ORDER BY j.rowid LIMIT 1""", (only_id,only_id,not blocked,local_only and reuse_history,posters.MARKER)).fetchone()
         if not row:
             return False
         project = db.execute("SELECT state FROM projects WHERE id=?", (row[0],)).fetchone()
@@ -129,7 +129,7 @@ def process(only_id=None, *, reuse_history=True):
                             delivery, reason = None, "quota_pause"
                         else:
                             delivery, reason = image_service.generate(DB,row[0],visual,campaign=bool(separator or poster_lines))
-                        if reuse_history and (separator or (poster_lines and reason=="offline")) and not delivery and reason != "waiting":
+                        if reuse_history and (separator or poster_lines) and not delivery and reason != "waiting":
                             delivery = image_service.recover_campaign(DB,row[0],visual,reason)
                             if delivery:
                                 recovery = delivery["recovery"]

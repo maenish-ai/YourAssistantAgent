@@ -263,6 +263,9 @@ class Handler(BaseHTTPRequestHandler):
         return bool(token) and hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                                    ("Bearer " + token).encode())
 
+    def job_created(self, key):
+        """Optional session notification after a new job commits."""
+
     def artifact_sent(self, name, data):
         """Optional local session notification after a complete write."""
 
@@ -432,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
                 payload["id"] = row[2]
             if self.headers.get("X-Recent-Jobs") == "1":
                 payload["history"] = recent_history(db, row[2])
+        if self.command == "PUT" and inserted.rowcount:
+            self.job_created(key)
         if row[1] is None:
             wake.set()
         self.send_payload(payload,202 if row[1] is None else 200)

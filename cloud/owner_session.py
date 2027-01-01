@@ -1,5 +1,7 @@
 """Temporary multi-request HTTPS access to the owner's local engine."""
 import argparse
+import hashlib
+import hmac
 import sys
 import threading
 import time
@@ -14,6 +16,30 @@ class OwnerHandler(agent.Handler):
     def authorized(self):
         return time.monotonic() < self.server.deadline and super().authorized()
 
+    def peer_tag(self):
+        return hmac.digest(self.server.token.encode(), self.client_address[0].encode(), "sha256")
+
+    def job_created(self, key):
+        with self.server.origin_lock:
+            origins = self.server.origins
+            if len(origins) >= 256:
+                origins.pop(next(iter(origins)))
+            origins[key] = self.peer_tag()
+
+    def artifact_sent(self, name, data):
+        if name not in ("project.zip", "images.zip", "ad.mp4"):
+            return
+        key = self.path.split("/")[2]
+        with self.server.origin_lock:
+            origin = self.server.origins.get(key)
+        relation = "عنوان الطلب غير معروف في الجلسة"
+        if origin is not None:
+            relation = "نفس عنوان الطلب" if origin == self.peer_tag() else "عنوان مختلف عن عنوان الطلب"
+        try:
+            self.server.notify(f"أرسل المحرك {name} • {relation} • SHA-256 {hashlib.sha256(data).hexdigest()}")
+        except (OSError, ValueError):
+            pass  # A closed console does not invalidate the download.
+
     def do_PUT(self):
         # Recheck the session after reading the body, before accepting a job.
         if not self.authorized():
@@ -27,6 +53,9 @@ class OwnerHandler(agent.Handler):
 
 def create(address, port=8787):
     server = tls_server(address, port, None, None, OwnerHandler)
+    server.origins = {}
+    server.origin_lock = threading.Lock()
+    server.notify = print
     server.daemon_threads = False  # Drain accepted handlers under the worker lock.
     server.deadline = time.monotonic() + 3600
     return server

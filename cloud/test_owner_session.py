@@ -120,6 +120,8 @@ class OwnerSession(unittest.TestCase):
             worker.join(10)
             self.assertFalse(worker.is_alive())
         self.addCleanup(stop)
+        notices=[]
+        server.notify=notices.append
         previous=None
         for sender,recipient in (("127.0.0.1","127.0.0.2"),("127.0.0.2","127.0.0.1")):
             key=str(uuid.uuid4())
@@ -141,10 +143,29 @@ class OwnerSession(unittest.TestCase):
                 self.assertEqual(reply["history"][-1]["id"],previous)
             path="/artifacts/"+key+"/project.zip"
             self.assertEqual(self.request(server,path,token="wrong",source=recipient)[0],401)
+            # Replaying an accepted job from another peer must not change its origin.
+            self.assertEqual(self.request(server,"/projects/"+key,proposal["result"],source=recipient)[0],200)
+            self.assertFalse(notices)
             code,data=self.request(server,path,source=recipient)
             self.assertEqual(code,200)
             self.assertEqual(hashlib.sha256(data).hexdigest(),reply["delivery"]["project_sha256"])
             with zipfile.ZipFile(io.BytesIO(data)) as project:
                 self.assertIsNone(project.testzip())
                 self.assertIn("index.html",project.namelist())
+            self.assertEqual(self.request(server,path,source=sender)[0],200)
+            digest=hashlib.sha256(data).hexdigest()
+            for _ in range(100):
+                if len(notices)==2:
+                    break
+                time.sleep(.01)
+            self.assertCountEqual(notices, [
+                f"أرسل المحرك project.zip • {relation} • SHA-256 {digest}"
+                for relation in ("نفس عنوان الطلب","عنوان مختلف عن عنوان الطلب")])
+            notices.clear()
             previous=key
+        rotated=self.open_session()
+        rotated.notify=notices.append
+        self.assertEqual(self.request(rotated,path)[0],200)
+        rotated.shutdown()
+        rotated.server_close()
+        self.assertEqual(notices,[f"أرسل المحرك project.zip • عنوان الطلب غير معروف في الجلسة • SHA-256 {digest}"])

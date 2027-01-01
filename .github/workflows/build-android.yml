@@ -177,7 +177,7 @@ jobs:
           ./windows-engine.ps1 -Mode setup
           & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_image_delivery.ImageDelivery.test_arabic_poster_approval_and_private_copy
           if ($LASTEXITCODE) { throw "Poster verification failed" }
-          & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_receive_once.PrivateDelivery.test_recover_video_and_sources_only_when_missing test_receive_once.PrivateDelivery.test_recover_project_rechecks_private_digest
+          & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_receive_once.PrivateDelivery.test_recover_video_and_sources_only_when_missing test_receive_once.PrivateDelivery.test_recover_project_rechecks_private_digest test_owner_session.OwnerSession.test_expiry_rotation_and_consent test_owner_session.OwnerSession.test_cancel_before_access
           if ($LASTEXITCODE) { throw "Recovery verification failed" }
           $env:MAENISH_QR_SMOKE = '1'
           & "$env:LOCALAPPDATA\MaenishDemand\runtime\Scripts\python.exe" -m unittest test_pairing_window.PairingDisplay.test_desktop

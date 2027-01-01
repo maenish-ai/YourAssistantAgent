@@ -1,0 +1,115 @@
+import hashlib
+import http.client
+import importlib.util
+import io
+import json
+from pathlib import Path
+import ssl
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+import uuid
+import zipfile
+
+import agent
+import owner_session
+
+
+class OwnerSession(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        settings = patch.multiple(agent, DB=str(self.root/"jobs.sqlite"), TOKEN="other-owner")
+        settings.start()
+        self.addCleanup(settings.stop)
+
+    def test_cancel_before_access(self):
+        with patch.object(owner_session,"create") as create:
+            owner_session.run(self.root,"127.0.0.1",False,lambda _: "لا")
+            create.assert_not_called()
+        self.assertFalse(list(self.root.iterdir()))
+        for address in ("0.0.0.0","203.0.113.5"):
+            with self.assertRaises(ValueError):
+                owner_session.create(address,0)
+
+    def open_session(self):
+        agent.init()
+        server = owner_session.create("127.0.0.1",0)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.shutdown)
+        self.assertTrue(3590 < server.deadline-time.monotonic() <= 3600)
+        return server
+
+    def request(self, server, path, data=None, token=None, source="127.0.0.1", plan=False):
+        client = http.client.HTTPSConnection(*server.server_address, timeout=10,
+            context=ssl._create_unverified_context(),source_address=(source,0))
+        try:
+            client.connect()
+            self.assertEqual(hashlib.sha256(client.sock.getpeercert(True)).hexdigest(),server.pairing.split(".")[1])
+            headers = {"Authorization":"Bearer "+(token or server.token),"X-Recent-Jobs":"1"}
+            if plan:
+                headers["X-Plan"]="arabic-v1"
+            client.request("PUT" if data else "GET",path,data.encode() if data else None,headers)
+            response=client.getresponse()
+            return response.status,response.read()
+        finally:
+            client.close()
+
+    def test_expiry_rotation_and_consent(self):
+        server=self.open_session()
+        key=str(uuid.uuid4())
+        self.assertEqual(self.request(server,"/images/"+key,"sea")[0],403)
+        self.assertEqual(self.request(server,"/jobs/latest",token="other-owner")[0],401)
+        self.assertEqual(self.request(server,"/jobs/"+key,"قائمة خبز، حليب")[0],202)
+        self.assertTrue(agent.process())
+        server.deadline=0
+        self.assertEqual(self.request(server,"/jobs/latest")[0],401)
+        self.assertEqual(self.request(server,"/jobs/"+str(uuid.uuid4()),"new")[0],401)
+        new=self.open_session()
+        self.assertNotEqual(server.pairing,new.pairing)
+        self.assertEqual(self.request(new,"/jobs/latest",token=server.token)[0],401)
+        self.assertEqual(json.loads(self.request(new,"/jobs/latest")[1])["id"],key)
+
+    @unittest.skipUnless(importlib.util.find_spec("wasmtime"),"Install requirements-calculator.txt")
+    def test_two_way_projects(self):
+        server=self.open_session()
+        worker=threading.Thread(target=owner_session.work,args=(server,),daemon=True)
+        worker.start()
+        def stop():
+            server.deadline=0
+            agent.wake.set()
+            worker.join(10)
+            self.assertFalse(worker.is_alive())
+        self.addCleanup(stop)
+        previous=None
+        for sender,recipient in (("127.0.0.1","127.0.0.2"),("127.0.0.2","127.0.0.1")):
+            key=str(uuid.uuid4())
+            text="حاسبة الخصم" if previous is None else "فواتير باسم متجر الورد"
+            code,body=self.request(server,"/jobs/"+key,text,source=sender,plan=True)
+            self.assertEqual(code,200)
+            proposal=json.loads(body)
+            self.assertEqual(proposal["action"],"calculator")
+            self.assertEqual(self.request(server,"/projects/"+key,proposal["result"],source=sender)[0],202)
+            for _ in range(100):
+                code,body=self.request(server,"/jobs/latest",source=recipient)
+                if code==200:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(code,200)
+            reply=json.loads(body)
+            self.assertEqual(reply["id"],key)
+            if previous:
+                self.assertEqual(reply["history"][-1]["id"],previous)
+            path="/artifacts/"+key+"/project.zip"
+            self.assertEqual(self.request(server,path,token="wrong",source=recipient)[0],401)
+            code,data=self.request(server,path,source=recipient)
+            self.assertEqual(code,200)
+            self.assertEqual(hashlib.sha256(data).hexdigest(),reply["delivery"]["project_sha256"])
+            with zipfile.ZipFile(io.BytesIO(data)) as project:
+                self.assertIsNone(project.testzip())
+                self.assertIn("index.html",project.namelist())
+            previous=key
